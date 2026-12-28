@@ -1,0 +1,76 @@
+// Where everything goes in the clay sack. Only a way of showing NetHack's inventory: nothing here can refuse an
+// item, and there is always room. No three.js and no page, so the tests can run it.
+
+// What a thing takes up in the sack, in squares [wide, tall].
+const LONG = /sword|saber|scimitar|katana|tsurugi|runesword|spear|javelin|trident|staff|partisan|ranseur|spetum|glaive|halberd|bardiche|voulge|fauchard|guisarme|hammer|corbin|mattock|lance|axe|bow$|yumi|crossbow$|mace|morning star|club|flail|aklys|generic weapon/;
+export function sizeOf(thing) {
+  if (thing.kind !== 'object') return thing.size > 2 ? [2, 2] : [1, 1];      // a corpse or a statue
+  if (thing.cls === 'weapon') return LONG.test(thing.name) ? [1, 3] : [1, 2];
+  if (thing.cls === 'armor') return /shield|cloak|body|shirt/.test(wornOn(thing)) ? [2, 2] : [1, 1];
+  if (/pick-axe|unicorn horn/.test(thing.name)) return [1, 2];
+  if (/^(large box|chest|ice box|saddle|boulder)$/.test(thing.name)) return [2, 2];
+  return [1, 1];
+}
+// Which part of the hero a piece of armour covers.
+export function wornOn({ name, cls }) {
+  if (cls === 'ring' || name === 'meat ring') return 'ring';
+  if (cls === 'amulet') return 'amulet';
+  if (cls !== 'armor') return 'eyes';
+  return /shield/.test(name) ? 'shield' : /helm|fedora|cornuthaum|dunce cap|dented pot/.test(name) ? 'helmet' : /gloves|gauntlets/.test(name) ? 'gloves'
+    : /boots|shoes/.test(name) ? 'boots' : /cloak|robe|smock|mummy wrapping/.test(name) ? 'cloak' : /shirt/.test(name) ? 'shirt' : 'body';
+}
+// The hero's slots, five squares tall, down both sides of the hero. Columns under zero count from the right.
+export const SLOTS = {
+  weapon: [0, 0, 1, 3, 'Weapon'], alt: [1, 0, 1, 3, 'Other weapon'], ring1: [0, 3, 1, 1, 'Ring'], ring2: [1, 3, 1, 1, 'Ring'], gloves: [0, 4, 1, 1, 'Gloves'], quiver: [1, 4, 1, 1, 'Quiver'],
+  helmet: [-2, 0, 1, 1, 'Helmet'], amulet: [-1, 0, 1, 1, 'Amulet'], body: [-2, 1, 1, 2, 'Armour'], shield: [-1, 1, 1, 2, 'Shield'], cloak: [-2, 3, 1, 1, 'Cloak'], shirt: [-1, 3, 1, 1, 'Shirt'], boots: [-2, 4, 1, 1, 'Boots'], eyes: [-1, 4, 1, 1, 'Eyes'],
+};
+export const slotBox = (id, cols) => { const [x, y, w, h] = SLOTS[id]; return { x: x < 0 ? cols + x : x, y, w, h }; };
+// NetHack says what is in use at the end of an item's name: "a +1 spear (weapon in right hand)".
+export function slotOf({ text, thing }) {
+  if (!thing) return null;
+  if (/ \((weapon in|tethered to|wielded\)|wielded in right)/.test(text)) return 'weapon';
+  if (/ \((alternate weapon|wielded in left)/.test(text)) return 'alt';
+  if (/ \((being worn|being donned|being doffed|embedded)/.test(text)) return wornOn(thing);
+  if (/ \(on (right|left) /.test(text)) return /on left/.test(text) ? 'ring1' : 'ring2';
+  if (/ \((in quiver|at the ready)/.test(text)) return 'quiver';
+  return null;
+}
+
+// The sack's own shape, in squares. x is from the middle, y goes down from the top of the cloth.
+export const HERO_ROWS = 5;
+export function shape(cols, rows) {
+  const hero = 0.6, grid = hero + HERO_ROWS + 0.5, foot = grid + rows + 0.2, label = cols < 10 ? 2.1 : 1.45;      // squares are smaller on a phone, but words are not
+  return { width: cols + 1.7, height: foot + label + 0.15, label, neck: 1.75, left: -cols / 2, hero, grid, foot };
+}
+
+// Puts each item somewhere. `places` remembers where things were (letter -> { x, y }, the newest last) and is updated,
+// so what the player arranged stays put and a new find does not shove everything along.
+export function pack(items, cols, places = new Map(), least = 4) {
+  const worn = new Map(), loose = [], others = [], taken = new Set();
+  for (const item of items) {
+    if (item.heading || !item.text.trim()) continue;
+    if (!item.thing) { if (item.key) others.push(item); continue; }
+    let slot = slotOf(item); if (slot === 'ring') slot = 'ring1';
+    if (slot && !worn.has(slot)) worn.set(slot, item); else { const [w, h] = sizeOf(item.thing); loose.push({ item, w, h }); }
+  }
+  const fits = (x, y, w, h) => { if (x < 0 || y < 0 || x + w > cols) return false; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (taken.has(`${x + i},${y + j}`)) return false; return true; };
+  const put = (l, x, y) => { l.x = x; l.y = y; for (let j = 0; j < l.h; j++) for (let i = 0; i < l.w; i++) taken.add(`${x + i},${y + j}`); };
+  const by = new Map(loose.map((l) => [l.item.key, l]));
+  for (const [key, at] of [...places].reverse()) { const l = by.get(key); if (l && fits(at.x, at.y, l.w, l.h)) put(l, at.x, at.y); }
+  for (const l of loose) if (l.x === undefined) for (let y = 0; l.x === undefined; y++) for (let x = 0; x + l.w <= cols; x++) if (fits(x, y, l.w, l.h)) { put(l, x, y); break; }
+  // Remember them all, those the player moved still last. What is gone or worn is forgotten.
+  const order = [...places.keys()].filter((k) => by.has(k)), known = new Set(order);
+  const all = [...loose.map((l) => l.item.key).filter((k) => !known.has(k)), ...order]; places.clear(); for (const k of all) { const l = by.get(k); places.set(k, { x: l.x, y: l.y }); }
+  return { worn, loose, others, cols, rows: Math.max(least, ...loose.map((l) => l.y + l.h)) };
+}
+
+// Dragging is a shortcut through NetHack's own list of what can be done with an item: these are the letters it uses
+// there, best first. If NetHack does not offer one, its list stays open and the player chooses.
+export function intent(from, to, thing) {
+  if (to === 'out') return ['d'];
+  if (to === 'sack') return from === 'sack' ? null : ['-', 'T', 'R'];
+  if (to === from) return null;
+  if (to === 'weapon') return ['w'];
+  if (to === 'quiver') return ['Q'];
+  return thing.cls === 'armor' ? ['W'] : thing.cls === 'ring' || thing.cls === 'amulet' || to === 'eyes' || thing.name === 'meat ring' ? ['P'] : ['w'];
+}

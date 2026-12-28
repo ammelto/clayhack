@@ -3,26 +3,44 @@
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer) { this.root = root; this.send = answer; this.open = null; }
-  close() { this.open = null; this.root.replaceChildren(); this.root.className = ''; }
+  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; }
+  close() { if (this.bag?.box) this.bag.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { this.close(); this.send(a); }
 
   // Returns true if this ask needs a dialog.
   show(ask) {
-    this.close();
+    const before = this.last; this.last = ask; this.close();
+    if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
+    const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
     const box = el('section', `card ${ask.kind}`); this.root.className = 'open'; this.root.append(box);
     this.open = make.call(this, ask, box) || {}; return true;
   }
+  // The hero's things, as a sack. If a question led here ("What do you want to wield?"), that is its title.
+  sack(ask, before) {
+    const quiet = !!this.again; this.again = null;
+    const title = ask.title || (before?.kind === 'key' && before.query ? before.query.replace(/\s*\[[^\]]*\]\s*$/, '') : '');
+    this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole: before?.kind === 'command' && this.bag.asked === 'i' })); this.bag.box.focus({ preventScroll: true });
+    this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
+  }
+  // NetHack's list of what can be done with a thing from the sack. A drag has already said which.
+  act(ask, { keys, item }) {
+    const it = keys?.map((k) => ask.items.find((i) => i.key === k)).find(Boolean);
+    if (it) { this.again = 'drag'; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
+    const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
+    const back = (a) => { if (!a.picks) this.again = 'back'; };
+    this.open = this.menu(ask, box, back); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.style.setProperty('--sack', `${this.bag.view.cx}px`); box.setAttribute('aria-label', item.text); return true;
+  }
   key(k) { return this.open?.key?.(k) ?? false; }
   button(label, onClick, cls = 'btn') { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return b; }
 
-  menu(ask, box) {
+  menu(ask, box, before = () => {}) {
+    const say = (a) => { before(a); this.answer(a); };
     const picked = new Map(ask.items.filter((i) => i.selected).map((i) => [i.index, -1])), rows = new Map(); let count = '';
     box.append(el('h2', '', ask.title || (ask.how === 'none' ? 'Have a look' : ask.how === 'one' ? 'Pick one' : 'Pick any')));
     const list = el('div', 'list'); box.append(list);
-    const done = () => this.answer({ picks: [...picked].map(([index, n]) => ({ index, count: n })) });
+    const done = () => say({ picks: [...picked].map(([index, n]) => ({ index, count: n })) });
     const choose = (it) => {
       const n = count ? +count : -1; count = '';
       if (ask.how === 'one') { picked.clear(); picked.set(it.index, n); return done(); }
@@ -35,11 +53,11 @@ export class Dialogs {
     }
     const foot = el('div', 'foot');
     if (ask.how === 'any') foot.append(this.button('Done', done, 'btn main'));
-    foot.append(this.button(ask.how === 'none' ? 'Close' : 'Never mind', () => this.answer({ picks: null }))); box.append(foot);
+    foot.append(this.button(ask.how === 'none' ? 'Close' : 'Never mind', () => say({ picks: null }))); box.append(foot);
     return { key: (k) => {
       const it = ask.items.find((i) => i.key === k); if (it && ask.how !== 'none') { choose(it); return true; }
       if (/\d/.test(k) && ask.how !== 'none') { count += k; return true; }
-      if (k === '\x1b') this.answer({ picks: null }); else if (k === '\r' || k === ' ') ask.how === 'one' ? this.answer({ picks: null }) : done();
+      if (k === '\x1b') say({ picks: null }); else if (k === '\r' || k === ' ') ask.how === 'one' ? say({ picks: null }) : done();
       else if (ask.how === 'any' && (k === ',' || k === '.')) { for (const i of ask.items) if (i.key && !picked.has(i.index)) choose(i); } else if (k === 'j' || k === 'k') list.scrollBy(0, k === 'j' ? 60 : -60);
       return true;
     } };

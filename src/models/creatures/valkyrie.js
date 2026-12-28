@@ -14,8 +14,8 @@ export default { name: 'valkyrie', make({ THREE, sd, op, piece, eye }) {
     const e = eye(0.05, { pupilSize: 0.6 }); e.position.set(s * 0.075, 0.705, 0.165); e.rotation.y = s * 0.12; g.add(e);
   }
   const shield = new THREE.Group(); shield.add(piece(op.move(op.rotateX(sd.cylinder(0, 0, 0, 0.17, 0.028, 0.02), Math.PI / 2), 0, 0, 0), [-0.2, -0.2, -0.05, 0.2, 0.2, 0.05], 0xd1483f, { detail: 44 }), piece(sd.ellipsoid(0, 0, 0.03, 0.055, 0.055, 0.04), [-0.08, -0.08, -0.02, 0.08, 0.08, 0.09], STEEL, { detail: 54, material: { shine: 0.9 } }));
-  shield.position.set(-0.38, 0.33, 0.15); shield.rotation.y = -0.45; g.add(shield);
+  shield.name = 'shield'; shield.position.set(-0.38, 0.33, 0.15); shield.rotation.y = -0.45; g.add(shield);
   const sword = new THREE.Group(); sword.add(piece(sd.box(0, 0.24, 0, 0.038, 0.2, 0.02, 0.018), [-0.07, 0.02, -0.05, 0.07, 0.47, 0.05], STEEL, { detail: 54, material: { shine: 0.9 } }), piece(op.union(sd.capsule([-0.075, 0.045, 0], [0.075, 0.045, 0], 0.026), sd.capsule([0, 0.03, 0], [0, -0.08, 0], 0.028)), [-0.12, -0.13, -0.05, 0.12, 0.09, 0.05], HAIR, { detail: 56 }));
-  sword.position.set(0.35, 0.31, 0.17); sword.rotation.set(0.45, 0, -0.3); g.add(sword);
+  sword.name = 'weapon'; sword.position.set(0.35, 0.31, 0.17); sword.rotation.set(0.45, 0, -0.3); g.add(sword);
   return g;
 } };

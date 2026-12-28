@@ -1,0 +1,100 @@
+// The Bag: NetHack's inventory menu, shown as a clay sack. Clicking a thing picks it from that menu, and NetHack
+// answers with its own list of what can be done with it. Dragging picks from both lists at once.
+import { HERO_ROWS, SLOTS, intent, pack, sizeOf, slotBox } from '../game/pack.js';
+import { SackView } from '../view/sack.js';
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const place = (e, r) => { for (const k of ['left', 'top', 'width', 'height']) e.style[k] = `${r[k]}px`; return e; };
+const SMALL = 700, WIDE = 900;
+
+export class Bag {
+  // hero() is who to draw; health() is how they are; aside(px) asks the dungeon to make room on the right.
+  constructor({ hero, health, aside }) { this.hero = hero; this.health = health; this.aside = aside; this.places = new Map(); this.box = null; addEventListener('resize', () => { if (this.ask && this.box?.isConnected) this.draw(true); }); }
+  // Get the canvas ready before it is first wanted. Without WebGL to spare, the plain list does the job.
+  warm() { if (this.view === undefined) try { this.view = new SackView(); } catch (e) { console.warn(e); this.view = null; } return !!this.view; }
+
+  // `whole` says this is everything the hero has. A question lists only what would do, so then nothing is rearranged.
+  show(ask, title, answer, { quiet, whole }) {
+    Object.assign(this, { ask, title, answer, whole, count: '' });
+    this.box = el('div', 'bag'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', title || 'Your bag'); this.ui = el('div'); this.box.append(this.view.canvas, this.ui); this.draw(quiet); this.wanted = null;
+    return this.box;
+  }
+  close() { this.view?.stop(); this.box?.remove(); this.box = null; this.aside(0); }
+  reshow() { this.box = el('div', 'bag'); this.box.append(this.view.canvas); this.view.start(); this.aside(this.room); }
+  // While NetHack lists what can be done with something, the sack waits behind.
+  behind() { this.box.classList.add('back'); this.box.inert = true; this.view.hover = this.picked; return this.box; }
+
+  draw(still) {
+    const { innerWidth: w, innerHeight: h } = window, small = w <= SMALL, cols = small ? 7 : 10, p = this.packed = pack(this.ask.items, cols, this.whole ? this.places : new Map(this.places), small ? 5 : 4), v = this.view;
+    v.fit(w, h, cols, p.rows, w >= WIDE); v.show(p, this.hero(), still, this.whole); this.aside(this.room = w >= WIDE ? w - v.cx + (v.shape.width / 2) * v.unit : 0);
+    this.ui.replaceChildren(); this.buttons = new Map(); this.slots = new Map();
+    const s = v.shape; this.cloth = place(el('div', 'cloth'), v.rect('hero', { x: -0.85, y: -s.hero, w: s.width, h: s.height })); this.ui.append(this.cloth);
+    for (const id of Object.keys(SLOTS)) { const e = place(el('div', 'slot'), v.rect('hero', slotBox(id, cols))); e.title = SLOTS[id][4]; this.slots.set(id, e); this.ui.append(e); }
+    for (const [id, item] of p.worn) this.thing(item, id, v.rect('hero', slotBox(id, cols)));
+    for (const l of p.loose) this.thing(l.item, 'sack', v.rect('grid', l), l);
+    const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })); this.label = el('p', 'label'); const row = el('div', 'bagrow');
+    for (const o of p.others) { const b = this.button(o.text.replace(/^\((.*)\)$/, '$1'), () => this.pick(o)); row.append(b); }
+    row.append(this.button(!this.title ? 'Close' : 'Never mind', () => this.cancel())); foot.append(this.label, row); this.ui.append(foot); this.say();
+  }
+  button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }
+  say(item) {
+    const n = this.packed.worn.size + this.packed.loose.length;
+    this.label.textContent = this.count ? `How many: ${this.count}` : item ? item.text : this.title || (n ? `${n} thing${n === 1 ? '' : 's'}. Pick one to use it${this.whole ? ', or drag it' : ''}.` : 'Nothing in here.');
+  }
+
+  thing(item, from, r, loose) {
+    const b = place(el('button', 'thing'), r); b.type = 'button'; b.setAttribute('aria-label', `${item.key}: ${item.text}`); b.append(el('kbd', '', item.key)); b.disabled = this.ask.how === 'none';
+    const n = /^(\d+) /.exec(item.text)?.[1]; if (n) b.append(el('i', '', n));
+    const hot = (on) => { this.view.hover = on ? item.key : null; this.say(on ? item : null); };
+    b.onpointerenter = b.onfocus = () => hot(true); b.onpointerleave = b.onblur = () => { if (!this.held) hot(false); };
+    let dragged = false; b.onclick = () => { if (!dragged) this.pick(item); dragged = false; };
+    b.onpointerdown = (e) => {
+      dragged = false; if (e.button || !this.whole) return; const x0 = e.clientX, y0 = e.clientY, grab = loose && this.view.square('grid', x0, y0); b.setPointerCapture(e.pointerId);
+      const move = (m) => {
+        if (!dragged && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; dragged = this.held = true; b.classList.add('held'); this.view.carry(item.key, m.clientX, m.clientY);
+        const to = this.over(m.clientX, m.clientY); for (const [id, e2] of this.slots) e2.classList.toggle('over', id === to); this.box.classList.toggle('out', to === 'out');
+        this.label.textContent = to === 'out' ? 'Let go to drop it' : item.text;
+      };
+      const stop = (m) => {
+        b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over');
+        if (dragged && m.type === 'pointerup') this.drop(item, from, m.clientX, m.clientY, loose, grab);
+      };
+      b.onpointermove = move; b.onpointerup = b.onpointercancel = stop;
+    };
+    this.buttons.set(item.key, b); this.ui.append(b);
+  }
+  over(px, py) {
+    const inside = (e) => { const r = e.getBoundingClientRect(); return px >= r.left && px < r.right && py >= r.top && py < r.bottom; };
+    if (!inside(this.cloth)) return 'out'; for (const [id, e] of this.slots) if (inside(e)) return id;
+    const a = this.view.square('hero', px, py); return a.y >= 0 && a.y < HERO_ROWS && a.x >= 0 && a.x < this.packed.cols ? 'hero' : 'sack';
+  }
+  drop(item, from, px, py, loose, grab) {
+    const to = this.over(px, py);
+    if (to === 'sack' && loose) {     // only a tidy-up: NetHack need not know
+      const at = this.view.square('grid', px, py), x = Math.max(0, Math.min(this.packed.cols - loose.w, Math.round(loose.x + at.x - grab.x))), y = Math.max(0, Math.round(loose.y + at.y - grab.y));
+      if (y + loose.h <= this.packed.rows) { this.places.delete(item.key); this.places.set(item.key, { x, y }); } this.draw(true); this.buttons.get(item.key)?.focus({ preventScroll: true }); return;
+    }
+    const keys = intent(from, to, item.thing); if (!keys) return;
+    if (to === 'sack') { const at = this.view.square('grid', px, py), [w, h] = sizeOf(item.thing), at0 = (v, size, most) => Math.max(0, Math.min(most - size, Math.round(v - size / 2))); this.places.set(item.key, { x: at0(at.x, w, this.packed.cols), y: at0(at.y, h, this.packed.rows) }); }
+    this.pick(item, keys);
+  }
+  pick(item, keys = null) {
+    this.wanted = this.title ? null : { keys, item }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
+    this.answer({ picks: [{ index: item.index, count: this.count ? +this.count : -1 }] });
+  }
+  cancel() { this.answer({ picks: null }); }
+
+  key(k) {
+    const it = this.ask.items.find((i) => i.key === k); if (it && this.ask.how !== 'none') this.pick(it);
+    else if (/\d/.test(k) && this.ask.how !== 'none' && this.title) { this.count += k; this.say(); } else if (/^[\x1b\r ]$/.test(k)) this.cancel();
+    return true;
+  }
+  // The arrow keys go to the nearest thing that way.
+  arrow(name) {
+    const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[name] || []; if (dx === undefined) return false;
+    const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, all = [...this.ui.querySelectorAll('button:not(:disabled)')], now = all.includes(document.activeElement) ? document.activeElement : null;
+    if (!now) { all[0]?.focus(); return true; } const [x, y] = mid(now); let best = null, least = Infinity;
+    for (const e of all) { const [a, b] = mid(e), along = (a - x) * dx + (b - y) * dy, across = Math.abs((a - x) * dy) + Math.abs((b - y) * dx); if (e !== now && along > 6 && along + across * 2 < least) { least = along + across * 2; best = e; } }
+    best?.focus(); return true;
+  }
+}

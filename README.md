@@ -26,6 +26,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
 - `src/engine/host.js` is the only file that touches the engine's memory.
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
+- `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
+  `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
+  that NetHack does not count, and what an item really is stays secret until NetHack names it.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/models/` holds the clay. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
 
@@ -44,7 +47,8 @@ export default { name: 'cockatrice', make: ({ THREE, sd, op, piece, eye }) => {
 
 It faces +z, stands on y = 0 and fits one square. `name` can be a list, and must match NetHack's name (`npm test` checks).
 Until a monster has a model it is its NetHack letter with googly eyes. `objects/` match by `name` or by class (`cls`),
-and `terrain/` by NetHack's symbol names (`sym`).
+and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with its point at +z says `flat: true`, and
+`yaw` if it is turned, so the sack can hang it straight. `props/` holds the sack itself.
 
 ## Updating NetHack
 

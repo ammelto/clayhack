@@ -145,6 +145,11 @@ export class Host {
     const i32 = (n) => this.M.getValue(p + n * 4, 'i32');
     return { glyph: i32(0), ch: String.fromCharCode(i32(1)), flags: i32(3), color: i32(4) & 15, sym: i32(5) };
   }
+  // The object, corpse or statue a glyph stands for, or null.
+  item(g, d = glyphs.decode(g.glyph)) {
+    if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color };
+    return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index) } : null;
+  }
   shim_print_glyph(win, x, y, infoPtr, backPtr) {
     const id = this.cellId || 0; this.cellId = 0;
     const g = this.glyphInfo(infoPtr), d = glyphs.decode(g.glyph), pile = !!(g.flags & 128);
@@ -155,8 +160,7 @@ export class Host {
       else terrain = { sym, color: g.color };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
       who = { id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
-    } else if (d.kind === 'object') thing = { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, pile };
-    else if (d.kind === 'corpse' || d.kind === 'statue') thing = { kind: d.kind, ...glyphs.monster(d.index), pile };
+    } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
     else if (d.kind === 'swallow') thing = { kind: 'effect', name: 'swallowed', sym: 'S_sw_mc', color: g.color };
@@ -192,7 +196,7 @@ export class Host {
   shim_start_menu(id) { const w = this.windows.get(id); if (w) { w.items = []; w.title = ''; } }
   shim_add_menu(id, glyphInfo, identifier, ch, group, attr, color, text, flags) {
     const w = this.windows.get(id); if (!w) return;
-    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1) });
+    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
   }
   shim_end_menu(id, prompt) { const w = this.windows.get(id); if (w) w.title = prompt || ''; }
   async shim_select_menu(id, how, listPtr) {
@@ -202,9 +206,11 @@ export class Host {
     const items = w.items.map((it, index) => {
       let key = it.key;
       if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
-      return { index, key: it.identifier ? key : '', text: it.text, heading: it.heading, selected: it.selected };
+      return { index, key: it.identifier ? key : '', text: it.text, heading: it.heading, selected: it.selected, thing: it.thing };
     });
-    const a = await this.ask('menu', { title: w.title, how: ['none', 'one', 'any'][how], items });
+    // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
+    const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));
+    const a = await this.ask('menu', { title: w.title, how: ['none', 'one', 'any'][how], bag, items });
     if (!a.picks) return how === 0 ? 0 : -1;
     const picks = a.picks.filter((p) => w.items[p.index]?.identifier);
     if (how === 0 || !picks.length) return 0;

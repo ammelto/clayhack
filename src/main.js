@@ -6,6 +6,7 @@ import { Session } from './game/session.js';
 import { State } from './game/state.js';
 import * as shelf from './models/shelf.js';
 import * as storage from './storage.js';
+import { Bag } from './ui/bag.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { gameKey } from './ui/input.js';
@@ -17,13 +18,15 @@ import { TitleSet } from './view/title.js';
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; };
 let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, waiting = [], lastKey = 0;
 const hud = new Hud(director.state);
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a));
+const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag);
 
 try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 function fail(text, e) { console.error(e); $('troubleText').textContent = text; $('troubleMore').textContent = String(e?.message || e?.error || e || ''); show('trouble'); }
 
-function begin(files) {
+function begin(files, places = []) {
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
@@ -31,12 +34,14 @@ function begin(files) {
       const { steps, messages } = director.take(m.events);
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
       actors.mark(m.ask.kind === 'position' ? director.state.cursor : null);
-      const open = dialogs.show(m.ask); if (!open || dialogs.open.through) $('view').focus({ preventScroll: true });
+      const open = dialogs.show(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
+      const again = m.ask.kind === 'command' && dialogs.again;
       if (waiting.length) press(waiting.shift());
+      else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
     async onOver(m) {
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
-      if (m.how === 'saved') { const s = director.state.status; const ok = await storage.saveGame({ files: m.files, about: `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}` }); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
+      if (m.how === 'saved') { const s = director.state.status; const ok = await storage.saveGame({ files: m.files, places: [...bag.places], about: `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}` }); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       await storage.clearGame(); theEnd(m.text); setTimeout(() => show('over'), 900);
     },
     onCrash(m) { session = null; fail('The dungeon fell in. Your last save is still safe.', m); },
@@ -57,11 +62,12 @@ function press(k) {
   if (!session) return;
   if (dialogs.open) { dialogs.key(k); return; }
   if (!session.ask) { if (waiting.length < 6) waiting.push(k); return; }
-  session.answer({ key: k });
+  bag.asked = k; session.answer({ key: k });
 }
 
 addEventListener('keydown', (e) => {
   if (document.body.dataset.screen !== 'play') return;
+  if (dialogs.open?.arrow?.(e.key)) { e.preventDefault(); return; }
   const k = gameKey(e); if (k === null) return;
   if (dialogs.open?.typing) { if (k === '\x1b') { e.preventDefault(); dialogs.key(k); } return; }
   if (e.target.closest?.('button') && (k === '\r' || k === ' ')) return;
@@ -77,15 +83,15 @@ const click = (e, look) => {
 $('view').addEventListener('click', (e) => click(e, false));
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); click(e, true); });
 $('view').addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(b.dataset.key); $('view').focus({ preventScroll: true }); };
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('play').onclick = () => { if (!saved || confirm('Start a new game? Your saved game will be lost when this one ends or is saved.')) begin({}); };
-$('resume').onclick = () => begin(saved.files);
+$('resume').onclick = () => begin(saved.files, saved.places);
 $('again').onclick = () => begin({}); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
 addEventListener('beforeunload', (e) => { if (session) e.preventDefault(); });
 
 // For tests and tinkering.
-window.clayhack = { get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, stage, actors, terrain, shelf, press, HERO };
+window.clayhack = { get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.

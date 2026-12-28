@@ -10,6 +10,7 @@ const specs = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: 
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
+  : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
 const cols = +q.get('cols') || Math.ceil(Math.sqrt(specs.length * 1.9)), rows = Math.ceil(specs.length / cols);

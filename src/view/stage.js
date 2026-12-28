@@ -16,7 +16,7 @@ export class Stage {
     this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
     setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true;
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true;
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
@@ -30,6 +30,8 @@ export class Stage {
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
   }
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
+  // Keep the hero in the middle of what is left when something covers this many pixels on the right.
+  aside(px) { this.roomGoal = px; this.dirty = true; }
   zoomBy(f) { this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
 
   tick(dt) {
@@ -44,11 +46,13 @@ export class Stage {
       this.set.root.position.set(Math.round(this.at.x), 0, Math.round(this.at.z));
       this.renderer.shadowMap.needsUpdate = true;
     }
-    if (!pose && !moving && !this.dirty) return;       // nothing new to see: let the laptop rest
+    const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
+    if (!pose && !moving && !sliding && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
     // A tall, narrow window has to stand further back to see the same width.
     const back = this.zoom * Math.max(1, this.wide / this.camera.aspect);
     this.camera.position.set(this.at.x, 10.2 * back, this.at.z + 8.6 * back); this.camera.lookAt(this.at.x, 0.2, this.at.z);
+    const c = this.renderer.domElement; if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.scene.fog.near = 13 * back + 3; this.scene.fog.far = 13 * back + 15;
     const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }

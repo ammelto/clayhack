@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import tables from '../src/data/tables.json';
+import { CLASS_NAMES } from '../src/protocol.js';
+import { SLOTS, intent, pack, slotBox, slotOf, wornOn } from '../src/game/pack.js';
+import { play } from './player.mjs';
+
+const thing = (name, cls) => ({ kind: 'object', name, cls, color: 7 }), item = (key, text, name, cls) => ({ index: key.charCodeAt(0), key, text, thing: thing(name, cls) });
+const KEYS = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+const all = tables.objects.map(([name, c]) => thing(name, CLASS_NAMES[c])).filter((t) => !['illegal', 'random'].includes(t.cls));
+const tidy = (p) => { const seen = new Set(); for (const l of p.loose) for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) { const k = `${l.x + x},${l.y + y}`; expect(seen.has(k)).toBe(false); expect(l.x >= 0 && l.x + l.w <= p.cols && l.y >= 0 && l.y + l.h <= p.rows).toBe(true); seen.add(k); } };
+
+describe('the sack', () => {
+  it('always has room for everything, however odd the load', () => {
+    for (let n = 0; n < 200; n++) { const items = KEYS.map((k, i) => ({ index: i, key: k, text: 'a thing', thing: all[(n * 97 + i * (n % 13 + 1)) % all.length] })), p = pack(items, n % 2 ? 7 : 10); expect(p.loose.length).toBe(52); tidy(p); }
+  });
+  it('hangs worn things in their places, by NetHack’s own words', () => {
+    const slot = (text, name, cls) => slotOf({ text, thing: thing(name, cls) });
+    expect(slot('a +1 spear (weapon in left hand)', 'spear', 'weapon')).toBe('weapon'); expect(slot('a +1 long sword (wielded in right hand)', 'long sword', 'weapon')).toBe('weapon'); expect(slot('5 darts (wielded)', 'dart', 'weapon')).toBe('weapon');
+    expect(slot('a +0 dagger (alternate weapon; not wielded)', 'dagger', 'weapon')).toBe('alt'); expect(slot('a +0 dagger (wielded in left hand)', 'dagger', 'weapon')).toBe('alt'); expect(slot('9 +2 arrows (in quiver)', 'arrow', 'weapon')).toBe('quiver');
+    expect(slot('a small shield (being worn)', 'small shield', 'armor')).toBe('shield'); expect(slot('a silver ring (on right hand)', 'x', 'ring')).toBe('ring2'); expect(slot('a blindfold (being worn)', 'blindfold', 'tool')).toBe('eyes'); expect(slot('an apple', 'apple', 'food')).toBe(null);
+    for (const t of all.filter((t) => t.cls === 'armor')) expect(SLOTS[wornOn(t)]).toBeTruthy();
+    expect(['cloak of protection', 'shield of reflection', 'helm of telepathy', 'gauntlets of power', 'speed boots', 'T-shirt', 'plate mail', 'robe'].map((n) => wornOn(thing(n, 'armor')))).toEqual(['cloak', 'shield', 'helmet', 'gloves', 'boots', 'shirt', 'body', 'cloak']);
+  });
+  it('never hides an item, even when two claim one place', () => { const p = pack([item('a', 'x (being worn)', 'helmet', 'armor'), item('b', 'y (being worn)', 'fedora', 'armor')], 10); expect(p.worn.size).toBe(1); expect(p.loose.length).toBe(1); });
+  it('gives no two slots the same square', () => { for (const cols of [7, 10]) { const seen = new Set(); for (const id of Object.keys(SLOTS)) { const b = slotBox(id, cols); for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const k = `${b.x + x},${b.y + y}`; expect(seen.has(k)).toBe(false); seen.add(k); } } } });
+  it('keeps things where the player put them, and moves whatever was there', () => {
+    const items = KEYS.slice(0, 5).map((k) => item(k, 'a potion', 'x', 'potion')), places = new Map(); pack(items, 10, places); places.delete('d'); places.set('d', { x: 0, y: 0 });
+    const p = pack(items, 10, places), at = (k) => { const l = p.loose.find((q) => q.item.key === k); return [l.x, l.y]; }; tidy(p); expect(at('d')).toEqual([0, 0]); expect(at('a')).not.toEqual([0, 0]); expect(at('e')).toEqual([4, 0]);
+    pack(items.slice(1), 10, places); expect(places.has('a')).toBe(false); expect(places.get('d')).toEqual({ x: 0, y: 0 });
+  });
+
+  // The whole way through the real engine, as the sack does it: pick a thing, then the action the drag stands for.
+  it('takes off, puts on, wields and drops by NetHack’s own menus', async () => {
+    const drags = [['c', 'shield', 'sack'], ['c', 'sack', 'hero'], ['b', 'alt', 'weapon'], ['d', 'sack', 'out']], seen = []; let now = null, look = true;
+    const log = await play((ask) => {
+      if (ask.kind === 'command') { if (look) { look = false; return { key: 'i' }; } return null; }
+      if (ask.bag) { const p = pack(ask.items, 10), worn = Object.fromEntries([...p.worn].map(([s, i]) => [s, i.key])); seen.push({ worn, loose: p.loose.map((l) => l.item.key) }); now = drags.shift(); if (!now) return { picks: null }; look = true; return { picks: [{ index: ask.items.find((i) => i.key === now[0]).index }] }; }
+      if (ask.kind === 'menu') { expect(ask.title).toMatch(/^Do what with/); expect(ask.bag).toBe(false); const [key, from, to] = now, t = seen.at(-1), keys = intent(from, to, key === 'c' ? thing('small shield', 'armor') : key === 'b' ? thing('dagger', 'weapon') : thing('food ration', 'food')); expect(t).toBeTruthy(); return { picks: [{ index: ask.items.find((i) => keys.includes(i.key)).index }] }; }
+      return { key: '\x1b' };
+    }, { seed: 7 });
+    expect(log.crash).toBeNull(); expect(seen.map((s) => [s.worn.weapon, s.worn.shield, s.loose.join('')])).toEqual([['a', 'c', 'd'], ['a', undefined, 'cd'], ['a', 'c', 'd'], ['b', 'c', expect.stringMatching(/^a?d$/)], ['b', 'c', expect.not.stringMatching(/d/)]]);
+  });
+  it('is only for what the hero carries, not for piles on the floor', async () => {
+    const menus = [], keys = ['D', ',', 'i']; await play((ask) => { if (ask.kind === 'command') return keys.length ? { key: keys.shift() } : null; if (ask.kind !== 'menu') return { key: '\x1b' }; menus.push([ask.title, ask.bag]); if (/what type/i.test(ask.title)) return { picks: [{ index: ask.items.find((i) => /All types/.test(i.text)).index }] }; return { picks: /drop/i.test(ask.title) ? ask.items.filter((i) => /dagger|food/.test(i.text)).map((i) => ({ index: i.index })) : null }; }, { seed: 7 });
+    expect(menus.length).toBeGreaterThan(3); expect(menus.filter(([, bag]) => bag).length).toBe(1); expect(menus.at(-1)[1]).toBe(true); expect(menus.find(([t]) => /pick up/i.test(t))[1]).toBe(false);
+  });
+});

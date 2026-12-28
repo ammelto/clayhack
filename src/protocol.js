@@ -29,8 +29,10 @@
 //   { n, kind: 'position' }                  the cursor is being moved: answer { key } or { x, y }
 //   { n, kind: 'line', query }               answer { text }, or { text: null } to cancel
 //   { n, kind: 'extended', commands: [{ name, about }] }   answer { name } or { name: null }
-//   { n, kind: 'menu', title, how: 'none' | 'one' | 'any', items: [MenuItem] }  answer { picks: [{ index, count }] } or { picks: null }
-//       MenuItem { index, key, text, heading, selected }
+//   { n, kind: 'menu', title, how: 'none' | 'one' | 'any', bag, items: [MenuItem] }  answer { picks: [{ index, count }] } or { picks: null }
+//       bag is true when these are things the hero is carrying
+//       MenuItem { index, key, text, heading, selected, thing }   thing is null or { kind, name, cls, color } as for a cell.
+//       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
 //   { n, kind: 'text', lines }               answer {}
 //   { n, kind: 'pause' }                     answer {}
 //
