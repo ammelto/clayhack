@@ -1,0 +1,115 @@
+// These tests play the real NetHack engine.
+import { describe, expect, it } from 'vitest';
+import { hunter, play, wanderer } from './player.mjs';
+
+const texts = (log) => log.events.filter((e) => e.t === 'message').map((e) => e.text);
+const status = (log, f) => log.events.filter((e) => e.t === 'status' && e.field === f).at(-1)?.value;
+// Follow a script of answers, keyed by what is being asked. Dismisses whatever it does not expect.
+const script = (steps) => {
+  const left = [...steps];
+  return (ask) => {
+    if (!left.length && ask.kind === 'command') return null;
+    const s = left[0];
+    if (s && s.on === ask.kind) { left.shift(); return typeof s.say === 'function' ? s.say(ask) : s.say; }
+    return ask.kind === 'command' ? { key: 's' } : ask.kind === 'line' ? { text: null } : ask.kind === 'menu' ? { picks: null } : ask.kind === 'extended' ? { name: null } : { key: '\x1b' };
+  };
+};
+const cmd = (key) => ({ on: 'command', say: { key } });
+
+describe('the engine', () => {
+  it('is NetHack 5.0.1', async () => {
+    const log = await play(script([cmd('#'), { on: 'extended', say: { name: 'versionshort' } }, cmd('s')]));
+    expect(texts(log).join('\n')).toMatch(/NetHack Version 5\.0\.1/);
+  });
+
+  it('plays 80 games of 500 commands without a fault', async () => {
+    const logs = [];
+    for (let i = 0; i < 80; i += 5) logs.push(...await Promise.all(Array.from({ length: 5 }, (_, k) => play((i + k) % 4 === 0 ? wanderer(500) : hunter(500)))));
+    expect(logs.map((l) => l.crash).filter(Boolean)).toEqual([]);
+    const all = logs.flatMap((l) => l.events), n = (t) => all.filter((e) => e.t === t).length;
+    console.log('events over 80 games:', Object.fromEntries([...new Set(all.map((e) => e.t))].map((t) => [t, n(t)])));
+    expect(n('attack')).toBeGreaterThan(100);
+
+    // Each fight message has its event just before it, and the event names the right creatures.
+    let checked = 0; const wrong = [];
+    for (const log of logs) {
+      const names = new Map(), recent = [];
+      for (const e of log.events) {
+        if (e.t === 'cell' && e.who?.id) names.set(e.who.id, e.who.name);
+        if (e.t === 'attack' || e.t === 'death') recent.push(e);
+        if (e.t !== 'message') continue;
+        const near = recent.slice(-3);
+        const m = /^The ([a-z ]+?) (bites|misses|just misses|stings|butts|kicks) ?(?:the ([a-z ]+))?[.!]$/.exec(e.text);
+        if (m) { checked++; if (!near.some((a) => a.t === 'attack' && names.get(a.attacker) === m[1] && a.hit === !/miss/.test(m[2]) && (!m[3] || names.get(a.target) === m[3]))) wrong.push([e.text, near.map((a) => [a, names.get(a.attacker), names.get(a.target)])]); }
+        const k = /^The ([a-z ]+) is (?:killed|destroyed)!$/.exec(e.text);
+        if (k) { checked++; const after = log.events.slice(log.events.indexOf(e), log.events.indexOf(e) + 12); if (!after.some((d) => d.t === 'death' && names.get(d.id) === k[1])) wrong.push([e.text, 'no death']); }
+      }
+    }
+    console.log(`fight messages checked against events: ${checked}, wrong: ${wrong.length}`, JSON.stringify(wrong.slice(0, 6)));
+    expect(checked).toBeGreaterThan(100);
+    expect(wrong.length / checked).toBeLessThan(0.02);
+  }, 120000);
+
+  it('rolls a new dungeon every time, or the same one for the same seed', async () => {
+    const map = async (seed) => JSON.stringify((await play(script([]), { seed })).events.filter((e) => e.t === 'cell').map((e) => [e.x, e.y, e.terrain?.sym]));
+    const [a, b, c, d] = await Promise.all([map(), map(), map(7), map(7)]);
+    expect(a).not.toBe(b); expect(c).toBe(d);
+  });
+
+  it('never gives one creature two places at once', async () => {
+    const log = await play(wanderer(500));
+    for (const turn of log.turns) {
+      const last = new Map(); for (const e of turn.events) if (e.t === 'cell') last.set(`${e.x},${e.y}`, e.who?.id || 0);
+      const ids = [...last.values()].filter(Boolean); expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it('picks from menus and takes typed text', async () => {
+    let title = '';
+    const log = await play(script([
+      cmd('i'), { on: 'menu', say: (a) => { title = a.items.map((i) => i.text).join('|'); return { picks: null }; } },
+      cmd('D'), { on: 'menu', say: (a) => ({ picks: [{ index: a.items.find((i) => /All types|every item/i.test(i.text)).index }] }) },
+      { on: 'menu', say: (a) => ({ picks: a.items.filter((i) => /dagger|food ration/.test(i.text)).map((i) => ({ index: i.index })) }) },
+      cmd(','), { on: 'menu', say: (a) => ({ picks: [{ index: a.items.find((i) => /dagger/.test(i.text)).index }] }) },
+      cmd('#'), { on: 'extended', say: (a) => ({ name: a.commands.find((c) => c.name === 'call').name }) },
+      { on: 'menu', say: (a) => ({ picks: [{ index: a.items.find((i) => /individual|particular/.test(i.text) && /inventory/.test(i.text)).index }] }) },
+      { on: 'key', say: { key: 'b' } }, { on: 'line', say: { text: 'Squishy' } }, cmd('i'), { on: 'menu', say: (a) => { title += '||' + a.items.map((i) => i.text).join('|'); return { picks: null }; } }, cmd('s'),
+    ]));
+    expect(title).toMatch(/spear/); expect(title.split('||')[1]).toMatch(/dagger named Squishy/); expect(title.split('||')[1]).not.toMatch(/food ration/);
+    expect(log.crash).toBeNull();
+  });
+
+  it('goes where you click, and looks where you right-click', async () => {
+    let n = 0, goal, seen = {}; const log = await play((ask, m, l) => {
+      for (const e of m.events) if (e.t === 'cell' && e.who?.hero) seen.hero = e;
+      if (ask.kind !== 'command') return { key: '\x1b', picks: null, text: null };
+      if (n === 0) { const near = l.events.filter((e) => e.t === 'cell' && e.terrain?.sym === 'S_room' && !e.thing && !e.who), d = (c) => Math.max(Math.abs(c.x - seen.hero.x), Math.abs(c.y - seen.hero.y)); goal = near.filter((c) => d(c) >= 2).sort((a, b) => d(a) - d(b))[0]; }
+      return [{ x: goal.x, y: goal.y, look: true }, { x: goal.x, y: goal.y }, { x: goal.x, y: goal.y }][n++] ?? null;
+    }, { seed: 7 });
+    expect([seen.hero.x, seen.hero.y]).toEqual([goal.x, goal.y]); expect(texts(log).join('\n')).toMatch(/floor of a room/); expect(log.asks.menu).toBeUndefined();
+  });
+
+  it('opens NetHack’s own help pages', async () => {
+    let page = ''; await play(script([cmd('?'), { on: 'menu', say: (a) => ({ picks: [{ index: a.items.find((i) => /Long description/.test(i.text)).index }] }) }, { on: 'text', say: (a) => { page = a.lines.join('\n'); return {}; } }]));
+    expect(page).toMatch(/Welcome to NetHack/); expect(page.length).toBeGreaterThan(3000); expect(page).not.toMatch(/^Arc|des\.level/m);
+  });
+
+  it('reads the hero’s health', async () => {
+    const log = await play(script([cmd('s')]));
+    expect(+status(log, 'hp')).toBeGreaterThan(9); expect(status(log, 'hp')).toBe(status(log, 'hpmax')); expect(status(log, 'place')).toBe('Dlvl:1');
+  });
+
+  it('saves, then resumes the same game', async () => {
+    let n = 0; const wander = wanderer(60);
+    const first = await play((ask) => { if (ask.kind === 'command' && n++ >= 50) return { type: 'save' }; return wander(ask) ?? { key: 's' }; });
+    expect(first.over?.how).toBe('saved');
+    const again = await play(script([cmd('s')]), { files: first.over.files });
+    expect(texts(again).join('\n')).toMatch(/welcome back/i);
+    expect(+status(again, 'time')).toBeGreaterThanOrEqual(+status(first, 'time')); expect(status(again, 'exp')).toBe(status(first, 'exp'));
+  });
+
+  it('ends when the hero gives up', async () => {
+    const log = await play((ask) => (ask.kind === 'command' ? { key: '#' } : ask.kind === 'extended' ? { name: 'quit' } : ask.kind === 'key' ? { key: 'y' } : ask.kind === 'menu' ? { picks: null } : {}));
+    expect(log.over?.how).toBe('ended');
+  });
+});

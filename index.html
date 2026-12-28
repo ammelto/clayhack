@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClayHack</title><meta name="description" content="NetHack, the whole thing, made of clay.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='13' fill='%23f0893a'/><circle cx='11' cy='13' r='5' fill='white'/><circle cx='21' cy='13' r='5' fill='white'/><circle cx='12' cy='14' r='2.4'/><circle cx='20' cy='14' r='2.4'/></svg>">
+</head>
+<body data-screen="wait">
+  <main id="game"><canvas id="view" tabindex="0" aria-label="The dungeon. Use the arrow keys to walk."></canvas>
+    <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
+    <div id="hud">
+      <div class="top"><strong id="who"></strong><span id="place"></span></div>
+      <div class="bar" id="hp"><span>Health</span><b id="hpText"></b></div><div class="bar" id="pw"><span>Power</span><b id="pwText"></b></div>
+      <dl id="facts"></dl><div id="moods"></div>
+    </div>
+    <nav id="tools" aria-label="Actions">
+      <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="w" title="Wield a weapon (w)">Wield</button><button data-key="e" title="Eat (e)">Eat</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
+      <button data-key="&#4;" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button data-key="#" title="Every other command (#)">More</button><button id="save" title="Save and stop">Save</button>
+    </nav>
+    <div id="dialog"></div>
+  </main>
+  <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1><p class="tag">All of NetHack, made of clay.</p>
+    <div class="choices"><button class="btn main" id="resume" hidden>Carry on</button><small id="savedAbout"></small><button class="btn main" id="play">Play</button></div>
+    <p id="titleNote" role="status"></p><p class="keys">Arrow keys or click to walk. Bump into things to fight them. Press ? for help. <a href="about.html">About</a></p></section>
+  <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
+  <section class="screen" id="overScreen"><h1 class="sr">The end</h1><div id="stone"></div><pre id="endText"></pre><div class="choices"><button class="btn main" id="again">Play again</button><button class="btn home">Title</button></div></section>
+  <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

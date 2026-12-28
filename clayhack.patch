@@ -1,0 +1,324 @@
+--- a/include/clayevent.h
++++ b/include/clayevent.h
+@@ -0,0 +1,23 @@
++/* clayevent.h -- ClayHack addition (2026-12-28), not part of NetHack 5.0.1.  */
++/* NetHack may be freely redistributed.  See license for details. */
++
++/*
++ * Tells the 3D view which creature is which, and who attacked or killed whom.
++ * It only ever reports creatures the hero can already perceive, and it makes
++ * no difference to the rules or to the game's random numbers.
++ * In any build other than WebAssembly these macros do nothing.
++ */
++#ifndef CLAYEVENT_H
++#define CLAYEVENT_H
++
++#if defined(SHIM_GRAPHICS) && defined(__EMSCRIPTEN__)
++extern void clay_cell(coordxy, coordxy, int);
++extern void clay_attack(struct monst *, struct monst *, boolean);
++extern void clay_death(struct monst *);
++#else
++#define clay_cell(x, y, glyph)
++#define clay_attack(magr, mdef, hit)
++#define clay_death(mon)
++#endif
++
++#endif /* CLAYEVENT_H */
+--- a/src/display.c
++++ b/src/display.c
+@@ -122,6 +122,7 @@
+  *                vertical.
+  */
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ staticfn void show_mon_or_warn(coordxy, coordxy, int);
+ staticfn void display_monster(coordxy, coordxy,
+@@ -2290,6 +2291,7 @@
+                     && bkglyphinfo.framecolor != NO_COLOR)) {
+                 /* map_glyphinfo() won't touch framecolor */
+                 map_glyphinfo(x, y, bkglyph, 0, &bkglyphinfo);
++                clay_cell(x, y, gptr->glyphinfo.glyph);
+                 print_glyph(WIN_MAP, x, y,
+                             Glyphinfo_at(x, y, gptr->glyphinfo.glyph),
+                             &bkglyphinfo);
+--- a/src/mhitm.c
++++ b/src/mhitm.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ #include "artifact.h"
+ 
+ static const char brief_feeling[] =
+@@ -79,6 +80,8 @@
+     struct attack *mattk) /* attack and damage types */
+ {
+     pre_mm_attack(magr, mdef);
++    if (gv.vis)
++        clay_attack(magr, mdef, FALSE);
+ 
+     if (gv.vis) {
+         pline("%s %s %s.", Monnam(magr),
+@@ -655,6 +658,8 @@
+                          && objects[mwep->otyp].oc_material == SILVER);
+ 
+     pre_mm_attack(magr, mdef);
++    if (gv.vis)
++        clay_attack(magr, mdef, TRUE);
+ 
+     compat = !magr->mcan ? could_seduce(magr, mdef, mattk) : 0;
+     if (!compat && shade_miss(magr, mdef, mwep, FALSE, gv.vis))
+--- a/src/mhitu.c
++++ b/src/mhitu.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ #include "artifact.h"
+ 
+ static NEARDATA struct obj *mon_currwep = (struct obj *) 0;
+@@ -90,6 +91,7 @@
+     if (!canspotmon(mtmp))
+         map_invisible(mtmp->mx, mtmp->my);
+ 
++    clay_attack(mtmp, &gy.youmonst, FALSE);
+     if (could_seduce(mtmp, &gy.youmonst, mattk) && !mtmp->mcan)
+         pline_mon(mtmp, "%s pretends to be friendly.", Monnam(mtmp));
+     else
+@@ -1155,6 +1157,7 @@
+     if (!canspotmon(mtmp))
+         map_invisible(mtmp->mx, mtmp->my);
+ 
++    clay_attack(mtmp, &gy.youmonst, TRUE);
+     /*  If the monster is undetected & hits you, you should know where
+      *  the attack came from.
+      */
+--- a/src/mon.c
++++ b/src/mon.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ #include "mfndpos.h"
+ 
+ staticfn void pet_sanity_check(struct monst *, const char *);
+@@ -2753,6 +2754,8 @@
+ {
+     coordxy mx = mtmp->mx, my = mtmp->my;
+ 
++    if (due_to_death)
++        clay_death(mtmp);
+     if (mtmp->mleashed)
+         m_unleash(mtmp, FALSE);
+ 
+--- a/src/uhitm.c
++++ b/src/uhitm.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ static const char brief_feeling[] =
+     "have a %s feeling for a moment, then it passes.";
+@@ -619,6 +620,7 @@
+         /* we hit the monster; be careful: it might die or
+            be knocked into a different location */
+         gn.notonhead = (mon->mx != gb.bhitpos.x || mon->my != gb.bhitpos.y);
++        clay_attack(&gy.youmonst, mon, TRUE);
+         malive = hmon(mon, weapon, HMON_MELEE, dieroll);
+         if (malive) {
+             /* monster still alive */
+@@ -4868,6 +4870,7 @@
+         return M_ATTK_MISS;
+     }
+ 
++    clay_attack(&gy.youmonst, mdef, TRUE);
+     mhitm_adtyping(&gy.youmonst, mattk, mdef, &mhm);
+ 
+     if (mhm.done)
+@@ -5217,6 +5220,7 @@
+     struct attack *mattk,
+     boolean wouldhavehit)
+ {
++    clay_attack(&gy.youmonst, mdef, FALSE);
+     if (wouldhavehit) /* monk is missing due to penalty for wearing suit */
+         Your("armor is rather cumbersome...");
+ 
+--- a/sys/libnh/libnhmain.c
++++ b/sys/libnh/libnhmain.c
+@@ -204,6 +204,10 @@
+     commit_windowchain();
+ #endif
+     init_nhwindows(&argc, argv); /* now we can set up window system */
++#ifdef __EMSCRIPTEN__
++    /* ClayHack: other window ports set this themselves; the shim never did */
++    iflags.window_inited = TRUE;
++#endif
+ #ifdef _M_UNIX
+     init_sco_cons();
+ #endif
+@@ -741,12 +745,27 @@
+     return buf;
+ }
+ 
++#ifdef __EMSCRIPTEN__
++/* ClayHack: the clock alone gives every game begun in the same second the
++   same dungeon.  Ask the browser for real randomness; a test may set
++   globalThis.claySeed to a function to choose the game it gets. */
++EM_JS(int, clay_seed, (void), {
++    if (globalThis.claySeed) return globalThis.claySeed() | 0;
++    return globalThis.crypto.getRandomValues(new Int32Array(1))[0];
++});
++#endif
++
+ unsigned long
+ sys_random_seed(void)
+ {
+     unsigned long seed = 0L;
+     unsigned long pid = (unsigned long) getpid();
+     boolean no_seed = TRUE;
++#ifdef __EMSCRIPTEN__
++    seed = (unsigned long) clay_seed();
++    has_strong_rngseed = TRUE;
++    no_seed = FALSE;
++#endif
+ #ifdef DEV_RANDOM
+     FILE *fptr;
+ 
+@@ -1279,6 +1298,8 @@
+ 
+     /* instance flags */
+     CREATE_GLOBAL(iflags.window_inited, "b");
++    /* ClayHack: tells a command prompt from aiming the cursor */
++    CREATE_GLOBAL(program_state.input_state, "i");
+     CREATE_GLOBAL(iflags.wc2_hitpointbar, "b");
+     CREATE_GLOBAL(iflags.wc_hilite_pet, "b");
+     CREATE_GLOBAL(iflags.hilite_pile, "b");
+--- a/sys/unix/hints/include/cross-pre2.501
++++ b/sys/unix/hints/include/cross-pre2.501
+@@ -318,6 +318,10 @@
+ EMCC_LFLAGS += -s ALLOW_TABLE_GROWTH
+ EMCC_LFLAGS += -s ASYNCIFY -s ASYNCIFY_IMPORTS='["local_callback"]'
+ EMCC_LFLAGS += -O3
++# ClayHack: room for deep call chains and long games; run in a page, worker or node
++EMCC_LFLAGS += -s STACK_SIZE=1048576 -s ASYNCIFY_STACK_SIZE=262144
++EMCC_LFLAGS += -s INITIAL_MEMORY=33554432 -s ALLOW_MEMORY_GROWTH=1
++EMCC_LFLAGS += -s ENVIRONMENT=web,worker,node
+ EMCC_LFLAGS += -s MODULARIZE
+ EMCC_LFLAGS += -s EXPORTED_FUNCTIONS='["_main", "_shim_graphics_set_callback", "_repopulate_perminvent", "_malloc"]'
+ EMCC_LFLAGS += -s EXPORTED_RUNTIME_METHODS='["cwrap", "ccall", "addFunction", \
+--- a/win/shim/winshim.c
++++ b/win/shim/winshim.c
+@@ -5,6 +5,7 @@
+ /* not an actual windowing port, but a fake win port for libnethack */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ #include <string.h>
+ 
+ #ifdef SHIM_GRAPHICS
+@@ -203,6 +204,67 @@
+     A2P window, A2P request, P2V wri)
+ #endif
+ 
++#ifdef __EMSCRIPTEN__
++/*
++ * ClayHack events.  These are plain synchronous calls to JavaScript, so they
++ * need no Asyncify unwinding.  kind: 'c' cell, 'a' attack, 'd' death.
++ */
++EM_JS(void, clay_emit, (int kind, int a, int b, int c), {
++    if (globalThis.clayEvent)
++        globalThis.clayEvent(String.fromCharCode(kind), a, b, c);
++})
++
++/* id of a creature if the hero can perceive it, else 0; the hero is 1 */
++static int
++clay_id(struct monst *mon)
++{
++    if (!mon)
++        return 0;
++    if (mon == &gy.youmonst)
++        return 1;
++    if (Hallucination || !canspotmon(mon))
++        return 0;
++    return (int) mon->m_id;
++}
++
++/* called just before a map square is drawn */
++void
++clay_cell(coordxy x, coordxy y, int glyph)
++{
++    struct monst *mon;
++    int id = 0;
++
++    if (u_at(x, y) && !u.uswallow) {
++        id = 1;
++    } else if (glyph_is_monster(glyph) && (mon = m_at(x, y)) != 0
++               /* a long worm's tail shares its head's id, so skip it */
++               && mon->mx == x && mon->my == y) {
++        id = clay_id(mon);
++    }
++    clay_emit('c', x, y, id);
++}
++
++void
++clay_attack(struct monst *magr, struct monst *mdef, boolean hit)
++{
++    int aid = clay_id(magr), did = clay_id(mdef);
++
++    if (aid <= 1 && did <= 1 && aid == did)
++        return;
++    flush_screen(1); /* show both where they stand before they fight */
++    clay_emit('a', aid, did, hit ? 1 : 0);
++}
++
++void
++clay_death(struct monst *mon)
++{
++    int id = clay_id(mon);
++
++    if (id)
++        clay_emit('d', id, 0, 0);
++}
++#endif /* __EMSCRIPTEN__ */
++
+ /* Interface definition used in windows.c */
+ struct window_procs shim_procs = {
+     WPID(shim),
+@@ -292,16 +354,24 @@
+ 
+         // do the callback
+         let userCallback = globalThis[cbName];
+-        userCallback.call(this, name, ... jsArgs).then((retVal) => {
++        // ClayHack: a callback may answer at once, which skips the costly stack
++        // unwinding, or return a promise.  Errors and exits are reported.
++        let finish = (retVal) => {
+             // save the return value
+             setPointerValue(name, ret_ptr, retType, retVal);
+             reentryMutexUnlock();
+-            try {
+-                wakeUp();
+-            } catch (e) {
+-                
+-            }
+-        });
++            wakeUp();
++        };
++        let failed = (e) => {
++            if (globalThis.clayError) globalThis.clayError(e, name);
++            else if (e && e.name !== "ExitStatus") console.error(name, e);
++        };
++        let answer = userCallback.call(this, name, ... jsArgs);
++        if (answer && typeof answer.then === "function") {
++            answer.then(finish).catch(failed);
++        } else {
++            finish(answer);
++        }
+ 
+         function getArg(name, ptr, type) {
+             return (type === "p") ? getValue(ptr, "*") : getPointerValue(name, getValue(ptr, "*"), type);

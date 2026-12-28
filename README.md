@@ -1,0 +1,77 @@
+# ClayHack
+
+All of NetHack 5.0.1, made of clay, in a browser. The rules are NetHack's own C code compiled to WebAssembly. The
+rest of this repository gives it a face. It is a non-commercial toy, not made or endorsed by the NetHack DevTeam.
+
+![The title screen: ClayHack in clay letters, with a Valkyrie, a kitten and some monsters](docs/title.jpg)
+
+![A clay Valkyrie stepping out of a room into a corridor](docs/dungeon.jpg)
+
+```bash
+npm install
+npm run dev        # play at the address it prints
+npm test           # plays real NetHack games, so it needs the built engine in src/engine/wasm
+npm run build      # dist/ is a static site that works from any folder of any host
+```
+
+`gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`).
+
+## How it fits together
+
+```
+engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → src/view/ and src/ui/
+                    in a web worker       plain messages     no three.js   clay and dialogs
+```
+
+- `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
+- `src/engine/host.js` is the only file that touches the engine's memory.
+- `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
+- `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
+- `src/models/` holds the clay. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+
+## Adding a model
+
+Add one file. Nothing else needs to change.
+
+```js
+// src/models/creatures/cockatrice.js
+export default { name: 'cockatrice', make: ({ THREE, sd, op, piece, eye }) => {
+  const g = new THREE.Group();
+  g.add(piece(sd.ellipsoid(0, 0.25, 0, 0.2, 0.25, 0.2), [-0.25, 0, -0.25, 0.25, 0.55, 0.25], 0xf3cd4b, { detail: 40 }));
+  return g;
+} };
+```
+
+It faces +z, stands on y = 0 and fits one square. `name` can be a list, and must match NetHack's name (`npm test` checks).
+Until a monster has a model it is its NetHack letter with googly eyes. `objects/` match by `name` or by class (`cls`),
+and `terrain/` by NetHack's symbol names (`sym`).
+
+## Updating NetHack
+
+1. Replace `engine/` with the new release's source.
+2. `patch -p1 < clayhack.patch`, and fix anything that no longer fits.
+3. `npm run engine -- --clean` (needs Emscripten: `brew install emscripten`). This also regenerates the names in
+   `src/data/tables.json`.
+4. `npm test`. It checks the callbacks, that fight events match NetHack's messages, saving, and model names. Update the
+   version in `test/engine.test.js`. Old saves will not load in a new version; that is NetHack's rule.
+
+## What we change in NetHack
+
+No game rules. [clayhack.patch](clayhack.patch) has it all:
+
+- `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
+  drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
+- `win/shim/winshim.c`: send those events, let callbacks answer at once, and report crashes.
+- `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
+  clock alone gave every game begun in the same second the same dungeon).
+- `sys/unix/hints/include/cross-pre2.501`: memory sizes and web worker support.
+
+## Before putting it online
+
+NetHack's licence needs the source, with these changes, to be public. The About page links to `SOURCE_URL` in
+`src/source.js`; if you host your own version, point it at your source. Push what you are about to host, then use
+`npm run release`, which will not build without that link.
+
+## Licence
+
+The NetHack General Public License. See [LICENSE.md](LICENSE.md).

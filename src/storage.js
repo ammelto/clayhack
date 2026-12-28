@@ -1,0 +1,19 @@
+// Saved games: NetHack's own save files, kept in the browser's IndexedDB. If that is blocked (some private
+// windows), the game still plays, it just cannot be resumed.
+const open = () => new Promise((resolve, reject) => {
+  const r = indexedDB.open('clayhack', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('files');
+  r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+});
+async function run(mode, f) {
+  const db = await open();
+  try {
+    return await new Promise((resolve, reject) => {
+      const t = db.transaction('files', mode), out = f(t.objectStore('files'));
+      t.oncomplete = () => resolve(out?.result); t.onerror = t.onabort = () => reject(t.error);
+    });
+  } finally { db.close(); }
+}
+export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
+export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
+export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});

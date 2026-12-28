@@ -1,0 +1,1 @@
+export default { name: ['kitten', 'housecat', 'large cat'], make: ({ critter, forward }) => forward(critter({ ears: 'cat', muzzle: 0.15, tail: 'thin', legs: 0.35, plump: 1.1, stripes: 0.5, seed: 3, colors: { coat: 0xf3a45c, belly: 0xfff4e2, nose: 0xe98a90, eye: 0x1c2a1e } }).group, 0.8) };

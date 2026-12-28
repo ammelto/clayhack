@@ -1,0 +1,84 @@
+// Finds or makes the clay model for anything on the map, by name. To add a model, add a file:
+//
+//   src/models/creatures/jackal.js
+//     export default { name: 'jackal', make: (K, spec) => anObject3D };
+//
+// It faces +z, stands on y = 0, and fits one square (about 1 wide, up to 1.2 tall). name can be a list.
+// K has THREE, the claymation kit's sd, op, piece, eye and critter, and `forward`, which turns a critter to face +z.
+// Objects can match one item (`name`) or a whole class (`cls`). Terrain matches NetHack's symbol names (`sym`).
+import * as THREE from 'three';
+import * as kit from 'claymation/kit';
+import { textShape } from 'claymation/text';
+import { letterMonster, letterShape } from './letters.js';
+import { STONE, clayColor } from './palette.js';
+
+const load = (files) => Object.values(files).flatMap((d) => (Array.isArray(d) ? d : [d]));
+export const creatures = load(import.meta.glob('./creatures/*.js', { eager: true, import: 'default' }));
+export const objects = load(import.meta.glob('./objects/*.js', { eager: true, import: 'default' }));
+export const terrain = load(import.meta.glob('./terrain/*.js', { eager: true, import: 'default' }));
+
+const byKey = (defs, field) => new Map(defs.flatMap((d) => [].concat(d[field] ?? []).map((k) => [k, d])));
+const creatureNames = byKey(creatures, 'name'), objectNames = byKey(objects, 'name'), objectClasses = byKey(objects, 'cls'), terrainSyms = byKey(terrain, 'sym');
+export const terrainFor = (sym) => terrainSyms.get(sym) || (/trap|pit|hole|mine|web|board|portal|square|teleporter/.test(sym) ? terrainSyms.get('trap') : terrainSyms.get('symbol'));
+
+const K = {
+  THREE, kit, sd: kit.sd, op: kit.op, piece: kit.piece, eye: kit.eye, bead: kit.bead, clay: kit.clay,
+  letter: (ch, size, r) => letterShape(K, ch, size, r),
+  // The kit's animals, with a bigger head and googly eyes so they belong with everyone else.
+  critter: ({ headSize = 1.45, eyeSize = 0.043, white, ...o }) => {
+    const c = kit.critter({ detail: 44, ...o });
+    for (const m of [...c.head.children]) if (m.position.x === 0.085) c.head.remove(m);
+    for (const s of [-1, 1]) { const e = kit.eye(eyeSize, { pupilSize: 0.62, ...(white && { white }) }); e.position.set(0.082, 0.05, s * 0.056); e.rotation.y = Math.PI / 2 - s * 0.35; c.head.add(e); }
+    c.head.scale.setScalar(headSize); c.head.position.y += 0.05; return c;
+  },
+  forward: (o, scale = 1) => { const g = new THREE.Group(); o.rotation.y = -Math.PI / 2; o.scale.setScalar(scale); g.add(o); return g; },
+};
+
+// What a model depends on. Two things with the same key look the same, so they share one sculpt.
+//   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
+//   { kind: 'terrain', sym, color, variant }                          { kind: 'mark', letter, color }
+//   { kind: 'sign', letter, color }                                   a letter of the title
+export function modelKey(s) {
+  switch (s.kind) {
+    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureNames.has(s.name) ? s.name : `${s.letter}:${s.color}`}`;
+    case 'object': { const d = objectNames.get(s.name); return d ? `object:${s.name}:${s.color}` : `object:${s.cls}:${s.color}`; }
+    case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}`; }
+    case 'sign': return `sign:${s.letter}:${s.color}`;
+    default: return `mark:${s.letter}:${s.color}`;
+  }
+}
+export const hasOwnModel = (name) => creatureNames.has(name);
+
+export function build(s) {
+  const spec = { ...s, color: clayColor(s.color ?? 7) };
+  let o;
+  switch (s.kind) {
+    case 'creature': case 'corpse': case 'statue': {
+      const d = creatureNames.get(s.name); o = d ? d.make(K, spec) : letterMonster(K, spec);
+      if (s.kind === 'corpse') o = corpse(o); else if (s.kind === 'statue') o = statue(o);
+      break;
+    }
+    case 'object': o = (objectNames.get(s.name) || objectClasses.get(s.cls) || objectClasses.get('tool')).make(K, spec); break;
+    case 'terrain': o = terrainFor(s.sym).make(K, { ...spec, variant: s.variant || 0 }); break;
+    case 'sign': { const l = textShape(s.letter, { size: 1.25, style: 'puffy', weight: 0.15, depth: 0.34, seed: s.letter.charCodeAt(0) }).letters[0]; o = kit.piece(l.f, l.bounds, spec.color, { detail: 30, seed: s.letter.charCodeAt(0), material: { shine: 0.7 } }); o.userData.width = l.bounds[3] - l.bounds[0]; o.userData.left = l.bounds[0]; break; }
+    default: { const { f, bounds } = letterShape(K, s.letter, 0.7, 0.1); o = kit.piece(f, bounds, spec.color, { detail: 26 }); }
+  }
+  o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; });
+  return o;
+}
+
+// Flat on its back, feet in the air, a little paler.
+function corpse(o) {
+  const g = new THREE.Group(), in_ = new THREE.Group(); in_.add(o);
+  const box = new THREE.Box3().setFromObject(o), h = box.max.y, flat = o.userData.facesCamera || h > (box.max.z - box.min.z) * 1.3;     // tall ones lie down
+  if (flat) { in_.rotation.x = -Math.PI / 2; in_.position.set(0, Math.min(0.2, -box.min.z), h / 2); } else { in_.rotation.z = Math.PI * 0.92; in_.position.y = h * 0.96; }
+  g.add(in_); g.scale.setScalar(0.8);
+  o.traverse((m) => { if (m.isMesh && m.material.color) m.material.color.lerp(new THREE.Color(0xd8cfc4), 0.3); });
+  return g;
+}
+function statue(o) {
+  const g = new THREE.Group(), stone = kit.clay(STONE, { vertexColors: false, shine: 0.1, scale: 6 });
+  o.traverse((m) => { if (m.isMesh) m.material = stone; });
+  g.add(o, kit.piece(kit.sd.box(0, 0.06, 0, 0.38, 0.06, 0.34, 0.04), [-0.42, -0.01, -0.38, 0.42, 0.15, 0.38], STONE, { detail: 22 })); o.position.y += 0.1; g.scale.setScalar(0.92);
+  return g;
+}

@@ -1,0 +1,260 @@
+// Runs NetHack and speaks src/protocol.js. This is the only file that reads or writes the engine's memory.
+// It works the same in a web worker and in Node, where the tests use it.
+//
+//   const host = new Host(createModule, (message) => ...);
+//   host.receive({ type: 'start', options: {...} });
+//
+// One host is one game: the engine keeps global state, so a new game needs a new worker.
+import { STATUS } from '../protocol.js';
+import * as glyphs from './glyphs.js';
+
+const DEFAULTS = {
+  name: 'Clay', role: 'Valkyrie', race: 'human', gender: 'female', align: 'neutral', pettype: 'cat',
+  legacy: false, tutorial: false, splash_screen: false, perm_invent: false, autopickup: true, pickup_types: '$',
+  time: true, showexp: true, color: true, mouse_support: true, number_pad: 0, runmode: 'walk', news: false,
+  disclose: '-i -a -v -g -c -o', hilite_pet: true, bones: false,
+};
+const optionString = (o) => Object.entries(o).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
+// A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks.
+const RC = 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
+const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
+const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, flags
+const EXTCMD_SIZE = 24;          // struct ext_func_tab
+const COMMAND_INPUT = 1;         // enum of program_state.input_state: commandInp
+const ESC = 27;
+
+export class Host {
+  constructor(createModule, post) {
+    this.create = createModule; this.post = post;
+    this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
+    this.creatures = new Map(); this.place = null; this.saving = false; this.over = false;
+    this.lastWords = [];
+  }
+
+  receive(msg) {
+    if (msg.type === 'start') return this.start(msg);
+    const p = this.pending;
+    if (msg.type === 'save') {
+      if (p?.ask.kind !== 'command') return;
+      this.saving = true; this.pending = null; p.resolve({ key: 'S' });
+    } else if (msg.type === 'answer' && p && msg.n === p.ask.n) { this.pending = null; p.resolve(msg); }
+  }
+
+  async start({ options = {}, files = {}, seed } = {}) {
+    globalThis.claySeed = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : undefined;
+    const M = this.M = {
+      print: () => {}, printErr: (s) => { this.log = s; },
+      preRun: [() => {
+        M.ENV.HOME = '/'; M.ENV.NETHACKOPTIONS = optionString({ ...DEFAULTS, ...options });
+      }],
+      onRuntimeInitialized: () => {
+        // NetHack's own files are unpacked by now, and the game has not started.
+        M.FS.writeFile('/.nethackrc', RC);
+        try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
+        for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
+        M.ccall('shim_graphics_set_callback', null, ['string'], ['clayCallback'], { async: true });
+      },
+    };
+    globalThis.clayCallback = (name, ...args) => {
+      if (this.over) return new Promise(() => {});
+      const f = this[name];
+      return f ? f.apply(this, args) : undefined;
+    };
+    globalThis.clayEvent = (kind, a, b, c) => {
+      if (kind === 'c') this.cellId = c;
+      else if (kind === 'a') this.emit('attack', { attacker: a, target: b, hit: !!c });
+      else if (kind === 'd') this.emit('death', { id: a });
+    };
+    globalThis.clayError = (e, where) => this.crash(e, where);
+    try { await this.create(M); } catch (e) { this.crash(e, 'start'); }
+  }
+
+  crash(e, where) {
+    if (this.over || e?.name === 'ExitStatus') return;
+    this.over = true;
+    this.post({ type: 'crash', error: `${where}: ${e?.message || e?.stack || (e?.errno ? `file error ${e.errno}` : e)}${this.log ? ` (${this.log})` : ''}` });
+  }
+
+  emit(t, data) { this.events.push({ t, ...data }); }
+  takeEvents() { const e = this.events; this.events = []; return e; }
+
+  // Stop and wait for the player. Everything that happened since the last ask goes along.
+  ask(kind, data = {}) {
+    const ask = { n: ++this.asks, kind, ...data };
+    return new Promise((resolve) => { this.pending = { ask, resolve }; this.post({ type: 'turn', events: this.takeEvents(), ask }); });
+  }
+
+  // ---- windows ----
+  shim_init_nhwindows() {}
+  shim_player_selection_or_tty() { return false; }
+  shim_askname() {}
+  shim_create_nhwindow(type) { const id = this.nextWindow++; this.windows.set(id, { type, lines: [], items: [] }); return id; }
+  shim_destroy_nhwindow(id) { this.windows.delete(id); }
+  shim_clear_nhwindow(id) {
+    const w = this.windows.get(id); if (!w) return;
+    w.lines = []; if (w.type === WINDOW.map) this.emit('clear');
+  }
+  shim_putstr(id, attr, text) {
+    const w = this.windows.get(id);
+    if (!w || w.type === WINDOW.message) this.message(text); else if (w.type !== WINDOW.status) w.lines.push(text);
+  }
+  shim_raw_print(text) { this.message(text); }
+  shim_raw_print_bold(text) { this.message(text); }
+  shim_putmsghistory() {}
+  shim_getmsghistory() { return ''; }
+  shim_get_color_string() { return ''; }
+  message(text) { if (text?.trim()) { this.emit('message', { text }); this.lastWords = [...this.lastWords.slice(-7), text]; } }
+  // NetHack's help pages are packed into one file, nhdat: a line of totals (the second is how many pages), then a
+  // line for each page with its name and where it starts, then the pages themselves.
+  shim_display_file(name, complain) {
+    const FS = this.M.FS, decode = (b) => new TextDecoder('latin1').decode(b); let text;
+    try { text = decode(FS.readFile('/' + name)); } catch {
+      const all = decode(FS.readFile('/nhdat')), top = all.split('\n', 1)[0], count = +top.trim().split(/\s+/)[1];
+      const pages = all.slice(top.length + 1).split('\n', count).map((l) => /^.(\S+)\s+(\d+)$/.exec(l)).filter(Boolean).map((m) => [m[1], +m[2]]), i = pages.findIndex((p) => p[0] === name);
+      if (i >= 0) text = all.slice(pages[i][1], pages[i + 1]?.[1]);
+    }
+    if (!text) { if (complain) this.message(`There is no page called ${name}.`); return; }
+    return this.ask('text', { lines: text.replace(/\t/g, '        ').split('\n') }).then(() => {});
+  }
+
+  shim_display_nhwindow(id, blocking) {
+    const w = this.windows.get(id); if (!w) return;
+    if ((w.type === WINDOW.menu || w.type === WINDOW.text) && w.lines.length) {
+      const lines = w.lines; w.lines = []; this.lastText = lines;
+      return this.ask('text', { lines }).then(() => {});
+    }
+    if (w.type === WINDOW.map && blocking) return this.ask('pause').then(() => {});
+  }
+
+  async shim_exit_nhwindows(text) {
+    if (text) this.message(text);
+    // Let NetHack finish writing its files, then hand them over.
+    setTimeout(() => {
+      const files = {}, FS = this.M.FS;
+      try { for (const f of FS.readdir('/save')) if (!f.startsWith('.')) files[`/save/${f}`] = FS.readFile(`/save/${f}`); } catch { /* none */ }
+      const saved = Object.keys(files).length > 0;
+      try { files['/record'] = FS.readFile('/record'); } catch { /* none */ }
+      this.over = true;
+      this.post({ type: 'over', how: saved ? 'saved' : 'ended', files, events: this.takeEvents(), text: this.lastText || [], lastWords: this.lastWords });
+    }, 0);
+  }
+
+  // ---- the map ----
+  // struct glyph_info starts with: glyph, character, frame colour, flags, colour, symbol index
+  glyphInfo(p) {
+    const i32 = (n) => this.M.getValue(p + n * 4, 'i32');
+    return { glyph: i32(0), ch: String.fromCharCode(i32(1)), flags: i32(3), color: i32(4) & 15, sym: i32(5) };
+  }
+  shim_print_glyph(win, x, y, infoPtr, backPtr) {
+    const id = this.cellId || 0; this.cellId = 0;
+    const g = this.glyphInfo(infoPtr), d = glyphs.decode(g.glyph), pile = !!(g.flags & 128);
+    let terrain = null, thing = null, who = null;
+    if (d.kind === 'symbol') {
+      const sym = glyphs.symbolName(g.sym);
+      if (glyphs.isEffect(sym)) thing = { kind: 'effect', name: sym.slice(2), sym, color: g.color };
+      else terrain = { sym, color: g.color };
+    } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
+      who = { id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
+    } else if (d.kind === 'object') thing = { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, pile };
+    else if (d.kind === 'corpse' || d.kind === 'statue') thing = { kind: d.kind, ...glyphs.monster(d.index), pile };
+    else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
+    else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
+    else if (d.kind === 'swallow') thing = { kind: 'effect', name: 'swallowed', sym: 'S_sw_mc', color: g.color };
+    else terrain = { sym: 'S_stone', color: 0, unknown: true };
+    if (!terrain) {
+      // What lies under it, when NetHack says.
+      const b = this.glyphInfo(backPtr), k = glyphs.decode(b.glyph);
+      if (k.kind === 'symbol') { const sym = glyphs.symbolName(b.sym); if (sym !== 'S_stone' && !glyphs.isEffect(sym)) terrain = { sym, color: b.color }; }
+    }
+    this.emit('cell', { x, y, terrain, thing, who });
+  }
+  shim_curs(id, x, y) { if (this.windows.get(id)?.type === WINDOW.map) this.cursor = { x, y }; }
+  shim_cliparound() {}
+  shim_delay_output() { this.emit('beat'); }
+  shim_nhbell() { this.emit('bell'); }
+
+  // ---- status ----
+  shim_status_update(field, ptr, change, percent, color) {
+    const name = globalThis.nethackGlobal.constants.STATUS_FIELD[field];
+    if (name === 'BL_CONDITION') {
+      const mask = this.M.getValue(ptr, 'i32'), C = globalThis.nethackGlobal.constants.CONDITION || globalThis.nethackGlobal.constants.BL_MASK || {};
+      const list = Object.entries(C).filter(([k, v]) => typeof v === 'number' && v && (mask & v) === v && /^BL_MASK_/.test(k)).map(([k]) => k.slice(8).toLowerCase());
+      this.emit('conditions', { list }); return;
+    }
+    const key = STATUS[name]; if (!key || !ptr) return;
+    // Gold can start with an encoded picture of a coin: \GXXXXNNNN
+    const value = this.M.UTF8ToString(ptr).replace(/\\G[0-9A-F]{8}/i, '').replace(/^[$:]+/, '').trim();
+    this.emit('status', { field: key, value, percent });
+    if (key === 'place' && value !== this.place) { this.place = value; this.emit('level', { name: value }); }
+  }
+
+  // ---- menus ----
+  shim_start_menu(id) { const w = this.windows.get(id); if (w) { w.items = []; w.title = ''; } }
+  shim_add_menu(id, glyphInfo, identifier, ch, group, attr, color, text, flags) {
+    const w = this.windows.get(id); if (!w) return;
+    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1) });
+  }
+  shim_end_menu(id, prompt) { const w = this.windows.get(id); if (w) w.title = prompt || ''; }
+  async shim_select_menu(id, how, listPtr) {
+    const w = this.windows.get(id); if (!w) return 0;
+    const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', used = new Set(w.items.map((i) => i.key));
+    let next = 0;
+    const items = w.items.map((it, index) => {
+      let key = it.key;
+      if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
+      return { index, key: it.identifier ? key : '', text: it.text, heading: it.heading, selected: it.selected };
+    });
+    const a = await this.ask('menu', { title: w.title, how: ['none', 'one', 'any'][how], items });
+    if (!a.picks) return how === 0 ? 0 : -1;
+    const picks = a.picks.filter((p) => w.items[p.index]?.identifier);
+    if (how === 0 || !picks.length) return 0;
+    const M = this.M, base = M._malloc(picks.length * MENU_ITEM_SIZE);     // NetHack frees it
+    picks.forEach((p, i) => {
+      const at = base + i * MENU_ITEM_SIZE;
+      M.setValue(at, w.items[p.index].identifier, 'i32'); M.setValue(at + 4, 0, 'i32');
+      M.setValue(at + 8, p.count ?? -1, 'i32'); M.setValue(at + 12, 0, 'i32');
+    });
+    M.setValue(listPtr, base, '*');
+    return picks.length;
+  }
+  shim_message_menu() { return 0; }
+  shim_doprev_message() { return 0; }
+
+  // ---- questions ----
+  keyCode(a) { const c = typeof a.key === 'string' ? a.key.charCodeAt(0) : a.key; return Number.isInteger(c) && c >= 0 && c < 128 ? c : ESC; }
+  async shim_nhgetch() { return this.keyCode(await this.ask('key')); }
+  async shim_nh_poskey(xPtr, yPtr, modPtr) {
+    // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
+    const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
+    if (this.cursor) this.emit('cursor', this.cursor);
+    const a = await this.ask(command ? 'command' : 'position');
+    if (Number.isInteger(a.x) && Number.isInteger(a.y)) {
+      this.M.setValue(xPtr, a.x, 'i16'); this.M.setValue(yPtr, a.y, 'i16'); this.M.setValue(modPtr, a.look ? 2 : 1, 'i32');
+      return 0;
+    }
+    return this.keyCode(a);
+  }
+  async shim_yn_function(query, choices, initial) {
+    if (this.saving) return 'y'.charCodeAt(0);
+    const visible = choices ? choices.split('\x1b')[0] : '';
+    return this.keyCode(await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' }));
+  }
+  async shim_getlin(query, bufPtr) {
+    const a = await this.ask('line', { query });
+    this.M.stringToUTF8(typeof a.text === 'string' ? a.text.replace(/[^\x20-\x7e]/g, '') : '\x1b', bufPtr, 255);
+  }
+  extended() {
+    if (this.commands) return this.commands;
+    const M = this.M, base = globalThis.nethackGlobal.pointers.extcmdlist, list = [];
+    for (let i = 0; i < 400; i++) {
+      const name = M.getValue(base + i * EXTCMD_SIZE + 4, '*'); if (!name) break;
+      list.push({ name: M.UTF8ToString(name), about: M.UTF8ToString(M.getValue(base + i * EXTCMD_SIZE + 8, '*')) });
+    }
+    return (this.commands = list);
+  }
+  async shim_get_ext_cmd() {
+    const list = this.extended(), a = await this.ask('extended', { commands: list });
+    const i = list.findIndex((c) => c.name === a.name);
+    return i;
+  }
+}

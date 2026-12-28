@@ -1,0 +1,62 @@
+// The set: camera, lamps, lens and the stop-motion clock. Poses change twelve times a second; the camera is smooth.
+import * as THREE from 'three';
+import { boil, claySet, setupRenderer } from 'claymation/kit';
+import { clayLens } from 'claymation/post';
+
+export const FPS = 12;
+const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
+// [key colour, strength, direction, sky, ground, strength, rim colour, strength, exposure]
+const DUNGEON = [0xffdcb4, 2.1, [3.2, 4.4, 2.2], 0xa9a4e0, 0x8a6a70, 0.75, 0xffd9a8, 0.8, 1.0];
+
+export class Stage {
+  constructor(canvas) {
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(NIGHT); this.scene.fog = new THREE.Fog(NIGHT, 17, 32);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 80);
+    this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
+    setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
+    this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true;
+    this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
+    this.stats = { ms: 0 };
+    let last = performance.now();
+    const loop = (now) => { requestAnimationFrame(loop); this.tick(Math.min(0.1, (now - last) / 1000)); last = now; };
+    requestAnimationFrame(loop);
+  }
+  resize() {
+    const p = this.renderer.domElement.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
+  }
+  look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
+  zoomBy(f) { this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
+
+  tick(dt) {
+    this.time += dt;
+    const frame = Math.floor(this.time * FPS), pose = frame !== this.frame;
+    const away = this.at.distanceTo(this.goal), moving = away > 0.002;
+    if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * 7)); }
+    if (pose) {
+      this.frame = frame; boil(frame);
+      for (const f of this.onPose) f(frame / FPS, frame);
+      this.torch.intensity = 8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5;
+      this.set.root.position.set(Math.round(this.at.x), 0, Math.round(this.at.z));
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (!pose && !moving && !this.dirty) return;       // nothing new to see: let the laptop rest
+    this.dirty = false;
+    // A tall, narrow window has to stand further back to see the same width.
+    const back = this.zoom * Math.max(1, this.wide / this.camera.aspect);
+    this.camera.position.set(this.at.x, 10.2 * back, this.at.z + 8.6 * back); this.camera.lookAt(this.at.x, 0.2, this.at.z);
+    this.scene.fog.near = 13 * back + 3; this.scene.fog.far = 13 * back + 15;
+    const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
+  }
+
+  // The map square under a point of the window.
+  squareAt(clientX, clientY) {
+    const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
+    ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), this.camera);
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15), hit) ? { x: Math.round(hit.x), y: Math.round(hit.z) } : null;
+  }
+}
