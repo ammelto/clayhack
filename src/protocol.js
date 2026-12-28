@@ -40,7 +40,7 @@
 //       bag is true when these are things the hero is carrying
 //       MenuItem { index, key, text, heading, selected, thing }   thing is null or { kind, name, cls, color } as for a cell.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
-//   { n, kind: 'text', lines }               answer {}
+//   { n, kind: 'text', lines, title? }               answer {}
 //   { n, kind: 'pause' }                     answer {}
 //
 // VIEW -> ENGINE:

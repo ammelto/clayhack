@@ -14,6 +14,8 @@ export class Hud {
     $('facts').replaceChildren(...facts.map(([k, v], i) => { const d = document.createElement('div'); if (i > 3) d.className = 'extra'; const t = document.createElement('dt'), b = document.createElement('dd'); t.textContent = k; b.textContent = v; d.append(t, b); return d; }));
     const moods = [s.hunger, s.burden, ...this.state.conditions.map((c) => CONDITION[c] ?? c)].filter((x) => x?.trim()); $('moods').replaceChildren(...moods.map((m) => { const x = document.createElement('span'); x.textContent = m; return x; }));
   }
+  // What was said before the game was put away.
+  recall(lines) { this.say(lines); for (const x of $('log').children) x.classList.remove('new'); }
   say(lines) {
     const log = $('log'); for (const x of log.children) x.classList.remove('new');
     for (const t of lines) {

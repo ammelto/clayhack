@@ -14,17 +14,21 @@
       <dl id="facts"></dl><div id="moods"></div>
     </div>
     <nav id="tools" aria-label="Actions">
-      <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="w" title="Wield a weapon (w)">Wield</button><button data-key="e" title="Eat (e)">Eat</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
-      <button data-key="&#4;" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button data-key="#" title="Every other command (#)">More</button><button id="save" title="Save and stop">Save</button>
+      <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Fire what is in your quiver (f)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
+      <button data-key="&#4;" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Sound and controls">Settings</button><button id="save" title="Save and stop">Save</button>
     </nav>
+    <div id="pad" role="group" aria-label="Walk"><button data-key="y" aria-label="Up left">↖</button><button data-key="k" aria-label="Up">↑</button><button data-key="u" aria-label="Up right">↗</button><button data-key="h" aria-label="Left">←</button><button data-key="s" aria-label="Wait and search">•</button><button data-key="l" aria-label="Right">→</button><button data-key="b" aria-label="Down left">↙</button><button data-key="j" aria-label="Down">↓</button><button data-key="n" aria-label="Down right">↘</button></div>
     <div id="dialog"></div>
   </main>
   <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1><p class="tag">All of NetHack, made of clay.</p>
-    <div class="choices"><button class="btn main" id="resume" hidden>Carry on</button><small id="savedAbout"></small><button class="btn main" id="play">Play</button></div>
+    <div class="choices"><button class="btn main" id="resume" hidden>Carry on</button><small id="savedAbout"></small><button class="btn main" id="play">Play</button><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
     <p id="titleNote" role="status"></p><p class="keys">Arrow keys or click to walk. Bump into things to fight them. Press ? for help. <a href="about.html">About</a></p></section>
+  <section class="screen" id="heroScreen"></section>
+  <section class="screen" id="scoresScreen"><h1>High scores</h1><ol id="scoreList"></ol><button class="btn main home">Back</button></section>
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
   <section class="screen" id="overScreen"><h1 class="sr">The end</h1><div id="stone"></div><pre id="endText"></pre><div class="choices"><button class="btn main" id="again">Play again</button><button class="btn home">Title</button></div></section>
   <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
+  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><p>NetHack's own options are in the game: press O. To keep them for later games, use More, then saveoptions.</p><div class="foot"><button class="btn main close" type="button">Done</button></div></dialog>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

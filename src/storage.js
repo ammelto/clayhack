@@ -14,6 +14,9 @@ async function run(mode, f) {
     });
   } finally { db.close(); }
 }
+// What outlives any one game: high scores, bones and NetHack's options file.
+export const loadKeep = () => run('readonly', (s) => s.get('keep')).then((k) => k || {}, () => ({}));
+export const saveKeep = (files) => (files && Object.keys(files).length ? run('readwrite', (s) => s.put(files, 'keep')).catch(() => {}) : null);
 export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
 export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
 export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});

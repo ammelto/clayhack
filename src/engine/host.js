@@ -17,7 +17,7 @@ const DEFAULTS = {
 const CHOICES = { autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '-i -a -v -g -c -o', bones: false };
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
-const optionString = (o) => Object.entries(o).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
+const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
 // A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks.
 const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
@@ -32,7 +32,7 @@ export class Host {
     this.create = createModule; this.post = post;
     this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
     this.creatures = new Map(); this.place = null; this.saving = false; this.over = false;
-    this.lastWords = [];
+    this.lastWords = []; this.said = [];
   }
 
   receive(msg) {
@@ -45,6 +45,7 @@ export class Host {
     } else if (msg.type === 'answer' && p && msg.n === p.ask.n) { this.pending = null; p.resolve(msg); }
   }
 
+  // Settings kept from an earlier game win over the ones a new player starts with.
   async start({ options = {}, choices = {}, files = {}, seed } = {}) {
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     globalThis.claySeed = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : undefined;
@@ -137,7 +138,7 @@ export class Host {
   shim_putmsghistory() {}
   shim_getmsghistory() { return ''; }
   shim_get_color_string() { return ''; }
-  message(text) { if (text?.trim()) { this.emit('message', { text }); this.lastWords = [...this.lastWords.slice(-7), text]; } }
+  message(text) { if (text?.trim()) { this.said.push(text); if (this.said.length > 200) this.said.shift(); this.emit('message', { text }); this.lastWords = [...this.lastWords.slice(-7), text]; } }
   // NetHack's help pages are packed into one file, nhdat: a line of totals (the second is how many pages), then a
   // line for each page with its name and where it starts, then the pages themselves.
   shim_display_file(name, complain) {
@@ -258,7 +259,7 @@ export class Host {
     return picks.length;
   }
   shim_message_menu() { return 0; }
-  shim_doprev_message() { return 0; }
+  async shim_doprev_message() { await this.ask('text', { title: 'What was said', lines: this.said.slice(-40) }); return 0; }
 
   // ---- questions ----
   keyCode(a) { const c = typeof a.key === 'string' ? a.key.charCodeAt(0) : a.key; return Number.isInteger(c) && c >= 0 && c < 128 ? c : ESC; }

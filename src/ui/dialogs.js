@@ -64,7 +64,7 @@ export class Dialogs {
   }
   text(ask, box) {
     const pre = el('pre', '', ask.lines.join('\n').replace(/^\n+|\s+$/g, '')); pre.tabIndex = 0; const ok = () => this.answer({});
-    box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main'));
+    if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main'));
     return { key: (k) => { if (k === 'j' || k === 'k') pre.scrollBy(0, k === 'j' ? 60 : -60); else if (/^[\r\x1b ]$/.test(k)) ok(); return true; } };
   }
   line(ask, box) {

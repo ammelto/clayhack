@@ -5,8 +5,11 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { State } from './game/state.js';
 import * as shelf from './models/shelf.js';
+import { readScores } from './game/scores.js';
+import { arrowsOn, settings } from './settings.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
+import { Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { gameKey } from './ui/input.js';
@@ -16,7 +19,7 @@ import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; };
-let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, waiting = [], lastKey = 0;
+let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], lastKey = 0, moves = 0, checked = 0;
 const hud = new Hud(director.state);
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag);
@@ -25,28 +28,40 @@ try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new A
 
 function fail(text, e) { console.error(e); $('troubleText').textContent = text; $('troubleMore').textContent = String(e?.message || e?.error || e || ''); show('trouble'); }
 
-function begin(files, places = []) {
+// What a new player starts with. NetHack asks its own questions at the end of a game, as it should.
+const CHOICES = { disclose: 'ni na nv ng nc no', bones: true };
+const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
+const record = (files, extra) => ({ files, places: [...bag.places], options: playing, about: aboutNow(), said: director.state.messages.slice(-8), ...extra });
+// Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
+function check(now) { if (session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
+
+function begin(options, { files = {}, places = [], said = [] } = {}) {
+  playing = options; moves = 0;
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
       const { steps, messages } = director.take(m.events);
+      if (said.length) { hud.recall(said); said = []; }
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
+      if (m.ask.kind === 'command') check(false);
       actors.mark(m.ask.kind === 'position' ? director.state.cursor : null);
       const open = dialogs.show(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
       const again = m.ask.kind === 'command' && dialogs.again;
       if (waiting.length) press(waiting.shift());
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
+    onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
     async onOver(m) {
+      storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
-      if (m.how === 'saved') { const s = director.state.status; const ok = await storage.saveGame({ files: m.files, places: [...bag.places], about: `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}` }); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
+      if (m.how === 'saved') { const ok = await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       await storage.clearGame(); theEnd(m.text); setTimeout(() => show('over'), 900);
     },
-    onCrash(m) { session = null; fail('The dungeon fell in. Your last save is still safe.', m); },
+    onCrash(m) { session = null; fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
-  session.start({}, files);
+  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files } });
 }
 
 // NetHack draws its gravestone with punctuation. Lift the words off it and carve them into ours.
@@ -56,7 +71,7 @@ function theEnd(lines) {
   $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
 }
 
-async function title(note = '') { titleSet.show(); saved = await storage.loadGame(); $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return;
@@ -66,7 +81,7 @@ function press(k) {
 }
 
 addEventListener('keydown', (e) => {
-  if (document.body.dataset.screen !== 'play') return;
+  if (document.body.dataset.screen !== 'play' || $('settings').open) return;
   if (dialogs.open?.arrow?.(e.key)) { e.preventDefault(); return; }
   const k = gameKey(e); if (k === null) return;
   if (dialogs.open?.typing) { if (k === '\x1b') { e.preventDefault(); dialogs.key(k); } return; }
@@ -85,13 +100,28 @@ $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); click(e, 
 $('view').addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question first, then save.']); };
-$('play').onclick = () => { if (!saved || confirm('Start a new game? Your saved game will be lost when this one ends or is saved.')) begin({}); };
-$('resume').onclick = () => begin(saved.files, saved.places);
-$('again').onclick = () => begin({}); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
-addEventListener('beforeunload', (e) => { if (session) e.preventDefault(); });
+$('play').onclick = () => { if (!saved || confirm('Start a new game? The one you have going will be lost.')) choose(); };
+$('resume').onclick = () => begin(saved.options || {}, saved);
+$('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
+addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
+
+// Who to be, then in.
+const beside = () => (innerWidth >= 900 ? Math.min(560, innerWidth * 0.5) : 0);
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { titleSet.choose(model); stage.aside(beside()); if (!beside()) stage.look(stage.goal.x, 1.9, true); } });
+function choose() { show('hero'); chooser.open(); }
+function scores() {
+  const list = readScores(keep['/record']), t = $('scoreList'); show('scores');
+  t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
+}
+// Settings that belong to this browser.
+const arrows = () => { document.body.dataset.arrows = arrowsOn(); $('arrows').checked = arrowsOn(); };
+$('volume').value = settings.get('volume'); $('volume').oninput = (e) => settings.set('volume', +e.target.value); $('arrows').onchange = (e) => { settings.set('arrows', e.target.checked); arrows(); }; arrows();
+for (const b of document.querySelectorAll('.settings')) b.onclick = () => $('settings').showModal();
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings') || e.target.closest('.close')) $('settings').close(); });
+$('settings').addEventListener('close', () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); });
 
 // For tests and tinkering.
-window.clayhack = { get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, HERO };
+window.clayhack = { get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
