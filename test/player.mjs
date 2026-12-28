@@ -11,7 +11,7 @@ if (!isMainThread) {
 }
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, files, seed, timeout = 60000 } = {}) {
+export function play(decide, { options, choices, files, seed, timeout = 60000, onOther } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null };
@@ -20,6 +20,7 @@ export function play(decide, { options, files, seed, timeout = 60000 } = {}) {
     w.on('error', end);
     w.on('message', (m) => {
       if (m.type === 'crash') { log.crash = m.error; return end(); }
+      if (m.type === 'checkpoint') { onOther?.(m); w.postMessage({ type: 'answer', n: log.turns.at(-1).ask.n, key: '\x1b' }); return; }
       for (const e of m.events || []) log.events.push(e);
       if (m.type === 'over') { log.over = m; return end(); }
       log.turns.push(m); log.asks[m.ask.kind] = (log.asks[m.ask.kind] || 0) + 1;
@@ -27,7 +28,7 @@ export function play(decide, { options, files, seed, timeout = 60000 } = {}) {
       if (a === null) return end();
       w.postMessage(a.type ? a : { type: 'answer', n: m.ask.n, ...a });
     });
-    w.postMessage({ type: 'start', options, files, seed });
+    w.postMessage({ type: 'start', options, choices, files, seed });
   });
 }
 

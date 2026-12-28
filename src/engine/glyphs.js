@@ -19,6 +19,7 @@ export function decode(glyph) {
 }
 export const symbolName = (i) => symbolNames.get(i) || 'S_stone';
 export const monster = (i) => monsters[i] || { name: 'creature', letter: '?', color: 7, size: 2 };
+export const soundName = (i) => tables.sounds[i - 1] || 'thud';
 export const objectName = (i) => tables.objects[i]?.[0] || 'strange object';
 export const objectClass = (i) => CLASS_NAMES[tables.objects[i]?.[1]] || 'illegal';
 

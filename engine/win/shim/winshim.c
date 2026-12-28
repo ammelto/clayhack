@@ -263,6 +263,88 @@ clay_death(struct monst *mon)
     if (id)
         clay_emit('d', id, 0, 0);
 }
+
+/*
+ * What the hero is wearing and looks like: 'g' slot, value, colour.  Called
+ * from JavaScript while NetHack waits for a command.  Slots are in the order
+ * below, then the shape the hero is in, the steed, and some flags.
+ */
+EMSCRIPTEN_KEEPALIVE void
+clay_gear(void)
+{
+    struct obj *worn[] = { uwep, uarms, uarmc, uarm, uarmu, uarmh, uarmg,
+                           uarmf, uswapwep, ublindf };
+    int i;
+
+    for (i = 0; i < (int) SIZE(worn); i++)
+        clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
+                  worn[i] ? (int) objects[worn[i]->otyp].oc_color : 0);
+    clay_emit('g', 20, (int) u.umonnum, Upolyd ? 1 : 0);
+    clay_emit('g', 21, u.usteed ? (int) monsndx(u.usteed->data) : -1, 0);
+    clay_emit('g', 22, (Invis ? 1 : 0) | (Levitation ? 2 : 0)
+              | (Flying ? 4 : 0) | (Underwater ? 8 : 0) | (Blind ? 16 : 0)
+              | (Hallucination ? 32 : 0) | (u.utrap ? 64 : 0)
+              | (Upolyd ? 128 : 0), 0);
+}
+
+/*
+ * Write the game so far into the level files, as NetHack does on arriving at
+ * a new level, so that recover_savefile() can pick it up if the tab is closed.
+ */
+EMSCRIPTEN_KEEPALIVE int
+clay_checkpoint(void)
+{
+    boolean was = flags.ins_chkpt;
+
+    if (!program_state.something_worth_saving || program_state.gameover
+        || program_state.saving)
+        return 0;
+    EM_ASM({ globalThis.clayQuiet = true; });
+    flags.ins_chkpt = TRUE;
+    save_currentstate();
+    flags.ins_chkpt = was;
+    EM_ASM({ globalThis.clayQuiet = false; });
+    return 1;
+}
+
+#ifdef SND_LIB_CLAY
+/* A sound library that hands everything to the browser: 's' sound effect,
+   'n' an instrument (its notes follow in 'N', one at a time), 'v' an
+   achievement. */
+static void
+clay_soundeffect(char *desc UNUSED, int32_t seid, int32_t volume)
+{
+    clay_emit('s', (int) seid, (int) volume, 0);
+}
+
+static void
+clay_playnotes(int32_t instrument, const char *str, int32_t volume)
+{
+    clay_emit('n', (int) instrument, (int) volume, 0);
+    while (str && *str)
+        clay_emit('N', (int) *str++, 0, 0);
+}
+
+static void
+clay_achievement(schar ach1, schar ach2, int32_t repeat)
+{
+    clay_emit('v', (int) ach1, (int) ach2, (int) repeat);
+}
+
+struct sound_procs clay_procs = {
+    SOUNDID(clay),
+    SOUND_TRIGGER_HEROMUSIC | SOUND_TRIGGER_ACHIEVEMENTS
+        | SOUND_TRIGGER_SOUNDEFFECTS,
+    (void (*)(void)) 0,
+    (void (*)(const char *)) 0,
+    clay_achievement,
+    clay_soundeffect,
+    clay_playnotes,
+    (void (*)(char *, int32_t, int32_t)) 0,
+    (void (*)(int32_t, int32_t, int32_t)) 0,
+    (void (*)(char *, int32_t, int32_t, int32_t, int32_t)) 0,
+};
+#endif /* SND_LIB_CLAY */
 #endif /* __EMSCRIPTEN__ */
 
 /* Interface definition used in windows.c */
@@ -324,6 +406,8 @@ struct window_procs shim_procs = {
 #ifdef __EMSCRIPTEN__
 /* convert the C callback to a JavaScript callback */
 EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
+    // ClayHack: a checkpoint is written while a command is being waited for, and must not disturb that
+    if (globalThis.clayQuiet) return;
     // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
     // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
     // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break

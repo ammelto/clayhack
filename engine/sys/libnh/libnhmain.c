@@ -243,6 +243,11 @@ nhmain(int argc, char *argv[])
 #endif
     }
 
+#ifdef __EMSCRIPTEN__
+    /* ClayHack: name level files after the hero, so a game can be recovered */
+    gl.locknum = 0;
+#endif
+
     dlb_init(); /* must be before newgame() */
 
     /*
@@ -251,6 +256,9 @@ nhmain(int argc, char *argv[])
      */
     vision_init();
 
+#ifdef SND_LIB_CLAY
+    assign_soundlib(soundlib_clay);
+#endif
     init_sound_disp_gamewindows();
 
     /*

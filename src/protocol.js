@@ -3,7 +3,9 @@
 //
 // ENGINE -> VIEW: one message each time NetHack stops to wait for the player.
 //   { type: 'turn', events: [Event], ask: Ask }
-//   { type: 'over', how: 'saved' | 'ended', events, text: [string] }
+//   { type: 'over', how: 'saved' | 'ended', events, text: [string], files, keep }
+//   { type: 'checkpoint', files, keep }      the game so far, asked for with 'checkpoint'
+//       files hold this game; keep holds what outlives it: high scores, bones and options
 //   { type: 'crash', error: string }
 //
 // Event (in the order things happened; `t` says which):
@@ -11,7 +13,7 @@
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)
-//              who     null or { id, name, letter, color, size, pet, hero, detected }   id is 0 when it is unknown
+//              who     null or { id, name, letter, color, size, pet, hero, detected, steed }   id is 0 when it is unknown
 //   attack   { attacker, target, hit }       creature ids; the hero is 1, an unseen creature is 0
 //   death    { id }
 //   message  { text }
@@ -22,6 +24,11 @@
 //   cursor   { x, y }
 //   beat     {}                              a moment to let the picture so far be seen (arrows, zaps, running)
 //   bell     {}
+//   sound    { name, volume }                one of NetHack's sound effects, such as 'door_open'
+//   tune     { instrument, notes, volume }   the hero plays an instrument; its number is a MIDI one
+//   achievement { id, moment, again }        id is from NetHack's enum achivements; if 0, moment 4 is a level gained and 5 lost
+//   gear     { worn, shape, steed, flags }   what the hero wears (slot -> thing), the creature they are, what they ride,
+//                                            and any of invisible, floating, flying, underwater, blind, hallucinating, trapped, changed
 //
 // Ask:
 //   { n, kind: 'command' }                   the normal prompt: answer { key }, { x, y } or { x, y, look: true }
@@ -37,8 +44,10 @@
 //   { n, kind: 'pause' }                     answer {}
 //
 // VIEW -> ENGINE:
-//   { type: 'start', options, files, seed }  files: { path: Uint8Array } from an earlier 'over'; seed is for tests
+//   { type: 'start', options, choices, files, seed }  files: { path: Uint8Array } from an earlier 'over' or 'checkpoint'
+//       options are fixed for the game (name, role, ...); choices are a new player's settings; seed is for tests
 //   { type: 'answer', n, ...answer }         an answer to an old ask is ignored
+//   { type: 'checkpoint' }                   only while ask.kind is 'command'
 //   { type: 'save' }                         only while ask.kind is 'command'
 
 export const HERO = 1;

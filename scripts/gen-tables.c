@@ -55,6 +55,12 @@ kind_of(int g, int *idx)
     return 0; /* terrain and effects: the symbol index says which */
 }
 
+#define SEFFECTS_AUTOMAP
+static const struct { int id; const char *name; } sounds[] = {
+#include "seffects.h"
+};
+#undef SEFFECTS_AUTOMAP
+
 int
 main(void)
 {
@@ -83,6 +89,12 @@ main(void)
         putchar(',');
         str(defsyms[syms[i].idx].explanation);
         putchar(']');
+    }
+    /* sound effects, by number */
+    printf("],\n\"sounds\":[");
+    for (i = 0; i < (int) SIZE(sounds); i++) {
+        printf("%s", i ? "," : "");
+        str(sounds[i].name);
     }
     /* runs of consecutive glyphs: [first glyph, kind, first index] */
     printf("],\n\"runs\":[");

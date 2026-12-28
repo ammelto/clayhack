@@ -8,20 +8,24 @@
 import { STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
 
+// Fixed for this game, and passed as NETHACKOPTIONS.
 const DEFAULTS = {
-  name: 'Clay', role: 'Valkyrie', race: 'human', gender: 'female', align: 'neutral', pettype: 'cat',
-  legacy: false, tutorial: false, splash_screen: false, perm_invent: false, autopickup: true, pickup_types: '$',
-  time: true, showexp: true, color: true, mouse_support: true, number_pad: 0, runmode: 'walk', news: false,
-  disclose: '-i -a -v -g -c -o', hilite_pet: true, bones: false,
+  name: 'Clay', role: 'Valkyrie', race: 'human', gender: 'female', align: 'neutral', legacy: false, tutorial: false, splash_screen: false,
+  perm_invent: false, color: true, mouse_support: true, number_pad: 0, news: false, hilite_pet: true, sounds: true,
 };
+// The player's own to change with O, and to keep with #saveoptions. These start out in .nethackrc.
+const CHOICES = { autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '-i -a -v -g -c -o', bones: false };
+export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
+const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
 const optionString = (o) => Object.entries(o).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
 // A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks.
-const RC = 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
+const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
 const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, flags
 const EXTCMD_SIZE = 24;          // struct ext_func_tab
 const COMMAND_INPUT = 1;         // enum of program_state.input_state: commandInp
 const ESC = 27;
+const LEVEL = /^\/\d+\D.*\.\d+$/;      // a level of a game in progress: /0Clay.0
 
 export class Host {
   constructor(createModule, post) {
@@ -34,13 +38,15 @@ export class Host {
   receive(msg) {
     if (msg.type === 'start') return this.start(msg);
     const p = this.pending;
+    if (msg.type === 'checkpoint') { if (p?.ask.kind === 'command') this.checkpoint(); return; }
     if (msg.type === 'save') {
       if (p?.ask.kind !== 'command') return;
       this.saving = true; this.pending = null; p.resolve({ key: 'S' });
     } else if (msg.type === 'answer' && p && msg.n === p.ask.n) { this.pending = null; p.resolve(msg); }
   }
 
-  async start({ options = {}, files = {}, seed } = {}) {
+  async start({ options = {}, choices = {}, files = {}, seed } = {}) {
+    this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     globalThis.claySeed = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : undefined;
     const M = this.M = {
       print: () => {}, printErr: (s) => { this.log = s; },
@@ -49,7 +55,8 @@ export class Host {
       }],
       onRuntimeInitialized: () => {
         // NetHack's own files are unpacked by now, and the game has not started.
-        M.FS.writeFile('/.nethackrc', RC);
+        M.FS.writeFile('/.nethackrc', RC(choices));
+        if (options.playmode === 'debug') M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
         try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
         for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
         M.ccall('shim_graphics_set_callback', null, ['string'], ['clayCallback'], { async: true });
@@ -64,6 +71,11 @@ export class Host {
       if (kind === 'c') this.cellId = c;
       else if (kind === 'a') this.emit('attack', { attacker: a, target: b, hit: !!c });
       else if (kind === 'd') this.emit('death', { id: a });
+      else if (kind === 'g') this.gearIs(a, b, c);
+      else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
+      else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
+      else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
+      else if (kind === 'v') this.emit('achievement', { id: a, moment: b, again: !!c });
     };
     globalThis.clayError = (e, where) => this.crash(e, where);
     try { await this.create(M); } catch (e) { this.crash(e, 'start'); }
@@ -73,6 +85,28 @@ export class Host {
     if (this.over || e?.name === 'ExitStatus') return;
     this.over = true;
     this.post({ type: 'crash', error: `${where}: ${e?.message || e?.stack || (e?.errno ? `file error ${e.errno}` : e)}${this.log ? ` (${this.log})` : ''}` });
+  }
+
+  // What the hero wears arrives a slot at a time. Say so only when something changed.
+  gearIs(slot, v, color) {
+    const g = (this.gear ||= { worn: {}, flags: [] });
+    if (slot < GEAR.length) { if (v >= 0) g.worn[GEAR[slot]] = { kind: 'object', name: glyphs.objectName(v), cls: glyphs.objectClass(v), color: color & 15 }; else delete g.worn[GEAR[slot]]; }
+    else if (slot === 20) g.shape = glyphs.monster(v); else if (slot === 21) g.steed = v >= 0 ? glyphs.monster(v) : null;
+    else { g.flags = Object.entries(FLAGS).filter(([bit]) => v & bit).map(([, f]) => f); const now = JSON.stringify(g); if (now !== this.gearWas) { this.gearWas = now; this.emit('gear', JSON.parse(now)); } }
+  }
+  // Files worth keeping whatever becomes of this game: high scores, bones and options.
+  keepsakes() {
+    const FS = this.M.FS, files = {};
+    for (const f of FS.readdir('/')) if (/^(record|logfile|\.nethackrc|bon.+)$/.test(f)) try { const b = FS.readFile(`/${f}`); if (b.length) files[`/${f}`] = b; } catch { /* not a file */ }
+    return files;
+  }
+  // The game so far, in case the tab is closed. NetHack puts it together again itself, as after a crash.
+  checkpoint() {
+    try {
+      if (!this.M._clay_checkpoint()) return;
+      const FS = this.M.FS, files = {}; for (const f of FS.readdir('/')) if (LEVEL.test(`/${f}`)) files[`/${f}`] = FS.readFile(`/${f}`);
+      this.post({ type: 'checkpoint', files, keep: this.keepsakes() });
+    } catch (e) { this.log = `checkpoint: ${e?.message || e}`; }
   }
 
   emit(t, data) { this.events.push({ t, ...data }); }
@@ -133,9 +167,8 @@ export class Host {
       const files = {}, FS = this.M.FS;
       try { for (const f of FS.readdir('/save')) if (!f.startsWith('.')) files[`/save/${f}`] = FS.readFile(`/save/${f}`); } catch { /* none */ }
       const saved = Object.keys(files).length > 0;
-      try { files['/record'] = FS.readFile('/record'); } catch { /* none */ }
       this.over = true;
-      this.post({ type: 'over', how: saved ? 'saved' : 'ended', files, events: this.takeEvents(), text: this.lastText || [], lastWords: this.lastWords });
+      this.post({ type: 'over', how: saved ? 'saved' : 'ended', files, keep: this.keepsakes(), events: this.takeEvents(), text: this.lastText || [], lastWords: this.lastWords });
     }, 0);
   }
 
@@ -160,10 +193,11 @@ export class Host {
       else terrain = { sym, color: g.color };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
       who = { id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
+      if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: glyphs.monster(d.index) });
     } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
-    else if (d.kind === 'swallow') thing = { kind: 'effect', name: 'swallowed', sym: 'S_sw_mc', color: g.color };
+    else if (d.kind === 'swallow') thing = { kind: 'effect', name: 'swallowed', sym: 'S_sw_mc', part: d.index & 7, by: glyphs.monster(d.index >> 3), color: g.color };
     else terrain = { sym: 'S_stone', color: 0, unknown: true };
     if (!terrain) {
       // What lies under it, when NetHack says.
@@ -233,6 +267,7 @@ export class Host {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
     if (this.cursor) this.emit('cursor', this.cursor);
+    if (command) this.M._clay_gear?.();
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {
       this.M.setValue(xPtr, a.x, 'i16'); this.M.setValue(yPtr, a.y, 'i16'); this.M.setValue(modPtr, a.look ? 2 : 1, 'i32');
@@ -242,6 +277,7 @@ export class Host {
   }
   async shim_yn_function(query, choices, initial) {
     if (this.saving) return 'y'.charCodeAt(0);
+    if (this.recover && /^Old game in progress/.test(query)) { this.recover = false; return 'r'.charCodeAt(0); }
     const visible = choices ? choices.split('\x1b')[0] : '';
     return this.keyCode(await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' }));
   }
