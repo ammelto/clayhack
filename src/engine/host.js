@@ -19,7 +19,8 @@ const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time:
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
-// A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks.
+// A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks, or
+// lists what can be done there: shim_nh_poskey sets which before each one, whatever kept options say.
 const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 // How the player's own hilite_status rules want something shown. 8 is no colour; the bits are NetHack's HL_ ones.
 const look = (c, bits) => { const l = {}; if (c !== 8 && c < 16) l.color = c; ['bold', 'dim', 'italic', 'underline', 'blink', 'inverse'].forEach((k, i) => { if (bits & (2 << i)) l[k] = true; }); return Object.keys(l).length ? l : null; };
@@ -302,7 +303,7 @@ export class Host {
     if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {
-      this.M.setValue(xPtr, a.x, 'i16'); this.M.setValue(yPtr, a.y, 'i16'); this.M.setValue(modPtr, a.look ? 2 : 1, 'i32');
+      this.M.setValue(xPtr, a.x, 'i16'); this.M.setValue(yPtr, a.y, 'i16'); const right = a.look || a.menu; if (right) this.M._clay_right_click(a.menu ? 1 : 0); this.M.setValue(modPtr, right ? 2 : 1, 'i32');
       return 0;
     }
     return this.keyCode(a);

@@ -5,7 +5,7 @@ export const key = (k) => { const ctrl = k.charCodeAt(0) < 27 && k !== '\r'; dis
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(f, ms = 5000) { const t = performance.now(); while (!f()) { if (performance.now() - t > ms) return false; await sleep(8); } return true; }
 export async function run(turns, { delay = 60, stop = () => false, bot = new Explorer() } = {}) {
-  const g = window.clayhack; let n = 0;
+  const g = window.clayhack; let n = 0; g.settings.set('controls', 'classic'); g.settings.set('view', 'third');      // the explorer knows NetHack's keys
   while (n < turns && !stop(g.state)) {
     if (!(await until(() => g.session?.ask || !g.session))) return { stuck: true, n };
     if (!g.session) return { over: true, n, screen: document.body.dataset.screen };

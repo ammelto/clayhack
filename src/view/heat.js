@@ -27,15 +27,16 @@ const SHADER = {
 
 export class Heat extends Pass {
   constructor(camera) {
-    super(); this.camera = camera; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0); this.pairs = new Set(); this.sway = 0; this.strength = 1;
-    this.mask = new THREE.WebGLRenderTarget(4, 4); this.white = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.material = new THREE.ShaderMaterial({ ...SHADER, uniforms: THREE.UniformsUtils.clone(SHADER.uniforms) }); this.quad = new FullScreenQuad(this.material); this.enabled = false;
+    super(); this.camera = camera; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0); this.pairs = new Set(); this.sway = 0; this.strength = 1; this.solid = false;
+    this.mask = new THREE.WebGLRenderTarget(4, 4); this.white = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.black = new THREE.MeshBasicMaterial({ color: 0 }); this.walls = new Set(); this.material = new THREE.ShaderMaterial({ ...SHADER, uniforms: THREE.UniformsUtils.clone(SHADER.uniforms) }); this.quad = new FullScreenQuad(this.material); this.enabled = false;
   }
-  // Follow a mesh of hot things, drawn in instances.
-  watch(mesh) { const twin = new THREE.InstancedMesh(mesh.geometry, this.white, 1); twin.instanceMatrix = mesh.instanceMatrix; twin.count = 0; twin.frustumCulled = false; this.scene.add(twin); this.pairs.add([mesh, twin]); }
+  // Follow a mesh of hot things, drawn in instances. Or, not hot, of walls: from inside, nobody sees the glow through them (`solid`).
+  watch(mesh, hot = true) { const twin = new THREE.InstancedMesh(mesh.geometry, hot ? this.white : this.black, 1); twin.instanceMatrix = mesh.instanceMatrix; twin.count = 0; twin.visible = false; twin.frustumCulled = false; this.scene.add(twin); (hot ? this.pairs : this.walls).add([mesh, twin]); }
   // Whether there is anything to do this time. When not, the pass is skipped and costs nothing.
   ready(time) {
     let hot = false; for (const [mesh, twin] of this.pairs) { twin.count = mesh.count; twin.visible = mesh.visible && mesh.count > 0; hot ||= twin.visible; }
-    this.hot = hot && this.strength > 0; this.material.uniforms.uTime.value = time % 600; return (this.enabled = this.hot || this.sway > 0);
+    this.hot = hot && this.strength > 0; for (const [mesh, twin] of this.walls) { twin.count = mesh.count; twin.visible = this.solid && mesh.visible && mesh.count > 0; }
+    this.material.uniforms.uTime.value = time % 600; return (this.enabled = this.hot || this.sway > 0);
   }
   setSize(w, h) { this.mask.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2)); this.material.uniforms.uAspect.value = w / h; }
   render(renderer, write, read) {
@@ -43,5 +44,5 @@ export class Heat extends Pass {
     u.tDiffuse.value = read.texture; u.tHeat.value = this.mask.texture; u.uHeat.value = this.hot ? this.strength : 0; u.uSway.value = this.sway;
     renderer.setRenderTarget(this.renderToScreen ? null : write); this.quad.render(renderer);
   }
-  dispose() { this.mask.dispose(); this.material.dispose(); this.white.dispose(); this.quad.dispose(); }
+  dispose() { this.mask.dispose(); this.material.dispose(); this.white.dispose(); this.black.dispose(); this.quad.dispose(); }
 }

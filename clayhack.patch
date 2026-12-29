@@ -323,7 +323,7 @@
  }
  
  void shim_player_selection() {
-@@ -202,13 +207,188 @@
+@@ -202,13 +207,195 @@
      "viip",
      A2P window, A2P request, P2V wri)
  #endif
@@ -376,7 +376,7 @@
 +clay_attack(struct monst *magr, struct monst *mdef, boolean hit)
 +{
 +    int aid = clay_id(magr), did = clay_id(mdef);
- 
++
 +    if (aid <= 1 && did <= 1 && aid == did)
 +        return;
 +    flush_screen(1); /* show both where they stand before they fight */
@@ -435,7 +435,7 @@
 +              | (Hallucination ? 32 : 0) | (u.utrap ? 64 : 0)
 +              | (Upolyd ? 128 : 0), 0);
 +}
-+
+ 
 +/*
 + * Write the game so far into the level files, as NetHack does on arriving at
 + * a new level, so that recover_savefile() can pick it up if the tab is closed.
@@ -461,6 +461,13 @@
 +clay_count(int n)
 +{
 +    yn_number = (long) n;
++}
++
++/* What the right mouse button does: list what can be done there, or look. */
++EMSCRIPTEN_KEEPALIVE void
++clay_right_click(int menu)
++{
++    (void) bind_mousebtn(2, menu ? "therecmdmenu" : "clicklook");
 +}
 +
 +#ifdef SND_LIB_CLAY
@@ -513,7 +520,7 @@
       | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
      (0
  #if defined(SELECTSAVED)
-@@ -218,7 +398,8 @@
+@@ -218,7 +405,8 @@
       | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
       | WC2_RESET_STATUS
  #endif
@@ -523,7 +530,7 @@
      {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
      shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
      shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
-@@ -248,7 +429,7 @@
+@@ -248,7 +436,7 @@
      shim_preference_update,
      shim_getmsghistory, shim_putmsghistory,
      shim_status_init,
@@ -532,7 +539,7 @@
  #ifdef STATUS_HILITES
      shim_status_update,
  #else
-@@ -262,6 +443,8 @@
+@@ -262,6 +450,8 @@
  #ifdef __EMSCRIPTEN__
  /* convert the C callback to a JavaScript callback */
  EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
@@ -541,7 +548,7 @@
      // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
      // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
      // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break
-@@ -292,16 +475,24 @@
+@@ -292,16 +482,24 @@
  
          // do the callback
          let userCallback = globalThis[cbName];

@@ -22,12 +22,32 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
-- All of NetHack's commands, menus and options, by keyboard, mouse or touch. `More` finds any command by name.
+- All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
+- Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
+
+## Controls
+
+| | ClayHack | Classic |
+|---|---|---|
+| Walk | W A S D (two at once for a diagonal), arrows or number pad | arrows, number pad or `hjklyubn` |
+| Run | Shift and a walk key | Shift and a walk key |
+| Go there, fight, open | click | click |
+| Right-click, or touch and hold | what can be done there | look |
+| Space, Tab, Enter | wait and search, bag, what can be done here | as in NetHack |
+| NetHack's own `w` `a` `s` `d` | Alt and the letter | the letter |
+
+Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
+
+In first person the mouse looks around (click to capture it), ← and → turn, and steps and directions count from where the
+hero looks. Choosing a spot on the map is done from above.
+
+A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
+menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms.
 
 ## How it fits together
 
@@ -43,6 +63,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
+- `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
+  needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
+- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
@@ -106,8 +129,9 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
 - `win/shim/winshim.c`: send those events, what the hero wears and wields, a found trap under the hero, and which status
-  fields are switched on, let callbacks answer at once, take a
-  count for part of a stack, copy the game as it goes so it can be recovered, and report crashes.
+  fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
+  button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
+  and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).
 - `sys/unix/hints/include/cross-pre2.501`: memory sizes and web worker support.

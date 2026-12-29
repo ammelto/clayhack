@@ -343,6 +343,13 @@ clay_count(int n)
     yn_number = (long) n;
 }
 
+/* What the right mouse button does: list what can be done there, or look. */
+EMSCRIPTEN_KEEPALIVE void
+clay_right_click(int menu)
+{
+    (void) bind_mousebtn(2, menu ? "therecmdmenu" : "clicklook");
+}
+
 #ifdef SND_LIB_CLAY
 /* A sound library that hands everything to the browser: 's' sound effect,
    'n' an instrument (its notes follow in 'N', one at a time), 'v' an

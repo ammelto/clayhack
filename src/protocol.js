@@ -39,7 +39,8 @@
 //                                            and any of invisible, floating, flying, underwater, blind, hallucinating, trapped, changed
 //
 // Ask:
-//   { n, kind: 'command' }                   the normal prompt: answer { key }, { x, y } or { x, y, look: true }
+//   { n, kind: 'command' }                   the normal prompt: answer { key }, { x, y }, { x, y, look: true }, or
+//                                            { x, y, menu: true } for NetHack's list of what can be done there, as a 'menu' ask
 //   { n, kind: 'key', query?, choices?, initial? }   one key, choices limits which. With '#', add count: so many of them
 //   { n, kind: 'position' }                  the cursor is being moved: answer { key } or { x, y }
 //   { n, kind: 'line', query }               answer { text }, or { text: null } to cancel

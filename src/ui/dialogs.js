@@ -1,27 +1,33 @@
 // Everything NetHack asks that is not a step on the map: menus, questions, typed answers, pages of text.
 // Each function shows one ask and calls answer() once. Keys go to `key(k)` of whatever is open.
 import { paint } from './paint.js';
-import { walk } from './input.js';
+import { RING, stepKey } from './controls/schemes.js';
 
 // The commands most games need, first in the list. Everything else follows.
 const COMMON = 'pray loot chat open close kick force sit offer engrave enhance ride turn monster untrap dip rub tip wipe invoke jump travel terrain overview attributes conduct chronicle vanquished known optionsfull saveoptions help'.split(' ');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; this.hand = null; }
+  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
   close() { if (this.bag?.box) this.bag.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { this.close(); this.send(a); }
 
   // Returns true if this ask needs a dialog.
   show(ask) {
-    const before = this.last, hand = this.hand; this.last = ask; this.hand = null; this.close();
+    const before = this.last, hand = this.hand, near = this.near; this.near = null; this.last = ask; this.hand = null; this.close();
     if (hand && ask.kind === 'key' && ask.choices === 'rl') { this.send({ key: hand }); return true; }      // the ring was dropped on that hand
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
     const box = el('section', `card ${ask.kind}`); this.root.className = 'open'; this.root.append(box);
-    this.open = make.call(this, ask, box) || {}; return true;
+    this.open = make.call(this, ask, box) || {}; if (near && ask.kind === 'menu') this.beside(box, near); return true;
+  }
+  // Next to the square it is about, but always all of it in the window.
+  beside(box, { x, y }) {
+    box.classList.add('near'); const w = box.offsetWidth, h = box.offsetHeight, right = x + 34 + w < innerWidth - 8;
+    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, right ? x + 34 : x - 34 - w))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, y - 40))}px`;
+    this.open.click = () => this.answer({ picks: null });
   }
   // The hero's things, as a sack. If a question led here ("What do you want to wield?"), that is its title.
   sack(ask, before) {
@@ -106,7 +112,7 @@ export class Dialogs {
       this.open.typing = true; this.open.key = (k) => { if (k === '\x1b') this.answer({ key: 'q' }); return true; };
     };
     if (/direction/i.test(q)) {
-      const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(walk(k))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); pad.append(b); }
+      const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k === '.' ? k : stepKey(RING.indexOf(k), false, this.facing()))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); pad.append(b); }
       box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k)));
     } else if (ask.choices) for (const c of ask.choices.replace(/[^\x21-\x7e]/g, '')) { const b = this.button(/^[ynaq#]$/.test(c) && /y/.test(ask.choices) ? WORD[c] : c, () => say(c), `btn${c === ask.initial ? ' main' : ''}`); foot.append(b); }
     else {      // "What do you want to wield? [a-d or ?*]": offer those letters
