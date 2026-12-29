@@ -366,6 +366,70 @@ clay_gear(void)
 }
 
 /*
+ * What the hero could fire or throw, for the belt: its letter, what it is, its
+ * colour (as in clay_gear()), how it stands, and its name as the inventory has
+ * it.  Called from JavaScript while NetHack waits for a command.  These are
+ * the things that #fire would ready by itself, whatever is readied already,
+ * and ammunition of every kind; other things can be thrown too, but nobody
+ * means to.  Only what the hero knows is told, and looking teaches nothing.
+ */
+EM_JS(void, clay_shot, (int invlet, int otyp, int color, int how, int many,
+                        const char *name), {
+    if (globalThis.clayShot)
+        globalThis.clayShot(String.fromCharCode(invlet), otyp, color, how, many,
+                            UTF8ToString(name));
+})
+
+EMSCRIPTEN_KEEPALIVE void
+clay_shots(void)
+{
+    struct obj *obj, *bow;
+    int how;
+    boolean stone;
+
+    for (obj = gi.invent; obj; obj = obj->nobj) {
+        if (obj != uquiver) {
+            if (!obj->dknown || (obj->owornmask & (W_ARMOR | W_ACCESSORY)))
+                continue;
+            stone = (obj->otyp == ROCK
+                     || (objects[obj->otyp].oc_name_known
+                         && (obj->otyp == FLINT
+                             || (obj->oclass == GEM_CLASS
+                                 && objects[obj->otyp].oc_material
+                                    == GLASS))));
+            if (!stone && (obj->oclass != WEAPON_CLASS
+                           || !(is_ammo(obj) || throwing_weapon(obj))))
+                continue;
+        }
+        how = (obj == uquiver ? 1 : 0) | (obj == uwep ? 2 : 0)
+              | (obj == uswapwep ? 4 : 0) | (is_ammo(obj) ? 8 : 0);
+        if (is_ammo(obj)) {
+            /* 16: what shoots it is in hand; 32: #fire will take it out */
+            if (ammo_and_launcher(obj, uwep))
+                how |= 16;
+            else if (iflags.fireassist)
+                for (bow = gi.invent; bow; bow = bow->nobj)
+                    if (ammo_and_launcher(obj, bow)
+                        && !(bow->cursed && bow->bknown))
+                        how |= 32;
+        }
+        /* 64: #fire would throw what is in hand and not this, as in dofire() */
+        if (is_ammo(obj) && uwep
+            && (uwep->otyp == AKLYS || uwep->otyp == BOOMERANG
+                || (is_art(uwep, ART_MJOLLNIR) && Role_if(PM_VALKYRIE)
+                    && ACURR(A_STR) >= STR19(25))))
+            how |= 64;
+        ++gd.distantname; /* or doname() would count as a closer look */
+        clay_shot(obj->invlet, obj->otyp,
+                  objects[obj->otyp].oc_color
+                      | (glyphmap[objnum_to_glyph(obj->otyp)].customcolor
+                         << 4),
+                  how, (int) obj->quan, doname(obj));
+        --gd.distantname;
+    }
+}
+
+/*
  * Write the game so far into the level files, as NetHack does on arriving at
  * a new level, so that recover_savefile() can pick it up if the tab is closed.
  */

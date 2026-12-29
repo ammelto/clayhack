@@ -12,6 +12,7 @@ import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
 import { readScores } from './game/scores.js';
+import { Belt } from './game/belt.js';
 import { Spells, signOf } from './game/spells.js';
 import { settings } from './settings.js';
 import * as sound from './sound/player.js';
@@ -22,6 +23,7 @@ import { Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
+import { BeltPanel } from './ui/belt.js';
 import { SpellBook } from './ui/spellbook.js';
 import { SettingsCard } from './ui/settings-card.js';
 import { inWords, tour } from './ui/hall.js';
@@ -54,7 +56,9 @@ const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px)
 const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), refuses: (item, now) => loot.refuses(item, now), about: aboutThing, menus: bag.menus }), loot = new Loot({ can: () => box.warm() });
 const map = new TowerMap({ dock: $('map'), hero, walk: (x, y) => { going = { x, y }; } });
 // The spell book. What the player does while NetHack asks for a spell, other than picking one, happens `later`: as soon as that menu is out of the way.
-let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
+let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
+// The belt, which works the same way.
+const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: () => director.state.shots, then: (f) => { later = f; }, room: beltRoom, opened: () => { if (spells.open && tight()) book.close(); }, send: (make) => { if (session?.ask?.kind === 'command') session.answer(make()); else if (!session?.ask) later = () => session.answer(make()); } });
 // Where the book may go: at the right, between the map in the corner and the buttons. A list of what the hero carries that is always open is in the way
 // there. Then the book goes beside it, or, where that would hide the hero in the middle of the window, at the left, between the messages and the hero's card.
 function clear() {
@@ -62,8 +66,19 @@ function clear() {
   if (pack && !small && innerWidth / 2 - beside(pack) < 350) return { left: 14, top: 176, bottom: innerHeight - (box('hud')?.top ?? innerHeight) + 12 };
   return { top: Math.max(corner?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
 }
-{ const round = new ResizeObserver(() => book.settle()); for (const id of ['tools', 'map', 'pack', 'pad', 'hud']) round.observe($(id)); }
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book); dialogs.picture = picture;
+// The belt goes there too, but it is wide, and must not hide the hero in the middle. With the book open it goes to the other side, unless there is no
+// room for both: then the one opened last is there. On a phone it is one
+// row that slides, below the hero, or above when the walking pad is there. Held
+// sideways, the pad takes the right side and the belt goes to the left, where its strap ends short of the hero.
+const tight = () => innerWidth <= 1000 || !$('pack').hidden;
+function beltRoom() {
+  const r = clear(), half = innerWidth / 2, pad = !$('pad').hidden && $('pad').getBoundingClientRect().width > 0;
+  if (innerWidth <= 700) return { left: 8, top: pad ? 60 : innerHeight / 2 + 34, bottom: pad ? innerHeight / 2 + 56 : r.bottom, width: innerWidth - 8, slides: true };
+  if (innerHeight <= 500) return pad || spells.open || r.left != null ? { left: 14, top: 60, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
+  if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
+}
+{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); }); for (const id of ['tools', 'map', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture;
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
   if (side === 'sack') { dialogs.near = near; box.go({ menu: item }); return; } const ask = loot.inside(item), n = +box.count;
@@ -94,7 +109,7 @@ const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas
 function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
 
 // The whole dungeon: NetHack's #overview, asked for as a menu.
-function openMap() { if (dialogs.open?.book) { book.leave(openMap); return; } if (session?.ask?.kind !== 'command' || dialogs.open) { if (!dialogs.open) hud.say(['Answer the question first, then look at the map.']); return; } press('m'); press('\x0f'); }
+function openMap() { if (dialogs.open?.keeps) { dialogs.open.keeps.leave(openMap); return; } if (session?.ask?.kind !== 'command' || dialogs.open) { if (!dialogs.open) hud.say(['Answer the question first, then look at the map.']); return; } press('m'); press('\x0f'); }
 // On the way to some stairs, by NetHack's own travel command. Anything else it asks puts an end to that.
 function onward(ask) {
   if (!going) return false; const to = going;
@@ -111,7 +126,7 @@ function climb(ask) {
 
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   hall.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); spells.stop(); book.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onAnswer: (ask, a) => loot.sent(ask, a),
@@ -124,9 +139,10 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && map.warm()) trip = t; }
       if (m.ask.kind === 'command') { if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); check(false); }
       if (climb(m.ask) || onward(m.ask)) return;
-      const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
+      const b = belt.step(m.ask, director.state.shots); if (b) { session.answer(b.answer); return; }
+      const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !belt.job && !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
       const l = loot.step(m.ask, { hp: +director.state.status.hp, messages }); if (l?.answer) { session.answer(l.answer); return; }
-      if (!loot.on) box.close(); const open = l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || m.ask); if (loot.on && !l?.hold && box.el) $('dialog').prepend(box.behind()); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
+      if (!loot.on) box.close(); const open = l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || m.ask); if (loot.on && !l?.hold && box.el) $('dialog').prepend(box.behind()); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
       else if (waiting.length) press(waiting.shift());
@@ -137,11 +153,11 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     async onOver(m) {
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
       if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
-      session = null; dialogs.close(); book.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
+      session = null; dialogs.close(); book.close(); panel.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
-    onCrash(m) { session = trip = null; dialogs.close(); book.close(); map.clear(); hall.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); hall.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
   session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said });
 }
@@ -179,7 +195,7 @@ function act(a) {
 // A square was chosen. `right` is the right mouse button, or a long touch: what can be done there, or in the classic scheme a look.
 function at(sq, right) {
   const ask = session?.ask; if (!ask) return; if (asksWay(ask)) { const k = right ? '\x1b' : wayTo(sq); if (k) press(k); return; }
-  if (dialogs.open?.book) { book.leave(() => at(sq, right)); return; }
+  if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => at(sq, right)); return; }
   if (dialogs.open?.through && ask.kind === 'pause') { dialogs.open.click(); return; } if (!sq) return; if (dialogs.open) { dialogs.open.click?.(sq); return; }
   if (!(sq.x > 0 && sq.x < 80 && sq.y >= 0 && sq.y < 21)) return; const { x, y } = sq, menu = right && settings.get('controls') === 'clayhack';
   half = false; dialogs.near = !menu ? null : stage.first ? { x: innerWidth / 2, y: innerHeight / 2 } : stage.pointOf(x, y); session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
@@ -217,7 +233,7 @@ function view() {
 }
 dialogs.facing = () => stage.facing;
 // The gamepad. What it can press is whatever is on top: a card, a screen outside the game, or a dialog.
-const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? $(dialogs.open?.book ? 'spells' : 'dialog') : [...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length));
+const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? dialogs.open?.keeps?.dock || $('dialog') : [...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length));
 const gamepad = new Gamepad({
   mode() {
     if (document.querySelector('dialog[open]')) return 'dialog'; if (document.body.dataset.screen !== 'play') return top() ? 'dialog' : null;
@@ -232,8 +248,8 @@ const gamepad = new Gamepad({
   used: () => { document.body.dataset.pad = true; },
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (dialogs.open?.book) { book.leave(() => b.click()); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
-$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.book) { book.leave(() => $('save').click()); return; } if (!session?.save()) hud.say(['Answer the question first, then save.']); };
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
+$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('map').onclick = $('mapButton').onclick = openMap;
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
@@ -267,7 +283,7 @@ const card = new SettingsCard({ onClose: () => { view(); if (document.body.datas
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, spells, book, stage, actors, terrain, shelf, press, titleSet, hall, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
+window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, spells, book, belt, panel, stage, actors, terrain, shelf, press, titleSet, hall, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.

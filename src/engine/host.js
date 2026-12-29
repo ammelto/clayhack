@@ -19,6 +19,7 @@ const DEFAULTS = {
 const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '+i +a +v +g +c +o', bones: false };
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
+const HOW = { 1: 'readied', 2: 'wielded', 4: 'other', 8: 'ammo', 16: 'launcher', 32: 'fetches', 64: 'waits' };      // see clay_shots() in winshim.c
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
 // A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks, or
 // lists what can be done there: shim_nh_poskey sets which before each one, whatever kept options say.
@@ -92,6 +93,7 @@ export class Host {
       else if (kind === 'i') { if (!a) this.packIs(null); else if (b) this.emit('packfocus'); }
       else if (kind === 'v') this.emit('achievement', { id: a, moment: b, again: !!c });
     };
+    globalThis.clayShot = (key, type, color, how, count, text) => { this.shots.push({ key, text, count, ...Object.fromEntries(Object.entries(HOW).map(([bit, name]) => [name, !!(how & bit)])), thing: { kind: 'object', name: glyphs.objectName(type), cls: glyphs.objectClass(type), color: color & 15, ...own({ tint: customColor(color >> 4) }) } }); };
     globalThis.clayError = (e, where) => this.crash(e, where);
     try { await this.create(M); } catch (e) { this.crash(e, 'start'); }
   }
@@ -110,6 +112,8 @@ export class Host {
     else if (slot === 20) g.shape = glyphs.monster(v); else if (slot === 21) g.steed = v >= 0 ? glyphs.monster(v) : null;
     else { g.flags = Object.entries(FLAGS).filter(([bit]) => v & bit).map(([, f]) => f); const now = JSON.stringify(g); if (now !== this.gearWas) { this.gearWas = now; this.emit('gear', JSON.parse(now)); } }
   }
+  // What could be fired or thrown, for the belt. Say so only when something changed.
+  shotsAre() { this.shots = []; this.M._clay_shots?.(); const now = JSON.stringify(this.shots); if (now === (this.shotsWas ?? '[]')) return; this.shotsWas = now; this.emit('shots', { items: this.shots }); }
   // NetHack's perm_invent option: a list of the hero's things that stays open. null when it is off.
   packIs(items) { const now = JSON.stringify(items); if (now === (this.packWas ?? 'null')) return; this.packWas = now; this.emit('pack', { items }); }
   // Files worth keeping whatever becomes of this game: high scores, bones and options.
@@ -321,7 +325,7 @@ export class Host {
   async shim_nh_poskey(xPtr, yPtr, modPtr) {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
-    if (command) { this.under.clear(); this.M._clay_gear?.(); this.feetAre(); }
+    if (command) { this.under.clear(); this.M._clay_gear?.(); this.feetAre(); this.shotsAre(); }
     if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {

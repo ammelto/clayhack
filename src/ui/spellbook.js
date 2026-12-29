@@ -13,8 +13,8 @@ const cased = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 272, SMALL = 700;
 
 export class SpellBook {
   // dock is where it goes; spells is what is in it (game/spells.js); power() is how much the hero has; cast(name) casts one while NetHack waits for a
-  // command; then(f) does something as soon as it does; press(key) is a key of NetHack's; room() is what it has to keep clear of: { top, bottom, and left or right }.
-  constructor({ dock, spells, power, cast, then, press, room }) { Object.assign(this, { dock, spells, power, cast, then, press, room }); this.choice = null; this.ui = el('div'); addEventListener('resize', () => this.settle()); }
+  // command; then(f) does something as soon as it does; press(key) is a key of NetHack's; room() is what it has to keep clear of: { top, bottom, and left or right }; opened() hears of it.
+  constructor({ dock, spells, power, cast, then, press, room, opened }) { Object.assign(this, { dock, spells, power, cast, then, press, room, opened }); this.choice = null; this.ui = el('div'); addEventListener('resize', () => this.settle()); }
   // The window, or what is round the book, may have changed size (the buttons grow when they show other keys). It moves only if it has to.
   settle() { if (this.spells.open && JSON.stringify([innerWidth, innerHeight, this.room()]) !== this.spot) this.draw(); }
   // Without WebGL to spare NetHack's menu is shown as a list, like any other.
@@ -22,7 +22,7 @@ export class SpellBook {
 
   // NetHack asks which spell. answer(a) tells it.
   choose(ask, answer) { this.choice = { ask, answer }; this.open(); this.dock.focus({ preventScroll: true }); }
-  open() { const fresh = !this.spells.open; this.spells.open = true; this.dock.hidden = false; this.view.start(); this.draw(fresh); }
+  open() { const fresh = !this.spells.open; this.spells.open = true; this.dock.hidden = false; this.view.start(); if (fresh) this.opened?.(); this.draw(fresh); }
   // No longer choosing: something was picked, or it was put off.
   chosen() { this.choice = null; if (this.spells.open) this.letters(); }
   close() { this.spells.open = false; this.dock.hidden = true; this.view?.stop(); this.point(null); const c = this.choice; c?.answer({ picks: null }); }
