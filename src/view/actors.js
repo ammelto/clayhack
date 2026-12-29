@@ -11,6 +11,7 @@ import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
 import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { Legs, planted, solesOf, stepping } from './feet.js';
+import { startFor } from './giveway.js';
 import { gaitOf } from './memory.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 
@@ -195,13 +196,23 @@ export class Actors {
   point(step) { this.pointed = step; if (step === null && !this.stage.first && !this.aiming) this.marker.visible = false; this.stage.dirty = true; }
   ahead(a) { const [dx, dy] = DELTA[((this.pointed ?? 0) + (this.stage.facing ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
 
+  // While a boulder rolls, whoever would meet it on their way waits until it is past, and whoever it rolled over comes back up behind it.
+  giveWay(now) {
+    const rolls = [...this.terrain.rolling?.values() || []]; if (!rolls.length) return;
+    for (const a of this.all.values()) {
+      const move = a.acts.find((k) => k.kind === 'move'), enter = a.acts.find((k) => k.kind === 'enter'), k = move || enter; if (!k) continue; if (move && enter?.start > now) enter.start = now;
+      const begun = k.start !== null && k.start <= now, point = (v) => ({ x: v.x, y: v.y }); if (begun && !move) continue;
+      k.start = startFor({ from: point(move ? a.from : a.to), to: point(a.to), last: move ? LAST.move : 0, unseen: !move }, begun ? k.start : now - 1 / 24, rolls, now, begun);
+    }
+  }
+
   // Twelve times a second, put everyone in their next pose.
   pose(now) {
-    this.now = now; this.advance(); this.poseBits(now);
+    this.now = now; this.advance(); this.giveWay(now); this.poseBits(now);
     for (const a of [...this.all.values(), ...this.leaving]) {
-      const swims = a.who.letter === ';', crawls = !a.aloft && gaitOf(a.who) === 'belly', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, going = null;
+      const swims = a.who.letter === ';', crawls = !a.aloft && gaitOf(a.who) === 'belly', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, going = null, unseen = false;
       a.acts = a.acts.filter((k) => {
-        k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { return true; }
+        k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
         if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p < 1) { const h = 4 * p * (1 - p); y = (crawls ? 0.03 : 0.2) * h; s = 0.94 + 0.16 * h; } else { s = 0.9; if (!k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); } } return t < LAST.move + 0.06; }
         if (k.kind === 'attack') { const p = Math.min(1, t / LAST.attack), b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = b.reach || 0; x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'flinch') { const p = Math.min(1, t / 0.34), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += k.dx / l * 0.2 * w; z += k.dy / l * 0.2 * w; s = 1 - 0.32 * w; roll = 0.22 * w * (a.phase > 4 ? 1 : -1); return p < 1; }
@@ -215,7 +226,7 @@ export class Actors {
       if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
       if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const still = a.idle(now, a.acts.length > 0 || !!a.lump, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
-      const first = this.stage.first; a.group.visible = !(first && hero);
+      const first = this.stage.first; a.group.visible = !(first && hero) && !unseen;
       a.yaw = turnTo(a.yaw, !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, turn, roll); a.bend(bent); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale);
       this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
