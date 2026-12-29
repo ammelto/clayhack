@@ -38,7 +38,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 
 | | ClayHack | Classic |
 |---|---|---|
-| Walk | W A S D (two at once for a diagonal), arrows or number pad | arrows, number pad or `hjklyubn` |
+| Walk | W A S D or arrows (two at once for a diagonal), or number pad | arrows, number pad or `hjklyubn` |
 | Run | Shift and a walk key | Shift and a walk key |
 | Go there, fight, open | click | click |
 | Right-click, or touch and hold | what can be done there, or with that thing in a bag or chest | look (on the map) |

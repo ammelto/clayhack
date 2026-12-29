@@ -1,7 +1,7 @@
 // What keys mean in each control scheme, and how two of them make a diagonal.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameKey, useDigits } from '../src/ui/input.js';
-import { Pair } from '../src/ui/controls/keyboard.js';
+import { Keyboard, Pair } from '../src/ui/controls/keyboard.js';
 import { Gamepad } from '../src/ui/controls/gamepad.js';
 import { nearest } from '../src/ui/focus.js';
 import { DELTA, RING, asksWay, begins, hotkey, read, stepKey, stepLabel } from '../src/ui/controls/schemes.js';
@@ -25,6 +25,10 @@ describe('ClayHack controls', () => {
     expect(['W', 'D', 'S', 'A'].map((k) => { const a = read(ev(k), now); return stepKey(a.step, a.run); })).toEqual(['K', 'L', 'J', 'H']);
     for (const kind of ['menu', 'key', 'text', 'pause']) for (const k of printable) expect(read(ev(k), { ...now, kind, open: true })).toEqual({ do: 'key', key: k });
     for (const ask of ASKS.slice(1, 3)) expect(read(ev('d'), { ...now, ...ask })).toMatchObject({ do: 'walk', step: 2 });
+  });
+  it('walk with the arrows just as with W A S D', () => {
+    for (const ask of ASKS.slice(0, 3)) for (const shiftKey of [false, true]) for (const [arrow, k] of [['ArrowUp', 'w'], ['ArrowRight', 'd'], ['ArrowDown', 's'], ['ArrowLeft', 'a']])
+      expect(read(ev(arrow, { shiftKey }), { ...now, ...ask })).toEqual(read(ev(k, { shiftKey }), { ...now, ...ask }));
   });
   it('change nothing else NetHack listens to', () => {
     for (const k of printable) if (!/^[wasd ]$/i.test(k)) expect(read(ev(k), now)).toEqual({ do: 'key', key: k });
@@ -86,6 +90,19 @@ describe('two keys at once', () => {
   });
   it('opposite keys do not cancel or add up, and it waits for NetHack', () => {
     pair.down(A); wait(100); pair.down(D); wait(70); expect(went).toEqual([6, 2]); ready = false; wait(2000); expect(went).toEqual([6, 2]); ready = true; wait(30); expect(went).toEqual([6, 2, 2]); pair.clear(); wait(900); expect(went.length).toBe(3);
+  });
+});
+describe('the keyboard', () => {
+  let on, did, now; const wait = (ms) => vi.advanceTimersByTime(ms), send = (type, k) => on[type]({ ...ev(k), repeat: false, target: {}, preventDefault() {} }), down = (k) => send('keydown', k), up = (k) => send('keyup', k);
+  beforeEach(() => { vi.useFakeTimers(); on = {}; did = []; now = { scheme: 'clayhack', kind: 'command', facing: null, ready: true }; vi.stubGlobal('addEventListener', (type, f) => { on[type] = f; }); new Keyboard({ now: () => now, act: (a) => did.push(a.do === 'walk' ? a.step : a.do), arrow: () => false }); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  it('makes one diagonal of two arrows, as of two letters', () => {
+    for (const [a, b, to] of [['ArrowUp', 'ArrowRight', 1], ['ArrowRight', 'ArrowDown', 3], ['ArrowDown', 'ArrowLeft', 5], ['ArrowLeft', 'ArrowUp', 7], ['w', 'd', 1], ['a', 's', 5], ['w', 'ArrowRight', 1]]) {
+      did = []; down(a); wait(30); down(b); wait(70); up(a); wait(40); up(b); wait(900); expect(did, `${a} ${b}`).toEqual([to]);
+    }
+  });
+  it('goes on walking when an arrow only turned in first person', () => {
+    now.facing = 0; down('a'); wait(60); expect(did).toEqual([6]); down('ArrowLeft'); up('ArrowLeft'); expect(did).toEqual([6, 'turn']); wait(240); expect(did).toEqual([6, 'turn', 6]); up('a'); wait(900); expect(did.length).toBe(3);
   });
 });
 describe('a gamepad', () => {
