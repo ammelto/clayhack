@@ -6,6 +6,9 @@ import { TRAP } from '../game/state.js';
 import * as shelf from '../models/shelf.js';
 import { clayColor } from '../models/palette.js';
 import { tint } from './tint.js';
+import { takesWords } from '../game/carvings.js';
+import { inscribe } from './inscribe.js';
+import { wipe } from './plaque.js';
 import { flow, flowing } from './liquid.js';
 import { blank, courseOf, heightAt, lowAt } from './dig.js';
 import { Memory, MOST, liquid as runs } from './memory.js';
@@ -89,6 +92,7 @@ const W = new THREE.Matrix4(), L = new THREE.Matrix4(), R = new THREE.Matrix4(),
 export class Terrain {
   constructor(stage) {
     this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.shoved = new Map(); this.held = new Map(); this.memory = new Memory(); this.newly = new Map(); this.rolling = new Map(); this.lies = new Map(); this.push = null; this.stirring = new Map(); this.soaked = false; this.trims = new Map(); this.seeds = new Map(); this.stood = new Set(); this.style = 'main'; this.name = '';
+    this.written = () => null;      // what is known to be written on a square (game/carvings.js): main.js says
     this.cell = (x, y) => (x < 0 || x >= COLS ? undefined : this.known.get(y * COLS + x));
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
     this.tall = false; this.perched = new Set(); this.slab = new Slab(this); this.scene.add(this.slab.root); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
@@ -231,7 +235,7 @@ export class Terrain {
   clear(sq) {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
-    for (const o of have.props) this.scene.remove(o);
+    for (const o of have.props) { this.scene.remove(o); if (o.userData.plaque) wipe(o); }
     const m = this.movers.get(sq); if (m && m.at !== null) this.due.set(sq, { at: m.at, sym: m.sym });      // drawn again half way through: carry on
     this.squares.delete(sq); this.perched.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
@@ -269,18 +273,27 @@ export class Terrain {
   // How far up a wall has a second block on it: from inside so that nobody sees over it, and from above so that it stands clear of the clay.
   course(x, y) { return this.tall ? COURSE : courseOf(x, y, this.cell); }
 
+  // Words that are cut into the floor of a square: { on, text }, {} if nobody has read them, or null. The hero covers what they have just written themselves,
+  // and NetHack does not say that it is there, so what has been read counts too.
+  words({ x, y, terrain }) { const engraved = /engr/.test(terrain.sym); return engraved || takesWords(terrain.sym) ? this.written(x, y) || (engraved ? {} : null) : null; }
+  recut(sq) { const c = this.known.get(sq); if (c) this.draw(c); }
+  // NetHack shows an engraving in place of the floor it is in, and so does not say that this is ice.
+  icy(x, y, on) { if (on) return on === 'frost'; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = i || j ? this.cell(x + i, y + j)?.terrain.sym : ''; n += s === 'S_ice' ? 1 : /room$|corr$/.test(s || '') ? -1 : 0; } return n > 0; }
+  // The tile of a square, for a closer look at it (view/reading.js), or null while it is being made.
+  tile(x, y) { const one = this.squares.get(y * COLS + x)?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color } : null; }
+
   draw(cell, fly) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), sig = `${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
     const same = this.squares.get(sq); if (same?.sig === sig) { if (cell.stood) same.stood = true; return; }
     this.clear(sq); this.stage.dirty = true;
     if (blank(terrain)) { if (!thing) return; this.perched.add(sq); }
-    const have = { sig, stood: !!cell.stood, tiles: [], laid: [], props: [], lying: [], loose: [] }; this.squares.set(sq, have);      // stood: someone has been next to what lies here
+    const have = { sig, stood: !!cell.stood, tiles: [], laid: [], props: [], lying: [], loose: [], cut }; this.squares.set(sq, have);      // stood: someone has been next to what lies here
     const def = terrainFor(terrain.sym);
     if (terrain.sym !== 'S_stone') {
-      if (def.tile) { this.lay(sq, x, y, terrain, def, have); const up = def.forms === 'walls' && this.course(x, y); if (up) this.lay(sq, x, y, terrain, def, have, { up }); }
+      if (cut && /engr/.test(terrain.sym) && this.icy(x, y, cut.on)) this.lay(sq, x, y, { sym: 'S_ice', color: 7 }, terrainFor('S_ice'), have);
+      else if (def.tile) { this.lay(sq, x, y, terrain, def, have); const up = def.forms === 'walls' && this.course(x, y); if (up) this.lay(sq, x, y, terrain, def, have, { up }); }
       else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have, { own: terrain.tint }); if (this.tall && /door$/.test(terrain.sym)) this.lay(sq, x, y, { sym: 'S_vwall', color: 7 }, terrainFor('S_vwall'), have, { up: 1.12, high: 0.5 }); }
     }
-    if (/engr/.test(terrain.sym)) this.stand(sq, sig, { kind: 'effect', name: 'writing', color: 0 }, x, y, have, { turn: (hash(x, y, 9) - 0.5) * 0.6 });
     if (thing?.kind === 'effect' && cell.under) this.thing(sq, sig, cell.under, x, y, have);
     if (thing) this.thing(sq, sig, thing, x, y, have, fly);
   }
@@ -297,6 +310,7 @@ export class Terrain {
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02) + up, y);
       put(M.compose(P, Q.setFromEuler(E), V.set(1, high, 1)), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim));
+      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut); Object.assign(m.userData, { rest: 0, perch: 0 }); m.position.y = this.rising(sq, false)?.y || 0; m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FACE, LOOKS, STEP, paragraphs, tabletShape } from '../game/reading.js';
 import * as shelf from '../models/shelf.js';
 import { still } from './icons.js';
+import { inscribe } from './inscribe.js';
 import { plaque, wipe } from './plaque.js';
 import { wideOf } from './strokes.js';
 
@@ -20,4 +21,12 @@ export async function carve(reading, wide, ready) {
   const l = layout(reading, wide), look = LOOKS[l.on], model = await shelf.want({ kind: 'prop', name: `tablet-${l.on}`, cols: l.cols, rows: l.rows }), g = new THREE.Group(); g.add(model.clone());
   const p = plaque(l.text.map((text) => ({ text })), l.words.w, l.words.h, { size: l.size, align: look.middle ? 'center' : 'left', middle: true, bold: l.size > 0.2, ...(look.ink && { ink: look.ink }) }); p.position.set(0, l.y, FACE + 0.012); g.add(p);
   const w = l.w + 0.24, h = l.h + 0.24, canvas = still(g, w, h, Math.round(w * UNIT), Math.round(h * UNIT)); wipe(p); ready(canvas);
+}
+const LAMP = new THREE.Color(1.14, 0.98, 0.76);      // the dungeon is lit by torches, and the light for pictures is whiter
+// Words on the floor: the tile they are on, broken out of it and held up to be read. It is that very tile, with its joints, its pattern and its colour.
+// tile: from terrain.js. It leans back a little, so that it can be seen to be a piece of something.
+export function breakout({ geometry, material, own, color }, carving, wide) {
+  const [x, , z] = own.elements.slice(12), one = new THREE.InstancedMesh(geometry, material, 1), words = inscribe(geometry, own, carving, { fine: 800 }), piece = new THREE.Group(), g = new THREE.Group(), w = 1.1, h = 1.1;
+  one.setMatrixAt(0, own); one.setColorAt(0, color.clone().multiply(LAMP)); one.frustumCulled = false; one.castShadow = one.receiveShadow = true; piece.add(one, words); piece.position.set(-x, 0.1, -z); g.add(piece); g.rotation.x = Math.PI / 2 - 0.3; const all = new THREE.Group(); all.add(g);
+  const canvas = still(all, w, h, wide, Math.round((wide * h) / w)); wipe(words); one.dispose(); return canvas;
 }

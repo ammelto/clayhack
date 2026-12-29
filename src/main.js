@@ -26,6 +26,7 @@ import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { BeltPanel } from './ui/belt.js';
 import { CounterPanel } from './ui/counter.js';
+import { readingsIn } from './game/reading.js';
 import { PilePanel } from './ui/pile.js';
 import { Reading } from './ui/reading.js';
 import { SpellBook } from './ui/spellbook.js';
@@ -86,14 +87,14 @@ function beltRoom() {
   if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
 { const round = new ResizeObserver(() => { book.settle(); panel.settle(); }); for (const id of ['tools', 'map', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game')); let turning = false; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
   if (side === 'sack') { dialogs.near = near; box.go({ menu: item }); return; } const ask = loot.inside(item), n = +box.count;
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); hall = new Hall(stage); heap = new PileView(stage, terrain, actors); stage.hidden = () => !!trip || map.away; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); hall = new Hall(stage); heap = new PileView(stage, terrain, actors); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); stage.hidden = () => !!trip || map.away; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -137,18 +138,20 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); reading.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
-    onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
+    onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
     onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
     turn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
-      const { steps, messages } = director.take(m.events);
+      const { steps, messages: all } = director.take(m.events), messages = atlas.carvings.looking ? all.filter((t) => t !== 'You see no objects here.') : all;      // nobody asked about objects
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
-      actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) { hud.say(messages); if (!waiting.length && !settings.get('text')) reading.heard(messages); }
+      actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) hud.say(messages);
+      const read = readingsIn(messages); for (const sq of atlas.carvings.note(director.state, read)) terrain?.recut(sq); if (read.length && !waiting.length && !settings.get('text')) reading.heard(read);
       if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && map.warm()) trip = t; }
       if (m.ask.kind === 'command') { if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); check(false); }
       if (climb(m.ask) || onward(m.ask)) return;
-      const p = pile.step(m.ask, { hp: +director.state.status.hp, idle: !half && !waiting.length && !later && !dialogs.again && !map.noting }); if (p?.said) { hud.say(p.said); director.state.messages.push(...p.said); } if (p?.answer) { session.answer(p.answer); return; }
+      const p = pile.step(m.ask, { hp: +director.state.status.hp, idle: !half && !waiting.length && !later && !dialogs.again && !map.noting && !atlas.carvings.looking }); if (p?.said) { hud.say(p.said); director.state.messages.push(...p.said); } if (p?.answer) { session.answer(p.answer); return; }
+      const e = atlas.carvings.step(m.ask, director.state, { idle: !half && !waiting.length && !later && !pile.on && !dialogs.again && !map.noting }); if (e) { session.answer(e.answer); return; }
       const b = belt.step(m.ask, director.state.shots); if (b) { session.answer(b.answer); return; }
       const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !belt.job && !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
       const l = loot.step(m.ask, { hp: +director.state.status.hp, messages }); if (l?.answer) { session.answer(l.answer); return; }
