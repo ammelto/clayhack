@@ -51,7 +51,7 @@ export class Pile {
 // Where each of n things goes on the square, in the hero's own terms: x to the right and z towards the camera, both from the middle. The hero stands at the far side.
 export const FIELD = { x0: -0.48, x1: 0.48, z0: -0.2, z1: 0.5 };
 export function spread(n, { narrow = false } = {}) {
-  const W = FIELD.x1 - FIELD.x0, D = FIELD.z1 - FIELD.z0, most = narrow ? 5 : 8; let cols = 1; while (cols < most && Math.ceil(n / cols) * W > cols * D * 1.15) cols++;
-  const rows = Math.ceil(n / cols), w = Math.min(W / cols, 0.34), d = Math.min(D / rows, 0.4), out = [];
+  const W = FIELD.x1 - FIELD.x0, D = FIELD.z1 - FIELD.z0, at = (cols) => { const rows = Math.ceil(n / cols); return { cols, rows, w: Math.min(W / cols, 0.42), d: Math.min(D / rows, 0.46) }; }, big = (g) => Math.min(g.w, g.d * 1.1);
+  let g = at(1); for (let cols = 2; cols <= Math.min(n, narrow ? 5 : 8); cols++) if (big(at(cols)) > big(g) + 1e-9) g = at(cols); const { cols, rows, w, d } = g, out = [];
   for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), many = r === rows - 1 ? n - r * cols : cols; out.push({ x: (i % cols - (many - 1) / 2) * w, z: (FIELD.z0 + FIELD.z1) / 2 + (r - (rows - 1) / 2) * d, w, d }); } return { cols, rows, w, d, cells: out };
 }

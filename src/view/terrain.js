@@ -83,7 +83,7 @@ class Crowd {
 }
 // Where a thing goes while the hero stands on its square, from the middle: beside them, and a little nearer the camera. They turn to it, so
 // from there their face and hands can still be seen. What is as tall as they are goes further, and does not hide them.
-const ASIDE = { x: 0.26, z: 0.2 }, TALL = { x: 0.32, z: -0.04 }, tall = (t) => t.kind === 'statue' || t.name === 'boulder';
+const EDGE = { x: 0, z: 0.5 }, ASIDE = { x: 0.26, z: 0.2 }, TALL = { x: 0.32, z: -0.04 }, tall = (t) => t.kind === 'statue' || t.name === 'boulder';
 const W = new THREE.Matrix4(), L = new THREE.Matrix4(), R = new THREE.Matrix4(), COURSE = 0.74, TRODDEN = /room$|corr$|door$/;
 
 export class Terrain {
@@ -196,15 +196,17 @@ export class Terrain {
   // What was there before them, next to them all along, stays.
   hold(x, y, by) { const sq = y * COLS + x; this.held.set(sq, by); this.unveil(sq); }
   release(x, y, by) { const sq = y * COLS + x; if (this.held.get(sq) !== by) return; this.held.delete(sq); this.unveil(sq); }      // someone else may have died there since
-  hidden(sq) { return this.held.has(sq) && !this.squares.get(sq)?.stood; }
+  hidden(sq) { return sq === this.laidOut || (this.held.has(sq) && !this.squares.get(sq)?.stood); }
+  // While what lies on a square is spread out over it (view/pile.js), the lump of it is out of sight, and whoever stands there is at the far edge.
+  bare(x, y, on) { const sq = y * COLS + x; if (on) this.laidOut = sq; else if (this.laidOut === sq) this.laidOut = null; this.unveil(sq); }
   unveil(sq) { for (const o of this.squares.get(sq)?.loose || []) o.visible = !this.hidden(sq); this.stage.dirty = true; }
   // Whether something is made and waiting to be seen on this square.
   waits(x, y) { const sq = y * COLS + x; return this.hidden(sq) && !!this.squares.get(sq)?.loose.length; }
   // What lies under whoever stands here, and which way it was nudged, if it is something to look at.
-  under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
+  under(x, y) { const sq = y * COLS + x; if (sq === this.laidOut) return { thing: { kind: 'spread' }, to: EDGE }; const c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
   // `place` is the level that comes next: the clay remembers each of them.
-  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.laidOut = null; this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const { crowd, key } of d.put) this.crowds.get(crowd)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
