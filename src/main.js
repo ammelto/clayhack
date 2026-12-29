@@ -137,7 +137,7 @@ function climb(ask) {
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   hall.close(); playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); reading.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
     onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
     onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },

@@ -10,7 +10,8 @@ import { HERO } from '../protocol.js';
 import { State } from './state.js';
 
 export class Director {
-  constructor(state = new State()) { this.state = state; this.dying = new Set(); this.air = new Map(); }
+  // atlas: hears of everything too, if there is one.
+  constructor(state = new State(), atlas = null) { this.state = state; this.atlas = atlas; this.dying = new Set(); this.air = new Map(); }
 
   // Returns { steps: [[cue]], messages: [string] }
   take(events) {
@@ -21,7 +22,7 @@ export class Director {
       missing = new Set(); if (step.length) steps.push(step); step = [];
     };
     for (const [at, e] of events.entries()) {
-      const change = S.apply(e);
+      this.atlas?.hear(e, S); const change = S.apply(e);
       switch (e.t) {
         case 'message': messages.push(e.text); break;
         case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const ahead = (t) => events.slice(at).find((n) => n.t === t), to = ahead('level'), place = ahead('here')?.level ?? S.here?.level; steps.push([{ do: 'reset', ...(place !== undefined && { place }) }, ...(to ? [{ do: 'level', name: to.name }] : [])]); break;      // dress the new level before it is drawn

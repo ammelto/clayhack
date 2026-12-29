@@ -9,7 +9,7 @@ import { Director } from '../src/game/director.js';
 import { play } from './player.mjs';
 
 export async function visit(errands, { atlas = new Atlas(), options, answer, ...more } = {}) {
-  const d = new Director(), todo = [...errands]; let keys = [], now = null, to = null, turns = 0; const seen = { atlas, towers: [], missing: [], asks: [] };
+  const d = new Director(undefined, atlas), todo = [...errands]; let keys = [], now = null, to = null, turns = 0; const seen = { atlas, towers: [], missing: [], asks: [] };
   const log = await play((ask, turn) => {
     d.take(turn.events); turns++; seen.asks.push(ask.kind);
     if (ask.kind === 'command') {

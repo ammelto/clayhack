@@ -7,6 +7,7 @@
 // looks away from it.
 import { CLASS_NAMES, COLS, ROWS } from '../protocol.js';
 import { Carvings } from './carvings.js';
+import { Deeds } from './deeds.js';
 
 // Add new kinds at the end: saved games hold places in this list.
 export const KINDS = ['none', 'wall', 'floor', 'hall', 'door', 'doorway', 'water', 'lava', 'ice', 'tree', 'bars', 'bridge', 'air', 'cloud', 'up', 'down', 'branch up', 'branch down', 'altar', 'fountain', 'throne', 'sink', 'grave', 'trap', 'portal'];
@@ -27,13 +28,26 @@ const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) r
 export class Atlas {
   // `saved` is what save() gave.
   // carvings: the words on the floors (carvings.js). tower: the last one built (tower.js). seed: this game's own number, for the land above the dungeon (meadow.js).
-  constructor(saved) { this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); this.carvings = new Carvings(saved?.carvings); }
+  // The dungeon is made out of it too. born: what else each level was made of, by its number, and begun: the game itself (clay_arrive in winshim.c), so
+  // that it can all be built again (rebuild.js). Neither is there for what was made before these were noted. deeds: what the hero did, and where (deeds.js).
+  constructor(saved) {
+    this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); this.carvings = new Carvings(saved?.carvings);
+    this.deeds = new Deeds(saved?.deeds); this.begun = saved?.begun || null; this.born = new Map((saved?.born || []).map((f) => [f.level, f]));
+  }
   get(level) { return this.levels.get(level); }
-  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save() }; }
+  // The numbers of the levels in the order the hero first came to them.
+  get order() { return [...this.levels.keys()]; }
+  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save(), deeds: this.deeds.save(), begun: this.begun, born: [...this.born.values()] }; }
+
+  // Everything that happens, just before `state` knows of it.
+  hear(e, state) {
+    if (e.t === 'begun') { const { t, ...begun } = e; this.begun = begun; } else if (e.t === 'built') { const { t, ...facts } = e; this.born.set(e.level, facts); }
+    else if (e.t === 'pickup') this.deeds.pick(e.x, e.y, Math.max(0, ITEMS.indexOf(itemOf(e.thing)))); else this.deeds.hear(e, state);
+  }
 
   // Notes down the level the hero is on. Returns it if that changed anything, or null.
   note(state) {
-    const { here } = state; if (!here || here.hidden) return null;
+    const { here } = state; this.deeds.settle(here?.level, state); if (!here || here.hidden) return null;
     const squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS), was = this.levels.get(here.level); let style = was?.style || 'main';
     const sure = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const n = state.cell(x + i, y + j)?.terrain; if (n && !n.guess && n.sym !== 'S_stone') return true; } return false; };
     for (const { x, y, terrain, thing, under } of state.cells.values()) {
