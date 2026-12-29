@@ -1,6 +1,6 @@
-// The end of a game. A fist comes down on the hero, everything around them goes flat, and the hands make a hall of what is left:
-// they push the floor together, pull up the wall, and there on a plinth is the hero, with all that NetHack has to say of them
-// on the walls (game/trophies.js). It takes the place of every page NetHack would have shown, and of its gravestone.
+// The end of a game. The hands are the sculptor's. A fist comes down on the hero, and on nobody and nothing else. Then the hands make the world around
+// the hero into a hall (sculpt.js): the palms rub the dungeon out into a floor, pull up a wall from what is left of it at the back, squeeze up a plinth
+// under the hero, write on it, and press the trophies on the wall, which are all that NetHack has to say of the hero (game/trophies.js). It takes the place of every page NetHack would have shown, and of its gravestone.
 // The engine is done by now, so nothing waits for this. Any key puts an end to the acting, not to the hall.
 import * as THREE from 'three';
 import { squash } from 'claymation/kit';
@@ -8,18 +8,22 @@ import { SKY } from '../game/tower.js';
 import { tell } from '../game/trophies.js';
 import { FRONT, HIGH as MOUTH, STOREY, WING } from '../models/bodies/block.js';
 import { eyesOf, fidget, squashed } from '../models/bodies/squashed.js';
-import { HIGH, PANEL } from '../models/props/hall.js';
+import { DEEP, HIGH, PANEL } from '../models/props/hall.js';
 import * as shelf from '../models/shelf.js';
 import { gather, roomFor, setOut } from './finds.js';
-import { fold, plaque, wipe } from './plaque.js';
+import { fold, plaque, reveal, wipe } from './plaque.js';
+import { Clay, Dough, START, spread } from './sculpt.js';
 import { FPS } from './stage.js';
 import { tint } from './tint.js';
 import { TowerView } from './tower.js';
 
 const MID = 10.6, BAY = 6.6, BACK = -2.75, HANG = 2.35, STAND = 1.5, [PW, PH] = PANEL, FOV = Math.tan(THREE.MathUtils.degToRad(15));
-const HANDS = ['hand-fist', 'hand-push', 'hand-grab'], PARTS = ['hall-pillar', 'hall-plinth', 'hall-tablet', 'hall-case', 'hall-shelf', 'hall-mount', 'hall-cup', 'hall-rosette', 'hall-column', 'find-flag'], SIX = [0xe2604c, 0x5fae5a, 0xf0893a, 0x5a8fd8, 0x9a6fd0, 0xeec043];
+const HANDS = ['hand-fist', 'hand-rub', 'hand-push', 'hand-grab', 'hand-point'], PARTS = ['hall-pillar', 'hall-plinth', 'hall-tablet', 'hall-case', 'hall-shelf', 'hall-mount', 'hall-cup', 'hall-rosette', 'hall-column', 'find-flag'], SIX = [0xe2604c, 0x5fae5a, 0xf0893a, 0x5a8fd8, 0x9a6fd0, 0xeec043];
 // When each thing happens, in seconds.
-const COME = [0, 0.4], SLAM = [0.8, 0.92], LAND = 0.92, RISE = [1.45, 1.8], FLOOR = [1.75, 2.5], MEET = 2.5, GRIP = [2.55, 2.85], WALL = [2.85, 3.35], UP = 3.35, LET_GO = [3.45, 3.85], PLINTH = [2.95, 3.35], TOP = 3.55, BAYS = 3.3, HANGS = 3.6, SIGN = 3.9, END = 5;
+const COME = [0, 0.4], SLAM = [0.8, 0.92], LAND = 0.92, RISE = [1.45, 1.8];                                    // the fist
+const REACH = [1.6, 1.95], RUB = [1.95, 3.35], OFF = [3.35, 3.7], GRIP = [3.4, 3.75], WALL = [3.75, 4.45], UP = 4.45, LET_GO = [4.55, 4.95], BAYS = 4.4;      // the floor and the wall
+const CUP = [3.95, 4.3], RAISE = [4.3, 4.95], TOP = 4.95, WRITE = [5.15, 5.65], HANGS = 5.4, LEAVE = [5.65, 6], SIGN = 5.6, END = 6.7;                          // the plinth, and what goes on the wall
+const FRONT_EDGE = BACK + DEEP, RIDGE = 0.08, OUT = 20;      // where the new floor ends, how high the wall is before it is pulled up, and how far out the palms go once they are out of the picture
 const GROW = 1.3;      // how much bigger the hero is on the plinth, once squashed
 const KEYS = 118;      // how much of the window's foot the buttons take
 const PEDESTAL = 0.6;   // how high the dungeon stands
@@ -31,16 +35,17 @@ export class Hall {
   // Have the clay ready before it is needed.
   warm() { for (const n of [...HANDS, ...PARTS]) shelf.get(prop(n)); for (const n of ['hall-floor', 'hall-wall']) for (const w of [BAY, MID / 2, MID]) if (n === 'hall-wall' ? w !== MID / 2 : w !== MID) shelf.get(prop(n, w)); }
 
-  // room: from game/trophies.js. at: the hero's square. hero: a model of them. flatten: what is to go flat, as [object, how far off].
+  // room: from game/trophies.js. at: the hero's square. hero: a model of them, and stood: where on it they were, and which way they were turned.
+  // clay(): what there is of the dungeon for the hands to work on, as Clay wants it.
   // clear() is called when the dungeon is out of sight, and done() when the acting is over.
   // atlas: what the hero remembers of every level (game/atlas.js). who: the hero, and the square they were on.
-  open({ room, atlas = null, who = null, at, hero, flatten = [], quick = false, clear = () => {}, done = () => {}, sound = () => {} }) {
-    this.close(); const s = this.stage, r = this.root; Object.assign(this, { on: true, room, atlas, who, worlds: [], clear, done, sound, flatten: flatten.map(([o, far]) => ({ o, far, was: o.scale.y })), smash: room.how === 'died' || room.how === 'quit', heard: new Set(), last: -1, swept: false, over: false, bits: [], pops: [] });
-    r.position.set(at.x, 0, at.y); r.visible = true; this.t = this.smash ? 0 : LAND - 0.45; this.from = s.camera.position.clone().sub(r.position); this.look = s.at.clone().sub(r.position); this.near = null;
+  open({ room, atlas = null, who = null, at, hero, stood = { x: 0, y: 0, z: 0, turn: 0 }, clay = () => ({}), quick = false, clear = () => {}, done = () => {}, sound = () => {} }) {
+    this.close(); const s = this.stage, r = this.root; Object.assign(this, { on: true, room, atlas, who, worlds: [], clear, done, sound, stood, clay, soft: null, doughs: [], smash: room.how === 'died' || room.how === 'quit', heard: new Set(), last: -1, swept: false, over: false, bits: [], pops: [] });
+    r.position.set(at.x, 0, at.y); r.visible = true; this.t = this.smash ? 0 : LAND - 0.45; this.key = s.set.key.intensity; this.from = s.camera.position.clone().sub(r.position); this.look = s.at.clone().sub(r.position); this.near = null;
     this.plan(); this.build(hero); s.zoom = 1; s.aside(0); s.shot = this; s.lens.set({ focus: 0.5, band: 0.45, blur: 0.5, vignette: 0.36 }); this.cam = null; this.act(this.t); if (quick || s.calm) this.skip(); this.moved();
   }
   close() {
-    if (!this.on) return; this.on = false; if (!this.swept) this.sweep(); this.over = true; const s = this.stage; wipe(this.root); for (const w of this.worlds) w.view.raze(); this.worlds = []; this.crumb?.dispose(); this.lump?.dispose(); this.lump = null; this.root.clear(); this.root.visible = false; s.shot = null; s.mood(s.flags || []); s.lens.set(s.rig.lens); for (const k of [...s.fires.keys()]) if (/^hall/.test(k)) s.fires.delete(k); s.dirty = true;
+    if (!this.on) return; this.on = false; if (!this.swept) this.sweep(); this.over = true; const s = this.stage; wipe(this.root); for (const d of this.doughs) d.done(); for (const w of this.worlds) w.view.raze(); this.worlds = []; this.crumb?.dispose(); this.lump?.dispose(); this.lump = null; this.root.clear(); this.root.visible = false; s.shot = null; s.mood(s.flags || []); s.lens.set(s.rig.lens); for (const k of [...s.fires.keys()]) if (/^hall/.test(k)) s.fires.delete(k); s.dirty = true;
   }
 
   // What hangs where: the hero in the middle, two panels to a bay on either side of them.
@@ -93,18 +98,30 @@ export class Hall {
   group(into, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); into.add(g); return g; }
   hand(name, flip) { const g = this.group(this.root), in_ = this.group(g); in_.scale.x = flip; g.visible = false; g.scale.setScalar(1.35); this.put(prop(name), in_); return g; }
   build(hero) {
-    const r = this.root; this.on = true; this.floors = [-1, 1].map((s) => { const g = this.group(r, 0, 0, BACK); this.put(prop('hall-floor', MID / 2), g, (o) => o.position.set(s * MID / 4, 0, 0)); return g; }); this.wall = this.group(r, 0, 0, BACK); this.put(prop('hall-wall', MID), this.wall);
-    this.wings = []; for (const [i, b] of this.bays.entries()) { b.g = b.middle ? this.wall : this.group(r, b.x, 0, BACK); if (b.middle) continue; this.put(prop('hall-wall', b.w), b.g); this.put(prop('hall-floor', b.w), b.g); this.wings.push({ g: b.g, far: Math.abs(i - this.home) }); }
+    const r = this.root; this.on = true; for (const s of [-1, 1]) { const g = this.group(r, 0, 0, BACK); this.put(prop('hall-floor', MID / 2), g, (o) => { o.position.x = s * MID / 4; this.dough(o, 'floor', { from: 0, wide: MID / 2 }); }); } this.wall = this.group(r, 0, 0, BACK); this.put(prop('hall-wall', MID), this.wall, (o) => this.dough(o, 'wall'));
+    this.wings = []; for (const [i, b] of this.bays.entries()) { b.g = b.middle ? this.wall : this.group(r, b.x, 0, BACK); if (b.middle) continue; this.put(prop('hall-wall', b.w), b.g); this.put(prop('hall-floor', b.w), this.group(r, 0, 0, BACK), (o) => { o.position.x = b.x; this.dough(o, 'floor', { from: Math.abs(b.x) - b.w / 2, wide: b.w }); }); this.wings.push({ g: b.g, far: Math.abs(i - this.home) }); }
     const edges = [...new Set(this.bays.flatMap((b) => [b.x - b.w / 2, b.x + b.w / 2]).map((x) => +x.toFixed(2)))]; for (const x of edges) { const g = this.group(r, x, 0, BACK); this.put(prop('hall-pillar'), g); this.wings.push({ g, far: Math.max(1, 1 + (Math.abs(x) - MID / 2) / BAY) }); this.stage.fires.set(`hall${x}`, [{ x: r.position.x + x, y: 2.95, z: r.position.z + BACK + 0.75, power: 1.1 }]); }
     for (const p of this.panels) { p.g = this.group(r, p.x, HANG, BACK + 0.02); p.g.scale.setScalar(0.001); this.title(p.p.title, p.g, PH / 2 + 0.2, 0.24, PW - 0.2, 0.12); }
-    this.plinth = this.group(r); this.put(prop('hall-plinth'), this.plinth); const words = this.room.epitaph.flatMap((t) => fold(t, 26)), e = plaque(words.map((l, i) => ({ ...l, head: !i })), 1.95, 0.88, { size: 0.2, align: 'center', middle: true }); e.position.set(0, 0.71, 0.685); this.plinth.add(e);
+    this.plinth = this.group(r); this.put(prop('hall-plinth'), this.plinth, (o) => this.dough(o, 'plinth')); const words = this.room.epitaph.flatMap((t) => fold(t, 26)), e = plaque(words.map((l, i) => ({ ...l, head: !i })), 1.95, 0.88, { size: 0.2, align: 'center', middle: true }); e.position.set(0, 0.71, 0.685); this.plinth.add(e); this.words = e;
     this.sign = this.group(r, 0, HIGH - 0.75, BACK + 0.12); this.letters = []; this.title(this.room.title, this.sign, 0, 0.42, 3.9, 0, this.letters);
     // The hero: where they are, which way they are turned, and what the fist leaves of them (models/bodies/squashed.js).
     this.hero = this.group(r); this.spin = this.group(this.hero); this.press = this.group(this.spin); if (hero) { box.setFromObject(hero); this.tall = Math.max(0.3, box.max.y); this.press.add(hero); } else this.tall = 1; this.whole = hero; this.lump = hero && this.smash ? squashed(hero) : null; if (this.lump) { this.lump.model.visible = false; this.press.add(this.lump.model); }
     this.eyes = eyesOf(this.press).map((o) => ({ o, was: o.scale.y }));
-    this.hands = { fist: this.hand('hand-fist', 1), left: this.hand('hand-push', 1), right: this.hand('hand-push', -1), up: this.hand('hand-grab', 1), down: this.hand('hand-grab', -1) };
+    const pair = (name) => [this.hand(name, 1), this.hand(name, -1)]; this.hands = { fist: this.hand('hand-fist', 1), rub: pair('hand-rub'), grab: pair('hand-grab'), push: pair('hand-push'), point: this.hand('hand-point', 1) };
     this.crumb = new THREE.SphereGeometry(0.07, 8, 6); this.dough ||= new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.85 }); for (let i = 0; i < 22; i++) { const m = new THREE.Mesh(this.crumb, this.dough), a = i * 2.4; m.castShadow = true; m.visible = false; m.scale.setScalar(0.6 + ((i * 7) % 5) / 5); r.add(m); this.bits.push({ m, vx: Math.cos(a) * (1.4 + (i % 4) * 0.5), vz: Math.sin(a) * (1.4 + (i % 4) * 0.5), vy: 2 + ((i * 5) % 7) * 0.4 }); }
   }
+  // A piece that is made while we look on. Until it is done, form() says what shape it is in.
+  dough(o, kind, how = {}) { if (this.over) return; const d = new Dough(o); Object.assign(d, { kind, ...how }); this.doughs.push(d); this.last = -1; }
+  form(t) {
+    const far = this.far, w = part(t, WALL), end = this.narrow ? 1.9 : MID / 2, up = over(part(t, RAISE)), nip = part(t, CUP) * (1 - part(t, [TOP - 0.1, TOP + 0.1])), fat = 1 + 0.5 * (1 - Math.min(1, up));
+    for (const d of this.doughs) {
+      if (d.kind === 'floor') { d.show(far > d.from - 0.4); if (far >= d.from + d.wide + 1) d.done(); else if (far > d.from - 0.4) d.shape((v) => { const e = Math.max(0.001, Math.min(d.wide, spread(far, this.at, v.z + BACK) - d.from)), x = (Math.abs(v.x) - d.from) / d.wide * e; if (e < d.wide && v.y > -0.1) v.y += 0.13 * Math.exp(-(((e - x) / 0.3) ** 2)); v.x = Math.sign(v.x) * (d.from + x); }); }      // smeared outwards, with a lip where the palm is
+      else if (d.kind === 'wall') { if (w >= 1) d.done(); else if (far > 0) d.shape((v) => { const k = part(w, this.lag(v.x / end)); v.y *= Math.max(RIDGE * (1 + 0.14 * Math.sin(v.x * 1.3) + 0.1 * Math.sin(v.x * 2.9 + 1)), over(k)); v.z *= 1 + 1.8 * (1 - k); v.x *= Math.min(1, far / (MID / 2)); }); }      // a ridge that the palms leave at the back, drawn up by its ends, and the middle comes after
+      else if (t >= TOP + 0.1) d.done(); else if (up > 0) d.shape((v) => { const high = v.y / 1.5, waist = 1 - 0.13 * nip * Math.sin(Math.PI * Math.min(1, Math.max(0, high))); v.x *= fat * waist; v.z *= Math.min(1.25, fat); v.y *= up; });
+    }
+  }
+  // When each part of the wall comes up, of the time it all takes: x is 0 in the middle and 1 where the hands are.
+  lag(x) { const late = 0.3 * (1 - Math.min(1, x * x)); return [late, 0.7 + late]; }
   // Words in letters of clay, side by side, no wider than `most`.
   async title(text, into, y, high, most, z, each = null) {
     const all = await Promise.all([...text.toUpperCase()].map((c) => (/[A-Z0-9]/.test(c) ? shelf.want({ kind: 'sign', letter: c, color: 11 }) : null))); if (!into.parent) return;
@@ -122,7 +139,7 @@ export class Hall {
       box.getCenter(mid);
       const k = Math.min(w / size.x, h / size.y, 1.05); if (!Number.isFinite(k)) return; p.scale.setScalar(k); p.position.set(x - mid.x * k, y - box.min.y * k, z - mid.z * k); });
   }
-  tablet({ lines }, g) { this.put(prop('hall-tablet'), g); const few = lines.length < 9, t = plaque(lines, PW - 0.42, PH - 0.4, { size: few ? 0.15 : 0.12, middle: few }); t.position.z = 0.13; g.add(t); }
+  tablet({ lines }, g) { this.put(prop('hall-tablet'), g); const few = lines.length < 9, t = plaque(lines, PW - 0.42, PH - 0.4, { size: few ? 0.17 : 0.138, middle: few }); t.position.z = 0.13; g.add(t); }
   strengths({ items }, g) {
     this.put(prop('hall-case'), g); items.forEach((it, i) => { const x = (i - (items.length - 1) / 2) * 0.47, tall = 0.3 + 1.45 * it.high, y = -0.88; this.put(prop('hall-column'), g, (o) => { tint(o, SIX[i % 6]); o.position.set(x, y, 0.26); o.scale.y = tall; });
       this.label([{ text: it.value }], g, x, y + tall + 0.15, 0.42, 0.2, 0.3, { size: 0.15, bold: true }); this.label([{ text: it.name }], g, x, y - 0.14, 0.42, 0.18, 0.3, { size: 0.13, bold: true }); if (it.note) this.label(it.note.split(/, */).flatMap((t) => fold(t, 9)), g, x, y - 0.42, 0.42, 0.32, 0.3, { size: 0.085 }); });
@@ -163,16 +180,16 @@ export class Hall {
   // ---- acting ----
   hear(name, volume, t, at) { if (t >= at && !this.heard.has(name + at)) { this.heard.add(name + at); if (t < at + 0.4) this.sound(name, volume); } }
   skip() { if (this.over || !this.on) return; this.t = END; this.act(END); this.finish(); this.cam = null; }
-  finish() { if (this.over) return; this.over = true; this.since = Math.floor(this.stage.time * FPS) / FPS; for (const h of Object.values(this.hands)) h.removeFromParent(); this.done(); this.stage.dirty = true; }
-  // The dungeon is flat and out of sight. Put it away, and give back its shape for the next game.
-  sweep() { this.swept = true; this.clear(); if (this.on) this.stage.set.key.intensity *= 1.45; for (const { o, was } of this.flatten) o.scale.y = was; }
+  finish() { if (this.over) return; this.over = true; this.since = Math.floor(this.stage.time * FPS) / FPS; for (const h of Object.values(this.hands).flat()) h.removeFromParent(); for (const d of this.doughs) { d.done(); d.show(true); } this.doughs = []; this.done(); this.stage.dirty = true; }
+  // There is nothing left of the dungeon to see. Put it away, and give the clay back its shape for the next game.
+  sweep() { this.swept = true; this.soft?.restore(); this.soft = null; this.clear(); this.key = this.stage.set.key.intensity; }
 
   // Every frame, for the camera. Returns whether there is anything new to see.
   step(dt) {
     if (!this.over) { this.t += Math.min(dt, 0.1); if (this.t >= END) { this.act(END); this.finish(); } } const s = this.stage, a = s.camera.aspect;
     const to = this.stops[this.index], deep = to.z !== undefined ? 0 : to.panel && to.panel.p.kind !== 'world' ? 0.4 : 0.9, foot = Math.min(0.3, KEYS / s.renderer.domElement.clientHeight), from = to.z ?? BACK, dist = Math.max(to.h / 2 / FOV / (1 - foot), to.w / 2 / FOV / a) * 1.03 + deep, down = foot * dist * FOV, end = { x: to.x, y: to.y - down + (to.panel ? 0.05 : 0.75), z: from + dist, tx: to.x, ty: to.y - down - (to.panel ? 0.05 : 0.2), tz: from };
     let c; if (this.over) c = end; else {
-      const back = Math.max(1, 0.95 / a) * (1 + 0.55 * ease(part(this.t, [1.35, 1.95]))), k = ease(part(this.t, [0, 0.6])), j = ease(part(this.t, [2.3, 3.6])), low = { x: 0, y: 5.4 * back, z: 8 * back, tx: 0, ty: 0.8, tz: 0 }, first = { x: this.from.x, y: this.from.y, z: this.from.z, tx: this.look.x, ty: 0.2, tz: this.look.z }; c = {}; for (const n of Object.keys(end)) c[n] = mix(mix(first[n], low[n], k), end[n], j);
+      const back = Math.max(1, 0.95 / a) * (1 + 0.55 * ease(part(this.t, [1.35, 1.95]))), k = ease(part(this.t, [0, 0.6])), j = ease(part(this.t, [3.3, 4.7])), low = { x: 0, y: 5.4 * back, z: 8 * back, tx: 0, ty: 0.8, tz: 0 }, first = { x: this.from.x, y: this.from.y, z: this.from.z, tx: this.look.x, ty: 0.2, tz: this.look.z }; c = {}; for (const n of Object.keys(end)) c[n] = mix(mix(first[n], low[n], k), end[n], j);
       const since = this.t - LAND; if (this.smash && since > 0 && since < 0.4) c.y += 0.16 * (1 - since / 0.4) * Math.sin(since * 70); this.cam = { ...c };
     }
     if (!this.cam) this.cam = { ...c }; let moving = !this.over; for (const n of Object.keys(c)) { const d = c[n] - this.cam[n]; if (Math.abs(d) > 0.002) moving = true; this.cam[n] = this.over ? this.cam[n] + d * (1 - Math.exp(-dt * 5.5)) : c[n]; }
@@ -183,37 +200,44 @@ export class Hall {
   }
   // Twelve times a second.
   pose(now) {
-    const p = this.root.position; const low = this.over && this.panels.some((q) => q.p.kind === 'world' && (this.near ? q === this.near : q.bay === this.now)); this.stage.torch.position.set(p.x + (this.cam?.tx || 0), low ? 2 : 3.1, p.z + (low ? 2.6 : this.swept ? 1.9 : 1));      // low, to shine into the hollows of the dungeon
+    const p = this.root.position; const low = this.over && this.panels.some((q) => q.p.kind === 'world' && (this.near ? q === this.near : q.bay === this.now)); this.stage.torch.position.set(p.x + (this.cam?.tx || 0), low ? 2 : 3.1, p.z + (low ? 2.6 : this.swept ? 1.9 : 2.8));      // low, to shine into the hollows of the dungeon
     this.carve(); if (!this.over) this.act(Math.floor(this.t * FPS) / FPS); else { if (this.last !== END) this.act(END); this.stir(now - this.since); } for (const { g } of this.wings) { const f = g.getObjectByName('flame'); if (!f) continue; const w = f.userData.wick ||= (f.geometry.computeBoundingBox(), box.copy(f.geometry.boundingBox).getCenter(new THREE.Vector3()).setY(box.min.y)), a = 0.14 * Math.sin(now * 7 + g.position.x); f.rotation.z = a; f.position.set(w.x - w.x * Math.cos(a) + w.y * Math.sin(a), w.y - w.x * Math.sin(a) - w.y * Math.cos(a), 0); }
   }
   // The hero stands still, but for a blink and a twitch.
   stir(t) { const { lid, tall, lean } = fidget(t, FPS), calm = this.stage.calm; for (const { o, was } of this.eyes) o.scale.y = was * lid; squash(this.spin, calm ? 1 : tall); this.spin.rotation.set(0, 0, calm ? 0 : lean); }
   act(t) {
-    if (t === this.last) return; this.last = t; const R = this.hands, flat = this.smash && t >= LAND, landed = t - LAND, beat = Math.round(landed * FPS);
-    // The fist, and what is left under it.
+    if (t === this.last) return; this.last = t; const R = this.hands, flat = this.smash && t >= LAND, landed = t - LAND, beat = Math.round(landed * FPS), hand = (h, on, x, y, z, rx = 0, ry = 0, rz = 0) => { h.visible = on; h.position.set(x, y, z); h.rotation.set(rx, ry, rz); };
+    // How far out the palms have come, and where they are from front to back: they rub to and fro as they go.
+    const rub = part(t, RUB), far = this.far = rub < 1 ? mix(START, MID / 2, rub) : mix(MID / 2, OUT, part(t, OFF) ** 1.5), sway = this.at = 1.75 * Math.cos(rub * Math.PI * 5), down = ease(part(far, [START, -0.6])), ground = this.stood.y * (1 - down);      // down: how far what the hero stood on has gone
+    // The fist, and what is left under it. Nothing else feels it.
     if (this.smash) {
-      const come = ease(part(t, COME)), slam = part(t, SLAM) ** 2, low = this.lump?.high ?? 0.07, sink = flat ? [0.72, 0.9, 0.8][beat] ?? 0.82 : 1, up = ease(part(t, RISE)), wait = t > COME[1] && t < SLAM[0], y = mix(mix(9, 3.4, come) + (wait ? 0.5 * part(t, [COME[1], SLAM[0]]) : 0) * (1 - slam), low * sink, slam) + up * 9; R.fist.visible = up < 1; R.fist.position.set(up * 1.2, y, 0); R.fist.rotation.set(0, landed > 0.15 && up === 0 ? 0.14 * Math.sin(t * 26) : 0, wait ? 0.05 * Math.sin(t * 30) : 0); const give = flat ? [0.8, 1.07, 0.97][beat] ?? 1 : 1 + 0.12 * slam; R.fist.scale.set(1.35 * (2 - give), 1.35 * give, 1.35 * (2 - give));
+      const { x, z } = this.stood, come = ease(part(t, COME)), slam = part(t, SLAM) ** 2, low = this.stood.y + (this.lump?.high ?? 0.07) * (flat ? [0.72, 0.9, 0.8][beat] ?? 0.82 : 1), up = ease(part(t, RISE)), wait = t > COME[1] && t < SLAM[0], y = mix(mix(9, 3.4, come) + (wait ? 0.5 * part(t, [COME[1], SLAM[0]]) : 0) * (1 - slam), low, slam) + up * 9; hand(R.fist, up < 1, x + up * 1.2, y, z, 0, landed > 0.15 && up === 0 ? 0.14 * Math.sin(t * 26) : 0, wait ? 0.05 * Math.sin(t * 30) : 0); const give = flat ? [0.8, 1.07, 0.97][beat] ?? 1 : 1 + 0.12 * slam; R.fist.scale.set(1.35 * (2 - give), 1.35 * give, 1.35 * (2 - give));
+      for (const { m, vx, vy, vz } of this.bits) { m.visible = landed >= 0 && landed < 0.8; m.position.set(x + vx * landed, this.stood.y + Math.max(0.05, 0.1 + vy * landed - 6 * landed * landed), z + vz * landed); }
     }
-    // Everything else goes flat too, the nearest first.
-    if (!this.swept) for (const { o, far, was } of this.flatten) { const n = Math.floor((landed - far / 26) * FPS); o.scale.y = was * (n < 0 ? 1 : [0.45, 0.05, 0.13][n] ?? 0.05); }
-    for (const { m, vx, vy, vz } of this.bits) { m.visible = landed >= 0 && landed < 0.8; m.position.set(vx * landed, Math.max(0.05, 0.1 + vy * landed - 6 * landed * landed), vz * landed); }
-    // The floor comes in from both sides, on top of what was there.
-    const f = part(t, FLOOR), away = (1 - ease(f)) * 7; this.floors.forEach((g, i) => { g.visible = f > 0; g.position.x = (i ? 1 : -1) * away; g.position.y = t < MEET ? 0.09 : 0; }); const gone = ease(part(t, [MEET + 0.05, MEET + 0.4])) * 8;
-    for (const [h, s] of [[R.left, -1], [R.right, 1]]) { h.visible = f > 0 && gone < 8; h.position.set(s * (2.1 + away + gone), 0.3, 0.6); } if (t >= MEET && !this.swept) this.sweep();
-    // The wall, pulled up out of the ground by both ends.
-    const w = part(t, WALL), rise = over(w), grip = ease(part(t, GRIP)), go = ease(part(t, LET_GO)), top = -HIGH * (1 - rise), end = this.narrow ? 1.9 : MID / 2; this.wall.visible = w > 0; this.wall.position.y = Math.min(0.25, top); for (const [h, s] of [[R.up, -1], [R.down, 1]]) { h.visible = grip > 0 && go < 1; h.position.set(s * (end + 8 * (1 - grip + go)), Math.max(0.5, HIGH - 1.1 + top) - go, BACK + 0.12); }
+    // The dungeon is rubbed out into a floor, from the hero outwards.
+    const lift = part(t, WALL), off = part(t, OFF), reach = ease(part(t, REACH)); if (t >= RUB[0] && !this.swept) { this.soft ||= new Clay(this.clay(), { x: this.root.position.x, y: this.root.position.z }); this.soft.work(far, sway, { back: BACK, front: FRONT_EDGE, lift }, 9 * part(t, [RUB[0], OFF[1]]) ** 2); }
+    for (const [i, h] of R.rub.entries()) { const s = i ? 1 : -1, x = Math.max(0.95, far + 0.55); hand(h, reach > 0 && off < 1, s * (mix(3.4, x, reach) + off * 4), mix(5, 0.03, reach) + off * 3, mix(5, sway, reach), 0, -s * 0.12 + 0.1 * Math.sin(rub * Math.PI * 5) * s); }
+    // The wall, drawn up by both ends out of what was gathered at the back.
+    const grip = ease(part(t, GRIP)), go = ease(part(t, LET_GO)), end = this.narrow ? 1.9 : MID / 2, high = HIGH * over(part(lift, this.lag(1))); this.wall.visible = far > 0;
+    for (const [i, h] of R.grab.entries()) { const s = i ? 1 : -1; hand(h, grip > 0 && go < 1, s * (end + 8 * (1 - grip + go)), Math.max(0.5, high - 1.1) - go, BACK + 0.12); } if (t >= UP && !this.swept) this.sweep();
+    this.stage.set.key.intensity = this.key * (1 + 0.45 * part(t, [RUB[0], UP]));
     for (const { g, far } of this.wings) { const k = part(t, [BAYS + far * 0.11, BAYS + far * 0.11 + 0.3]); g.visible = k > 0; g.scale.y = Math.max(0.01, over(k)); }
-    // The plinth, and the hero landing on it.
-    const pl = part(t, PLINTH); this.plinth.visible = pl > 0; this.plinth.position.y = -1.7 * (1 - over(pl)); const air = part(t, [MEET, TOP]), y = air < 1 ? mix(0, STAND, air) + 3.4 * 4 * air * (1 - air) * 0.75 : STAND, turned = air > 0.45, settle = t >= TOP ? [0.72, 1.16, 0.92, 1.03][Math.round((t - TOP) * FPS)] ?? 1 : 1, big = 1.25 / Math.max(0.75, this.tall);
-    this.hero.position.set(0, (air === 0 && f > 0 ? 0.09 * f : 0) + y, 0.05); const roll = this.smash && air < 1 ? -ease(air) * Math.PI * 2 : 0, half = ((this.lump?.high || 0) * big) / 2; this.spin.rotation.set(roll, !this.smash && air < 1 ? air * Math.PI * 2 : 0, 0); this.spin.position.set(0, half * (1 - Math.cos(roll)), -half * Math.sin(roll)); squash(this.spin, settle);      // over and over, about its middle
-    if (!this.smash) { const h = part(t, [LAND - 0.45, LAND]); if (h < 1) this.hero.position.y = 1.1 * 4 * h * (1 - h); const k = turned ? big * 1.15 : 1; this.press.scale.setScalar(k); }
+    // The plinth, squeezed up out of the floor with the hero on it, and a finger that writes on it.
+    const raise = part(t, RAISE), up = over(raise), cup = ease(part(t, CUP)), free = ease(part(t, [TOP, TOP + 0.25])), write = part(t, WRITE), poke = ease(part(t, [WRITE[0] - 0.2, WRITE[0]])) * (1 - ease(part(t, [WRITE[1], WRITE[1] + 0.25]))); this.plinth.visible = raise > 0; this.form(t);
+    reveal(this.words, 1.95, write); hand(R.point, poke > 0, mix(-0.9, 0.9, write) + 2.5 * (1 - poke), 0.72 + 0.09 * Math.sin(t * 40) * (write > 0 && write < 1), 0.72 + 3 * (1 - poke), 0, 0, 1);
+    // The trophies either side are pressed on by the same two hands.
+    const wide = 1.1 * (1 + 0.5 * (1 - Math.min(1, up))) - 0.1 * Math.sin(Math.PI * raise), carry = ease(part(t, [TOP + 0.1, HANGS])), leave = ease(part(t, LEAVE));
+    for (const [i, h] of R.push.entries()) { const s = i ? 1 : -1; hand(h, cup > 0 && leave < 1, s * (mix(wide + 7 * (1 - cup), 3.62, carry) + 0.7 * Math.sin(Math.PI * carry) + leave * 6), mix(0.2 + 0.55 * Math.max(0, up), HANG - 0.2, carry), mix(0.1, BACK + 0.35, carry) + 2.4 * Math.sin(Math.PI * carry), 0, -s * 1.1 * carry, s * 0.35 * (1 - carry)); }
+    const settle = t >= TOP ? [0.8, 1.12, 0.95, 1.02][Math.round((t - TOP) * FPS)] ?? 1 : 1, big = 1.25 / Math.max(0.75, this.tall), size = mix(1, big * (this.smash ? GROW : 1.15), ease(raise)), rest = 1 - ease(raise);
+    this.hero.position.set(this.stood.x * (1 - down), ground + STAND * Math.max(0, up), mix(this.stood.z, 0.05, down)); this.spin.rotation.set(0, 0, 0); this.spin.position.set(0, 0, 0); this.press.rotation.y = this.stood.turn * rest; squash(this.spin, settle); this.press.scale.setScalar(size);
+    if (!this.smash) { const h = part(t, [LAND - 0.45, LAND]); if (h < 1) this.hero.position.y += 1.1 * 4 * h * (1 - h); }
     else {
       // Pressed under the fist, which it clings to a little as that goes up, and then it stays as it is.
-      if (this.lump) { this.whole.visible = !flat; this.lump.model.visible = flat; } const cling = [1.12, 1.05, 0.98][Math.round((t - RISE[0]) * FPS) - 1], k = turned ? big * GROW : 1; this.press.scale.setScalar(k); if (flat && air === 0) { const s = t < RISE[0] ? [0.72, 0.9, 0.8][beat] ?? 0.82 : cling ?? 1; this.press.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); }
+      if (this.lump) { this.whole.visible = !flat; this.lump.model.visible = flat; } const cling = [1.12, 1.05, 0.98][Math.round((t - RISE[0]) * FPS) - 1]; if (flat && !raise) { const s = t < RISE[0] ? [0.72, 0.9, 0.8][beat] ?? 0.82 : cling ?? 1; this.press.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); }
     }
     // And up go the trophies.
     this.panels.forEach((p) => { const at = HANGS + Math.abs(p.bay - this.home) * 0.18 + (p.x > 0 ? 0.09 : 0), k = part(t, [at, at + 0.3]); p.g.visible = k > 0; p.g.scale.setScalar(Math.max(0.001, over(k))); if (Math.abs(p.bay - this.home) < 2) this.hear('loud_pop', 40, t, +at.toFixed(2)); }); this.letters.forEach((g, i) => { g.scale.setScalar(Math.max(0.001, over(part(t, [SIGN + i * 0.045, SIGN + i * 0.045 + 0.25])))); });
     if (this.smash) { this.hear('swoosh', 60, t, SLAM[0]); this.hear('thud', 100, t, LAND); this.hear('squelch', 90, t, LAND); this.hear('squeak', 30, t, RISE[0]); } else this.hear('boing', 50, t, LAND);
-    this.hear('scratching', 45, t, FLOOR[0] + 0.1); this.hear('thump', 80, t, MEET); this.hear('boing', 45, t, MEET + 0.04); this.hear('rumbling', 50, t, WALL[0]); this.hear('thud', 70, t, UP); this.hear('squelch', 45, t, TOP); this.hear(this.room.how === 'ascended' ? 'clay_feat' : 'clay_end', 70, t, SIGN);
+    for (const n of [0, 0.4, 0.8]) this.hear('scratching', 45, t, mix(RUB[0], RUB[1], n)); this.hear('rumbling', 50, t, WALL[0]); this.hear('squelch', 45, t, RAISE[0]); this.hear('thud', 70, t, UP); this.hear('boing', 45, t, TOP); this.hear('scratching', 30, t, WRITE[0]); this.hear(this.room.how === 'ascended' ? 'clay_feat' : 'clay_end', 70, t, SIGN);
   }
 }
