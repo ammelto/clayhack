@@ -143,6 +143,11 @@ export function side(b, s, tint) {
 }
 // The top of a piece that has no grass on it.
 export function lid(b, tint) { const w = Math.round((b.x1 - b.x0) / 0.2), h = Math.round((b.z1 - b.z0) / 0.2); return sheet(w, h, (i, j) => crust(b, b.x0 + ((b.x1 - b.x0) * i) / w, b.y1, b.z1 - ((b.z1 - b.z0) * j) / h), tint); }
+// The clay that is squeezed out where two stacks are pressed together, up the front of the block at `x`. swell(y) is how much of it there is: 0 is flat.
+export function ridge(b, x, y0, y1, tint, swell) {
+  const n = Math.max(2, Math.round((y1 - y0) / 0.09)), w = 8;
+  return sheet(w, n, (i, j) => { const y = y0 + ((y1 - y0) * j) / n, a = Math.PI * (1 - i / w), r = swell(y) * (0.23 + 0.09 * noise3(x, y * 1.9, 1, 81) + 0.03 * noise3(x, y * 6, 2, 82)), px = x + 0.05 * noise3(x, y * 1.1, 3, 83) + Math.cos(a) * (0.03 + r); return [px, y, faceAt(b, px, y)[2] - 0.045 + Math.sin(a) * r * 1.25]; }, tint);
+}
 // The grass on top, which hangs over every edge in tongues.
 const BLUE = new THREE.Color(0x4f9fe0), FOAM = new THREE.Color(0xd6eefb), SAND = new THREE.Color(0xe6c88c), ROLL = 0.2, LIP = 0.08, HANG = 6;
 export function turf(b, land) {

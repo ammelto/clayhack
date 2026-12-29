@@ -78,7 +78,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/game/meadow.js` makes up the land on top of the block, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it.
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, clay hands lift
-  the block, slide the new layer in and drop the rest on top. After that it is a quick look along the block. Any key skips it,
+  the block, slide the new layer in and drop the rest on top. The first level of a side branch (the Mines, Sokoban) makes the dungeon wider, so there
+  the hands shove a whole new stack of clay against the side of the old one and rub the join flat. After that it is a quick look along the block. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/hall.js` is the end of a game. NetHack asks nothing any more: a fist squashes the hero from head to toe, the hands push a new floor in
   and pull up a wall, and what its last windows would have said is on show: the strengths as columns, the pack on shelves, the

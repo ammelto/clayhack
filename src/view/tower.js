@@ -151,9 +151,10 @@ export class TowerView {
   // loose: it stands on the grass, and jumps when the block is dropped.
   put(spec, spots, plan = this.plan, into = this.frameworks, loose = false) { const add = (m) => { if (this.plan !== plan) return; const g = copies(m, spots); g.userData.loose = loose; into.add(g); this.dirty = true; }, m = shelf.get(spec, add); if (m) add(m); }
   // The grass and all that stands on it, the water, and the shadow of it all: for the block, or for a piece of it.
-  plant(land, b = this.block, into = this.frameworks, { top = true, foot = true } = {}) {
-    this.add(falls(b, land, foot), this.clay, undefined, into); if (top) this.grow(land, b, into); if (!foot) return;
-    const pool = this.add(new THREE.SphereGeometry(1, 24, 10), this.water, undefined, into); pool.scale.set(0.5, 0.06, 0.62); pool.position.set((land.flow > 0 ? b.x1 : b.x0) + land.flow * 0.32, b.y0 + 0.02, land.streamAt(land.flow > 0 ? b.x1 : b.x0));
+  // fall: whether the stream goes over the side of this piece.
+  plant(land, b = this.block, into = this.frameworks, { top = true, foot = true, fall = true } = {}) {
+    if (fall) this.add(falls(b, land, foot), this.clay, undefined, into); if (top) this.grow(land, b, into); if (!foot) return;
+    if (fall) { const pool = this.add(new THREE.SphereGeometry(1, 24, 10), this.water, undefined, into); pool.scale.set(0.5, 0.06, 0.62); pool.position.set((land.flow > 0 ? b.x1 : b.x0) + land.flow * 0.32, b.y0 + 0.02, land.streamAt(land.flow > 0 ? b.x1 : b.x0)); }
     // The shadow falls to one side, as in an old picture.
     const s = new THREE.Shape(), over = land.flow * 1.5; s.moveTo(b.x0 + 0.1, -b.z1 + 0.05); s.lineTo(b.x1 - 0.1, -b.z1 + 0.05); s.lineTo(b.x1 + Math.max(0, over), -b.z1 + 1.1); s.lineTo(b.x1 + Math.max(0, over), -b.z0 + 0.6); s.lineTo(b.x0 + Math.min(0, over), -b.z0 + 0.6); s.lineTo(b.x0 + Math.min(0, over), -b.z1 + 1.1); s.closePath();
     const g = this.add(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), this.shade, undefined, into); g.castShadow = g.receiveShadow = false; g.position.y = b.y0 + 0.01;
@@ -163,10 +164,11 @@ export class TowerView {
     const d = land.door, sets = new Map(), prop = (name) => ({ kind: 'prop', name }), put = (spec, t, color, rise = 0) => { const key = shelf.keyOf(spec); if (!sets.has(key)) sets.set(key, [spec, []]); sets.get(key)[1].push([t.x, b.y1 + t.y + rise, t.z, t.scale, color, t.turn]); };
     this.add(turf(b, land), this.clay, undefined, into);
     for (const t of land.things) {
+      if (t.x < b.x0 || t.x >= b.x1) continue;      // it stands on another piece
       if (t.model === 'tree') { if (land.look.crown !== 'pine') put(prop('trunk'), t); else put(prop('trunk'), { ...t, scale: t.scale * 0.8 }); put(prop(land.look.crown), t, t.color); } else if (t.model === 'flower') { put(prop('stalk'), t); put(prop('flower'), t, t.color); }
       else put(t.model === 'stone' ? { kind: 'object', name: 'boulder', color: 7 } : t.model === 'toadstool' ? { kind: 'decor', name: 'toadstool' } : prop(t.model), t, t.color, t.model === 'stone' ? -0.03 : 0);
     }
-    put(prop(`way-${d.style}`), { ...d, y: land.height(d.x, d.z) - 0.02, scale: 1.05, turn: 0 }); for (const [spec, spots] of sets.values()) this.put(spec, spots, this.plan, into, true);
+    if (d.x > b.x0 && d.x < b.x1) put(prop(`way-${d.style}`), { ...d, y: land.height(d.x, d.z) - 0.02, scale: 1.05, turn: 0 }); for (const [spec, spots] of sets.values()) this.put(spec, spots, this.plan, into, true);
   }
   raze() { for (const s of this.slabs.values()) s.drop(); this.slabs.clear(); for (const m of this.faces.values()) { m.geometry.dispose(); m.removeFromParent(); } this.faces.clear(); this.ways = []; this.cut.visible = this.frameworks.visible = true; for (const c of [...this.frameworks.children]) { if (c.isMesh) c.geometry.dispose(); else c.traverse((m) => m.dispose?.()); this.frameworks.remove(c); } }
   choose(i, now) { this.chosen = i; this.aim(); if (now && calm.matches) this.at.copy(this.goal); this.dirty = true; this.wake(); }
@@ -194,7 +196,7 @@ export class TowerView {
   zoom(span) { this.spanGoal = Math.max(5, Math.min(this.whole(), span)); this.aim(); this.dirty = true; this.wake(); }
   close() { this.journey?.clear(); this.journey = null; this.open = false; this.plan = null; this.raze(); this.corner.add(this.hero); this.span = 0; this.showCorner(); }
   // The cut face of one level's clay.
-  faceOf(b, col, row) { const i = this.taken.get(`${col},${row}`), hollow = this.hollows[i] || null; return face(b, col, row, this.tint, { hollow, thumb: i !== undefined && !hollow }); }
+  faceOf(b, col, row, tint = this.tint) { const i = this.taken.get(`${col},${row}`), hollow = this.hollows[i] || null; return face(b, col, row, tint, { hollow, thumb: i !== undefined && !hollow }); }
   // What can be seen of the cut, and the floors in it, are made as they are needed: plainer when there are many. All at once
   // when the map opens, then a few at a time.
   stock() {

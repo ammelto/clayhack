@@ -2,6 +2,7 @@
 //   const t = await import('/test/browser-tower.js'); await t.climb(['2', '4', 'oracle', 'minetn', 'soko4'])
 // The preview pane may draw only a few frames a second, so give it a moment before looking.
 import * as d from './browser-debug.js';
+import { find } from '../src/game/atlas.js';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), g = () => window.clayhack;
 async function settle() { for (let i = 0; i < 200 && !g().session?.ask; i++) await nap(15); return g().session.ask; }
 async function answer(a) { await settle(); g().session.answer(a); g().dialogs.close(); await nap(15); return settle(); }
@@ -30,3 +31,18 @@ export async function branch(tries = 12) {
   }
   return { log, joins: m.plan.joins };
 }
+// Goes down the first stairs to the Gnomish Mines, and holds what is seen on the way still: then shot(t) draws it as it is after t seconds.
+export async function widen() {
+  await climb(['2', '3', '4'], { open: false }); const m = g().map, ways = []; m.warm(); const v = m.view, travel = v.travel;
+  for (const [level, l] of g().atlas.levels) { const all = find(l, 'down', 'branch down'); if (level < 5 && all.length > 1) for (const s of all) ways.push([level, s]); }
+  v.travel = (...a) => { const ok = travel.apply(v, a); if (v.journey?.wide) v.on = false; return ok; };
+  try {
+    for (const [level, s] of ways) {
+      await climb([`${level}`], { open: false, seen: false });
+      for (let n = 0; n < 4 && (g().state.cursor.x !== s.x || g().state.cursor.y !== s.y); n++) { let k = await answer({ key: '\x14' }); for (let i = 0; i < 6 && k.kind !== 'command'; i++) k = await answer(k.kind === 'position' ? { x: s.x, y: s.y } : k.kind === 'menu' ? { picks: null } : { key: 'y' }); }
+      await answer({ key: '>' }); for (let i = 0; i < 60 && !v.journey; i++) await nap(25); if (v.journey?.wide) return { from: level, wide: v.journey.wide, flow: v.land.flow }; m.skip(); await nap(300);
+    }
+  } finally { delete v.travel; }
+  return { ways };
+}
+export function shot(t) { const v = g().map.view, j = v.journey; v.on = false; j.pose = -1; v.time = t; j.frame(t); v.sit(); v.pull(() => 9); v.look(v.tilt, v.yaw); v.renderer.render(v.scene, v.camera); v.onDraw?.(); return { t, pose: j.pose }; }
