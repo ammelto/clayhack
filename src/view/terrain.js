@@ -6,7 +6,7 @@ import { TRAP } from '../game/state.js';
 import * as shelf from '../models/shelf.js';
 import { tint } from './tint.js';
 import { flow, flowing } from './liquid.js';
-import { decorFor, hash, markFor, themeFor } from './themes.js';
+import { decorFor, hash, markFor, roofFor, themeFor } from './themes.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
 const Q8 = Math.PI / 4;
@@ -62,7 +62,7 @@ class Crowd {
   constructor(scene, model, def) {
     this.tint = !!def.tint; this.parts = []; model.updateMatrixWorld(true);
     model.traverse((m) => {
-      if (!m.isMesh) return; const n = this.parts.length, t = new Tiles(scene, m, 700); this.parts.push([t, m.matrixWorld.clone()]);
+      if (!m.isMesh) return; const n = this.parts.length, t = new Tiles(scene, m, 700); this.parts.push([t, m.matrixWorld.clone()]); if (def.overhead) t.mesh.castShadow = false;      // the lamps of the set hang above it
       if (def.glow?.includes(n)) { m.material.emissive.set(m.material.color).lerp(new THREE.Color(0xff6a10), 0.7); m.material.emissiveIntensity = 0.55; t.mesh.castShadow = false; }
     });
   }
@@ -122,15 +122,16 @@ export class Terrain {
   reset() { this.known.clear(); this.shoved.clear(); this.held.clear(); this.feet = null; this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const [model, key] of d.put) this.crowds.get(model)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
-  // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in.
-  raise(list) { return this.tall ? list.map((d) => (d.y > 0.5 ? { ...d, y: d.y + COURSE } : /^kerb/.test(d.model) ? { ...d, model: `high-${d.model}` } : d)) : list; }
+  // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in. Where there is a
+  // roof it rests on the walls, so nothing stands there.
+  raise(list, x, y) { return this.tall ? list.filter((d) => !this.theme.roof || d.y <= 0.5).map((d) => (d.y > 0.5 ? { ...d, y: d.y + COURSE } : /^kerb/.test(d.model) ? { ...d, model: `high-${d.model}` } : d)).concat(roofFor(x, y, this.at, this.theme)) : list; }
   // Letters and marks are flat: from inside, they turn to whoever is looking.
   turnFlats() { if (!this.tall) return; const { x, z } = this.stage.at; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
   // Whether something on a square is in the way of a look that passes over it at this height.
   stops(x, y, h) { const c = this.known.get(y * COLS + x); if (!c || c.terrain.unknown) return false; const s = c.terrain.sym; return terrainFor(s).raised || /cdoor$|tree|bars|cdbridge$/.test(s) ? h < 2 : (c.thing && h < (c.thing.name === 'boulder' || c.thing.kind === 'statue' ? 0.8 : 0.3)) || h < (TOP[s] || 0); }
   // Puts up the decor themes.js asks for on this square, if that has changed.
   dress(x, y) {
-    const sq = y * COLS + x, list = this.raise(decorFor(x, y, this.at, this.theme)), sig = list.length ? JSON.stringify(list) : ''; if ((this.decor.get(sq)?.sig || '') === sig) return;
+    const sq = y * COLS + x, list = this.raise(decorFor(x, y, this.at, this.theme), x, y), sig = list.length ? JSON.stringify(list) : ''; if ((this.decor.get(sq)?.sig || '') === sig) return;
     this.undress(sq); this.stage.dirty = true; if (!list.length) return; const have = { sig, put: [] }; this.decor.set(sq, have);
     const fires = list.filter((d) => d.light).map((d) => ({ x: d.x + Math.sin(d.turn) * 0.3, y: d.y + 0.75, z: d.z + Math.cos(d.turn) * 0.3, power: d.light })); if (fires.length) this.stage.fires.set(sq, fires);
     list.forEach((d, i) => {

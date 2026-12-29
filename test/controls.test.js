@@ -4,7 +4,7 @@ import { gameKey, useDigits } from '../src/ui/input.js';
 import { Pair } from '../src/ui/controls/keyboard.js';
 import { Gamepad } from '../src/ui/controls/gamepad.js';
 import { nearest } from '../src/ui/focus.js';
-import { DELTA, RING, asksWay, begins, read, stepKey } from '../src/ui/controls/schemes.js';
+import { DELTA, RING, asksWay, begins, hotkey, read, stepKey, stepLabel } from '../src/ui/controls/schemes.js';
 
 const ev = (key, more = {}) => ({ key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === ' ' ? 'Space' : key, shiftKey: /^[A-Z]$/.test(key), ctrlKey: false, altKey: false, metaKey: false, ...more });
 const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), special = ['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'F5', 'Shift'];
@@ -55,6 +55,20 @@ describe('either way', () => {
     expect(read(ev('k', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x0c' }); expect(read(ev('d', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x04' });
     useDigits(true); const a = read(ev('8', { code: 'Digit8' }), { scheme: 'classic', facing: 2 }); expect(stepKey(a.step, a.run, 2)).toBe('6'); expect(stepKey(1, true)).toBe('9');
     expect(DELTA[1]).toEqual([1, -1]); expect(asksWay({ kind: 'key', query: 'In what direction?' })).toBe(true); expect(asksWay({ kind: 'line', query: 'direction' })).toBe(false);
+  });
+});
+describe('the labels on buttons', () => {
+  const NAMED = { Esc: 'Escape', Enter: 'Enter', Space: ' ', Tab: 'Tab' };
+  const press = (label) => { const parts = label.split('+'), k = parts.length > 1 && parts.at(-1) ? parts.pop() : label, mods = k === label ? [] : parts, letter = /^[A-Z]$/.test(k), shiftKey = mods.includes('Shift'); return ev(NAMED[k] || (letter && !shiftKey ? k.toLowerCase() : k), { shiftKey, ctrlKey: mods.includes('Ctrl'), altKey: mods.includes('Alt') }); };
+  it('name a key that really does it, in both schemes, on the map and in answers', () => {
+    for (const scheme of ['classic', 'clayhack']) for (const facing of [null, 3]) for (const k of [...'i,fZs<>#S:;eqcaAwWdDtr', '\x04', '\x0f']) {
+      const a = read(press(hotkey(k, scheme)), { scheme, kind: 'command', facing }); expect(k === 'i' && a.do === 'bag' ? 'i' : a.key, `${scheme} ${k} ${hotkey(k, scheme)}`).toBe(k);
+    }
+    for (const scheme of ['classic', 'clayhack']) for (const k of ['m', 'o', 'd', '<', '>', '@']) expect(read(press(hotkey(k, scheme)), { scheme, kind: 'position', open: true })).toEqual({ do: 'key', key: k });
+    for (const scheme of ['classic', 'clayhack']) for (const k of [...printable, '\x1b', '\r']) { const l = hotkey(k, scheme, true), e = l.length === 1 ? ev(l) : press(l); expect(read(e, { scheme, kind: 'menu', open: true }), `${scheme} ${l}`).toEqual({ do: 'key', key: k }); }
+  });
+  it('name the steps', () => {
+    for (const digits of [false, true]) { useDigits(digits); for (const scheme of ['classic', 'clayhack']) for (let step = 0; step < 8; step++) expect(read(press(stepLabel(step, scheme)), { scheme, kind: 'key', way: true, open: true, facing: 2 })).toMatchObject({ do: 'walk', step }); }
   });
 });
 describe('two keys at once', () => {

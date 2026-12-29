@@ -47,8 +47,10 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
-In first person the mouse looks around (click to capture it), ← and → turn, and steps and directions count from where the
-hero looks. Choosing a spot on the map is done from above.
+In first person the mouse looks around, ← and → turn, and steps and directions count from where the hero looks. The game captures
+the mouse by itself, as soon as the browser allows it (on a click or a key press), and lets it go for menus. Every button says which
+key does the same, and under the middle of the screen is what can be done with what the hero looks at and what is at their feet.
+`;` looks at what is in the middle. Choosing any other spot on the map is done from above.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms.
@@ -105,7 +107,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
-- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them.
+- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
+  roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
+- `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and
+  `src/ui/hot.js` writes keys on buttons. Which key it is comes from `hotkey` in `schemes.js`, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,

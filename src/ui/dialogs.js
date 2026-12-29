@@ -1,7 +1,9 @@
 // Everything NetHack asks that is not a step on the map: menus, questions, typed answers, pages of text.
 // Each function shows one ask and calls answer() once. Keys go to `key(k)` of whatever is open.
 import { paint } from './paint.js';
-import { RING, stepKey } from './controls/schemes.js';
+import { settings } from '../settings.js';
+import { RING, stepKey, stepLabel } from './controls/schemes.js';
+import { cap, hot } from './hot.js';
 
 // The commands most games need, first in the list. Everything else follows.
 const COMMON = 'pray loot chat open close kick force sit offer engrave enhance ride turn monster untrap dip rub tip wipe invoke jump travel terrain overview attributes conduct chronicle vanquished known optionsfull saveoptions help'.split(' ');
@@ -63,7 +65,8 @@ export class Dialogs {
     this.open = this.menu(ask, box, back); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.style.setProperty('--sack', `${this.bag.view.cx}px`); box.setAttribute('aria-label', item.text); return true;
   }
   key(k) { return this.open?.key?.(k) ?? false; }
-  button(label, onClick, cls = 'btn') { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return b; }
+  // `key` is the one that does the same, for the label on it.
+  button(label, onClick, cls = 'btn', key = '', answering = true) { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return hot(b, key, answering); }
 
   menu(ask, box, before = () => {}) {
     const say = (a) => { before(a); this.answer(a); }, can = ask.how !== 'none', many = ask.how === 'any', long = ask.items.length > 18;
@@ -85,8 +88,8 @@ export class Dialogs {
     find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const it of ask.items) { const r = rows.get(it.index); if (r) r.hidden = !!q && (it.heading || !it.text.toLowerCase().includes(q)); } };
     find.onkeydown = (e) => { if (e.key !== 'Enter') return; const hits = ask.items.filter((i) => i.pick && seen(i)); if (!can || !find.value) return done(); if (hits[0]) choose(hits[0]); find.value = ''; find.oninput(); find.blur(); };
     const foot = el('div', 'foot'), each = (on) => { for (const i of ask.items) if (i.pick && !i.alone && seen(i)) choose(i, on === undefined ? !picked.has(i.index) : on); };
-    if (many) foot.append(this.button('Done', done, 'btn main'), this.button('All', () => each(true)), this.button('None', () => each(false)));
-    foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }))); box.append(foot);
+    if (many) foot.append(this.button('Done', done, 'btn main', '\r'), this.button('All', () => each(true), 'btn', '.'), this.button('None', () => each(false), 'btn', '-'));
+    foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }), 'btn', '\x1b')); box.append(foot);
     // NetHack's own menu keys: . , all   - \ none   @ ~ the other ones   : find   < > pages   and an item's kind, such as " for amulets.
     const open = { key: (k) => {
       if (document.activeElement === find) { if (k === '\x1b') { find.value = ''; find.oninput(); find.blur(); } return true; }
@@ -101,12 +104,12 @@ export class Dialogs {
   }
   text(ask, box) {
     const pre = el('pre', '', ask.lines.join('\n').replace(/^\n+|\s+$/g, '')); pre.tabIndex = 0; const ok = () => this.answer({});
-    if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main'));
+    if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main', ' '));
     return { key: (k) => { if (k === 'j' || k === 'k') pre.scrollBy(0, k === 'j' ? 60 : -60); else if (/^[\r\x1b ]$/.test(k)) ok(); return true; } };
   }
   line(ask, box) {
     const form = el('form'), label = el('label', '', ask.query), input = el('input'); input.maxLength = 120; input.autocomplete = 'off'; input.id = 'answer'; label.htmlFor = 'answer';
-    form.append(label, input); const foot = el('div', 'foot'); const ok = this.button('OK', null, 'btn main'); ok.type = 'submit'; foot.append(ok, this.button('Never mind', () => this.answer({ text: null }))); form.append(foot);
+    form.append(label, input); const foot = el('div', 'foot'); const ok = this.button('OK', null, 'btn main', '\r'); ok.type = 'submit'; foot.append(ok, this.button('Never mind', () => this.answer({ text: null }), 'btn', '\x1b')); form.append(foot);
     form.onsubmit = (e) => { e.preventDefault(); this.answer({ text: input.value }); }; box.append(form); setTimeout(() => input.focus());
     return { typing: true, key: (k) => { if (k === '\x1b') this.answer({ text: null }); return true; } };
   }
@@ -116,7 +119,7 @@ export class Dialogs {
     const fill = () => { const q = input.value.trim().toLowerCase(); if (!q) { const top = COMMON.map((n) => ask.commands.find((c) => c.name === n)).filter(Boolean); shown = []; list.replaceChildren(el('p', 'heading', 'Often useful'), ...top.map(row), el('p', 'heading', 'Everything'), ...ask.commands.filter((c) => /^[a-z]/.test(c.name)).map(row)); return; } shown = ask.commands.filter((c) => c.name.startsWith(q)).concat(ask.commands.filter((c) => q && !c.name.startsWith(q) && (c.name + c.about).toLowerCase().includes(q)));
       list.replaceChildren(...shown.slice(0, 60).map(row)); };
     input.oninput = fill; fill(); input.onkeydown = (e) => { if (e.key === 'Enter' && shown[0]) this.answer({ name: shown[0].name }); };
-    const foot = el('div', 'foot'); foot.append(this.button('Never mind', () => this.answer({ name: null }))); box.append(foot); setTimeout(() => input.focus());
+    const foot = el('div', 'foot'); foot.append(this.button('Never mind', () => this.answer({ name: null }), 'btn', '\x1b')); box.append(foot); setTimeout(() => input.focus());
     return { typing: true, key: (k) => { if (k === '\x1b') this.answer({ name: null }); return true; } };
   }
   question(ask, box) {
@@ -124,27 +127,27 @@ export class Dialogs {
     const foot = el('div', 'foot'), say = (k) => (k === '#' && /y/.test(ask.choices || '') ? howMany() : this.answer({ key: k })), WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' };
     // Only some of a stack: ask for the number here, and send it along with the '#'.
     const howMany = (first = '') => {
-      const form = el('form'), input = el('input'); input.type = 'number'; input.min = 0; input.inputMode = 'numeric'; input.value = first; input.setAttribute('aria-label', 'How many?'); const ok = this.button('That many', null, 'btn main'); ok.type = 'submit';
-      const row = el('div', 'foot'); row.append(ok, this.button('Never mind', () => this.answer({ key: 'q' }))); form.append(input, row); foot.replaceWith(form); setTimeout(() => input.focus());
+      const form = el('form'), input = el('input'); input.type = 'number'; input.min = 0; input.inputMode = 'numeric'; input.value = first; input.setAttribute('aria-label', 'How many?'); const ok = this.button('That many', null, 'btn main', '\r'); ok.type = 'submit';
+      const row = el('div', 'foot'); row.append(ok, this.button('Never mind', () => this.answer({ key: 'q' }), 'btn', '\x1b')); form.append(input, row); foot.replaceWith(form); setTimeout(() => input.focus());
       form.onsubmit = (e) => { e.preventDefault(); this.answer(+input.value > 0 ? { key: '#', count: Math.floor(+input.value) } : { key: 'n' }); };
       this.open.typing = true; this.open.key = (k) => { if (k === '\x1b') this.answer({ key: 'q' }); return true; };
     };
     if (/direction/i.test(q)) {
-      const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k === '.' ? k : stepKey(RING.indexOf(k), false, this.facing()))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); pad.append(b); }
-      box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k)));
-    } else if (ask.choices) for (const c of ask.choices.replace(/[^\x21-\x7e]/g, '')) { const b = this.button(/^[ynaq#]$/.test(c) && /y/.test(ask.choices) ? WORD[c] : c, () => say(c), `btn${c === ask.initial ? ' main' : ''}`); foot.append(b); }
+      const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k === '.' ? k : stepKey(RING.indexOf(k), false, this.facing()))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); b.append(cap(k === '.' ? k : stepLabel(RING.indexOf(k), settings.get('controls')))); pad.append(b); }
+      box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k), 'btn', k));
+    } else if (ask.choices) for (const c of ask.choices.replace(/[^\x21-\x7e]/g, '')) { const b = this.button(/^[ynaq#]$/.test(c) && /y/.test(ask.choices) ? WORD[c] : c, () => say(c), `btn${c === ask.initial ? ' main' : ''}`, c); foot.append(b); }
     else {      // "What do you want to wield? [a-d or ?*]": offer those letters
       const m = /\[(.*?)( or .*)?\]\s*$/.exec(q), keys = []; if (m) { const s = m[1].replace(/\s/g, ''); for (let i = 0; i < s.length; i++) if (s[i + 1] === '-' && s[i + 2]) { for (let c = s.charCodeAt(i); c <= s.charCodeAt(i + 2); c++) keys.push(String.fromCharCode(c)); i += 2; } else keys.push(s[i]); if (/\?/.test(m[2] || '')) { keys.push('?'); } }
-      for (const c of keys) foot.append(this.button(c === '?' ? 'Show me' : c === '*' ? 'Everything' : c === '-' ? 'Nothing' : c, () => say(c)));
+      for (const c of keys) foot.append(this.button(c === '?' ? 'Show me' : c === '*' ? 'Everything' : c === '-' ? 'Nothing' : c, () => say(c), 'btn', c));
     }
-    if (!/n/.test(ask.choices || '')) foot.append(this.button('Never mind', () => say('\x1b'))); box.append(foot);
+    if (!/n/.test(ask.choices || '')) foot.append(this.button('Never mind', () => say('\x1b'), 'btn', '\x1b')); box.append(foot);
     return { key: (k) => { if (k === '\r' && ask.initial) say(ask.initial); else if (/^\d$/.test(k) && /#/.test(ask.choices || '')) howMany(k); else if (!ask.choices || ask.choices.includes(k) || k === '\x1b') say(k); return true; } };
   }
   pause(ask, box) { box.classList.add('hint'); box.append(this.button('Click or press a key to carry on', () => this.answer({}), 'plain')); return { through: true, click: () => this.answer({}), key: () => { this.answer({}); return true; } }; }
   // Aiming. The buttons are NetHack's own keys for jumping from one interesting thing to the next.
   position(ask, box) {
-    box.classList.add('hint', 'aim'); box.append(el('p', '', 'Choose a spot: click it, or move with the arrows and press Enter')); const go = (k) => this.answer({ key: k }); box.append(this.button('Here', () => go('.'), 'btn main'));
-    for (const [k, label] of [['m', 'Creature'], ['o', 'Thing'], ['d', 'Door'], ['<', 'Way up'], ['>', 'Way down'], ['@', 'Me']]) { const b = this.button(label, () => go(k)); b.title = `Next: ${label.toLowerCase()} (${k})`; box.append(b); }
-    box.append(this.button('Never mind', () => this.answer({ key: '\x1b' }))); return { through: true, click: (at) => this.answer(at), key: (k) => { this.answer({ key: k === '\r' ? '.' : k }); return true; } };
+    box.classList.add('hint', 'aim'); box.append(el('p', '', 'Choose a spot: click it, or move with the arrows and press Enter')); const go = (k) => this.answer({ key: k }); box.append(this.button('Here', () => go('.'), 'btn main', '\r'));
+    for (const [k, label] of [['m', 'Creature'], ['o', 'Thing'], ['d', 'Door'], ['<', 'Way up'], ['>', 'Way down'], ['@', 'Me']]) { const b = this.button(label, () => go(k), 'btn', k, false); b.title = `Next: ${label.toLowerCase()} (${k})`; box.append(b); }
+    box.append(this.button('Never mind', () => this.answer({ key: '\x1b' }), 'btn', '\x1b')); return { through: true, click: (at) => this.answer(at), key: (k) => { this.answer({ key: k === '\r' ? '.' : k }); return true; } };
   }
 }

@@ -2,9 +2,11 @@
 import { arrowsOn, settings } from '../settings.js';
 import * as sound from '../sound/player.js';
 import { keysFor } from './controls/schemes.js';
+import { hot } from './hot.js';
 import { CONTROLS, VIEWS, picker } from './picker.js';
 
 const $ = (id) => document.getElementById(id), touch = matchMedia('(pointer: coarse)');
+const KEYS = { 'ctrl-d': '\x04', map: '\x0f', esc: '\x1b', save: 'S' };      // for the buttons that do not just press one
 
 export class SettingsCard {
   constructor({ onClose }) {
@@ -23,6 +25,8 @@ export class SettingsCard {
     const scheme = settings.get('controls'), view = settings.get('view'); this.controls.mark(scheme); this.view.mark(view); document.body.dataset.arrows = $('arrows').checked = arrowsOn();
     $('volume').value = settings.get('volume'); $('lookSpeed').value = settings.get('lookSpeed'); $('lookRow').hidden = view !== 'first';
     $('keyList').replaceChildren(...keysFor(scheme, view, touch.matches).flatMap(([what, how]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = what; d.textContent = how; return [t, d]; }));
+    document.body.dataset.hot = view === 'first' && !touch.matches;      // whether buttons say which key does the same (hot.js)
+    for (const b of document.querySelectorAll('#tools button')) hot(b, KEYS[b.dataset.hot || b.dataset.key] ?? b.dataset.key, false); hot(this.card.querySelector('.close'), '\x1b');
     for (const b of document.querySelectorAll('#tools [data-key]')) { b.dataset.tip ||= b.title; b.title = scheme === 'clayhack' ? b.dataset.tip.replace('(i)', '(Tab)').replace('(s)', '(Space)') : b.dataset.tip; }
   }
 }

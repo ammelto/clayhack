@@ -5,6 +5,7 @@ import { ITEMS, KINDS, find } from '../game/atlas.js';
 import { build, nameOf } from '../game/tower.js';
 import { COLS } from '../protocol.js';
 import { PIPS, TowerView } from '../view/tower.js';
+import { hot } from './hot.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const WIDE = 900, MOST = 13, STAIRS = ['up', 'down', 'branch up', 'branch down'], SIDE = ['Gehennom', 'The Dungeons of Doom', 'The Elemental Planes'];
@@ -69,9 +70,9 @@ export class TowerMap {
       const n = new Map(); for (const k of level.items) if (k) n.set(ITEMS[k], (n.get(ITEMS[k]) || 0) + 1);
       if (n.size) { add('p', 'seen', f.here ? 'Lying about, that you have seen:' : 'Lying about when you left:'); const row = add('div', 'pips'); for (const [kind, many] of n) { const s = el('span', '', `${MANY[kind] ?? (many > 1 ? kind.replace(/([^s])$/, '$1s') : kind)}${many > 1 ? ` ×${many}` : ''}`); s.style.setProperty('--pip', `#${(PIPS[kind] ?? 0xb4733a).toString(16).padStart(6, '0')}`); row.append(s); } }
     }
-    const foot = add('div', 'foot'), button = (text, go, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(b); return b; };
-    if (f.here) for (const s of this.stairs()) button(s.text, () => this.go(s));
-    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write()); if (this.plan.floors.length > 1) button(this.near ? 'Whole block' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual())); button('Close', () => this.cancel(), 'btn main'); this.card.replaceChildren(...say);
+    const foot = add('div', 'foot'), button = (text, go, key, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(hot(b, key)); return b; }, ways = new Set();
+    if (f.here) for (const s of this.stairs()) { button(s.text, () => this.go(s), ways.has(s.way) ? '' : s.way === 'up' ? '<' : '>'); ways.add(s.way); }
+    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.plan.floors.length > 1) button(this.near ? 'Whole block' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); button('Close', () => this.cancel(), '\x1b', 'btn main'); this.card.replaceChildren(...say);
   }
   // The stairs on this level that the hero could walk to.
   stairs() {
