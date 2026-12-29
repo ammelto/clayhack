@@ -22,6 +22,14 @@ const STONE = tables.runs.find((r) => r[1] === 0)[0], PLACES = ['main', 'mines',
 export const wallStyle = (glyph) => PLACES[Math.floor((glyph - STONE - 1) / 11)];
 export const symbolName = (i) => symbolNames.get(i) || 'S_stone';
 export const monster = (i) => monsters[i] || { name: 'creature', letter: '?', color: 7, size: 2 };
+// The creature a line of NetHack's lists of the dead is about, and how many: "  3 jackals", "a newt", "the Oracle". Or null.
+const ODD = { mumak: 'mumakil', djinni: 'djinn', erinys: 'erinyes', Nazgul: 'Nazgul', 'lurker above': 'lurkers above', 'Master of Thieves': 'Masters of Thieves', 'Minion of Huhetotl': 'Minions of Huhetotl', 'Wizard of Yendor': 'Wizards of Yendor' };
+export const plurals = (name) => (ODD[name] ? [ODD[name]] : [name, `${name}s`, `${name}es`, name.replace(/y$/, 'ies'), name.replace(/fe?$/, 'ves'), name.replace(/man$/, 'men'), name.replace(/us$/, 'i'), name.replace(/um$/, 'a'), name.replace(/s$/, 'es'), name.replace(/(ex|ix)$/, 'ices'), name.replace(/(\w+)( hatchling)$/, '$1$2s')]);
+const single = new Map(), many = new Map(); for (const m of monsters) { if (!single.has(m.name)) single.set(m.name, m); for (const p of plurals(m.name)) if (!many.has(p)) many.set(p, m); }
+export function creatureIn(line) {
+  const t = line.trim().replace(/ \((extinct|\w+|\d+ times)\)$/, ''), n = /^(\d+) (.*)$/.exec(t), name = (n ? n[2] : t).replace(/^(an?|the) /, ''), m = n ? many.get(name) : single.get(name) || many.get(name); if (!m) return null;
+  const times = /\((once|twice|thrice|(\d+) times)\)$/.exec(line), count = n ? +n[1] : times ? { once: 1, twice: 2, thrice: 3 }[times[1]] ?? +times[2] : 1, { fights, ...who } = m; return { ...who, count };
+}
 export const soundName = (i) => tables.sounds[i - 1] || 'thud';
 export const objectName = (i) => tables.objects[i]?.[0] || 'strange object';
 export const objectClass = (i) => CLASS_NAMES[tables.objects[i]?.[1]] || 'illegal';

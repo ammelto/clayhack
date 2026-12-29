@@ -3,7 +3,10 @@
 //
 // ENGINE -> VIEW: one message each time NetHack stops to wait for the player.
 //   { type: 'turn', events: [Event], ask: Ask }
-//   { type: 'over', how: 'saved' | 'ended', events, text: [string], files, keep }
+//   { type: 'over', how: 'saved' | 'ended', events, text: [string], pages: [Page], files, keep }
+//       Page: what NetHack has to show of a game that is over, one for each of its windows. Nothing is asked about it.
+//             { lines: [string], who?: [null | { name, letter, color, size, count }] }   who: the creature each line is about
+//             { items: [{ key, text, heading, thing, pick?, level? }] }   pick, level: for the list of levels, as in #overview
 //   { type: 'checkpoint', files, keep }      the game so far, asked for with 'checkpoint'
 //       files hold this game; keep holds what outlives it: high scores, bones and options
 //   { type: 'crash', error: string }

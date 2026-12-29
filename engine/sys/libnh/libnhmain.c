@@ -1312,6 +1312,9 @@ void js_globals_init() {
     CREATE_GLOBAL(iflags.window_inited, "b");
     /* ClayHack: tells a command prompt from aiming the cursor */
     CREATE_GLOBAL(program_state.input_state, "i");
+    /* ClayHack: tells what is said of a game that is over from what is asked in
+       one that is not */
+    CREATE_GLOBAL(program_state.gameover, "i");
     CREATE_GLOBAL(iflags.wc2_hitpointbar, "b");
     CREATE_GLOBAL(iflags.wc_hilite_pet, "b");
     CREATE_GLOBAL(iflags.hilite_pile, "b");

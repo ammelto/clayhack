@@ -1,11 +1,13 @@
 // Puts the pieces together: engine session -> state and director -> view and UI, and answers back again.
 import './style.css';
+import { Vector2 } from 'three';
 import { HERO } from './protocol.js';
-import { Atlas } from './game/atlas.js';
+import { Atlas, kindOf } from './game/atlas.js';
 import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
+import { readOut, trophies } from './game/trophies.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { readScores } from './game/scores.js';
@@ -28,13 +30,14 @@ import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/contr
 import { TowerMap } from './ui/tower.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
+import { Hall } from './view/hall.js';
 import { HANDS } from './view/journey.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
-let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null;
+let stage, terrain, actors, titleSet, hall, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null;
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
 const hero = () => director.state.hero && { ...director.state.hero, wears: director.state.gear?.worn };
@@ -42,7 +45,7 @@ const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px)
 const map = new TowerMap({ dock: $('map'), hero, walk: (x, y) => { going = { x, y }; } });
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag, map); dialogs.picture = picture;
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); stage.hidden = () => !!trip || map.away; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); hall = new Hall(stage); stage.hidden = () => !!trip || map.away; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -58,8 +61,8 @@ if (actors) actors.onCue = (c, hurry) => {
 
 function fail(text, e) { console.error(e); $('troubleText').textContent = text; $('troubleMore').textContent = String(e?.message || e?.error || e || ''); show('trouble'); }
 
-// What a new player starts with. NetHack asks its own questions at the end of a game, as it should.
-const CHOICES = { disclose: 'ni na nv ng nc no', bones: true };
+// What a new player starts with. NetHack has no questions at the end of a game: it tells everything, and all of it goes in the hall.
+const CHOICES = { disclose: '+i +a +v +g +c +o', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
@@ -74,7 +77,6 @@ function onward(ask) {
   if (ask.kind === 'menu' && ask.how === 'none' && to.asked && /^Tip:/.test(ask.items[0]?.text)) { session.answer({ picks: null }); return true; }      // NetHack explains, once, how to point at a square
   going = null; if (ask.kind !== 'position') return false; session.answer({ x: to.x, y: to.y }); return true;
 }
-
 // The hero has taken some stairs. Ask for the list of levels, which takes no time in the game, and show the way they went. Not
 // when keys are waiting: whoever types ahead is in a hurry.
 function climb(ask) {
@@ -83,8 +85,8 @@ function climb(ask) {
 }
 
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
-  playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
+  hall.close(); playing = options; moves = 0; half = false; useDigits(false);
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
@@ -108,22 +110,26 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
-      if (real) await storage.clearGame(); const won = /\bwhen you ascended\b/i.test((m.text || []).join(' ')); theEnd(m.text, won); sound.play(won ? 'clay_feat' : 'clay_end', 70); setTimeout(() => show('over'), won ? 2600 : 900);
+      if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
-    onCrash(m) { session = trip = null; map.clear(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { session = trip = null; map.clear(); hall.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
   session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said });
 }
 
-// NetHack draws its gravestone with punctuation. Lift the words off it and carve them into ours.
-function theEnd(lines, won) {
-  const h = $('overScreen').querySelector('h1'); h.className = won ? 'won' : 'sr'; h.textContent = won ? 'You ascended!' : 'The end';
-  const words = lines.map((l) => /\|(.*)\|/.exec(l)?.[1].trim()).filter((t) => t && !/^[*\s]+$/.test(t)), grave = lines.findLastIndex((l) => /_\)?_*$|\/\\/.test(l));
-  $('stone').hidden = !words.length; $('stone').replaceChildren(...['Rest in peace', ...words].map((t, i) => { const p = document.createElement(i ? 'p' : 'h2'); p.textContent = t; return p; }));
-  $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
+// The end: the hand comes down on the hero, and makes a hall of trophies out of what was around them.
+async function farewell(m) {
+  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.bend(null); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
+  await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
+  $('hallText').replaceChildren(...readOut(room).flatMap(({ title, lines }) => [title, ...lines].map((t, i) => { const e = document.createElement(i ? 'p' : 'h2'); e.textContent = t; return e; })));
+  actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); const gone = actors.all.get(HERO); if (gone) { actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
+  hall.open({ room, atlas, who, at, hero: me, flatten: dungeon(at), sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
 }
+// What there is to flatten, and how far off it is. Terrain comes in crowds, which go down as one.
+const dungeon = (at) => [...terrain.scene.children].filter((o) => o.isInstancedMesh || (o.isGroup && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o))).map((o) => [o, o.isInstancedMesh ? 1.2 : Math.hypot(o.position.x - at.x, o.position.z - at.y)]);
+const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { trip = null; map.clear(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -194,6 +200,21 @@ $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
+// Round the hall of trophies: arrows or a swipe along it, up to a panel and back. Until it is built, any key or click builds it at once.
+if (hall) {
+  const o = $('overScreen'); let down = null, rolled = 0, turned = 0; hall.onMove = ({ name, first, last }) => { $('hallName').textContent = name; $('hallBack').disabled = first; $('hallNext').disabled = last; };
+  $('hallBack').onclick = () => hall.go(-1); $('hallNext').onclick = () => hall.go(1);
+  addEventListener('keydown', (e) => {
+    if (document.body.dataset.screen !== 'over' || !hall.on || e.ctrlKey || e.metaKey || e.altKey) return; const pad = document.body.dataset.pad && !e.isTrusted, done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (!hall.over) { done(); if (!e.repeat) hall.skip(); return; } if (pad && e.key !== 'Escape') return;
+    const way = { ArrowLeft: () => hall.go(-1), ArrowRight: () => hall.go(1), ArrowUp: () => hall.closer(), ArrowDown: () => hall.back(), Escape: () => hall.back() }[e.key]; if (way) { done(); way(); }
+  }, { capture: true });
+  o.addEventListener('pointerdown', (e) => { down = e.target === o ? { x: e.clientX, y: e.clientY } : null; });
+  o.addEventListener('pointerup', (e) => { if (!down) return; const dx = e.clientX - down.x, far = Math.hypot(dx, e.clientY - down.y); down = null; if (far < 12) hall.pick(e.clientX, e.clientY); else if (Math.abs(dx) > 40) hall.go(dx < 0 ? 1 : -1); });
+  o.addEventListener('pointermove', (e) => { o.style.cursor = e.target === o && hall.over && hall.under(e.clientX, e.clientY)?.panel ? 'pointer' : ''; });
+  o.addEventListener('wheel', (e) => { const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (e.timeStamp - turned > 200) rolled = 0; turned = e.timeStamp; rolled += by; if (Math.abs(rolled) > 60 && e.timeStamp - (hall.rolled || 0) > 380) { hall.rolled = e.timeStamp; hall.go(Math.sign(rolled)); rolled = 0; } }, { passive: true });
+  addEventListener('resize', () => { if (hall.on) hall.moved(); });
+}
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
@@ -202,7 +223,7 @@ const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGam
 // Keep the hero clear of the form, beside it or above it, also when a phone is turned.
 const frame = () => { stage.aside(beside()); stage.look(stage.goal.x, beside() ? 0.1 : 1.9, true); };
 addEventListener('resize', () => { if (document.body.dataset.screen === 'hero') frame(); });
-function choose() { show('hero'); chooser.open(); }
+function choose() { hall.close(); show('hero'); chooser.open(); }
 function scores() {
   const list = readScores(keep['/record']), t = $('scoreList'); show('scores');
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
@@ -217,7 +238,7 @@ const card = new SettingsCard({ onClose: () => { view(); if (document.body.datas
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, stage, actors, terrain, shelf, press, titleSet, hall, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
