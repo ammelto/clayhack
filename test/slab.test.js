@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/protocol.js';
 import { KINDS } from '../src/game/atlas.js';
 import { propNamed } from '../src/models/registry.js';
-import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, looseAt, lowAt } from '../src/view/dig.js';
+import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, lowAt, rawAt } from '../src/view/dig.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 import { Slab } from '../src/view/slab.js';
 import { SIZE, flat, tablet } from '../src/view/tablet.js';
@@ -16,16 +16,19 @@ const known = level(MAP), every = (f) => { for (let y = 0; y < MAP.length; y++) 
 const over = (f, [a, b, c, d] = [-1, -1, 20, 12]) => { for (let z = b; z <= d; z += STEP) for (let x = a; x <= c; x += STEP) f(x, z); };
 
 describe('the slab', () => {
-  it('tells rock the hero has looked at from what nobody has, but only along the edge of a floor', () => {
-    const seen = level(MAP, { sym: 'S_stone' }), dark = level(MAP, { sym: 'S_stone', unknown: true }), edge = (x, z) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (looseAt(Math.round(x) + i, Math.round(z) + j, known)) return true; return false; };
-    over((x, z) => { const h = heightAt(x, z, known), rock = heightAt(x, z, seen); if (heightAt(x, z, dark) !== h || (edge(x, z) ? rock < h - 0.2 : rock !== h)) throw new Error(`${x}, ${z}`); });
-    for (let y = -1; y < 13; y++) for (let x = -1; x < 21; x++) expect(looseAt(x, y, seen)).toBe(false);
+  it('is as high where nobody has looked as where the hero saw rock, so that it neither promises a way on nor takes one back', () => {
+    const seen = level(MAP, { sym: 'S_stone' }), dark = level(MAP, { sym: 'S_stone', unknown: true });
+    over((x, z) => { const h = heightAt(x, z, known); if (heightAt(x, z, dark) !== h || heightAt(x, z, seen) !== h) throw new Error(`${x}, ${z}`); });
   });
-  it('slopes off at the end of a hallway nobody has followed, and stands up straight at a dead end', () => {
+  it('is raw where nobody has looked, but only next to a floor, and finished where the hero saw rock', () => {
+    const seen = level(MAP, { sym: 'S_stone' }), dark = level(MAP, { sym: 'S_stone', unknown: true }), beside = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (/[.#+]/.test(MAP[y + j]?.[x + i] ?? ' ')) return true; return false; }; let raw = 0;
+    for (let y = -1; y < 13; y++) for (let x = -1; x < 21; x++) { expect(rawAt(x, y, seen)).toBe(false); expect(rawAt(x, y, dark)).toBe(rawAt(x, y, known)); if (rawAt(x, y, known)) { raw++; expect(cutOf(x, y, known)).toBeNull(); expect(beside(x, y), `${x} ${y}`).toBe(true); } } expect(raw).toBeGreaterThan(10);
+  });
+  it('is raw at the end of a hallway nobody has followed, and finished at a dead end', () => {
     const map = ['', '', '', '', '   ####   '], hall = (x, y) => (y >= 3 && y <= 5 && x >= 2 && x <= 5 && map[y]?.[x] !== '#' ? { terrain: { sym: 'S_stone' } } : level(map)(x, y));
-    expect(looseAt(2, 4, hall)).toBe(false); expect(looseAt(7, 4, hall)).toBe(true); expect(looseAt(7, 3, hall)).toBe(true); expect(heightAt(2.2, 4, hall)).toBeGreaterThan(1.1); expect(heightAt(6.8, 4, hall)).toBeLessThan(0.5); expect(heightAt(6.8, 4, hall)).toBeGreaterThan(0); expect(heightAt(8, 4, hall)).toBeGreaterThan(1.1);
+    expect(rawAt(2, 4, hall)).toBe(false); for (const y of [3, 4, 5]) expect(rawAt(7, y, hall)).toBe(true); for (const x of [2.2, 6.8]) expect(heightAt(x, 4, hall)).toBeGreaterThan(1.1);
   });
-  it('leads on from a door only straight ahead', () => { const at = level(['', '  |', '  +', '  |']); expect(looseAt(3, 2, at)).toBe(true); expect(looseAt(3, 1, at)).toBe(false); expect(looseAt(3, 3, at)).toBe(false); });
+  it('leads on from a door only straight ahead', () => { const at = level(['', '  |', '  +', '  |']); expect(rawAt(3, 2, at)).toBe(true); expect(rawAt(3, 1, at)).toBe(false); expect(rawAt(3, 3, at)).toBe(false); });
   it('is as nobody touched it away from what has been found', () => { over((x, z) => { let near = false; for (let j = -5; j <= 3; j++) for (let i = -3; i <= 3; i++) if ((MAP[Math.round(z) + j]?.[Math.round(x) + i] ?? ' ') !== ' ') near = true; if (!near && heightAt(x, z, known) !== TOP) throw new Error(`${x}, ${z}`); }, [-1, -1, 40, 20]); });
   it('is dug away under everything that has been found', () => every((x, y, c) => { if (c !== ' ') for (const [i, j] of [[0, 0], [0.45, 0.45], [-0.45, 0.45], [0.45, -0.45]]) expect(heightAt(x + i, y + j, known), `${c} ${x} ${y}`).toBeLessThan(0); }));
   it('stands high at the far side and the ends of a hallway, so that it holds the hero in', () => {

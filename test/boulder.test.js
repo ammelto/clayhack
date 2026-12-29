@@ -34,5 +34,5 @@ describe('the clay before a boulder', () => {
   it('waits for it, and then the whole square opens', () => {
     const { t, s } = level(); t.push = { sq, p: 0.5 }; for (let i = 0; i < 5; i++) s.pose(); expect(s.open[sq]).toBe(0); t.push.p = 1; s.pose(); expect(s.open[sq]).toBeGreaterThan(0); for (let i = 0; i < 4; i++) s.pose(); expect(s.open[sq]).toBe(1);
   });
-  it('stays as loose as it was until it opens, and never springs back', () => { const { t, s } = level(); expect(s.loose[sq]).toBe(1); t.push = { sq, p: 0.5 }; s.pose(); expect(s.loose[sq]).toBe(1); t.push.p = 1; let was = 1; for (let i = 0; i < 6; i++) { s.pose(); expect(s.loose[sq]).toBeLessThanOrEqual(was); was = s.loose[sq]; expect(s.loose[sq] + s.open[sq]).toBeLessThanOrEqual(1.35); } expect(was).toBe(0); });
+  it('stays as raw as it was until it opens, and never springs back', () => { const { t, s } = level(); expect(s.raw[sq]).toBe(1); t.push = { sq, p: 0.5 }; s.pose(); expect(s.raw[sq]).toBe(1); t.push.p = 1; let was = 1; for (let i = 0; i < 6; i++) { s.pose(); expect(s.raw[sq]).toBeLessThanOrEqual(was); was = s.raw[sq]; expect(s.raw[sq] + s.open[sq]).toBeLessThanOrEqual(1.35); } expect(was).toBe(0); });
 });
