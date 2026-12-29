@@ -1,7 +1,7 @@
 // Somebody's hall of trophies, from a link they shared (trophies.html?run=...). Everything in it is in the link (game/run.js). There is
 // no game here, only the hall.
 import './style.css';
-import { unpack } from './game/run.js';
+import { open as read } from './game/run.js';
 import { about } from './game/facts.js';
 import { trophies } from './game/trophies.js';
 import * as shelf from './models/shelf.js';
@@ -19,7 +19,7 @@ async function model(who) {
   arm(hero, (slot) => wears[slot], true); return hero;
 }
 async function visit() {
-  let run, room; try { run = unpack(new URLSearchParams(location.search).get('run')); room = trophies(run.m); } catch (e) { fail('Nobody is here', 'This link is not whole, so there is no telling whose trophies these are. Ask for it again.', e); return; }
+  let run, room; try { run = await read(new URLSearchParams(location.search).get('run')); room = trophies(run.m); } catch (e) { fail('Nobody is here', 'This link is not whole, so there is no telling whose trophies these are. Ask for it again.', e); return; }
   let stage, hall; try { stage = new Stage($('view')); hall = new Hall(stage); } catch (e) { fail('Oh no', 'The hall needs WebGL, and this browser could not start it.', e); return; }
   document.title = about(run).title; inWords(room); tour(hall); $('missing').textContent = run.left.length ? `Not in the link: ${run.left.join(', ')}.` : '';
   const { who, atlas } = run, hero = who && (await model(who)); show('over'); $('overScreen').focus({ preventScroll: true });
