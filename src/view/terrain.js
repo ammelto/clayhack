@@ -86,7 +86,7 @@ class Crowd {
 }
 // Where a thing goes while the hero stands on its square, from the middle: beside them, and a little nearer the camera. They turn to it, so
 // from there their face and hands can still be seen. What is as tall as they are goes further, and does not hide them.
-const EDGE = { x: 0, z: 0.5 }, ASIDE = { x: 0.26, z: 0.2 }, TALL = { x: 0.32, z: -0.04 }, tall = (t) => t.kind === 'statue' || t.name === 'boulder';
+const ASIDE = { x: 0.26, z: 0.2 }, TALL = { x: 0.32, z: -0.04 }, tall = (t) => t.kind === 'statue' || t.name === 'boulder';
 const W = new THREE.Matrix4(), L = new THREE.Matrix4(), R = new THREE.Matrix4(), COURSE = 0.74, TRODDEN = /room$|corr$|door$/;
 
 export class Terrain {
@@ -200,17 +200,15 @@ export class Terrain {
   // What was there before them, next to them all along, stays.
   hold(x, y, by) { const sq = y * COLS + x; this.held.set(sq, by); this.unveil(sq); }
   release(x, y, by) { const sq = y * COLS + x; if (this.held.get(sq) !== by) return; this.held.delete(sq); this.unveil(sq); }      // someone else may have died there since
-  hidden(sq) { return sq === this.laidOut || (this.held.has(sq) && !this.squares.get(sq)?.stood); }
-  // While what lies on a square is spread out over it (view/pile.js), the lump of it is out of sight, and whoever stands there is at the far edge.
-  bare(x, y, on) { const sq = y * COLS + x; if (on) this.laidOut = sq; else if (this.laidOut === sq) this.laidOut = null; this.unveil(sq); }
+  hidden(sq) { return this.held.has(sq) && !this.squares.get(sq)?.stood; }
   unveil(sq) { for (const o of this.squares.get(sq)?.loose || []) o.visible = !this.hidden(sq); this.stage.dirty = true; }
   // Whether something is made and waiting to be seen on this square.
   waits(x, y) { const sq = y * COLS + x; return this.hidden(sq) && !!this.squares.get(sq)?.loose.length; }
   // What lies under whoever stands here, and which way it was nudged, if it is something to look at.
-  under(x, y) { const sq = y * COLS + x; if (sq === this.laidOut) return { thing: { kind: 'spread' }, to: EDGE }; const c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
+  under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
   // `place` is the level that comes next: the clay remembers each of them.
-  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.laidOut = null; this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const { crowd, key } of d.put) this.crowds.get(crowd)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
@@ -279,8 +277,9 @@ export class Terrain {
   recut(sq) { const c = this.known.get(sq); if (c) this.draw(c); }
   // NetHack shows an engraving in place of the floor it is in, and so does not say that this is ice.
   icy(x, y, on) { if (on) return on === 'frost'; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = i || j ? this.cell(x + i, y + j)?.terrain.sym : ''; n += s === 'S_ice' ? 1 : /room$|corr$/.test(s || '') ? -1 : 0; } return n > 0; }
-  // The tile of a square, for a closer look at it (view/reading.js), or null while it is being made.
-  tile(x, y) { const one = this.squares.get(y * COLS + x)?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color } : null; }
+  // The tile of a square, for a closer look at it (view/reading.js, view/pile.js), or null while it is being made. cut: the words in it. fixed: copies
+  // of what is part of the place, like stairs or an altar, as it stands once it has come up out of the slab.
+  tile(x, y) { const have = this.squares.get(y * COLS + x), one = have?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color, cut: have.cut, fixed: have.props.filter((o) => o.userData.fixed).map((o) => { const c = o.clone(); c.position.y = o.userData.rest; return c; }) } : null; }
 
   draw(cell, fly) {
     const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), sig = `${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
@@ -321,7 +320,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = tint(model.clone(), own); o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);

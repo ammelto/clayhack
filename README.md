@@ -26,7 +26,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
-- Piles are spread out on the square they lie on, as soon as you step there: click what you want, or take everything at once. A chest in the pile opens from there too.
+- Step onto a pile and a copy of that very tile slides in at the side, with everything on it: click what you want, or take everything at once. A chest in the pile opens from there too.
 - A shop counter in clay for paying: what you owe lies on it with its prices, and one click pays for all of it, or for what you picked.
 - What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
@@ -58,8 +58,8 @@ ready it and fire it; NetHack then asks which way. What is in your hands is thro
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
-Step onto a pile and it is spread out. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
-chest. Walking on leaves it all there. `,` spreads it out again, with NetHack's letters and counts. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
+Step onto a pile and a copy of the tile slides in with what lies there. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
+chest. Walking on leaves it all there. `,` brings it back, with NetHack's letters and counts. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
 
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
@@ -94,9 +94,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
   `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
   only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
-- `src/ui/pile.js` is what lies at the hero's feet, spread out on the square by `src/view/pile.js`, in the dungeon itself: the camera leans in, or in first person looks
-  down. `src/game/pile.js` asks for it with NetHack's own `#pickup` after NetHack has said "Things that are here", and picks from that menu, so looking takes no time and
-  taking takes as long as ever. While it is open the keys still walk. It stays away when keys are waiting, or when something has just hurt the hero.
+- `src/ui/pile.js` is what lies at the hero's feet, on a copy of their tile that `src/view/pile.js` slides in at the side; the camera stays where it is. The tile is made
+  the way the piece with an engraving on it is (`pieceOf` in `src/view/reading.js`). `src/game/pile.js` says where it goes, asks for the list with NetHack's own
+  `#pickup` after NetHack has said "Things that are here", and picks from that menu, so looking takes no time and taking takes as long as ever. While it is open the keys still walk. It stays away when keys are waiting, or when something has just hurt the hero.
 - `src/ui/counter.js` is the counter in a shop, in place of NetHack's menu of what to pay for. `src/game/bill.js` reads that menu, `src/view/counter.js` draws it and
   `src/models/props/counter.js` is the counter. `src/ui/gather.js` is what it and the pile have in common: picking several things, with NetHack's own menu keys.
 - `src/ui/reading.js` shows what there is to read. `src/game/reading.js` finds it in what NetHack says, `src/view/reading.js` carves it, once, into one of the
