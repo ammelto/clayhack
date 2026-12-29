@@ -27,9 +27,11 @@ const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) r
 export class Atlas {
   // `saved` is what save() gave.
   // carvings: the words on the floors (carvings.js). tower: the last one built (tower.js). seed: this game's own number, for the land above the dungeon (meadow.js).
-  constructor(saved) { this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); this.carvings = new Carvings(saved?.carvings); }
+  // built: the world on the clay of each level: its places and its roads, as view/diorama.js has them, and the number the next place gets.
+  constructor(saved) { this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); this.carvings = new Carvings(saved?.carvings); this.built = new Map((saved?.built || []).map(([level, { plots, roads, next }]) => [level, { plots: new Map(plots.map((p) => [p.id, p])), roads: new Map(roads.map((r) => [r.id, r])), next }])); }
   get(level) { return this.levels.get(level); }
-  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save() }; }
+  builtOn(level) { if (level == null) return null; if (!this.built.has(level)) this.built.set(level, { plots: new Map(), roads: new Map(), next: 1 }); return this.built.get(level); }
+  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save(), built: [...this.built].filter(([, w]) => w.plots.size || w.roads.size).map(([level, { plots, roads, next }]) => [level, { plots: [...plots.values()], roads: [...roads.values()], next }]) }; }
 
   // Notes down the level the hero is on. Returns it if that changed anything, or null.
   note(state) {

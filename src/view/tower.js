@@ -8,14 +8,16 @@ import { clay, claySet, hop, setupRenderer } from 'claymation/kit';
 import { ITEMS, KINDS, roomAt } from '../game/atlas.js';
 import { meadow } from '../game/meadow.js';
 import { turf } from '../models/bodies/lawn.js';
+import { decorNamed, sceneryNamed } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
 import { COLS, ROWS } from '../protocol.js';
 import { Journey } from './journey.js';
+import { SHAPES, all, garnish, pieces } from './garnish.js';
 import { FRONT, STOREY, WING, airy, frame, placeOf, rackOf } from './rack.js';
 import { FPS } from './stage.js';
 import { Shop, deskAt } from './shop.js';
 import { table } from './table.js';
-import { SIZE, SQUARE, flat, standing, tablet } from './tablet.js';
+import { SIZE, SQUARE, flat, standing, tablet, tones } from './tablet.js';
 import { themeFor } from './themes.js';
 
 // The lamp is low and in front, so that it shines in between the slabs.
@@ -44,9 +46,21 @@ function copies(model, spots) {
   return g;
 }
 
+// A lump of clay, one square wide and high, that stands on y = 0.
+const LUMPS = new Map(), lump = (shape) => { if (!LUMPS.has(shape)) LUMPS.set(shape, shape === 'ball' ? new THREE.SphereGeometry(1, 12, 6, 0, ROUND, 0, Math.PI / 2) : (shape === 'cone' ? new THREE.CylinderGeometry(0.08, 1, 1, 10, 2) : new THREE.CylinderGeometry(0.9, 1, 1, 10)).translate(0, 0.5, 0)); return LUMPS.get(shape); };
+// The real pieces of a world (garnish.js), so small: those that are the same are drawn in one go.
+function standIn(model, spots, top, tint) {
+  const g = new THREE.Group(), own = new THREE.Matrix4(), at = new THREE.Matrix4(); let first = true; model.updateMatrixWorld(true);
+  model.traverse((m) => {
+    if (!m.isMesh) return; const many = new THREE.InstancedMesh(m.geometry, m.material, spots.length), dye = first && tint; first = false; many.castShadow = many.receiveShadow = true; many.frustumCulled = false;
+    spots.forEach(([, x, z, turn, [px, py, pz, pt, big], h], i) => { const [fx, fz] = flat(x, z); at.compose(P.set(fx, top, fz), Q.setFromAxisAngle(UP, turn), S.setScalar(SQUARE)); own.compose(P.set(px, py, pz), Q.setFromAxisAngle(UP, pt), S.setScalar(big)); many.setMatrixAt(i, at.multiply(own).multiply(m.matrixWorld)); many.setColorAt(i, dye ? C.copy(tint).multiplyScalar(1.02 + 0.12 * h) : C.setRGB(1, 1, 1)); }); g.add(many);
+  });
+  return g;
+}
+
 // One slab, and what stands on it.
 class Slab {
-  constructor(view) { this.view = view; this.g = new THREE.Group(); this.marks = new THREE.Group(); this.pips = new THREE.Group(); this.mesh = null; this.g.add(this.marks, this.pips); }
+  constructor(view) { this.view = view; this.g = new THREE.Group(); this.marks = new THREE.Group(); this.pips = new THREE.Group(); this.world = new THREE.Group(); this.mesh = null; this.g.add(this.marks, this.pips, this.world); }
   // What the hero has seen of a level, or clay that nobody has touched when they have seen nothing. n: how fine.
   show(level, theme, n, room = null) {
     if (this.is(level, theme, n, room)) return; this.mesh?.geometry.dispose(); this.mesh?.removeFromParent(); this.flat = null;
@@ -57,7 +71,7 @@ class Slab {
   // Clay that is held by its ends hangs through in the middle, with all that stands on it. 0: flat. size: how big what stands on it is drawn.
   bend(much, size = 1) {
     if (!this.mesh || (!much && size === 1 && !this.flat)) return; const down = (x) => much * Math.max(0, 1 - (x / SIZE.x1) ** 2), p = this.mesh.geometry.attributes.position; this.flat ||= p.array.slice(); for (let i = 0; i < p.count; i++) p.array[i * 3 + 1] = this.flat[i * 3 + 1] - down(this.flat[i * 3]); p.needsUpdate = true;
-    for (const g of [this.marks, this.pips]) g.traverse((m) => { if (!m.isInstancedMesh) return; const a = m.instanceMatrix.array, was = m.userData.flat ||= a.slice(); for (let i = 0; i < m.count; i++) { for (let k = 0; k < 12; k++) a[i * 16 + k] = was[i * 16 + k] * size; a[i * 16 + 13] = was[i * 16 + 13] - down(was[i * 16 + 12]); } m.instanceMatrix.needsUpdate = true; });
+    for (const g of [this.marks, this.pips, this.world]) g.traverse((m) => { if (!m.isInstancedMesh) return; const a = m.instanceMatrix.array, was = m.userData.flat ||= a.slice(); for (let i = 0; i < m.count; i++) { for (let k = 0; k < 12; k++) a[i * 16 + k] = was[i * 16 + k] * size; a[i * 16 + 13] = was[i * 16 + 13] - down(was[i * 16 + 12]); } m.instanceMatrix.needsUpdate = true; });
   }
   furnish(level) {
     const now = this.now = {}; this.empty(this.marks); this.empty(this.pips); if (!level) return; const at = new Map(), pips = [];
@@ -66,8 +80,17 @@ class Slab {
     const put = (group, spec, spots) => { const add = (m) => { if (this.now !== now) return; group.add(copies(m, spots)); this.view.dirty = true; }, m = shelf.get(spec, add); if (m) add(m); };
     if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); for (const [kind, spots] of at) put(this.marks, { kind: 'terrain', sym: MARKS[kind], color: 7 }, spots); if (pips.length) put(this.pips, { kind: 'prop', name: 'pip' }, pips);
   }
+  // The world that has been built on it (garnish.js), as lumps of clay, or as what they stand for when it is looked at from close by. The clay of each is that of the slab, or near it.
+  settle(level, theme, real) {
+    const list = level ? this.view.grown(level) : null, key = list && (list.plots.length || list.steps.length) ? `${level.level} ${list.mark} ${real} ${theme.wall}` : ''; if (key === this.key) return; this.key = key; this.empty(this.world); this.view.dirty = true; if (!key) return;
+    const { base, pale } = tones(theme), top = SIZE.y1 - 0.004;
+    if (!real) { const sets = new Map(SHAPES.map((s) => [s, []])); for (const [shape, x, z, r, h, up, color, dim] of garnish(list)) sets.get(shape).push([...flat(x, z), r * SQUARE, h * SQUARE, up * SQUARE, (color === null ? C.copy(pale) : C.set(color)).lerp(base, dim).clone()]);
+      for (const [shape, spots] of sets) if (spots.length) { const m = new THREE.InstancedMesh(lump(shape), this.view.lumps, spots.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; spots.forEach(([x, z, , r, h, up, color], i) => { m.setMatrixAt(i, M.compose(P.set(x, top + up, z), Q.identity(), S.set(r, h, r))); m.setColorAt(i, color); }); this.world.add(m); } return; }
+    const sets = new Map(); for (const p of pieces(list, theme, this.view.seed())) { if (!sets.has(p[0])) sets.set(p[0], []); sets.get(p[0]).push(p); }
+    for (const [name, spots] of sets) { const own = sceneryNamed(name), add = (model) => { if (this.key !== key) return; this.world.add(standIn(model, spots, top, (own || decorNamed(name))?.tint && own ? pale : null)); this.view.dirty = true; this.view.wake(); }, m = shelf.get({ kind: own ? 'scenery' : 'decor', name }, add); if (m) add(m); }
+  }
   empty(group) { for (const c of [...group.children]) { c.traverse((m) => m.dispose?.()); group.remove(c); } }
-  drop() { this.now = null; this.empty(this.marks); this.empty(this.pips); this.mesh?.geometry.dispose(); this.mesh = this.level = null; this.g.removeFromParent(); }
+  drop() { this.now = this.key = null; this.empty(this.world); this.empty(this.marks); this.empty(this.pips); this.mesh?.geometry.dispose(); this.mesh = this.level = null; this.g.removeFromParent(); }
 }
 
 export class TowerView {
@@ -75,7 +98,8 @@ export class TowerView {
   constructor({ picture = true } = {}) {
     this.scene = new THREE.Scene(); if (picture) this.frameUp();
     const rough = picture ? 1 : 0.4;      // the lamp in the hall is low, and makes more of every mark in the clay
-    this.clay = clay(0xffffff, { vertexColors: true, scale: 7, prints: rough, detail: rough, shine: 0.4, boil: 0 }); this.cream = clay(CREAM, { scale: 3, prints: 0.8, shine: 0.3, boil: 0 });
+    this.clay = clay(0xffffff, { vertexColors: true, scale: 7, prints: rough, detail: rough, shine: 0.4, boil: 0 }); this.cream = clay(CREAM, { scale: 3, prints: 0.8, shine: 0.3, boil: 0 }); this.lumps = clay(0xffffff, { scale: 9, prints: rough * 0.6, detail: rough * 0.6, shine: 0.3, boil: 0 });
+    this.grown = (level) => all(this.atlas?.built?.get(level.level)); this.seed = () => this.atlas?.seed ?? 0;      // what has been built on a level: of the one that is being played, main.js knows it better
     this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.holder = new THREE.Group(); this.tower.add(this.holder); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.journey = null; this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;      // slabs: kept from one time to the next, as most of them are as they were
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.lens = LENS; this.mist = null; this.w = this.h = 0; this.cx = this.cy = 0;
@@ -109,7 +133,7 @@ export class TowerView {
   level(level) { this.now = level; if (!level) this.clear(); if (!this.open) this.showCorner(); }
   showCorner() {
     const l = this.now; this.corner.visible = true; this.tower.visible = false; if (this.table) this.table.visible = false; if (this.shop) { this.shop.g.visible = false; this.shop.fire.intensity = 0; } this.scene.background = this.scene.fog = null; if (!l) return; const b = SIZE;
-    this.here.show(l, themeOf(null, l), 3, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.copy(this.spot.at);
+    this.here.show(l, themeOf(null, l), 3, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.here.settle(l, themeOf(null, l), false); this.corner.add(this.hero); if (this.spot) this.hero.position.copy(this.spot.at);
     // Fill the picture with it. The camera is there at once, as the piece is.
     const [tilt, yaw] = CORNER, [r, u] = this.axes(yaw, tilt), wide = Math.abs(r.x) * (b.x1 - b.x0) + Math.abs(r.z) * (b.z1 - b.z0), tall = Math.abs(u.x) * (b.x1 - b.x0) + u.y * (b.y1 - b.y0) + Math.abs(u.z) * (b.z1 - b.z0);
     this.goal.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); this.spanGoal = 1.07 * Math.max(wide, (tall * this.w) / Math.max(1, this.h)); this.span = 0; this.dirty = true; this.wake();
@@ -203,7 +227,8 @@ export class TowerView {
     for (const i of floors.map((_, i) => i).sort((a, b) => away(a) - away(b))) {
       const f = floors[i], s = this.slab(i); if (!near(this.spotOf(f))) { s.g.visible = false; continue; }
       const level = this.mapOf(f), want = [level, this.themeAt(f), fine(i), f.here && this.spot && !this.journey ? roomAt(level, this.spot.x, this.spot.y) : null]; if (!s.is(...want)) { if (performance.now() - began > most) late = true; else s.show(...want); }
-      s.g.visible = !!s.mesh; s.g.position.copy(this.spotOf(f)); if (s.g.parent !== this.tower) this.tower.add(s.g); s.pips.visible = s.marks.visible = this.span < 45;
+      if (s.mesh && s.level) s.settle(s.level, s.theme, fine(i) >= 5);
+      s.g.visible = !!s.mesh; s.g.position.copy(this.spotOf(f)); if (s.g.parent !== this.tower) this.tower.add(s.g); s.pips.visible = s.marks.visible = this.span < 45; s.world.visible = this.span < 90;
     }
     this.fresh = false; if (!this.journey) this.sit(); if (late) this.dirty = true; return late;
   }

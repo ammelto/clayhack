@@ -7,6 +7,7 @@ import { clay, noise3 } from 'claymation/kit';
 import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
 import { BOTTOM, CLIMB, EDGE, INSIDE, SEAM, TOP, cutOf, rawAt } from './dig.js';
+import { GROUND } from './diorama.js';
 import { opening } from './stir.js';
 import { table } from './table.js';
 import { tones } from './tablet.js';
@@ -14,8 +15,9 @@ import { SLEEVE } from './sculpt.js';
 import { hash } from './themes.js';
 import { work } from './worked.js';
 
-const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20;      // points of the picture to a square, how far it goes past the map, and how many pieces a side of a patch is in
+const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20, BANK = 0.17;      // points of the picture to a square, how far it goes past the map, how many pieces a side of a patch is in, and how much higher the slab is where it is drawn up to a wall
 const { x0, x1, z0, z1, round: R, bevel: B } = EDGE, f = (n) => n.toFixed(4);
+export const SLOTS = 200; const PER = 5, WIDE = Math.ceil((x1 - x0) * PER), LONG = Math.ceil((z1 - z0) * PER);      // how many joints there can be on a slab, and how fine the picture is that says where they are
 
 const BASICS = /* glsl */`
 float sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -23,19 +25,49 @@ float sNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 float sSoft(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float toEdge(vec2 p){ return min(min(p.x - ${f(x0)}, ${f(x1)} - p.x), min(p.y - ${f(z0)}, ${f(z1)} - p.y)); }
 `;
+// Where pieces are joined to the slab. uWhere says which joint, if any, a spot is by. Under each: how far out its foot goes, in 32 directions, and then, where one has been taken off, how much of the mark it left is smooth again, and whether its seam was torn.
+const SITES = /* glsl */`uniform sampler2D uSites; uniform sampler2D uWhere;
+int siteOf(vec2 p){ ivec2 c = ivec2(floor((p - vec2(${f(x0)}, ${f(z0)})) * ${f(PER)})); return c.x < 0 || c.y < 0 || c.x >= ${WIDE} || c.y >= ${LONG} ? -1 : int(texelFetch(uWhere, c, 0).r * 255.0 + 0.5) - 1; }
+vec4 siteAt(vec2 p){ int i = siteOf(p); return i < 0 ? vec4(0.0) : texelFetch(uSites, ivec2(i, 0), 0); }      // where, how big, and how far it has come: up to 1 scored, up to 2 slipped, up to 3 the seam worked in
+float footAt(vec2 p, vec2 o){ float k = mod(atan(o.y, o.x) / 6.2832 * 32.0 + 32.0, 32.0); int i = siteOf(p), a = int(floor(k)) % 32, b = (a + 1) % 32; return mix(texelFetch(uSites, ivec2(i, 1 + a / 4), 0)[a % 4], texelFetch(uSites, ivec2(i, 1 + b / 4), 0)[b % 4], fract(k)); }
+vec2 scarAt(vec2 p){ int i = siteOf(p); return i < 0 ? vec2(0.0) : texelFetch(uSites, ivec2(i, 9), 0).rg; }
+// How far past a place the rib that smooths a scar has come, along the way it goes, and so how much is left of the marks there.
+float ribbed(vec2 o, vec4 s, float smooth_){ return smooth_ * (2.0 * s.b + 1.1) - (o.x * 0.765 + o.y * 0.644) - s.b - 0.45; }
+float left(vec2 p, vec4 s){ vec2 c = scarAt(p); return c.r <= 0.0 ? 1.0 : 1.0 - sSoft(ribbed(p - s.xy, s, c.r) / 0.2); }
+// Slip, brushed across the foot. Where a piece was pulled off again it is in patches.
+float slipped(vec2 p, vec4 s){ float torn = scarAt(p).g; if (s.a <= 1.0 || (s.a > 2.999 && torn < 0.5)) return 0.0; vec2 o = p - s.xy; float some = left(p, s) * (torn < 0.5 ? 1.0 : sSoft((sNoise(p * 3.3 + 9.0) + 0.45) / 0.5)); float u = o.x * 0.765 + o.y * 0.644; return some * sSoft(((s.a - 1.0) * (2.0 * s.b + 0.4) - u - s.b) / 0.25) * sSoft((footAt(p, o) - length(o) + 0.03 + 0.03 * sNoise(p * 9.0)) / 0.05); }
+`;
+// What the clay is given where it is worked and nobody lives (diorama.js), by the part of the dungeon: raked waves, tufts of grass drawn with a needle, the marks of a pick, a crust that has cracked, rows of thumbs, or sackcloth pressed into it.
+const GRAINS = { garden: 1, quest: 1, ludios: 1, mines: 2, cellar: 2, Earth: 2, gehennom: 3, Fire: 3, warren: 4, sokoban: 5 }, GRAIN = /* glsl */`uniform int uGrain; uniform sampler2D uGround;
+vec2 groundAt(vec2 p){ vec2 u = (p - vec2(${f(GROUND.x0)}, ${f(GROUND.z0)})) / ${f(GROUND.step)}, i = floor(u + 0.5), a = u - i, h = vec2(0.0); for (int q = -1; q <= 1; q++) for (int r = -1; r <= 1; r++) { ivec2 c = ivec2(i) + ivec2(r, q); if (c.x < 0 || c.y < 0 || c.x >= ${GROUND.w} || c.y >= ${GROUND.h}) continue; float x = r == 0 ? 0.75 - a.x * a.x : 0.5 * (0.5 + float(r) * a.x) * (0.5 + float(r) * a.x), y = q == 0 ? 0.75 - a.y * a.y : 0.5 * (0.5 + float(q) * a.y) * (0.5 + float(q) * a.y); h += x * y * texelFetch(uGround, c, 0).rg; } return h; }
+float strokes(vec2 p, vec2 size, float way, float loose, float wide, float deep){ vec2 g = p / size; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 c = floor(g), o = (g - c - 0.5 - 0.3 * (vec2(sHash(c), sHash(c + 7.0)) - 0.5)) * size; float t = way + loose * (sHash(c + 3.0) - 0.5), u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t), l = size.y * 0.36; u = max(0.0, abs(u) - l * 0.55); return -deep * (0.6 + 0.4 * sHash(c + 11.0)) * (1.0 - sSoft(sqrt(u * u * 0.35 + v * v) / wide)); }
+float grain(vec2 p){
+  if (uGrain == 1) return strokes(p, vec2(0.2, 0.34), 1.5708, 1.1, 0.045, 0.05) + strokes(p + vec2(0.1, 0.2), vec2(0.27, 0.41), 1.5708, 1.5, 0.05, 0.035);
+  if (uGrain == 2) return strokes(p, vec2(0.46, 0.4), 1.05, 0.7, 0.07, 0.065) + 0.02 * sNoise(p * 2.3);
+  if (uGrain == 3) { vec2 g = p / 0.85, c = floor(g); float a = 9.0, b = 9.0; vec2 me = c; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 n = c + vec2(i, j); float d = length(g - n - 0.15 - 0.7 * vec2(sHash(n), sHash(n + 5.0))); if (d < a) { b = a; a = d; me = n; } else if (d < b) b = d; } return -0.09 * (1.0 - sSoft((b - a) / 0.13)) + 0.03 * sHash(me + 2.0); }
+  if (uGrain == 4) { float row = floor(p.y / 0.3), x = p.x / 0.36 + 0.5 * mod(row, 2.0) + 0.2 * sHash(vec2(row, 1.0)), n = floor(x); vec2 o = vec2((x - n - 0.5) * 0.36, (fract(p.y / 0.3) - 0.42) * 0.3); return -0.06 * max(0.0, 1.0 - dot(o, o) / 0.028) + 0.015 * sHash(vec2(n, row)); }
+  if (uGrain == 5) { vec2 g = p * 4.4, c = floor(g); vec2 o = fract(g) - 0.5; bool over_ = mod(c.x + c.y, 2.0) < 0.5; float a = over_ ? o.y : o.x, b = over_ ? o.x : o.y; return 0.03 * (1.0 - 4.0 * a * a) * (1.0 - 1.6 * b * b) - 0.015; }
+  float y = p.y + 0.3 * sin(p.x * 0.8 + 0.6 * sNoise(p * 0.3)) + 0.22 * sNoise(p * 0.5), l = abs(fract(y / 0.3) - 0.5) * 2.0; return -0.05 * sSoft((l - 0.35) / 0.6);
+}
+`;
 // r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it. a: how raw it is, where nobody has looked yet.
-const SHAPE = /* glsl */`${BASICS}
-uniform sampler2D uCells; uniform float uMost; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
+const SHAPE = /* glsl */`${BASICS}${SITES}${GRAIN}
+uniform sampler2D uCells; uniform float uMost; uniform float uBank; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
 vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, and whether it is a floor, with how raw it is, in eighths, times two on top
-// Smoothed by hand: slow lumps, a stroke of the thumb here, a comb drawn across it there. tools is how much is left of the strokes.
-float handled(vec2 p, float tools){
-  float lumps = 0.08 * sNoise(p * 0.45 + 5.0) + 0.03 * sNoise(p * 1.3 + 60.0), h = 0.0; vec2 at = floor(p / 1.9);
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 g = at + vec2(float(i), float(j)); if (sHash(g + 5.3) < 0.5) continue; vec2 o = p - (g + 0.15 + 0.7 * vec2(sHash(g + 1.1), sHash(g + 2.7))) * 1.9; float t = -0.5 + 1.1 * sHash(g + 3.9), u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t);
-    if (sHash(g + 4.4) < 0.3) h -= 0.04 * sSoft(1.2 - length(vec2(max(0.0, abs(u) - 0.35 - 0.5 * sHash(g + 6.1)) / 0.22, v / 0.2)));
-    else h -= 0.025 * sSoft((1.05 - abs(u)) / 0.5) * sSoft((0.36 - abs(v)) / 0.08) * (0.8 + 0.7 * sin(v * 36.0));
+// A slab is rolled out and then ribbed, which leaves it smooth: slow lumps, and the long faint lines of the rib. tools is how much is left of those.
+float handled(vec2 p, float tools){ return 0.05 * sNoise(p * 0.4 + 5.0) + 0.012 * sNoise(p * 1.1 + 60.0) + tools * 0.007 * sNoise(vec2(p.x * 0.22 + 3.0, (p.y + 0.35 * sin(p.x * 0.16)) * 6.5)); }
+// The only marks there are: where a piece is joined on (diorama.js). x: how much higher that leaves the clay, y: how much of its own lumps it keeps.
+vec2 joined(vec2 p, vec4 s){
+  if (s.a <= 0.0) return vec2(0.0, 1.0); vec2 o = p - s.xy, scar = scarAt(p); float l = length(o), r = footAt(p, o), in_ = l - r, h = 0.0, torn = scar.g, still = left(p, s);
+  if (s.a < 2.0 || torn > 0.5) for (int i = 0; i < 2; i++) { float t = i == 0 ? 0.7 : -0.7, u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t), got = (1.0 - 0.3 * torn) * sSoft((s.a * 2.0 - float(i)) * (2.0 * s.b + 0.3) - u - s.b), line = abs(fract((u + 0.012 * sNoise(vec2(v * 3.0, u * 2.0))) / 0.125) - 0.5) * 0.125; h -= 0.034 * got * sSoft((0.034 - line) / 0.022) * sSoft((-0.03 - in_) / 0.05); }
+  if (s.a > 1.0) h += 0.008 * slipped(p, s);
+  if (torn > 0.5 && s.a > 2.0) { float b = (in_ - 0.03) / 0.085, crumb = sNoise(p * 8.0 + 3.0); h += exp(-b * b) * (0.03 + 0.07 * sSoft((crumb + 0.35) / 0.6)) - 0.025 * sSoft((0.05 - abs(in_ + 0.07)) / 0.05); }      // what is left of the coil when the piece has been cut off: a torn ridge, and the cut inside it
+  else if (s.a > 2.0) {      // a coil is laid round the foot, and then a finger goes round it and works it in
+    float turn = fract((atan(o.y, o.x) + 1.0) / 6.2832) , at = (s.a - 2.0) * 2.0, laid = sSoft((at - turn) * 14.0), smoothed_ = s.a >= 3.0 ? 1.0 : sSoft((at - 1.0 - turn) * 14.0), a = (in_ - 0.05) / 0.055, b = (in_ - 0.02) / 0.12;
+    h += laid * mix(0.085 * sqrt(max(0.0, 1.0 - a * a)), 0.07 * exp(-b * b) * (1.0 + 0.22 * sin(turn * 6.2832 * floor(r * 13.0 + 3.0))), smoothed_);
   }
-  return lumps + h * tools;
+  if (scar.r > 0.0 && scar.r < 1.0) { float d = (ribbed(o, s, scar.r) + 0.04) / 0.1; h = h * still + 0.035 * exp(-d * d) * sSoft((0.35 - in_) / 0.15); }      // the rib pushes a little clay along
+  return vec2(h, mix(1.0, sSoft((in_ - 0.06) / 0.2), still));
 }
 // Where nobody has looked the rim is still being pinched open, as a pot is: a thumb goes along it, pressing beside where it pressed last and pulling the
 // clay in. x: how far down that is, y: how far up the clay stands past the end of the thumb. a is how far out from the rim, b how far along from the middle of the press.
@@ -55,24 +87,33 @@ vec2 pinched(vec2 o, ivec2 c){
   }
   return most;
 }
+// Where the slab meets the walls of a room it has not been cut: it is drawn up to them and smeared over their edge with a thumb, so that the two are one piece of clay. out_: how far it is to the nearest wall.
+bool isWall(ivec2 c){ vec4 q = cell(c); return q.r > 0.0 && mod(q.a, 2.0) < 0.5; }
+float toWall(vec2 p, ivec2 C){ float out_ = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (isWall(C + ivec2(i, j))) out_ = min(out_, length(max(abs(p - vec2(C + ivec2(i, j))) - 0.5, 0.0))); return out_; }
+// Inside the square of a wall: how much of the slab laps over it there, and x how high that is.
+vec2 lapped(vec2 p, ivec2 C, vec4 me){
+  if (me.r <= 0.0 || mod(me.a, 2.0) > 0.5) return vec2(0.0); float near = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 c = C + ivec2(i, j); if ((i == 0 && j == 0) || c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} || cell(c).r > 0.0) continue; near = min(near, length(max(abs(p - vec2(c)) - 0.5, 0.0))); }
+  return vec2(me.b < 8.0 ? me.b + 0.03 : uMost + uBank, me.r * (1.0 - sSoft((near - 0.075 - 0.05 * sNoise(p * 3.7 + 21.0)) / 0.13)));
+}
 void main(){
   vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0, raw = 0.0; vec2 thumbs = vec2(0.0); bool shoved = uHeap.z > 0.0;
   for (int j = -3; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     ivec2 c = C + ivec2(i, j); vec4 q = cell(c); vec2 o = p - vec2(c); float own = floor(q.a * 0.5); q.a -= 2.0 * own; if (own > 0.0) { raw = max(raw, own / 8.0 * sSoft(1.0 - length(max(abs(o) - 0.5, 0.0)) / 0.14)); if (abs(i) < 2 && abs(j) < 2) thumbs = max(thumbs, own / 8.0 * pinched(o, c)); }
     float u = max(0.0, abs(o.x) - 0.5), down = shoved && c == ivec2(uHeap.xy) ? max(q.r, uHeap.z) : q.r; if (down <= 0.0) continue;
-    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 14.0) * u, down));
+    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 4.5) * u, down));
     if (q.r > 0.0 && q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
-  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x)), h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked; w -= worked;
+  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x)); vec4 site = siteAt(p); vec2 join = joined(p, site), ground = groundAt(p); if (ground.g > 0.0) w += grain(p) * ground.g * sSoft((d - 0.7) / 0.6) * (1.0 - raw); w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
   float rim = (d - 0.3) / 0.085; h += 0.055 * exp(-rim * rim) * (1.0 - raw);      // a finished edge is rolled
   if (shoved) {
     vec2 way = uPush.zw - uPush.xy, o = p - uPush.zw; float l = length(way), far = max(0.0, length(p - uPush.xy - way * (l > 0.0 ? clamp(dot(p - uPush.xy, way) / (l * l), 0.0, 1.0) : 0.0)) - 0.38) - 0.12 + rough, r = length(o), front = sSoft(0.7 + dot(o, l > 0.0 ? way / l : vec2(0.0)) / max(r, 0.01)), lie = (r - 0.74) / 0.2;
     h += uHeap.w * front * exp(-lie * lie) * (1.0 + 0.35 * sNoise(p * 6.0) + 0.2 * sNoise(p * 14.0)); h = mix(min(h, ${f(SEAM)}), h, sSoft((far + 0.02) / 0.24)); d = min(d, far);
   }
-  if (me.r > 0.0) h = mix(h, me.g, me.r); gl_FragColor = vec4(h - uMost, min(d, 4.0), w, raw);
+  if (uBank > 0.0 && me.r < 1.0) { float o = toWall(p, C) / 0.34; h += uBank * exp(-o * o) * k * sSoft((top - 1.0) / 0.25); }
+  if (me.r > 0.0) h = mix(h, me.g, me.r); if (uBank > 0.0) { vec2 lap = lapped(p, C, me); h = mix(h, lap.x + 0.4 * w, lap.y); } gl_FragColor = vec4(h - uMost, min(d, 4.0), w, raw);
 }`;
 // Where the clay is at a place on the slab. At the end of a game the hands go over it (sculpt.js): a fist leaves a hollow, and the palms rub it flat.
-const LOOKUP = /* glsl */`${BASICS}
+const LOOKUP = /* glsl */`${BASICS}${SITES}
 uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; uniform vec3 uPalms[2]; varying vec3 vMap;
 vec2 onShape(vec2 p){ return (p + ${f(OUT + 0.5)}) / vec2(${f(W)}, ${f(D)}); }
 vec2 inSlab(vec2 p){ vec2 c = clamp(p, vec2(${f(x0 + R)}, ${f(z0 + R)}), vec2(${f(x1 - R)}, ${f(z1 - R)})), o = p - c; float l = length(o); return l > ${f(R - B)} ? c + o / l * ${f(R - B)} : p; }
@@ -120,38 +161,39 @@ function rim() {
 export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
-    this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
-    this.u = { uShape: { value: null }, uMost: { value: TOP }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.sites = new THREE.DataTexture(new Float32Array(SLOTS * 10 * 4), SLOTS, 10, THREE.RGBAFormat, THREE.FloatType); this.where = new THREE.DataTexture(new Uint8Array(WIDE * LONG), WIDE, LONG, THREE.RedFormat); this.where.unpackAlignment = 1; this.lie = new THREE.DataTexture(new Float32Array(GROUND.w * GROUND.h * 2), GROUND.w, GROUND.h, THREE.RGFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
+    this.u = { uShape: { value: null }, uSites: { value: this.sites }, uGround: { value: this.lie }, uGrain: { value: 0 }, uWhere: { value: this.where }, uMost: { value: TOP }, uBank: { value: BANK }, uCells: { value: this.cells }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
   // All of it is to be drawn again, or the last level would still be there where this one is not dug.
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
   // Something about the map has changed.
   touch() { this.touched = true; }
   // Another level, or another place to look from: what is known of it is there at once, but for what terrain.js has still to show.
-  reset() { this.open.fill(0); this.raw.fill(0); this.u.uHeap.value.set(0, 0, 0, 0); this.fresh = this.touched = true; this.anew(); this.hit(0, 0, 0); this.rub(null); }
+  reset() { this.open.fill(0); this.raw.fill(0); this.sites.image.data.fill(0); this.where.image.data.fill(0); this.sites.needsUpdate = this.where.needsUpdate = true; this.u.uHeap.value.set(0, 0, 0, 0); this.fresh = this.touched = true; this.anew(); this.hit(0, 0, 0); this.rub(null); }
   get inside() { return this.terrain.tall; }
   // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
   get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
   color(theme) {
-    const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(this.inside ? pale : cream);      // a cut fills the view from inside, and is not to look like skin
+    const grain = GRAINS[theme.kind] || 0; if (this.u.uGrain.value !== grain) { this.u.uGrain.value = grain; this.anew(); } const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(this.inside ? pale : cream);      // a cut fills the view from inside, and is not to look like skin
     if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme; this.wornInside = this.inside;
   }
   make() {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
     this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = 1 / k;
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: { value: this.cells }, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
-    const m = clay(0xffffff, { scale: 1.6, prints: 1, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile;
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: u.uCells, uBank: u.uBank, uGround: u.uGround, uGrain: u.uGrain, uSites: u.uSites, uWhere: u.uWhere, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
+    const m = clay(0xffffff, { scale: 1.6, prints: 0.25, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile;
     m.onBeforeCompile = (s, r2) => {
       compile(s, r2); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = leanAt(inSlab(position.xz + instanceMatrix[3].xz), 0.04);'); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\nvClayPos = vMap;\n#include <project_vertex>`);
-      swap(s, 'fragmentShader', 'void main() {', `${LOOKUP}\nuniform vec3 uBase; uniform vec3 uCut; uniform vec3 uPale; uniform vec3 uCream;\nvoid main() {`);
+      swap(s, 'fragmentShader', 'void main() {', `${LOOKUP}\nuniform sampler2D uCells; uniform float uBank; uniform vec3 uBase; uniform vec3 uCut; uniform vec3 uPale; uniform vec3 uCream;\nvoid main() {`);
       swap(s, 'fragmentShader', '#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nvec3 lean = leanAt(vMap.xz, ${f(this.step)});
         if (wall > 0.0) { float u = side > 0.5 ? vMap.z : vMap.x, e = 0.012, c = coursed(u, vMap.y); vec2 to = 0.02 / e * wall * vec2(coursed(u + e, vMap.y) - c, coursed(u, vMap.y + e) - c); lean = normalize(lean + vec3(side > 0.5 ? 0.0 : to.x, to.y, side > 0.5 ? to.x : 0.0)); }
         normal = nonPerturbedNormal = normalize((viewMatrix * vec4(lean, 0.0)).xyz);`);
       // Dug clay is paler than the skin of the slab, and shows how it was laid. Where it is finished it is in courses, and has a light lip where it goes over the edge.
-      swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `float wall = 0.0, side = 0.0; { vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
-        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); c = mix(c, uCut * (0.92 + 0.05 * sin(y * 17.0)), dug * (1.0 - 0.7 * t.a)); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09) * (1.0 - t.a));
+      swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `float wall = 0.0, side = 0.0, slip = 0.0; { vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
+        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); if (uBank > 0.0) { ivec2 C = ivec2(floor(p + 0.5)); float o = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 n = C + ivec2(i, j); if (n.x < 0 || n.y < 0 || n.x >= ${COLS} || n.y >= ${ROWS}) continue; vec4 q = texelFetch(uCells, n, 0); if (q.r > 0.0 && mod(q.a, 2.0) < 0.5) o = min(o, length(max(abs(p - vec2(n)) - 0.5, 0.0)) + 1.0 - q.r); } c = mix(c, uBase * 0.98, 0.8 * (1.0 - sSoft((o - 0.05 + 0.12 * sNoise(p * 2.6)) / 0.85))); }      // and it takes on the colour of the wall
+        c = mix(c, uCut * (0.92 + 0.05 * sin(y * 17.0)), dug * (1.0 - 0.7 * t.a)); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09) * (1.0 - t.a));
         vec3 n = abs(leanAt(p, 0.06)); side = step(n.z, n.x); wall = dug * sSoft((max(n.x, n.z) - 0.55) / 0.3) * sSoft((vMap.y - 0.02) / 0.1) * (1.0 - sSoft((t.g - 0.09) / 0.07)) * (1.0 - t.a); c *= 1.0 - 0.26 * wall * coursed(side > 0.5 ? p.y : p.x, vMap.y);
-        c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>`);
+        c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); slip = slipped(p, siteAt(p)); c *= 1.0 - 0.3 * slip; diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, slip);`);
     };
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
@@ -167,7 +209,7 @@ export class Slab {
   }
   // What every square is to become.
   recut() {
-    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.anew(); }
+    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.u.uBank.value = inside ? 0 : BANK; this.anew(); }
     this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
     for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
       const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; this.rawTo[i] = !c && !inside && rawAt(x, y, at) ? 1 : 0; if (!c) continue;
@@ -188,6 +230,17 @@ export class Slab {
   }
   // A boulder makes its way through the clay, or has (null). See `shoving` in stir.js.
   shove(from, at, to, down, heap) { const { uPush, uHeap } = this.u, spoil = () => { const { x, y, z, w } = uPush.value; for (const [a, b] of [[x, y], [z, w]]) for (const e of [-1, 1]) this.spoil(Math.max(0, Math.min(COLS - 1, Math.round(a) + e)), Math.max(0, Math.min(ROWS - 1, Math.round(b) + e))); }; if (uHeap.value.z) spoil(); if (from) { uPush.value.set(from.x, from.y, at.x, at.y); uHeap.value.set(to.x, to.y, down, heap); spoil(); } else uHeap.value.set(0, 0, 0, 0); }
+  // Something is being joined on: a building (diorama.js) with a slot of its own, how far that has come, and the outline of its foot. 0 is as if it had never been. smooth: how much of the mark has been ribbed over, from 0 to 1. torn: whether the piece has been pulled off again.
+  mark(w, stage, foot, smooth = 0, torn = false) {
+    const d = this.sites.image.data, n = SLOTS, at = w.slot * 4, moved = d[at] !== Math.fround(w.x) || d[at + 1] !== Math.fround(w.z) || !d[at + 3] !== !stage; d.set([w.x, w.z, w.r, stage], at); d.set([smooth, torn ? 1 : 0], 9 * n * 4 + at); if (foot) for (let k = 0; k < 32; k++) d[(1 + (k >> 2)) * n * 4 + at + k % 4] = foot[k]; this.sites.needsUpdate = true; if (moved) this.stake();
+    for (const [x, y] of [[w.x - w.r - 1, w.z - w.r - 1], [w.x + w.r + 1, w.z + w.r + 1]]) this.spoil(Math.max(0, Math.min(COLS - 1, Math.round(x))), Math.max(0, Math.min(ROWS - 1, Math.round(y))));
+  }
+  // The lie of the land, as crew.js has it on its grid: how high, and how much of it has been given a texture. box: where that has changed.
+  ground(high, worn, box = null) { const d = this.lie.image.data; for (let k = 0; k < high.length; k++) { d[k * 2] = high[k]; d[k * 2 + 1] = worn[k]; } this.lie.needsUpdate = true; if (!box) { this.anew(); return; } const x = (v) => Math.max(0, Math.min(COLS - 1, Math.round(v))), y = (v) => Math.max(0, Math.min(ROWS - 1, Math.round(v))); this.spoil(x(box[0]), y(box[1])); this.spoil(x(box[2]), y(box[3])); }
+  // Works out anew which joint each spot is by: the nearest, when two are close.
+  stake() {
+    const d = this.sites.image.data, out = this.where.image.data.fill(0), best = new Float32Array(out.length).fill(0.45); for (let s = 0; s < SLOTS; s++) if (d[s * 4 + 3] > 0) { const [x, z, r] = d.subarray(s * 4, s * 4 + 3), R = r + 0.45; for (let j = Math.max(0, Math.floor((z - R - z0) * PER)); j <= Math.min(LONG - 1, Math.floor((z + R - z0) * PER)); j++) for (let i = Math.max(0, Math.floor((x - R - x0) * PER)); i <= Math.min(WIDE - 1, Math.floor((x + R - x0) * PER)); i++) { const l = Math.hypot(x0 + (i + 0.5) / PER - x, z0 + (j + 0.5) / PER - z) - r, k = j * WIDE + i; if (l < best[k]) { best[k] = l; out[k] = s + 1; } } } this.where.needsUpdate = true;
+  }
   spoil(x, y) { const b = this.dirty ||= [x, y, x, y]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
   // Draws the shape again, as far as it has changed.
   draw() {
@@ -199,7 +252,7 @@ export class Slab {
   list() {
     const { stage } = this.terrain, reach = Math.ceil(stage.reach || 14) + 1, cx = Math.round(stage.at.x), now = `${cx},${reach}`; if (now === this.listed) return; this.listed = now; const { open } = this, at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : open[y * COLS + x]), put = (o, x, z) => { o.instanceMatrix.array.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], o.count++ * 16); };
     this.fine.count = this.plain.count = 0; for (let x = Math.max(-OUT, cx - reach); x <= Math.min(COLS + 1, cx + reach); x++) for (let y = -OUT; y < ROWS + OUT; y++) {
-      const me = at(x, y); let cut = me > 0 && me < 1; if (me <= 0) for (let j = -3; j <= 2 && !cut; j++) for (let i = -2; i <= 2 && !cut; i++) cut = at(x + i, y + j) > 0; put(cut ? this.fine : this.plain, x, y);
+      const me = at(x, y), wall = me === 1 && x >= 0 && y >= 0 && x < COLS && y < ROWS && this.cells.image.data[(y * COLS + x) * 4 + 3] % 2 === 0; let cut = me > 0 && me < 1; if (wall) for (let j = -1; j <= 1 && !cut; j++) for (let i = -1; i <= 1 && !cut; i++) cut = at(x + i, y + j) < 1; if (me <= 0) for (let j = -3; j <= 2 && !cut; j++) for (let i = -2; i <= 2 && !cut; i++) cut = at(x + i, y + j) > 0; put(cut ? this.fine : this.plain, x, y);
     }
     this.fine.instanceMatrix.needsUpdate = this.plain.instanceMatrix.needsUpdate = true;
   }

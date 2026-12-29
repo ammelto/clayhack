@@ -21,6 +21,8 @@ export function dough(theme) {
 
 const soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAID = KINDS.map((k) => (k === 'none' ? null : { terrain: { sym: k === 'wall' ? 'S_hwall' : k === 'water' ? 'S_pool' : k === 'lava' ? 'S_lava' : 'S_room' } })), LIQUID = KINDS.map((k) => k === 'water' || k === 'lava');
+// A level of the atlas as a place to look squares up in: at(x, y) is as terrain.js has it.
+export const seen = (squares) => (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? undefined : LAID[squares[y * COLS + x]] || undefined);
 // Where a square is on it, and how high whatever stands on a kind of square stands.
 export const flat = (x, y) => [(x - (COLS - 1) / 2) * SQUARE, (y - (ROWS - 1) / 2) * SQUARE, 0];
 export const standing = (kind) => (kind === 'water' || kind === 'lava' ? WET * SQUARE : 0);
@@ -30,7 +32,7 @@ export const SIZE = { x0: (EDGE.x0 - (COLS - 1) / 2) * SQUARE, x1: (EDGE.x1 - (C
 const B = EDGE.bevel, R = 1.7, SIDE = [[B, TOP], [B * 0.62, TOP - B * 0.08], [B * 0.29, TOP - B * 0.29], [B * 0.08, TOP - B * 0.62], [0, TOP - B], [0, (TOP + BOTTOM) / 2], [0, BOTTOM + 0.2], [0.14, BOTTOM]], Q = SIDE.length - 1;
 // `room` is the room the hero is in: a set of squares, which are yellow.
 export function tablet(squares, theme, { room = null, n = 3 } = {}) {
-  const cells = new Array(COLS * ROWS).fill(null), highs = new Float32Array(COLS * ROWS), at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? undefined : LAID[squares[y * COLS + x]] || undefined), cut = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? null : cells[y * COLS + x]);
+  const cells = new Array(COLS * ROWS).fill(null), highs = new Float32Array(COLS * ROWS), at = seen(squares), cut = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? null : cells[y * COLS + x]);
   for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) { cells[i] = cutOf(x, y, at); if (cells[i]) highs[i] = cells[i].floor ? (LIQUID[squares[i]] ? WET : 0) : lowAt(x, y, at) ? DUCKED + courseOf(x, y, at) : BLOCK + courseOf(x, y, at); }
   const x0 = EDGE.x0 + B, x1 = EDGE.x1 - B, z0 = EDGE.z0 + B, z1 = EDGE.z1 - B, W = Math.round((x1 - x0) * n), D = Math.round((z1 - z0) * n), clay = tones(theme), tub = dough(theme), kinds = KINDS.map((k) => (k === 'wall' ? tub.wall.clone().lerp(PALE, 0.4) : k === 'hall' ? tub.hall.clone().lerp(PALE, 0.2) : COLOR[k] ? new THREE.Color(COLOR[k]) : tub.floor.clone().lerp(PALE, 0.28)));
   // Rows go from the near side to the far side, so that the sheet faces up. Past the grid, on every side, it goes over the edge and down.

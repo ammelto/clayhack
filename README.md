@@ -179,6 +179,17 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug is as high everywhere, so nothing sinks to promise a way on
   or rises to take one back. Rock the hero has looked at beside a floor is a finished wall, with courses pressed into it and a rolled rim. Where a floor borders on squares nobody has
   looked at yet the clay is left raw, and its rim is still being pinched open like that of a pot, thumb press beside thumb press; a hidden passage looks like rock to the player, so it has a finished wall. `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
+- `src/view/crew.js` is the sculptors at work: while the game is played, hands come in and build a world on the clay nobody walks on, the way potters join
+  clay to a slab. They score the foot of a piece with a fork, brush on slip, press it down, work a coil into the seam, and set the small parts on it. Those are the only
+  marks there are on the slab. With reduced motion the pieces are just there.
+  - `src/view/diorama.js` has the rules: what is built in each part of the dungeon, where, and what comes next. One home becomes a hamlet, a village, a town and a city, or whatever a level's own
+    creatures have instead, with wild land round it. Every floor that is found pays for a little more. The ground rises and dips, and `finish()` fills in what is left for the finished sculpture, so that no slab has bare clay. `test/diorama.test.js` keeps it so.
+  - `src/view/unseen.js` works out, from what the player has seen and nothing else, which clay may still hide a room or a passage. That clay stays plain, as an unopened square does in Minesweeper. What looks finished is
+    built on even if there is a secret room under it, so nothing gives one away. `test/unseen.test.js` explores real levels to see how often it is wrong. When it is, the piece is cut loose with a wire, carried off and joined on somewhere else, and its scar is smoothed.
+  - The hands must never be in the way of the game. `src/view/arms.js` leans each arm so that it covers neither the hero nor the floors in the picture, and where there is no such way the hand stays away. No more than two pairs
+    are in the picture at once, and when a large room opens they all leave for a while. They also wait when there is a fight, and make no sound.
+  - `src/view/garnish.js` puts the same world on the small slabs of the map: lumps in the corner and on the tower, the real pieces on the slab that is open.
+  - What is built on each level is kept with the game (`src/game/atlas.js`). The pieces are in `src/models/scenery/`: `gallery.html?show=scenery`. `test/browser-diorama.js` shows them on a level, and the making of one, pose by pose.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.

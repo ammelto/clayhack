@@ -15,13 +15,15 @@ export class TowerMap {
   // dock is the corner; hero() is who to stand on the map; walk(x, y) sends them somewhere on this level.
   constructor({ dock, hero, walk }) { Object.assign(this, { dock, hero, walk }); this.box = null; this.atlas = null; this.focus = null; addEventListener('resize', () => { if (this.trip) this.view.fit(innerWidth, innerHeight); else if (this.box) this.refit(); else this.settle(); }); }
   // Without WebGL to spare there is no picture, and the tower is a plain list.
-  warm() { if (this.view === undefined) try { this.view = new TowerView(); this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
+  warm() { if (this.view === undefined) try { this.view = new TowerView(); if (this.grown) { this.view.grown = this.grown; this.view.seed = () => this.atlas?.seed ?? 0; } this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
   // A new game, or one taken up again.
   start(atlas) { this.clear(); this.atlas = atlas; this.focus = null; this.view?.level(null); }
   // The hero has moved, or seen something. `level` is where they are now, as the atlas has it.
   note(level) {
     this.now = level; if (!this.view || !level) return; const h = this.hero(); this.view.stand(h, h?.x, h?.y, h && KINDS[level.squares[h.y * COLS + h.x]]); this.view.level(level);
   }
+  // What stands on the slab is not as it was.
+  grow() { if (!this.view || !this.now) return; if (this.view.open) { this.view.dirty = true; this.view.wake(); } else this.view.showCorner(); }
   settle() { if (!this.view || this.box || this.trip) return; if (this.view.canvas.parentElement !== this.dock) this.dock.prepend(this.view.canvas); const w = this.dock.clientWidth, h = this.dock.clientHeight; if (w && h) { this.view.fit(w, h); this.view.level(this.now); } }
 
   // ---- on the stairs ----

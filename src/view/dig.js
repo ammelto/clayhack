@@ -5,7 +5,8 @@
 // take one back. What the player needs to see is where they have not looked yet, and that is only in how it is finished. Rock the hero has looked at
 // beside a floor is a finished wall: cut clean, with courses pressed into it and a rolled rim. Where nobody has looked the clay is raw (`rawAt`): the
 // skin of the slab, its rim still being pinched open by a thumb, press beside press, as a pot is. That says where to look, never what is there: NetHack shows a hidden
-// passage as rock, so it is finished too. From inside there is clay only where rock has been seen, and where nobody has looked it is dark.
+// passage as rock, so it is finished too. Only against the walls of a room is the slab drawn up a little, and lapped over their edge, so that the room does not look cut out of it (slab.js).
+// From inside there is clay only where rock has been seen, and where nobody has looked it is dark.
 import { COLS, ROWS } from '../protocol.js';
 import { terrainFor } from '../models/registry.js';
 
@@ -13,7 +14,7 @@ export const TOP = 1.25, INSIDE = 1.5, BOTTOM = -0.95;      // how high the slab
 export const EDGE = { x0: -2.2, x1: 81.2, z0: -1.8, z1: 22.6, round: 1, bevel: 0.42 };
 export const COURSE = 0.7, HALF = 0.38;      // how much higher walls are than one block, so that they stand clear of the clay; and those that must not hide the floor behind them
 // The clay on the near side of a floor starts low and climbs away from it, less steeply than the camera looks down: so it hides next to nothing.
-export const LIP = 0.42, LOW_LIP = 0.2, CLIMB = 0.95;
+export const LIP = 0.42, LOW_LIP = 0.3, CLIMB = 0.95;
 export const SEAM = -0.13; const FOOT = -0.2, BED = -0.26;      // how deep the clay is dug: under floors, where it shows between the tiles, under walls and under liquids
 
 export const blank = (t) => !t || !!t.unknown || t.sym === 'S_stone';
@@ -50,7 +51,7 @@ export function heightFrom(x, z, cut, most) {
   const X = Math.round(x), Z = Math.round(z), me = cut(X, Z); if (me) return me.deep; let top = most, k, far = 9;
   for (let j = -3; j <= 2; j++) for (let i = -2; i <= 2; i++) {
     const c = cut(X + i, Z + j); if (!c) continue; const u = Math.abs(x - X - i), v = z - Z - j;
-    if (c.lip !== null) top = Math.min(top, c.lip + CLIMB * Math.max(0, v - 0.5) + 14 * Math.max(0, 0.5 - v) + (c.floor ? 3.5 : 14) * Math.max(0, u - 0.5));
+    if (c.lip !== null) top = Math.min(top, c.lip + CLIMB * Math.max(0, v - 0.5) + 14 * Math.max(0, 0.5 - v) + (c.floor ? 3.5 : 4.5) * Math.max(0, u - 0.5));
     if (c.floor && j > -3) far = Math.min(far, Math.hypot(Math.max(0, u - 0.38), Math.max(0, Math.abs(v) - 0.38)));
   }
   k = soft((far - 0.1) / 0.24); return SEAM + (top - SEAM) * k;
