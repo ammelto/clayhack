@@ -33,3 +33,10 @@ export async function closeup(round = 0, up = 0.25, far = 3.4, names = null) {
 export async function tour(...names) { for (const n of names) { await calm(); g().session.answer({ key: '\x16' }); for (let i = 0; i < 100 && g().session?.ask?.kind !== 'line'; i++) await nap(20); g().session.answer({ text: n }); g().dialogs.close(); await nap(150); await calm(); g().session.answer({ key: '\x06' }); await nap(250); } await calm(); }
 // Go to the dungeon in the hall, and up to one of its levels.
 export async function dungeon(level = null, piece = 0) { const h = g().hall; h.skip(); const panel = h.panels.filter((p) => p.p.kind === 'world')[piece]; h.visit(panel); for (let i = 0; i < 100 && (h.worlds.some((w) => w.busy) || g().shelf.busy()); i++) await nap(100); if (level !== null) h.dive(h.worlds.find((w) => w.panel === panel), level); else h.near = null; h.moved(); h.cam = null; await nap(300); return h.stops[h.index].name; }
+// Moments of the acting side by side, over the page. sheet() again with other times, or sheet() with none to take it away.
+export async function sheet(times = [], wide = 640, cols = 2) {
+  document.getElementById('sheet')?.remove(); const l = g().hall, st = g().stage, from = st.renderer.domElement, c = document.createElement('canvas'), x = c.getContext('2d'), high = Math.round((wide * from.height) / from.width); if (!times.length || l.over) return; c.width = wide * cols; c.height = high * Math.ceil(times.length / cols); x.font = '20px sans-serif'; x.fillStyle = '#fff';
+  l.step = function () { return Object.getPrototypeOf(l).step.call(l, 0); };
+  for (const [i, t] of times.entries()) { l.t = t; await nap(40); l.act(Math.floor(t * 12 + 1e-6) / 12); st.time = Math.ceil(st.time * 12 + 1) / 12; st.tick(0.001); const at = [(i % cols) * wide, Math.floor(i / cols) * high]; x.drawImage(from, ...at, wide, high); x.fillText(t.toFixed(2), at[0] + 8, at[1] + 22); }
+  c.id = 'sheet'; c.style = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:9;background:#000'; document.body.append(c);
+}

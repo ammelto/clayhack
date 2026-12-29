@@ -40,8 +40,8 @@ export class Below {
     const { terrain } = this, { stage } = terrain, show = !stage.first && terrain.known.size > 0; this.root.visible = show; if (!show) { this.stop(); return; } this.work(t);
     const cx = Math.round(stage.at.x / LAND), cz = Math.round(stage.at.z / LAND), w = Math.ceil((stage.reach || 14) / LAND) + 1, n = Math.ceil(5.5 * Math.min(1.7, stage.back || 1)), bed = terrain.theme.bed, here = `${cx},${cz},${w},${n},${this.version}`;
     if (here !== this.here) {
-      this.here = here; const keep = new Set();
-      for (let i = cx - w; i <= cx + w; i++) for (let j = cz - n - 2; j <= cz + n - 1; j++) { const home = this.on(i, j); if (!home) continue; const key = `${i},${j}`; keep.add(key); if (!this.homes.has(key)) this.settle(key, i, j, home, bed); }
+      this.here = here; const keep = new Set();      // the farthest hills stay bare, or what stands on them would seem to float
+      for (let i = cx - w; i <= cx + w; i++) for (let j = cz - n; j <= cz + n - 1; j++) { const home = this.on(i, j); if (!home) continue; const key = `${i},${j}`; keep.add(key); if (!this.homes.has(key)) this.settle(key, i, j, home, bed); }
       for (const [key, h] of this.homes) if (!keep.has(key)) { this.root.remove(h.g); this.homes.delete(key); }
     }
     const take = takeAt(Math.round(t * 12), stage.calm ? 9 : 2);

@@ -74,24 +74,29 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
   and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
   necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
-- `src/ui/tower.js` is the map: this level in the corner, and every level so far carved into one giant block of clay that
+- `src/ui/tower.js` is the map: this level in the corner, as one layer cut out of the block, and every level so far carved into one giant block of clay that
   you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is in the block is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name. `src/view/tower.js` draws it. `src/models/bodies/block.js` cuts the block open and digs each
-  level only as far as it has been seen: what nobody has seen is solid clay. The corner's map is `relief.js`, in dough.
+  level only as far as it has been seen: what nobody has seen is solid clay. `segmentOf`
+  in the same file is the layer in the corner, sliced open just above the level so that it can be read from above. The Elemental Planes, which hang over the block, are `relief.js`, in dough.
 - `src/game/meadow.js` makes up the land on top of the block, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it.
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, clay hands lift
   the block, slide the new layer in and drop the rest on top. The first level of a side branch (the Mines, Sokoban) makes the dungeon wider, so there
   the hands shove a whole new stack of clay against the side of the old one and rub the join flat. After that it is a quick look along the block. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
-- `src/view/hall.js` is the end of a game. NetHack asks nothing any more: a fist squashes the hero from head to toe, the hands push a new floor in
-  and pull up a wall, and what its last windows would have said is on show: the strengths as columns, the pack on shelves, the
-  vanquished on mounts, cups and rosettes, and the dungeon in clay on a pedestal. Whoever gets out alive is not hit. The arrows, a
-  swipe or the wheel go along the hall, a click goes up to a panel or a level of the dungeon, and any key skips the acting. `host.js` collects those
-  windows once the game is over, and `src/game/trophies.js` sorts them, leaving nothing out. A part the player has turned off with
-  NetHack's `disclose` option (`-v`, say) is not there.
+- `src/view/hall.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: a fist squashes the hero, and nothing but
+  the hero, and then the palms rub the dungeon out into a floor, pull up a wall, squeeze a plinth up under the hero and write on it. What NetHack's
+  last windows would have said is on show: the strengths as columns, the pack on shelves, the vanquished on mounts, cups and rosettes, and the
+  dungeon in clay on a pedestal. Whoever gets out alive is not hit. The arrows, a swipe or the wheel go along the hall, a click goes up to a panel
+  or a level of the dungeon, and any key skips the acting. `host.js` collects those windows once the game is over, and `src/game/trophies.js` sorts
+  them, leaving nothing out. A part the player has turned off with NetHack's `disclose` option (`-v`, say) is not there.
+- `src/view/sculpt.js` is what the hands do to the clay there: what becomes of each tile and creature as the palms get to it, and how a piece of
+  the hall is shaped while it is still soft. The dungeon gets its own shape back afterwards, for the next game.
+- `src/view/plaque.js` cuts the words into the clay of the hall, as grooves that catch the light. `src/view/strokes.js` is the alphabet: the way
+  the tool goes for each letter, not a font. A letter it does not have is cut as an empty box.
 - `src/game/run.js` packs a finished game into the link itself (`/trophies?run=...`), so nothing is stored anywhere. `src/game/squeeze.js` does the
   squeezing, starting from what NetHack usually says (`src/data/phrases.json`). A link stays under 2000 characters, the most Discord takes: when
   a run is too long for that, maps of levels are left out first, the hero's own level last, and the page says what is missing. The names in the high scores are never in a link.
@@ -185,7 +190,8 @@ After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes t
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
-- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left.
+- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left, and
+  `await h.sheet([1.1, 2.6, 4])` shows moments of the acting side by side. The hands by themselves are in `gallery.html?show=hands`.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 
