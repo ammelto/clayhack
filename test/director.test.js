@@ -41,4 +41,8 @@ describe('the director', () => {
     }
     expect(games.reduce((n, g) => n + (g.cues.die || 0), 0)).toBeGreaterThan(5);
   }, 30000);
+  it('shows a trap under the hero, and takes it away when it is gone', () => {
+    const d = start(), h = d.state.hero, web = { sym: 'S_web', color: 7 }, go = (terrain) => d.take([{ t: 'underfoot', x: h.x, y: h.y, terrain }]).steps.flat().filter((c) => c.do === 'cell').map((c) => c.cell.terrain.sym);
+    expect(go(web)).toEqual(['S_web']); expect(go(web)).toEqual([]); expect(go(null)[0]).not.toBe('S_web'); expect(go(null)).toEqual([]);
+  });
 });

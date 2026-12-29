@@ -17,9 +17,11 @@
 //   attack   { attacker, target, hit }       creature ids; the hero is 1, an unseen creature is 0
 //   death    { id }
 //   message  { text }
-//   status   { field, value, percent }       field: hp, hpmax, level, gold, ... (see STATUS)
-//   conditions { list: [string] }
+//   status   { field, value, percent, look } field: hp, hpmax, level, gold, ... (see STATUS). value is '' when the field is switched off
+//   conditions { list: [string], looks: { name: look } }
+//                      look: how the player's hilite_status rules want it shown, { color, bold, dim, italic, underline, blink, inverse }, or null
 //   level    { name }                        the hero arrived on this level
+//   underfoot { x, y, terrain }             a trap that has been found, under the hero; terrain null: it is gone
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban
@@ -65,6 +67,6 @@ export const STATUS = {
   BL_TITLE: 'title', BL_STR: 'str', BL_DX: 'dex', BL_CO: 'con', BL_IN: 'int', BL_WI: 'wis', BL_CH: 'cha',
   BL_ALIGN: 'align', BL_SCORE: 'score', BL_CAP: 'burden', BL_GOLD: 'gold', BL_ENE: 'power', BL_ENEMAX: 'powermax',
   BL_XP: 'level', BL_AC: 'ac', BL_HD: 'hd', BL_TIME: 'time', BL_HUNGER: 'hunger', BL_HP: 'hp', BL_HPMAX: 'hpmax',
-  BL_LEVELDESC: 'place', BL_EXP: 'exp',
+  BL_LEVELDESC: 'place', BL_EXP: 'exp', BL_WEAPON: 'weapon', BL_ARMOR: 'armor', BL_TERRAIN: 'terrain', BL_VERS: 'version',
 };
 export const CLASS_NAMES = ['random', 'illegal', 'weapon', 'armor', 'ring', 'amulet', 'tool', 'food', 'potion', 'scroll', 'spellbook', 'wand', 'coin', 'gem', 'rock', 'ball', 'chain', 'venom'];

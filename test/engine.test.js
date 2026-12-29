@@ -1,5 +1,6 @@
 // These tests play the real NetHack engine.
 import { describe, expect, it } from 'vitest';
+import { State, TRAP } from '../src/game/state.js';
 import { hunter, play, wanderer } from './player.mjs';
 
 const texts = (log) => log.events.filter((e) => e.t === 'message').map((e) => e.text);
@@ -22,10 +23,40 @@ describe('the engine', () => {
     expect(texts(log).join('\n')).toMatch(/NetHack Version 5\.0\.1/);
   });
 
+  it('shows every part of the status line, in the colours the player asked for', async () => {
+    const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' };
+    const rules = 'OPTIONS=showexp,time,weaponstatus,armorstatus,terrainstatus,showvers,statushilites:10\nOPTIONS=hilite_status:dexterity/>0/red&bold\nOPTIONS=hilite_status:condition/blind/yellow&inverse\n';
+    const s = new State(), at = [], step = script([cmd('#'), { on: 'extended', say: { name: 'polyself' } }, { on: 'line', say: { text: 'jackal' } }, cmd('s'), cmd('#'), { on: 'extended', say: { name: 'polyself' } }, { on: 'line', say: { text: 'human' } }, cmd('s'), cmd('\x17'), { on: 'line', say: { text: 'blindfold' } }, cmd('P'), { on: 'key', say: (a) => ({ key: a.choices?.[0] || 'e' }) }, cmd('s')]);
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); at.push({ ...s.status }); return step(ask); }, { options, files: { '/.nethackrc': new TextEncoder().encode(rules) }, seed: 3 });
+    expect(log.crash).toBeNull();
+    expect(at[0].level).toBe('1'); expect(at[0].hd || '').toBe(''); expect(at[0].exp).toBe('0'); for (const f of ['weapon', 'armor', 'version', 'align']) expect(at[0][f], f).toBeTruthy(); expect(s.looks.dex).toEqual({ color: 1, bold: true });
+    const beast = at.find((o) => o.hd); expect(beast, 'hit dice while a jackal').toBeTruthy(); expect(beast.level).toBe(''); expect(beast.exp).toBe('');
+    expect(s.conditions).toContain('blind'); expect(s.moods.blind).toEqual({ color: 11, inverse: true });
+  });
+
+  it('takes Escape, or a key that was not offered, as no', async () => {
+    const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' };
+    for (const key of ['\x1b', 'Z', '\r', 'N']) {
+      const asked = []; let quit = 3; const log = await play((ask) => { if (ask.kind === 'command') return quit-- > 0 ? { key: '#' } : null; if (ask.kind === 'extended') return { name: 'quit' }; if (ask.kind === 'key') { asked.push(ask.query); return { key }; } return { key: '\x1b' }; }, { options, seed: 3 });
+      expect(asked.length, JSON.stringify(key)).toBe(3); expect(log.over).toBeNull(); expect(texts(log).join(' ')).not.toMatch(/disorder|yn_function/);
+    }
+    const rings = await play(script([cmd('\x17'), { on: 'line', say: { text: 'ring of adornment' } }, cmd('P'), { on: 'key', say: { key: 'e' } }, { on: 'key', say: { key: '\x1b' } }, cmd('s')]), { options, seed: 3 }); expect(texts(rings).join(' ')).not.toMatch(/disorder|yn_function/);
+  });
+
+  it('says which trap is under the hero once it has been found, and not before', async () => {
+    const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, s = new State(), seen = [];
+    let n = 0; const keys = ['h', '\x17', 'l', 'h', 's'], step = (ask) => (ask.kind === 'command' ? (n < keys.length ? { key: keys[n++] } : null) : ask.kind === 'line' ? { text: 'squeaky board' } : ask.kind === 'key' && /y/.test(ask.choices || '') ? { key: 'y' } : { key: '\x1b' });
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push([n, s.cell(s.hero.x, s.hero.y)?.terrain.sym, m.events.some((e) => e.t === 'underfoot')]); return step(ask); }, { options, seed: 5 });
+    // It is made hidden, right under the hero: nothing is said of it until it goes off on the way back.
+    expect(log.crash).toBeNull(); expect(seen.slice(0, 4).map(([, sym, told]) => [/board/.test(sym), told]), JSON.stringify([seen, texts(log)])).toEqual(Array(4).fill([false, false]));
+    expect(texts(log).join(' ')).toMatch(/squeaks/); expect(seen.at(-1).slice(1)).toEqual(['S_squeaky_board', true]);
+    const wild = await play(wanderer(400), { seed: 9 }), feet = wild.events.filter((e) => e.t === 'underfoot' && e.terrain); for (const e of feet) expect(e.terrain.sym).toMatch(TRAP);
+  });
+
   it('plays 80 games of 500 commands without a fault', async () => {
     const logs = [];
     for (let i = 0; i < 80; i += 5) logs.push(...await Promise.all(Array.from({ length: 5 }, (_, k) => play((i + k) % 4 === 0 ? wanderer(500) : hunter(500)))));
-    expect(logs.map((l) => l.crash).filter(Boolean)).toEqual([]);
+    expect(logs.map((l) => l.crash).filter(Boolean)).toEqual([]); expect(logs.flatMap(texts).filter((t) => /disorder|yn_function|impossible/i.test(t))).toEqual([]);
     const all = logs.flatMap((l) => l.events), n = (t) => all.filter((e) => e.t === t).length;
     console.log('events over 80 games:', Object.fromEntries([...new Set(all.map((e) => e.t))].map((t) => [t, n(t)])));
     expect(n('attack')).toBeGreaterThan(100);

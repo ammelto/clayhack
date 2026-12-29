@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
+import { TRAP } from '../game/state.js';
 import * as shelf from '../models/shelf.js';
 import { flow, flowing } from './liquid.js';
 import { decorFor, hash, markFor, themeFor } from './themes.js';
@@ -71,7 +72,7 @@ const W = new THREE.Matrix4(), BED = 2.1, COURSE = 0.74;
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
+    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
     this.tall = false; this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.layBed(); this.cull(); this.move(t); this.turnFlats(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
   }
@@ -88,14 +89,18 @@ export class Terrain {
     this.now = t; for (const [sq, m] of this.movers) { const go = m.at === null ? 0 : (t - m.at) / 0.9; if (go >= 1) m.at = null; m.def.move(m.part, (this.stage.calm ? 0.4 : 1) * t + (sq % 17) * 0.7, go > 0 && go < 1 ? go : 0); }
   }
   // Something has set foot on this square, or a trap has just come to light there: if there is a trap to be seen, it goes off.
-  spring(x, y, wait = 0) { const m = this.movers.get(y * COLS + x); if (m && /trap|pit|hole|mine|web|board|portal|square|teleporter/.test(m.sym)) m.at = (this.now || 0) + wait; }
+  // One that has only just been found may still be on the sculptor's bench. Then it goes off as soon as it is put down.
+  spring(x, y, wait = 0) {
+    const sq = y * COLS + x, sym = this.known.get(sq)?.terrain.sym || ''; if (!TRAP.test(sym)) return;
+    const at = (this.now || 0) + wait, m = this.movers.get(sq); if (m?.sym === sym) m.at = at; else this.due.set(sq, { at, sym, late: true });
+  }
 
   cull() {
     const reach = this.stage.reach || 14, x = this.stage.at.x, seen = (key) => { const at = +key.slice(key.lastIndexOf('|') + 1) * STRIP; return at + STRIP > x - reach && at < x + reach; };
     for (const [key, t] of this.tiles) t.mesh.visible = t.mesh.count > 0 && seen(key); for (const [key, c] of this.crowds) for (const [t] of c.parts) t.mesh.visible = t.mesh.count > 0 && seen(key);
   }
 
-  reset() { this.known.clear(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); }
+  reset() { this.known.clear(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const [model, key] of d.put) this.crowds.get(model)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in.
@@ -132,12 +137,13 @@ export class Terrain {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
     for (const o of have.props) this.scene.remove(o);
+    const m = this.movers.get(sq); if (m && m.at !== null) this.due.set(sq, { at: m.at, sym: m.sym });      // drawn again half way through: carry on
     this.squares.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
 
   // `fly` is { dx, dy } while an object is in the air.
   set(cell, fly = null) {
-    const was = this.known.get(cell.y * COLS + cell.x); this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.terrain.unknown && was.terrain.sym !== cell.terrain.sym) this.spring(cell.x, cell.y);
+    const sq = cell.y * COLS + cell.x, was = this.known.get(sq)?.terrain; this.known.set(sq, { ...cell }); if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.unknown && was.sym !== cell.terrain.sym) this.spring(cell.x, cell.y, 0.1);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.known.has((cell.y + j) * COLS + cell.x + i)) this.dress(cell.x + i, cell.y + j);
   }
@@ -184,7 +190,7 @@ export class Terrain {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
       const o = model.clone(); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
-      const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), at = this.movers.get(sq)?.at ?? null; this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
+      const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
   }

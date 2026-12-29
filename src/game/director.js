@@ -36,6 +36,7 @@ export class Director {
           else if (change.changed) { missing.delete(change.changed.key); step.push({ do: 'change', who: change.changed }); }
           break;
         }
+        case 'underfoot': if (change.cell) step.push({ do: 'cell', cell: change.cell }); break;
         case 'cursor': {      // An invisible or blind hero is not drawn, but the player should still see who they are.
           const g = S.gear, me = S.hero; if (!e.hero || !g?.shape || (me && S.creatureAt(e.x, e.y) === me)) break;
           const c = S.cell(e.x, e.y); if (c?.thing?.kind === 'effect') break;
