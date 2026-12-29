@@ -13,13 +13,19 @@ export class Dialogs {
 
   // Returns true if this ask needs a dialog.
   show(ask) {
-    const before = this.last; this.last = ask; this.close();
+    const before = this.last, near = this.near; this.near = null; this.last = ask; this.close();
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
     const box = el('section', `card ${ask.kind}`); this.root.className = 'open'; this.root.append(box);
-    this.open = make.call(this, ask, box) || {}; return true;
+    this.open = make.call(this, ask, box) || {}; if (near && ask.kind === 'menu') this.beside(box, near); return true;
+  }
+  // Next to the square it is about, but always all of it in the window.
+  beside(box, { x, y }) {
+    box.classList.add('near'); const w = box.offsetWidth, h = box.offsetHeight, right = x + 34 + w < innerWidth - 8;
+    box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, right ? x + 34 : x - 34 - w))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, y - 40))}px`;
+    this.open.click = () => this.answer({ picks: null });
   }
   // The hero's things, as a sack. If a question led here ("What do you want to wield?"), that is its title.
   sack(ask, before) {

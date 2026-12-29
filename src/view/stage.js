@@ -76,6 +76,8 @@ export class Stage {
     this.lamps.forEach((l, i) => { const n = near[i]; if (!n) { l.intensity = 0; return; } l.position.set(n.f.x, n.f.y, n.f.z); l.intensity = n.f.power * 3.2 * this.dark * Math.max(0, Math.min(1, (edge - n.d) / 1.5)) * (1 + 0.12 * Math.sin(frame * 1.9 + n.f.x * 5) + 0.08 * Math.sin(frame * 0.8 + n.f.z * 3)); });
   }
 
+  // Where a map square is in the window.
+  pointOf(x, y) { const b = this.renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3(x, 0.3, y).project(this.camera); return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height }; }
   // The map square under a point of the window.
   squareAt(clientX, clientY) {
     const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();

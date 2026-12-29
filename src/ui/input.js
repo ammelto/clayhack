@@ -1,10 +1,10 @@
-// Keyboard and mouse, turned into the keys NetHack knows. Arrows and the number pad walk; Shift runs.
+// The keyboard, turned into the keys NetHack knows. What they mean in each control scheme is in controls/schemes.js. Arrows and the number pad walk; Shift runs.
 const DIRECTION = { ArrowLeft: 'h', ArrowDown: 'j', ArrowUp: 'k', ArrowRight: 'l', Home: 'y', PageUp: 'u', End: 'b', PageDown: 'n' };
 const PAD = { Numpad7: 'y', Numpad8: 'k', Numpad9: 'u', Numpad4: 'h', Numpad5: '.', Numpad6: 'l', Numpad1: 'b', Numpad2: 'j', Numpad3: 'n' };
 
 // With NetHack's number_pad option on, digits walk and letters are commands.
 const DIGIT = { h: '4', j: '2', k: '8', l: '6', y: '7', u: '9', b: '1', n: '3', '.': '.', s: 's' }; let digits = false;
-export const useDigits = (on) => { digits = on; };
+export const useDigits = (on) => { digits = on; }; export const digitsOn = () => digits;
 export const walk = (k) => (digits ? DIGIT[k.toLowerCase()] ?? k : k);
 
 export function gameKey(e) {

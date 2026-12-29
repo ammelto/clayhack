@@ -1,0 +1,58 @@
+// What each key means. Two schemes: 'clayhack', for hands used to other games, and 'classic', which is NetHack's own keys.
+// Plain functions and no page, so all of it can be tested.
+import { digitsOn, gameKey, walk } from '../input.js';
+
+// The eight ways to go, clockwise from up the map. A step is a place in this ring, counted from straight ahead.
+export const RING = ['k', 'u', 'l', 'n', 'j', 'b', 'h', 'y'];
+const DIGITS = ['8', '9', '6', '3', '2', '1', '4', '7'], WASD = { w: 0, d: 2, s: 4, a: 6 }, ARROWS = { ArrowUp: 0, ArrowRight: 2, ArrowDown: 4, ArrowLeft: 6 };
+export const DELTA = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+export const ahead = (step, facing) => (step + (facing ?? 0) + 8) % 8;
+// The key NetHack wants for a step. `facing` is which way the hero looks in first person, and nothing from above.
+export const stepKey = (step, run, facing) => { const k = RING[ahead(step, facing)]; return walk(run ? k.toUpperCase() : k); };
+export const asksWay = (ask) => ask?.kind === 'key' && /direction/i.test(ask.query || '');
+
+// The letter on a key, whatever Alt or the keyboard's language makes of it.
+const letter = (e) => (/^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : '');
+export const wasd = (e) => WASD[letter(e)];
+
+// What a key press asks for, or null if it is not for the game:
+//   { do: 'key', key }           send NetHack this key
+//   { do: 'walk', step, run, pair }   pair: two of these held together make a diagonal
+//   { do: 'turn', by }           look an eighth of a turn round (first person)
+//   { do: 'here' | 'bag' | 'settings' }
+// `now` is { scheme, kind, way, facing, open, half }: the kind of ask, whether it wants a direction, which way the hero looks,
+// whether a dialog is up, and whether a command is half typed.
+export function read(e, { scheme, kind = 'command', way = false, facing = null, open = false, half = false }) {
+  if (e.metaKey || e.isComposing) return null;
+  const command = kind === 'command' && !open, modern = scheme === 'clayhack', plain = !e.ctrlKey && !e.altKey;
+  if (e.key === 'Escape' && command && !half) return { do: 'settings' };
+  if (command || way || kind === 'position') {
+    if (modern && plain && wasd(e) !== undefined) return { do: 'walk', step: wasd(e), run: e.shiftKey, pair: true };
+    if (facing !== null && plain && !way && command && /^Arrow(Left|Right)$/.test(e.key)) return { do: 'turn', by: e.key === 'ArrowRight' ? 1 : -1 };
+    if (facing !== null && !e.ctrlKey) {      // what is up the map from above is straight ahead from inside
+      const k = gameKey(e), step = ARROWS[e.key] ?? (k ? (digitsOn() ? DIGITS.indexOf(k) : RING.indexOf(k.toLowerCase())) : -1);
+      if (step >= 0) return { do: 'walk', step, run: !digitsOn() && k !== k.toLowerCase() };
+    }
+  }
+  if (modern) {
+    if (e.altKey && !e.ctrlKey && letter(e)) return { do: 'key', key: e.shiftKey ? letter(e).toUpperCase() : letter(e) };
+    if (command && plain) {
+      if (e.key === ' ') return { do: 'key', key: 's' }; if (e.key === 'Tab' && !e.shiftKey) return { do: 'bag' }; if (e.key === 'Enter') return { do: 'here' };
+    }
+  }
+  const key = gameKey(e); return key === null ? null : { do: 'key', key };
+}
+// Keys that only begin a command: a count, or how to do the next one.
+export const begins = (key) => (digitsOn() ? /^[nmFgG5-]$/ : /^[mFgG0-9]$/).test(key);
+
+// The short list in the settings: [what, how].
+export function keysFor(scheme, view, touch) {
+  const modern = scheme === 'clayhack', first = view === 'first';
+  if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag']] : [['Closer, further', 'Two fingers']])];
+  return [
+    ['Walk', modern ? 'W A S D, two at once for a diagonal' : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
+    ...(first ? [['Look around', 'Click, then move the mouse. \u2190 and \u2192 turn too']] : []),
+    [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
+    ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['Any command', '#, or More'], ...(modern ? [['NetHack\'s own w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
+  ];
+}

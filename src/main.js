@@ -7,14 +7,18 @@ import { State } from './game/state.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { readScores } from './game/scores.js';
-import { arrowsOn, settings } from './settings.js';
+import { settings } from './settings.js';
 import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
 import { Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
-import { gameKey, useDigits, walk } from './ui/input.js';
+import { SettingsCard } from './ui/settings-card.js';
+import { useDigits, walk } from './ui/input.js';
+import { Keyboard } from './ui/controls/keyboard.js';
+import { Pointer } from './ui/controls/pointer.js';
+import { asksWay, begins, stepKey } from './ui/controls/schemes.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Stage } from './view/stage.js';
@@ -22,7 +26,7 @@ import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; };
-let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], lastKey = 0, moves = 0, checked = 0;
+let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0;
 const hud = new Hud(director.state);
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag); dialogs.picture = picture;
@@ -51,7 +55,7 @@ const record = (files, extra) => ({ files, places: [...bag.places], options: pla
 function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
 
 function begin(options, { files = {}, places = [], said = [] } = {}) {
-  playing = options; moves = 0; useDigits(false);
+  playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
@@ -95,37 +99,29 @@ function press(k) {
   if (!session) return;
   if (dialogs.open) { dialogs.key(k); return; }
   if (!session.ask) { if (waiting.length < 6) waiting.push(k); return; }
-  bag.asked = k; session.answer({ key: k });
+  if (session.ask.kind === 'command') half = k !== '\x1b' && begins(k); bag.asked = k; session.answer({ key: k });
 }
 
-addEventListener('keydown', (e) => {
-  if (document.body.dataset.screen !== 'play' || $('settings').open) return;
-  if (dialogs.open?.arrow?.(e.key)) { e.preventDefault(); return; }
-  const k = gameKey(e); if (k === null) return;
-  if (dialogs.open?.typing) { if (k === '\x1b') { e.preventDefault(); dialogs.key(k); } return; }
-  if (e.target.closest?.('button') && (k === '\r' || k === ' ')) return;
-  e.preventDefault();
-  if (e.repeat) { const now = performance.now(); if (now - lastKey < 130 || !session?.ask) return; }
-  lastKey = performance.now(); press(k);
+// Every way of playing (keys, mouse, touch) ends in one of these. See ui/controls/schemes.js for what they are.
+function act(a) {
+  switch (a.do) {
+    case 'key': press(a.key); break; case 'walk': press(stepKey(a.step, a.run, null)); break; case 'bag': press('i'); break;
+    case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': card.show(); break; default:
+  }
+}
+// A square was chosen. `right` is the right mouse button, or a long touch: what can be done there, or in the classic scheme a look.
+function at(sq, right) {
+  if (!sq || !session?.ask) return; if (dialogs.open) { dialogs.open.click?.(sq); return; }
+  if (!(sq.x > 0 && sq.x < 80 && sq.y >= 0 && sq.y < 21)) return; const { x, y } = sq, menu = right && settings.get('controls') === 'clayhack';
+  half = false; dialogs.near = menu ? stage.pointOf(x, y) : null; session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
+}
+const keyboard = new Keyboard({
+  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: session?.ask?.kind, way: asksWay(session?.ask), facing: null, open: !!dialogs.open, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
+  act, arrow: (k) => dialogs.open?.arrow?.(k),
 });
-const click = (e, look) => {
-  const at = stage.squareAt(e.clientX, e.clientY); if (!at || !session?.ask) return;
-  if (dialogs.open) { dialogs.open.click?.(at); return; }
-  if (at.x > 0 && at.x < 80 && at.y >= 0 && at.y < 21) session.answer(look ? { ...at, look } : at);
-};
-// Touch: tap to walk, hold to look, two fingers to come closer or step back.
-const fingers = new Map(); let spread = 0, held = 0, ignore = false; const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-$('view').addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch') { ignore = false; return; } if (!fingers.size) ignore = false; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(held);
-  if (fingers.size === 2) { spread = gap(); ignore = true; } else held = setTimeout(() => { if (fingers.size === 1) { ignore = true; click(e, true); } }, 550);
-});
-$('view').addEventListener('pointermove', (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) clearTimeout(held); if (fingers.size < 2) return; f.x = e.clientX; f.y = e.clientY; const now = gap(); if (spread) stage.zoomBy(spread / now); spread = now; });
-for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('view').addEventListener(t, (e) => { fingers.delete(e.pointerId); spread = 0; clearTimeout(held); });
-$('view').addEventListener('click', (e) => { if (!ignore) click(e, false); ignore = false; });
-$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') click(e, true); });
-$('view').addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+new Pointer($('view'), { act: (e, right) => at(stage.squareAt(e.clientX, e.clientY), right), zoom: (f) => stage.zoomBy(f) });
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? walk(b.dataset.key) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
-$('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question first, then save.']); };
+$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
 $('resume').onclick = () => begin(saved.options || {}, saved);
@@ -145,14 +141,11 @@ function scores() {
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
 }
 // Settings that belong to this browser.
-const arrows = () => { document.body.dataset.arrows = arrowsOn(); $('arrows').checked = arrowsOn(); };
-$('volume').value = settings.get('volume'); $('volume').oninput = (e) => { settings.set('volume', +e.target.value); sound.volume(); }; $('volume').onchange = () => sound.play('canine_yip'); $('arrows').onchange = (e) => { settings.set('arrows', e.target.checked); arrows(); }; arrows();
-for (const b of document.querySelectorAll('.settings')) b.onclick = () => $('settings').showModal();
-$('settings').addEventListener('click', (e) => { if (e.target === $('settings') || e.target.closest('.close')) $('settings').close(); });
-$('settings').addEventListener('close', () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); });
+const card = new SettingsCard({ onClose: () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 
 // For tests and tinkering.
-window.clayhack = { begin, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, settings, keyboard, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
