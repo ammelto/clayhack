@@ -12,6 +12,14 @@ describe('the director', () => {
     expect(acts(start().take([cell(5, 5), cell(5, 6, who(1, 'valkyrie'))]))).toEqual(['move:1']);
     expect(acts(start().take([cell(5, 6, who(1, 'valkyrie')), cell(5, 5)]))).toEqual(['move:1']);
   });
+  it('says where a thing that was thrown comes down, also at the feet of whoever it was meant for', () => {
+    const rock = { kind: 'object', name: 'rock', cls: 'rock', color: 7, heft: 10 }, put = (x, thing = rock, w = null) => ({ ...cell(x, 9, w), thing }), beat = { t: 'beat' }, down = (...events) => start().take(events).steps.flat().filter((c) => c.landed).map((c) => [c.cell.x, c.landed]);
+    expect(down(put(6), beat, put(6, null), put(7), beat, put(7, null), put(8), beat)).toEqual([[8, { dx: 1, dy: 0 }]]); expect(down(put(6), beat, put(6, null), put(7), beat, put(7, null), put(8), beat, put(8, null), put(8))).toEqual([[8, { dx: 1, dy: 0 }]]);
+    expect(down(put(6), beat, put(6, null), put(7), beat, put(7, null), put(8, rock, who(9, 'newt')))).toEqual([[8, { dx: 1, dy: 0 }]]); expect(down(put(6), beat, put(6, null), put(7), beat, put(7, null))).toEqual([]); expect(down(put(6), put(7))).toEqual([]);
+    // It fell behind the newt, and shows when the newt has gone: this turn, or a few turns on. On another level it is another rock.
+    const after = (...turns) => { const d = start(); d.take([put(6), beat, put(6, null), put(7), beat, put(7, null, who(9, 'newt'))]); return turns.map((t) => d.take(t).steps.flat().filter((c) => c.landed).map((c) => c.cell.x)); };
+    expect(after([], [put(7)], [put(7, null), put(7)])).toEqual([[], [7], []]); expect(after([{ t: 'clear' }, put(7)])).toEqual([[]]); expect(after(...Array(25).fill([]), [put(7)]).flat()).toEqual([]);
+  });
   it('swaps two creatures without losing either', () => {
     const d = start(); d.take([cell(6, 5, who(9, 'newt')), cell(7, 5)]);
     expect(acts(d.take([cell(6, 5, who(1, 'valkyrie')), cell(5, 5, who(9, 'newt'))]))).toEqual(['move:1 move:9']); expect(d.state.creatures.size).toBe(2);

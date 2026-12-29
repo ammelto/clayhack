@@ -133,15 +133,19 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
 - What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
   key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
-  - `src/view/memory.js` is what the clay remembers of each level: footprints, dents from blows, the groove behind a boulder, scorched craters, the
-    colour of whoever died there. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+  - `src/view/memory.js` is what the clay remembers of each level: footprints, the furrows of whatever crawls, dents from blows and from
+    heavy things that were thrown, the groove behind a boulder, scorched craters, the colour of whoever died there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
     cracked by lava, and works the walls with each theme's own `tool`.
+  - `src/view/feet.js` finds what a doll stands on, chooses where its feet come down and has the legs reach for that spot. A print is pressed there as the foot lands.
+    How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.
+  - `src/view/ways.js` presses arrows into the floor of a hallway, for the ways on from where the hero stands. They only go by squares the player has seen.
+  - `src/view/boulder.js` is how a boulder lies and turns over. Where nothing has been dug yet it shoves the clay up before it (`shoving` in `stir.js`, drawn by `slab.js`).
   - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
   - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
   - `src/models/bodies/pressed.js` squashes the dying, quickly enough to do while playing. Flames come in three takes (`flame.js`), swapped like an animator would.
 - `src/view/slab.js` is the slab of clay that the level is dug into, on the sculptors' table (`src/view/table.js`). `src/view/dig.js` has the rules: where it
-  is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug looks the same whether or not there is something in it, and
-  `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
+  is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug looks the same whether or not there is something in it. Only where
+  a floor borders on squares nobody has looked at yet is it scraped loose and dark, so that it cannot be taken for a wall; a hidden passage looks like rock to the player, so it has a clean wall. `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.

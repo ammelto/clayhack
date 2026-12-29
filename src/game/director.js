@@ -3,13 +3,13 @@
 // Cue kinds: { do: 'cell', cell }  { do: 'enter', who }  { do: 'move', key, from, to, far, who }  { do: 'exit', key }
 //   { do: 'gear', gear }  { do: 'sound', name, volume }  { do: 'tune', ... }  { do: 'bell' }  { do: 'achievement', id, moment, again }
 //   { do: 'die', key }  { do: 'attack', key, target, hit }  { do: 'hurt', key }  { do: 'beat' }  { do: 'reset', place }
-// A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked.
+// A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked, and landed: { dx, dy } where it comes down after that.
 // Cues come in steps: everything inside one step happens together, and steps follow one another.
 import { HERO } from '../protocol.js';
 import { State } from './state.js';
 
 export class Director {
-  constructor(state = new State()) { this.state = state; this.dying = new Set(); }
+  constructor(state = new State()) { this.state = state; this.dying = new Set(); this.air = new Map(); }
 
   // Returns { steps: [[cue]], messages: [string] }
   take(events) {
@@ -68,5 +68,12 @@ export class Director {
     }
     // Point each one the way it is going.
     for (const step of steps) for (const c of step) if (c.fly) { if (last && last.cell.thing.name === c.cell.thing.name) { const dx = Math.sign(c.cell.x - last.cell.x), dy = Math.sign(c.cell.y - last.cell.y); if (dx || dy) { c.fly = { dx, dy }; if (!last.aimed) last.fly = c.fly; c.aimed = true; } } last = c; }
+    // It has come down where it next shows and stays, there or a square further on, also if somebody stands on it.
+    // What fell behind somebody only shows once they have moved off, so the last few flights are remembered for a while.
+    for (const [name, a] of this.air) if (--a.left < 0) this.air.delete(name);
+    for (const step of steps) for (const c of step) {
+      if (c.do === 'reset') this.air.clear(); const t = c.do === 'cell' && c.cell.thing; if (t?.kind !== 'object') continue; if (c.fly) { this.air.set(t.name, { x: c.cell.x, y: c.cell.y, fly: c.fly, left: 20 }); continue; }
+      const from = this.air.get(t.name); if (from && Math.max(Math.abs(c.cell.x - from.x), Math.abs(c.cell.y - from.y)) <= 1) { c.landed = from.fly; this.air.delete(t.name); }
+    }
   }
 }

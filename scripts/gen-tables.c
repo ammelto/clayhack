@@ -61,6 +61,59 @@ static const struct { int id; const char *name; } sounds[] = {
 };
 #undef SEFFECTS_AUTOMAP
 
+/* How a creature gets about: 0 it flies or floats, 1 on feet, 2 on its belly. */
+static int
+gait_of(const struct permonst *p)
+{
+    return (is_flyer(p) || is_floater(p)) ? 0
+           : (slithy(p) || nolimbs(p)) ? 2 : 1;
+}
+
+/* Whether the player may not be able to tell two things apart: they have the
+ * same description, or NetHack deals out the descriptions of their kind anew
+ * for each game (obj_shuffle_range in o_init.c; what else is dealt out there
+ * all weighs the same). */
+static int
+alike(int i, int j)
+{
+    static const int dealt[][2] = {
+        { HELMET, HELM_OF_TELEPATHY },
+        { LEATHER_GLOVES, GAUNTLETS_OF_DEXTERITY },
+        { CLOAK_OF_PROTECTION, CLOAK_OF_DISPLACEMENT },
+        { SPEED_BOOTS, LEVITATION_BOOTS },
+    };
+    int k;
+
+    for (k = 0; k < (int) SIZE(dealt); k++)
+        if (i >= dealt[k][0] && i <= dealt[k][1]
+            && j >= dealt[k][0] && j <= dealt[k][1])
+            return 1;
+    return i == j
+           || (objects[i].oc_class == objects[j].oc_class
+               && obj_descr[i].oc_descr && obj_descr[j].oc_descr
+               && !strcmp(obj_descr[i].oc_descr, obj_descr[j].oc_descr));
+}
+
+/* How hard a thing comes down: its weight, or a quarter of that if it is made
+ * of something soft. Things that look alike count as the lightest of them, or
+ * a loadstone would give itself away. */
+static int
+heft_of(int i)
+{
+    int j, w, least = -1;
+
+    for (j = 0; j < NUM_OBJECTS; j++) {
+        if (!alike(i, j))
+            continue;
+        w = (int) objects[j].oc_weight;
+        if (objects[j].oc_material <= LEATHER)
+            w /= 4;
+        if (least < 0 || w < least)
+            least = w;
+    }
+    return least;
+}
+
 int
 main(void)
 {
@@ -80,13 +133,13 @@ main(void)
             if (mons[i].mattk[k].aatyp != AT_NONE
                 && mons[i].mattk[k].aatyp != AT_BOOM)
                 printf("%s%d", g++ ? "," : "", (int) mons[i].mattk[k].aatyp);
-        printf("]]");
+        printf("],%d]", gait_of(&mons[i]));
     }
     printf("],\n\"objects\":[");
     for (i = 0; i < NUM_OBJECTS; i++) {
         printf("%s\n[", i ? "," : "");
         str(obj_descr[i].oc_name);
-        printf(",%d]", (int) objects[i].oc_class);
+        printf(",%d,%d]", (int) objects[i].oc_class, heft_of(i));
     }
     printf("],\n\"symbols\":[");
     for (i = 0; i < (int) SIZE(syms); i++) {

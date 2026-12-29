@@ -16,6 +16,15 @@ export function rise(age, wall) {
 const OPEN = [0.14, 0.52, 0.88, 1];
 export const opening = (age) => { const n = Math.floor(age * FPS + 1e-6); return n < 0 ? 0 : OPEN[n] ?? 1; };
 
+// ---- A boulder rolls to the next square in the time a step takes, so whoever pushes it stays right behind it. Where nothing has been dug yet the
+// clay opens as far as the boulder has come, and is heaped up before it. The heap sinks back once the boulder is there: AFTER is how high it still is, pose by pose.
+export const ROLL = 0.25, HEAP = 0.26, AFTER = [0.85, 0.5, 0.2, 0.05];
+// How it stands so long after it started: { p: how far along, 0 to 1, open: how far the near side has come down, heap, tail: how far the groove behind it has closed }, or null when it is over.
+export function shoving(age) {
+  const p = Math.min(1, Math.max(0, age / ROLL)); if (p < 1) return { p, open: Math.min(1, p * 1.5), heap: HEAP * Math.min(1, 0.3 + p), tail: 0 };
+  const n = Math.floor((age - ROLL) * FPS + 1e-6); return n < AFTER.length ? { p, open: 1, heap: HEAP * AFTER[n], tail: n / AFTER.length } : null;
+}
+
 // ---- What decor does when somebody goes by (`pass`) or the ground shakes (`shake`). Each is a list of poses, one to a twelfth of a second:
 // { x, z: leaning about the point it hangs from or stands on, tall: squashed or stretched, up: off its feet }. `at` is how high that point is.
 const swing = (...l) => l.map((x) => ({ x: -x })), tilt = (...l) => l.map((z) => ({ z })), give = (...l) => l.map((tall) => ({ tall })), hop = (...l) => l.map((up, i) => ({ up, tall: up ? 1.05 : i ? 0.94 : 0.85 }));

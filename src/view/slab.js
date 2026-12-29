@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { clay, noise3 } from 'claymation/kit';
 import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
-import { BOTTOM, CLIMB, EDGE, INSIDE, SEAM, TOP, cutOf } from './dig.js';
+import { BOTTOM, CLIMB, EDGE, INSIDE, LEDGE, RISE, SCRAPED, SEAM, TOP, cutOf, looseAt } from './dig.js';
 import { opening } from './stir.js';
 import { table } from './table.js';
 import { tones } from './tablet.js';
@@ -23,10 +23,10 @@ float sNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 float sSoft(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 float toEdge(vec2 p){ return min(min(p.x - ${f(x0)}, ${f(x1)} - p.x), min(p.y - ${f(z0)}, ${f(z1)} - p.y)); }
 `;
-// r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it.
+// r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it. a: how loose it is, where nobody has looked yet.
 const SHAPE = /* glsl */`${BASICS}
-uniform sampler2D uCells; uniform float uMost; varying vec2 vP;
-vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, whether it is a floor
+uniform sampler2D uCells; uniform float uMost; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
+vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, and whether it is a floor, with how loose it is, in eighths, times two on top
 // Smoothed by hand: slow lumps, a stroke of the thumb here, a comb drawn across it there.
 float handled(vec2 p){
   float h = 0.08 * sNoise(p * 0.45 + 5.0) + 0.03 * sNoise(p * 1.3 + 60.0); vec2 at = floor(p / 1.9);
@@ -38,14 +38,20 @@ float handled(vec2 p){
   return h;
 }
 void main(){
-  vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0;
+  vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0, slack = 0.0, off = 9.0; bool shoved = uHeap.z > 0.0;
   for (int j = -3; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-    ivec2 c = C + ivec2(i, j); vec4 q = cell(c); if (q.r <= 0.0) continue; vec2 o = p - vec2(c); float u = max(0.0, abs(o.x) - 0.5);
-    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 14.0) * u, q.r));
-    if (q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
+    ivec2 c = C + ivec2(i, j); vec4 q = cell(c); vec2 o = p - vec2(c); float loose = floor(q.a * 0.5); q.a -= 2.0 * loose; if (loose > 0.0) slack = max(slack, loose / 8.0 * sSoft(1.0 - length(max(abs(o) - 0.5, 0.0)) / 0.14));
+    float u = max(0.0, abs(o.x) - 0.5), down = shoved && c == ivec2(uHeap.xy) ? max(q.r, uHeap.z) : q.r; if (down <= 0.0) continue;
+    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 14.0) * u, down));
+    if (q.r > 0.0 && q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); off = min(off, far + 0.12 + 2.0 * (1.0 - q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
   float w = handled(p), h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k;
-  if (me.r > 0.0) h = mix(h, me.g, me.r); gl_FragColor = vec4(h - uMost, min(d, 4.0), w, 1.0);
+  h = mix(h, min(top, ${f(SCRAPED)} + ${f(RISE)} * max(0.0, off - ${f(LEDGE)}) + 0.05 * sNoise(p * 5.0) + 0.03 * sNoise(p * 11.0)), slack);
+  if (shoved) {
+    vec2 way = uPush.zw - uPush.xy, o = p - uPush.zw; float l = length(way), far = max(0.0, length(p - uPush.xy - way * (l > 0.0 ? clamp(dot(p - uPush.xy, way) / (l * l), 0.0, 1.0) : 0.0)) - 0.38) - 0.12 + rough, r = length(o), front = sSoft(0.7 + dot(o, l > 0.0 ? way / l : vec2(0.0)) / max(r, 0.01)), lie = (r - 0.74) / 0.2;
+    h += uHeap.w * front * exp(-lie * lie) * (1.0 + 0.35 * sNoise(p * 6.0) + 0.2 * sNoise(p * 14.0)); h = mix(min(h, ${f(SEAM)}), h, sSoft((far + 0.02) / 0.24)); d = min(d, far);
+  }
+  if (me.r > 0.0) h = mix(h, me.g, me.r); gl_FragColor = vec4(h - uMost, min(d, 4.0), w, slack * sSoft((2.4 - off) / 0.5));
 }`;
 // Where the clay is at a place on the slab. At the end of a game the hands go over it (sculpt.js): a fist leaves a hollow, and the palms rub it flat.
 const LOOKUP = /* glsl */`${BASICS}
@@ -91,15 +97,15 @@ function rim() {
 export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
-    this.open = new Float32Array(n); this.to = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
-    this.u = { uShape: { value: null }, uMost: { value: TOP }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.open = new Float32Array(n); this.to = new Float32Array(n); this.loose = new Float32Array(n); this.looseTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
+    this.u = { uShape: { value: null }, uMost: { value: TOP }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
   // All of it is to be drawn again, or the last level would still be there where this one is not dug.
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
   // Something about the map has changed.
   touch() { this.touched = true; }
   // Another level, or another place to look from: what is known of it is there at once, but for what terrain.js has still to show.
-  reset() { this.open.fill(0); this.fresh = this.touched = true; this.anew(); this.hit(0, 0, 0); this.rub(null); }
+  reset() { this.open.fill(0); this.loose.fill(0); this.u.uHeap.value.set(0, 0, 0, 0); this.fresh = this.touched = true; this.anew(); this.hit(0, 0, 0); this.rub(null); }
   get inside() { return this.terrain.tall; }
   // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
   get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
@@ -110,7 +116,7 @@ export class Slab {
   make() {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
     this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = 1 / k;
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: { value: this.cells }, uMost: u.uMost }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: { value: this.cells }, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
     const m = clay(0xffffff, { scale: 1.6, prints: 1, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile;
     m.onBeforeCompile = (s, r2) => {
       compile(s, r2); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = leanAt(inSlab(position.xz + instanceMatrix[3].xz), 0.04);'); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\nvClayPos = vMap;\n#include <project_vertex>`);
@@ -118,7 +124,8 @@ export class Slab {
       swap(s, 'fragmentShader', '#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nnormal = nonPerturbedNormal = normalize((viewMatrix * vec4(leanAt(vMap.xz, ${f(this.step)}), 0.0)).xyz);`);
       // Dug clay is paler than the skin of the slab, and shows how it was laid. A cut has a light lip where it goes over the edge.
       swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
-        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); c = mix(c, uCut * (0.92 + 0.14 * sin(y * 17.0)), dug); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09)); c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>`);
+        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); c = mix(c, uCut * (0.92 + 0.14 * sin(y * 17.0)), dug); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09) * (1.0 - t.a));
+        float crumbs = sNoise(p * 9.0) * 0.6 + sNoise(p * 21.0) * 0.4; c = mix(c, uCut * (0.46 + 0.16 * crumbs) * (1.0 - 0.7 * sSoft((t.g - 0.1) / 0.6)), t.a); c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>`);
     };
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
@@ -137,19 +144,24 @@ export class Slab {
     this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.anew(); }
     this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
     for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
-      const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; if (c) { const o = i * 4, lip = c.lip ?? 9, floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] = floor; this.spoil(x, y); } }
+      const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; this.looseTo[i] = !c && !inside && looseAt(x, y, at) ? 1 : 0; if (!c) continue;
+      const o = i * 4, lip = c.lip ?? 9, floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] % 2 !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] += floor - d[o + 3] % 2; this.spoil(x, y); }
     }
   }
-  // Clay does not jump: it sinks open, or closes, a pose at a time. Squares that have just been found open as terrain.js brings them up.
+  // Clay does not jump: it sinks open, or closes, a pose at a time. Squares that have just been found open as terrain.js brings them up,
+  // and one that a boulder is on its way to opens before the boulder, not by itself. Until a loose one opens it stays loose.
   settle() {
-    const { newly, now = 0, stage } = this.terrain, { open, to } = this, d = this.cells.image.data;
+    const { newly, now = 0, stage, push } = this.terrain, { open, to, loose, looseTo } = this, d = this.cells.image.data;
     for (let i = 0; i < open.length; i++) {
-      const was = open[i]; if (was === to[i]) continue; const at = newly.get(i); let next;
+      const slack = loose[i], aim = to[i] ? Math.min(slack, 1 - open[i]) : looseTo[i]; if (slack !== aim) { loose[i] = to[i] || this.fresh || stage.calm ? aim : slack + Math.max(-0.34, Math.min(0.34, aim - slack)); d[i * 4 + 3] = d[i * 4 + 3] % 2 + 2 * Math.round(8 * loose[i]); this.spoil(i % COLS, Math.floor(i / COLS)); }
+      const was = open[i]; if (was === to[i] || (push?.sq === i && push.p < 1)) continue; const at = newly.get(i); let next;
       if (newly.has(i) && to[i]) next = Math.max(was, at === null ? 0 : opening(now - at)); else if (this.fresh || stage.calm) next = to[i]; else next = was + Math.max(-0.34, Math.min(0.34, to[i] - was));
       if (Math.abs(next - to[i]) < 0.01) next = to[i]; if (next === was) continue; open[i] = next; this.spoil(i % COLS, Math.floor(i / COLS));
     }
     this.fresh = false; if (this.dirty) for (let i = 0; i < open.length; i++) d[i * 4] = open[i];
   }
+  // A boulder makes its way through the clay, or has (null). See `shoving` in stir.js.
+  shove(from, at, to, down, heap) { const { uPush, uHeap } = this.u, spoil = () => { const { x, y, z, w } = uPush.value; for (const [a, b] of [[x, y], [z, w]]) for (const e of [-1, 1]) this.spoil(Math.max(0, Math.min(COLS - 1, Math.round(a) + e)), Math.max(0, Math.min(ROWS - 1, Math.round(b) + e))); }; if (uHeap.value.z) spoil(); if (from) { uPush.value.set(from.x, from.y, at.x, at.y); uHeap.value.set(to.x, to.y, down, heap); spoil(); } else uHeap.value.set(0, 0, 0, 0); }
   spoil(x, y) { const b = this.dirty ||= [x, y, x, y]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
   // Draws the shape again, as far as it has changed.
   draw() {

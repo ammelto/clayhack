@@ -206,8 +206,10 @@ export class Host {
     if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, ...own(g) };
     return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index), ...own(g) } : null;
   }
+  // The same for something on the map, where it may be thrown about: `heft` is how hard it comes down.
+  onMap(g, d = glyphs.decode(g.glyph)) { const t = this.item(g, d); return t?.kind === 'object' ? { ...t, heft: glyphs.objectHeft(d.index) } : t; }
   // What lies on a square under whoever stands there, or null.
-  lying(glyph, color, tint) { const t = this.item({ glyph, color: color & 15, tint: customColor(tint) }); return t && { ...t, pile: !!(color & 16) }; }
+  lying(glyph, color, tint) { const t = this.onMap({ glyph, color: color & 15, tint: customColor(tint) }); return t && { ...t, pile: !!(color & 16) }; }
   // Something may have been dropped, picked up or eaten without whoever stands there being drawn again. `under` holds what lies under
   // each of them now, and `told` what was last said of it.
   feetAre() { for (const [sq, thing] of this.under) { const now = JSON.stringify(thing); if (now === this.told.get(sq)) continue; this.told.set(sq, now); this.emit('atfeet', { x: sq % COLS, y: Math.floor(sq / COLS), thing }); } }
@@ -223,7 +225,7 @@ export class Host {
       who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
       thing = this.under.get(sq) || null; this.told.set(sq, JSON.stringify(thing));
-    } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
+    } else if (this.item(g, d)) thing = { ...this.onMap(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
     else if (d.kind === 'swallow') thing = { kind: 'effect', name: 'swallowed', sym: 'S_sw_mc', part: d.index & 7, by: glyphs.monster(d.index >> 3), color: g.color };
