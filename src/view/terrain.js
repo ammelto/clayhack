@@ -93,6 +93,8 @@ class Crowd {
 class Ground {
   constructor(terrain, u) { this.u = u; this.group = new THREE.Group(); this.tiles = new Map(); this.crowds = new Map(); this.slab = new Slab(terrain); this.group.add(this.slab.root); this.pictures = null; this.sag = 0; terrain.stage.scene.add(this.group); }
   get all() { return [...this.tiles.values(), ...[...this.crowds.values()].flatMap((c) => c.parts.map(([t]) => t))]; }
+  // Puts something at a height above the slab as it hangs just now. What is only finished while it hangs goes through here too, or it would be left in the air.
+  set(o, y) { o.position.y = y - this.sag * hang(o.position.x); }
   // Held by its ends it hangs through in the middle, by so much, with all that stands on it. Whoever is alive is moved by passage.js.
   bend(much) { const by = this.sag - much; if (!by) return; this.sag = much; this.slab.bend(much); for (const t of this.all) t.bend(by); for (const o of this.group.children) if (!o.isInstancedMesh && o !== this.slab.root && !o.userData.alive) o.position.y += by * hang(o.position.x); }
 }
@@ -179,7 +181,7 @@ export class Terrain {
   // Puts all that is on a square where it belongs at this moment.
   heave(sq, decor = false) {
     this.stage.dirty = true; const have = this.squares.get(sq), wall = this.raised(sq);
-    if (!decor && have) { const r = this.rising(sq, wall), up = this.rising(sq, false)?.y || 0; for (const { key, slot, own, color, up: course } of have.laid) this.tiles.get(key)?.put(slot, this.lifted(own, r, course), color); for (const o of have.props) o.position.y = o.userData.rest + up; }
+    if (!decor && have) { const r = this.rising(sq, wall), up = this.rising(sq, false)?.y || 0; for (const { key, slot, own, color, up: course } of have.laid) this.tiles.get(key)?.put(slot, this.lifted(own, r, course), color); for (const o of have.props) this.ground.set(o, o.userData.rest + up); }
     for (const d of this.decor.get(sq)?.put || []) this.crowds.get(d.crowd)?.put(d.key, this.leant(d, sq, wall), d.color);
   }
   raised(sq) { const c = this.known.get(sq); return !!c && !!terrainFor(c.terrain.sym).raised; }
@@ -350,7 +352,7 @@ export class Terrain {
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02) + up, y);
       put(M.compose(P, Q.setFromEuler(E), V.set(1, high, 1)), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim));
-      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); m.position.y = this.rising(sq, false)?.y || 0; m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
+      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); this.ground.set(m, this.rising(sq, false)?.y || 0); m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };
@@ -361,7 +363,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to, body = null } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = run(tint(model.clone(), own)); if (worn(o, body)) o.userData.dented = true; o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = run(tint(model.clone(), own)); if (worn(o, body)) o.userData.dented = true; o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; this.ground.set(o, o.userData.rest + (this.rising(sq, false)?.y || 0)); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
