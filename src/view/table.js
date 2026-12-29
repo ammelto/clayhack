@@ -6,11 +6,12 @@ import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
 import { BOTTOM, EDGE } from './dig.js';
 
-// How high the table is, and its edges. There is room on it for two slabs, one in front of the other (journey.js).
-export const TALL = 46, DESK = { x0: -22.5, x1: 101.5, z0: EDGE.z0 - 5, z1: EDGE.z1 + 43.4 };
+// How high the table is, and its edges. The slab lies well in from the back, where the sculptors can reach all of it from their stool, and there is room for
+// another in front of it (journey.js).
+export const TALL = 46, DESK = { x0: -22.5, x1: 101.5, z0: EDGE.z0 - 15, z1: EDGE.z1 + 44.4 };
 const THICK = 4.5, LEG = 5.5, INSET = 3;
 // What lies on the table: which, where, how it is turned and how big. Only the loop tool is where the second slab goes.
-export const TOOLS = [['table-loop-tool', 25, 27.2, 0.12, 3], ['table-water-bowl', 91, 6, 0.6, 2.6], ['table-brush-jar', -12, 1, 0.4, 3], ['table-rolling-pin', -11.5, 30, 1.45, 3], ['table-lump', 92, 27, -0.3, 3], ['table-cutter', 91.5, 50, 0.5, 2.6]];
+export const TOOLS = [['table-loop-tool', 25, 27.2, 0.12, 3], ['table-water-bowl', 91, 0, 0.6, 2.6], ['table-brush-jar', -12, -6, 0.4, 3], ['table-rolling-pin', -11.5, 30, 1.45, 3], ['table-lump', 92, 27, -0.3, 3], ['table-cutter', 91.5, 50, 0.5, 2.6]];
 export const NOISE = /* glsl */`
 float tHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float tNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), f.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0; }
