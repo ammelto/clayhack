@@ -18,7 +18,7 @@ import { themeFor } from './themes.js';
 
 // The lamp is low and in front, so that it shines in between the slabs.
 const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9a8, 0.6, 1.08];
-const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, CORNER = [0.98, -0.07], ABOVE = 1.22, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. CORNER: the tilt and the turn of the piece in the corner. ABOVE: how far down it looks at the slab on the table, by itself
+const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, CORNER = [0.98, -0.07], ABOVE = 1.22, LOW = 0.3, HIGH = 1.5, ROUND = 2 * Math.PI, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. CORNER: the tilt and the turn of the piece in the corner. ABOVE: how far down it looks at the slab on the table, by itself, to begin with, and LOW and HIGH how far that can go
 export const WORK = 3.9;      // how far in front of the tower the slab lies that is being worked on
 // Which model stands for each kind of place, drawn larger than life so that it can be found.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
@@ -167,19 +167,26 @@ export class TowerView {
   }
   // Look down on the slab that is being played, with nothing else in the way, or (false) at the tower again. now: be there at once.
   study(on, now = false) {
-    this.over = on; this.lean = on ? ABOVE : TILT; this.turn = on ? 0 : this.land.flow * TURN; if (on) this.eye.copy(this.work).add(this.spot?.at || P.set(0, 0, 0)); if (now) { this.yaw = this.turn; this.tilt = this.lean; } this.aim(); this.dirty = true; this.wake();
+    this.over = on; this.lean = on ? ABOVE : TILT; this.turn = on ? 0 : this.land.flow * TURN; this.yaw -= ROUND * Math.round((this.yaw - this.turn) / ROUND); if (on) { this.eye.copy(this.work).add(this.spot?.at || P.set(0, 0, 0)); this.spanGoal = this.slabSpan; } if (now) { this.yaw = this.turn; this.tilt = this.lean; } this.aim(); this.dirty = true; this.wake();
   }
-  // The span that shows all of that slab.
-  get slabSpan() { const [w, h] = this.room, s = SIZE; return 1.06 * Math.max(s.x1 - s.x0, (((s.z1 - s.z0) * Math.sin(ABOVE) + (s.y1 - s.y0) * Math.cos(ABOVE)) * w) / h); }
-  // As near to the eye as it can be without looking past the edges of the slab. What fits is in the middle.
+  // The span that shows all of that slab, from wherever it is looked at.
+  get slabSpan() { const [w, h] = this.room, s = SIZE, e = this.bounds([[s.x0, s.x1, s.y0, s.y1, s.z0, s.z1]], this.turn, this.lean); return 1.06 * Math.max(s.x1 - s.x0, e.x1 - e.x0, (1.12 * (e.y1 - e.y0) * w) / h); }      // the near end of it is larger than it is from far off
+  // The eye may go as far as the edges of the slab, but the more of it is in the picture the nearer it stays to the middle. This has nothing to do with where
+  // the camera is, so that what is being looked at stays where it is while the camera goes round it.
   aimOver() {
-    const [w, h] = this.room, half = this.spanGoal / 2, deep = (half * h) / w / Math.sin(ABOVE), within = (v, a, b, r) => (b - a <= 2 * r ? (a + b) / 2 : Math.max(a + r, Math.min(b - r, v))), p = this.work, s = SIZE, hem = 0.25;
-    this.goal.set(within(this.eye.x, p.x + s.x0 - hem, p.x + s.x1 + hem, half), p.y, within(this.eye.z, p.z + s.z0 - hem, p.z + s.z1 + hem, deep));
+    const p = this.work, s = SIZE, free = Math.max(0, Math.min(1, 3 * (1 - this.spanGoal / (1.06 * (s.x1 - s.x0))))), within = (v, a, b) => { const mid = (a + b) / 2, r = ((b - a) / 2) * free; return Math.max(mid - r, Math.min(mid + r, v)); };
+    this.goal.set(within(this.eye.x, p.x + s.x0, p.x + s.x1), p.y, within(this.eye.z, p.z + s.z0, p.z + s.z1));
   }
-  // Move over the slab by so many pixels.
-  pan(dx, dy) { const one = this.spanGoal / this.room[0]; this.eye.copy(this.goal); this.eye.x += dx * one; this.eye.z += (dy * one) / Math.sin(ABOVE); this.aim(); this.dirty = true; this.wake(); }
+  // Move over the slab by so many pixels, across and down the picture.
+  pan(dx, dy) { const one = this.spanGoal / this.room[0], c = Math.cos(this.turn), s = Math.sin(this.turn), x = dx * one, z = (dy * one) / Math.sin(this.lean); this.eye.copy(this.goal); this.eye.x += x * c + z * s; this.eye.z += z * c - x * s; this.aim(); this.dirty = true; this.wake(); }
+  // Go round the slab, all the way if you like, and higher or lower. When all of it is in the picture, it stays so.
+  orbit(turn, tilt = 0) {
+    const all = this.spanGoal > this.slabSpan * 0.99; this.turn += turn; this.lean = Math.max(LOW, Math.min(HIGH, this.lean + tilt)); this.zoom(all ? Infinity : this.spanGoal);
+  }
+  // Seen from the side or from behind, the tower would be in the way.
+  get aside() { return this.over && Math.cos(this.yaw) < 0.3; }
   // Turn it, as if the table stood on a wheel, or look at it from higher or lower.
-  spin(turn, tilt = 0) { if (this.over) return; this.turn = Math.max(-MOST_TURN, Math.min(MOST_TURN, this.turn + turn)); if (tilt) { this.tilt = this.lean = Math.max(0.15, Math.min(1.1, this.tilt + tilt)); this.aim(); } this.dirty = true; this.wake(); }
+  spin(turn, tilt = 0) { if (this.over) { this.orbit(turn, tilt); return; } this.turn = Math.max(-MOST_TURN, Math.min(MOST_TURN, this.turn + turn)); if (tilt) { this.tilt = this.lean = Math.max(0.15, Math.min(1.1, this.tilt + tilt)); this.aim(); } this.dirty = true; this.wake(); }
   // The span that shows the whole tower, or no more than so many storeys of it.
   whole(most = Infinity) { const [w, h] = this.room, e = this.edges(this.turn, this.lean); return 1.04 * Math.max(WING * 1.1, e.x1 - e.x0, (Math.min((most + 3) * STOREY * Math.cos(this.lean), e.y1 - e.y0) * w) / h); }
   // How wide the picture is.
@@ -212,7 +219,7 @@ export class TowerView {
   // Which floor a line meets, on the table or on the tower: -1 where there is none on it, null past its edges.
   floorAt(ray) {
     const { floors } = this.plan, out = floors.findIndex((_, i) => this.isOut(i)), b = this.rack; if (out >= 0) { const w = this.work, at = ray.intersectBox(new THREE.Box3(new THREE.Vector3(w.x + SIZE.x0, w.y + SIZE.y0, w.z + SIZE.z0), new THREE.Vector3(w.x + SIZE.x1, w.y + SIZE.y1, w.z + SIZE.z1)), P); if (at) return out; }
-    const at = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT), P); if (!at || at.x < b.x0 || at.x > b.x1 || at.y < b.y0 || at.y > b.y1 + STOREY / 2) return null;
+    if (this.aside) return null; const at = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT), P); if (!at || at.x < b.x0 || at.x > b.x1 || at.y < b.y0 || at.y > b.y1 + STOREY / 2) return null;
     return floors.findIndex((f) => { const p = placeOf(f); return Math.abs(at.x - p.x) < WING / 2 && at.y > p.y + SIZE.y0 && at.y < p.y + SIZE.y0 + STOREY; });
   }
   // Which floor is at a place in the picture.
@@ -225,7 +232,8 @@ export class TowerView {
     // `span` is how much is seen across the free part of the picture, which is not always in the middle of it.
     const free = this.room[0], dist = (this.span * this.h) / free / 2 / Math.tan(THREE.MathUtils.degToRad(this.lens / 2)); this.camera.fov = this.lens; this.camera.aspect = this.w / this.h; const b = this.rack, reach = this.open ? 30 + (b.y1 - b.y0) + (b.x1 - b.x0) : 20; this.camera.near = Math.max(0.2, dist - reach); this.camera.far = dist + (this.open ? 300 : reach);
     this.camera.position.set(this.at.x + Math.sin(yaw) * Math.cos(tilt) * dist, this.at.y + Math.sin(tilt) * dist, this.at.z + Math.cos(yaw) * Math.cos(tilt) * dist); this.camera.lookAt(this.at); const [cx, cy] = this.shift || [this.cx, this.cy]; this.camera.setViewOffset(this.w, this.h, this.w / 2 - cx, this.h / 2 - cy, this.w, this.h); this.camera.updateMatrixWorld(); const [thin, thick] = this.mist || [8, 60]; this.fog.near = dist + thin; this.fog.far = dist + thick;
-    const key = this.set.key, wide = Math.min(16, Math.max(4.4, this.span * 0.62)); key.target.position.copy(this.at); P.copy(this.sun); P.x *= -Math.max(-1, Math.min(1, yaw / 0.3)); P.applyAxisAngle(UP, yaw * 0.35);      // always in front of the tower, on the side that can be seen
+    const key = this.set.key, wide = Math.min(16, Math.max(4.4, this.span * 0.62)); key.target.position.copy(this.at); P.copy(this.sun); if (this.over) { P.x = 0; P.applyAxisAngle(UP, yaw + 0.2 * Math.sin(2 * yaw) - 0.3 * Math.sin(yaw) ** 3); } else { P.x *= -Math.max(-1, Math.min(1, yaw / 0.3)); P.applyAxisAngle(UP, yaw * 0.35); }      // always in front of the tower, on the side that can be seen. Over the slab it goes round with the camera, as if the slab were on a wheel, and never throws the shadow of the tower on it
+    const { aside } = this; this.holder.visible = !aside; if (aside) for (const s of this.slabs.values()) if (s.g.position.z < FRONT) s.g.visible = false;
     key.position.copy(this.at).add(P); this.set.rim.position.copy(this.back).applyAxisAngle(UP, yaw); if (Math.abs(key.shadow.camera.right - wide) > 0.4) { Object.assign(key.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); key.shadow.camera.updateProjectionMatrix(); }
   }
   tick(dt) {

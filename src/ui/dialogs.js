@@ -56,7 +56,7 @@ export class Dialogs {
   // Every level the hero has been to, as a tower.
   tower(ask) {
     this.root.className = 'open'; this.root.append(this.map.show(ask, (a) => this.answer(a))); this.map.begin();
-    this.open = { key: (k) => this.map.key(k), arrow: (n) => this.map.arrow(n) }; return true;
+    this.open = { key: (k) => this.map.key(k), arrow: (n, e) => this.map.arrow(n, e) }; return true;
   }
   // Which spell to cast: the book asks, and stays open afterwards.
   spells(ask) {
