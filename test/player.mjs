@@ -3,19 +3,22 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 
-if (!isMainThread) {
+if (workerData?.engine) {
   const { default: createModule } = await import('../src/engine/wasm/nethack.js');
   const { Host } = await import('../src/engine/host.js');
   let watched = [];
   const host = new Host(createModule, (m) => { if (watched.length) { m.watched = watched; watched = []; } parentPort.postMessage(m); });
   // `watch` looks at every level just as it was made, all of it, which the page never does.
-  parentPort.on('message', (m) => { if (m.watch) globalThis.clayCurious = (name) => watched.push((host.seen = { level: host.facts.level, name, style: 'main', squares: new Uint8Array(1680), items: new Uint8Array(1680), traps: [], who: [] })); host.receive(m); });
+  parentPort.on('message', (m) => { if (m.watch) globalThis.clayCurious = (name) => watched.push((host.seen = { level: host.facts.level, name: name.trim(), style: 'main', squares: new Uint8Array(1680), items: new Uint8Array(1680), traps: [], who: [] })); host.receive(m); });
 }
+
+// An engine for rebuild.js, which knows only the workers that browsers have.
+export const engine = { worker() { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } }), o = { postMessage: (m) => w.postMessage(m), terminate: () => w.terminate() }; w.on('message', (data) => o.onmessage?.({ data })); w.on('error', (e) => o.onerror?.(e)); return o; } };
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
 export function play(decide, { options, choices, files, said, seed, number, watch, timeout = 60000, onOther } = {}) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null, watched: [], rebuilt: null };
     const end = (e) => { clearTimeout(timer); w.terminate(); e ? reject(e) : resolve(log); };
     const timer = setTimeout(() => end(new Error(`stuck after ${log.turns.length} turns; last ask ${JSON.stringify(log.turns.at(-1)?.ask)?.slice(0, 300)}`)), timeout);

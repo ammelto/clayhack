@@ -616,6 +616,7 @@ clay_arrived(void)
     coordxy x, y;
     int glyph;
     long dizzy = HHallucination;
+    uchar seen;
     struct trap *t;
     struct monst *mon;
 
@@ -627,7 +628,11 @@ clay_arrived(void)
     HHallucination = 0L; /* as things are, not as the hero would see them */
     for (y = 0; y < ROWNO; y++)
         for (x = 1; x < COLNO; x++) {
+            /* a wall that nobody has seen would be drawn as stone */
+            seen = levl[x][y].seenv;
+            levl[x][y].seenv = SVALL;
             glyph = back_to_glyph(x, y);
+            levl[x][y].seenv = seen;
             clay_emit('q', x | (y << 7), glyph,
                       glyph_is_cmap(glyph) ? glyph_to_cmap(glyph) : S_stone);
             if (OBJ_AT(x, y))

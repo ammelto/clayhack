@@ -1,18 +1,21 @@
 // A finished game as a link: all that the hall of trophies shows, in the link itself, so that no server has to keep it.
 //
 //   Run { m: { text, pages, events }, who, atlas }      as main.js has them when NetHack is done
-//   pack(run) gives { code, left }, and unpack(code) gives { ...run, left }      left: what there was no room for, in words
+//   seal(run) promises { code, left }, and open(code) promises { ...run, left }      left: what there was no room for, in words
+//   unpack(code, { maps: false }) gives all but the maps at once, and is all that a server needs
 //
 // A code starts with the number of the way it was packed. Links live for ever: to pack differently, add a number and go on
-// reading the old ones. What is only a picture's size, say, is not in here, but names are, exactly as NetHack said them.
+// reading the old ones. Way 1 (pack, here) holds as many maps as there is room for. Way 2 (run2.js) holds the whole dungeon and what the hero did in
+// it, but to open it takes the engine; it is for all games begun since levels can be built again. What is only a picture's size, say, is not in here, but names are, exactly as NetHack said them.
 import { creatureIn } from '../engine/glyphs.js';
 import { CLASS_NAMES, COLS, ROWS } from '../protocol.js';
 import { Atlas, extent } from './atlas.js';
+import { able, lost, open2, pack2, words2 } from './run2.js';
 import { fromLetters, Squeeze, toLetters } from './squeeze.js';
 import { ending, grave } from './trophies.js';
 import phrases from '../data/phrases.json' with { type: 'json' };
 
-const WAY = '1';
+const WAY = '1', NEXT = '2';
 // Discord takes messages of 2000 letters, and it is the strictest of the places where people paste links.
 export const MOST = 1850;
 // The marks between things, which NetHack's own text never has.
@@ -81,8 +84,18 @@ export function pack(run, most = MOST) {
 }
 const left = (names, maps) => [...names, ...(maps ? [`the map${maps > 1 ? 's' : ''} of ${maps} level${maps > 1 ? 's' : ''}`] : [])];
 
+// The best there is for this run. engine: { worker }, for rebuild.js, if it is not to be the page's own.
+export async function seal(run, most = MOST, engine = undefined) {
+  const spare = SPARE.filter((s) => run.m.pages?.some(s.is)), made = able(run) && (await pack2(run.atlas, (n) => words({ ...run, atlas: null }, spare.slice(0, n)), spare.length, Math.floor(((most - 1) * 3) / 4), engine).catch((e) => { console.warn('The dungeon could not be built again:', e); return null; }));
+  return made ? { code: NEXT + made.code, left: [...spare.slice(0, made.without).map((s) => s.name), ...lost(made.step)] } : pack(run, most);
+}
+export async function open(code, engine = undefined) {
+  if (typeof code !== 'string' || code[0] !== NEXT || code.length > 8000) return unpack(code); const { text, step, atlas } = await open2(code.slice(1), engine), { seed, left: names, ...run } = speak(text); return { ...run, atlas, left: [...names, ...lost(step)] };
+}
+
 // maps: whether the maps are wanted. What the card says (game/facts.js) needs only the words.
 export function unpack(code, { maps = true } = {}) {
+  if (typeof code === 'string' && code[0] === NEXT && code.length <= 8000 && !maps) { const { seed, left: names, ...run } = speak(words2(code.slice(1))); return { ...run, atlas: new Atlas({ seed, levels: [] }), left: names }; }
   if (typeof code !== 'string' || code[0] !== WAY || code.length > 8000) throw new Error('This is no run'); const z = new Squeeze(phrases.text, fromLetters(code.slice(1))), { seed, left: names, ...run } = speak(z.text()), levels = [];
   while (maps && z.number(0, 1)) { levels.push(readMap(z)); if (levels.length > 128) throw new Error('This is no run'); } return { ...run, atlas: new Atlas({ seed, levels }), left: names };
 }

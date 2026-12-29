@@ -2,7 +2,11 @@
 // so it can be built again long after the game. These games jump about the whole dungeon in every order, as heroes who have done all sorts of things.
 import { describe, expect, it } from 'vitest';
 import { seedOf } from '../src/engine/host.js';
-import { hunter, play } from './player.mjs';
+import { Atlas, KINDS } from '../src/game/atlas.js';
+import { Director } from '../src/game/director.js';
+import { Builder } from '../src/game/rebuild.js';
+import { State } from '../src/game/state.js';
+import { engine, hunter, play } from './player.mjs';
 
 const ROLES = ['Archeologist', 'Barbarian', 'Caveman', 'Healer', 'Knight', 'Monk', 'Priest', 'Rogue', 'Ranger', 'Samurai', 'Tourist', 'Valkyrie', 'Wizard'], RECORD = '5.0.1 1000 0 1 1 10 10 0 20260101 20260101 501 Val Hum Fem Neu Zed,killed by a newt\n';
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), dice = (r) => (n) => { r = (r * 16807) % 2147483647; return r % n; };
@@ -41,6 +45,15 @@ describe('levels that are built again', () => {
     }));
     expect(off).toEqual([]); expect(levels).toBeGreaterThan(900); for (const n of ['Dlvl:', 'Home ', 'Earth']) expect([...names]).toContain(n);
   }, 120000);
+  // The one above asks the engine twice. This one asks the hero.
+  it('look as they did to the hero, walls and all', async () => {
+    const wall = KINDS.indexOf('wall'); let all = 0, off = 0, walls = 0;
+    await Promise.all(['Valkyrie', 'Samurai', 'Priest', 'Archeologist'].map(async (role, i) => {
+      const atlas = new Atlas({ seed: 71 + i }), d = new Director(new State(), atlas), bot = hunter(900, ((r) => () => r(1000) / 1000)(dice(9 + i))); const log = await play((ask, m) => { d.take(m.events); if (ask.kind === 'command') atlas.note(d.state); return bot(ask, m); }, { seed: 3 + i, number: atlas.seed, options: { role } }); expect(log.crash).toBeNull();
+      const b = new Builder(atlas.begun, engine), built = await b.build(atlas.order.map((l) => atlas.born.get(l))); b.close(); built.forEach((l) => { const seen = atlas.get(l.level); expect([l.name, l.style]).toEqual([seen.name, seen.style]); seen.squares.forEach((k, at) => { if (!k) return; all++; if (k === wall) walls++; if (k !== l.squares[at]) off++; }); });
+    }));
+    expect(all).toBeGreaterThan(300); expect(walls).toBeGreaterThan(100); expect(off / all).toBeLessThan(0.03);      // a door that was opened, a trap that was found
+  }, 30000);
   it('do not change the game by being told of', async () => {
     const run = (watch) => play(hunter(400, ((r) => () => r(1000) / 1000)(dice(5))), { seed: 11, watch }), [a, b] = await Promise.all([run(true), run(false)]), born = (e) => (e.t === 'begun' ? { ...e, born: 0 } : e);
     expect(a.events.map(born)).toEqual(b.events.map(born)); expect(a.watched.length).toBeGreaterThan(0); expect(b.watched).toEqual([]);

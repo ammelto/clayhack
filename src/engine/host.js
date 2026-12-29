@@ -50,7 +50,7 @@ export class Host {
     this.create = createModule; this.post = post;
     this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
     this.creatures = new Map(); this.under = new Map(); this.told = new Map(); this.place = null; this.saving = false; this.over = false;
-    this.lastWords = []; this.said = []; this.pages = [];
+    this.lastWords = []; this.said = []; this.pages = []; this.looks = [];
   }
 
   receive(msg) {
@@ -119,13 +119,13 @@ export class Host {
   factIs(name, v) { if (name === 'born') { if (this.begun) this.emit('begun', { ...this.begun, born: v }); this.begun = null; } else if (Array.isArray(this.facts[name])) this.facts[name].push(v); else this.facts[name] = v; }
   look(kind, x, y, v, sym) {
     const l = this.seen, i = y * COLS + x;
-    if (kind === 'q') { const s = glyphs.symbolName(sym); l.squares[i] = KINDS.indexOf(kindOf(s)); if (/wall$|corn$/.test(s)) l.style = glyphs.wallStyle(v) || l.style; }
+    if (kind === 'q') { const o = (this.looks[sym] ||= ((s) => ({ kind: KINDS.indexOf(kindOf(s)), wall: /wall$|corn$/.test(s) }))(glyphs.symbolName(sym))); l.squares[i] = o.kind; if (o.wall) l.style = glyphs.wallStyle(v) || l.style; }
     else if (kind === 'T') l.items[i] = Math.max(0, ITEMS.indexOf(itemOf(this.item({ glyph: v })))); else if (kind === 't') l.traps.push({ x, y, kind: KINDS.indexOf(kindOf(glyphs.symbolName(v))) }); else l.who.push({ x, y, name: glyphs.monster(v).name });
   }
   // Makes these levels, each from the facts that were told when it was first made (a 'built' event), and tells what is on them. The
   // game cannot go on after that.
   rebuild({ levels, born, rules }) {
-    const { M } = this, be = (what, v) => M._clay_be(what, v), out = []; globalThis.clayCurious = (name) => { this.seen = { name, style: 'main', squares: new Uint8Array(COLS * ROWS), items: new Uint8Array(COLS * ROWS), traps: [], who: [] }; };
+    const { M } = this, be = (what, v) => M._clay_be(what, v), out = []; globalThis.clayCurious = (name) => { this.seen = { name: name.trim(), style: 'main', squares: new Uint8Array(COLS * ROWS), items: new Uint8Array(COLS * ROWS), traps: [], who: [] }; };
     try { for (const f of levels) { be(-1, 0); be(RULES, rules); FACTS.forEach((k, i) => { const v = k === 'born' ? born : f[k]; for (const one of Array.isArray(v) ? v : [v]) be(i, one); }); M._clay_build(f.level); out.push({ level: f.level, ...this.seen }); } } catch (e) { this.crash(e, 'rebuild'); return; } finally { globalThis.clayCurious = undefined; }
     this.post({ type: 'rebuilt', levels: out });
   }
