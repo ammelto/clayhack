@@ -13,7 +13,7 @@ import { textShape } from 'claymation/text';
 import { letterMonster, letterShape } from './letters.js';
 import { STONE, clayColor } from './palette.js';
 
-const load = (files) => Object.values(files).flatMap((d) => (Array.isArray(d) ? d : [d]));
+const load = (files) => Object.entries(files).flatMap(([path, d]) => [].concat(d).map((x) => ({ file: path.replace(/^.*\/|\.js$/g, ''), ...x })));
 export const creatures = load(import.meta.glob('./creatures/*.js', { eager: true, import: 'default' }));
 export const objects = load(import.meta.glob('./objects/*.js', { eager: true, import: 'default' }));
 export const props = load(import.meta.glob('./props/*.js', { eager: true, import: 'default' }));
@@ -36,6 +36,9 @@ const K = {
   forward: (o, scale = 1) => { const g = new THREE.Group(); o.rotation.y = -Math.PI / 2; o.scale.setScalar(scale); g.add(o); return g; },
 };
 
+// A were creature has one name and two shapes, told apart by letter: 'werewolf' is the wolf, 'werewolf@' the person.
+const creatureKey = (s) => (creatureNames.has(s.name + s.letter) ? s.name + s.letter : creatureNames.has(s.name) ? s.name : null);
+
 // What a model depends on. Two things with the same key look the same, so they share one sculpt.
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
 //   { kind: 'terrain', sym, color, variant }                          { kind: 'mark', letter, color }
@@ -43,7 +46,7 @@ const K = {
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
 export function modelKey(s) {
   switch (s.kind) {
-    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureNames.has(s.name) ? s.name : `${s.letter}:${s.color}`}`;
+    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}`; }
     case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}`;
@@ -58,7 +61,7 @@ export function build(s) {
   let o;
   switch (s.kind) {
     case 'creature': case 'corpse': case 'statue': {
-      const d = creatureNames.get(s.name); o = d ? d.make(K, spec) : letterMonster(K, spec);
+      const d = creatureNames.get(creatureKey(s)); o = d ? d.make(K, spec) : letterMonster(K, spec);
       if (s.kind === 'corpse') o = corpse(o); else if (s.kind === 'statue') o = statue(o);
       break;
     }
