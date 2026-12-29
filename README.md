@@ -42,6 +42,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
+- `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
+  where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
+  and `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
   bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
 

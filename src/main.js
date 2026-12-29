@@ -53,7 +53,7 @@ function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !=
 function begin(options, { files = {}, places = [], said = [] } = {}) {
   playing = options; moves = 0; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main'); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
@@ -89,7 +89,7 @@ function theEnd(lines, won) {
   $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
 }
 
-async function title(note = '') { terrain.reset(); terrain.enter('main'); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return;

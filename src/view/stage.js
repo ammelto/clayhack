@@ -16,6 +16,8 @@ export class Stage {
     this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
     setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
+    // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
+    this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1;
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
@@ -36,7 +38,7 @@ export class Stage {
     this.set.key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark * (this.day ? 1.35 : 1); this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
   // The dark around each part of the dungeon.
-  place(name) { this.day = name === 'Air' || name === 'Astral Plane'; this.night = { mines: 0x1a1410, gehennom: 0x260c0e, ludios: 0x1d1808, sokoban: 0x101c28, Air: 0x6d9ccb, Water: 0x113a58, Fire: 0x3b120a, Earth: 0x17110c, 'Astral Plane': 0x4a4474 }[name]; this.mood(this.flags || []); }
+  setting({ kind, night }) { this.day = kind === 'Air' || kind === 'Astral Plane'; this.night = night; this.mood(this.flags || []); }
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
   // Keep the hero in the middle of what is left when something covers this many pixels on the right.
   aside(px) { this.roomGoal = px; this.dirty = true; }
@@ -51,6 +53,7 @@ export class Stage {
       this.frame = frame; boil(frame);
       for (const f of this.onPose) f(frame / FPS, frame);
       this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1);
+      this.light(frame);
       if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }
       this.set.root.position.set(Math.round(this.at.x), 0, Math.round(this.at.z));
       this.renderer.shadowMap.needsUpdate = true;
@@ -59,11 +62,18 @@ export class Stage {
     if (!pose && !moving && !sliding && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
     // A tall, narrow window has to stand further back to see the same width.
-    const back = this.zoom * Math.max(1, this.wide / this.camera.aspect);
+    const back = this.back = this.zoom * Math.max(1, this.wide / this.camera.aspect);
     this.camera.position.set(this.at.x, 10.2 * back, this.at.z + 8.6 * back); this.camera.lookAt(this.at.x, 0.2, this.at.z);
-    const c = this.renderer.domElement; if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    const c = this.renderer.domElement; this.reach = 5.4 * back * this.camera.aspect * (1 + this.room / Math.max(1, c.clientWidth)) + 3;      // how many squares can be seen to either side
+    if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.scene.fog.near = 13 * back + 3; this.scene.fog.far = 13 * back + 15;
     const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
+  }
+
+  light(frame) {
+    const near = [...this.fires.values()].flat().map((f) => ({ f, d: Math.hypot(f.x - this.at.x, f.z - this.at.z) })).sort((a, b) => a.d - b.d), edge = Math.min(near[this.lamps.length]?.d ?? 99, 13);
+    // One that is about to give up its lamp to a nearer flame has faded out by then.
+    this.lamps.forEach((l, i) => { const n = near[i]; if (!n) { l.intensity = 0; return; } l.position.set(n.f.x, n.f.y, n.f.z); l.intensity = n.f.power * 3.2 * this.dark * Math.max(0, Math.min(1, (edge - n.d) / 1.5)) * (1 + 0.12 * Math.sin(frame * 1.9 + n.f.x * 5) + 0.08 * Math.sin(frame * 0.8 + n.f.z * 3)); });
   }
 
   // The map square under a point of the window.

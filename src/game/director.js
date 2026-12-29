@@ -19,11 +19,11 @@ export class Director {
       for (const id of missing) { step.push({ do: this.dying.has(id) ? 'die' : 'exit', key: id }); this.dying.delete(id); S.forget(id); }
       missing = new Set(); if (step.length) steps.push(step); step = [];
     };
-    for (const e of events) {
+    for (const [at, e] of events.entries()) {
       const change = S.apply(e);
       switch (e.t) {
         case 'message': messages.push(e.text); break;
-        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); steps.push([{ do: 'reset' }]); break;
+        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const to = events.slice(at).find((n) => n.t === 'level'); steps.push([{ do: 'reset' }, ...(to ? [{ do: 'level', name: to.name }] : [])]); break;      // dress the new level before it is drawn
         case 'cell': {
           step.push({ do: 'cell', cell: change.cell });
           for (const id of change.left || []) missing.add(id);

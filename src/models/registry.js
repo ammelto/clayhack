@@ -18,10 +18,12 @@ export const creatures = load(import.meta.glob('./creatures/*.js', { eager: true
 export const objects = load(import.meta.glob('./objects/*.js', { eager: true, import: 'default' }));
 export const props = load(import.meta.glob('./props/*.js', { eager: true, import: 'default' }));
 export const effects = load(import.meta.glob('./effects/*.js', { eager: true, import: 'default' }));
+export const decor = load(import.meta.glob('./decor/*.js', { eager: true, import: 'default' }));
 export const terrain = load(import.meta.glob('./terrain/*.js', { eager: true, import: 'default' }));
 
 const byKey = (defs, field) => new Map(defs.flatMap((d) => [].concat(d[field] ?? []).map((k) => [k, d])));
-const creatureNames = byKey(creatures, 'name'), propNames = byKey(props, 'name'), effectNames = byKey(effects, 'name'), objectNames = byKey(objects, 'name'), objectClasses = byKey(objects, 'cls'), terrainSyms = byKey(terrain, 'sym');
+const creatureNames = byKey(creatures, 'name'), propNames = byKey(props, 'name'), decorNames = byKey(decor, 'name'), effectNames = byKey(effects, 'name'), objectNames = byKey(objects, 'name'), objectClasses = byKey(objects, 'cls'), terrainSyms = byKey(terrain, 'sym');
+export const decorNamed = (name) => decorNames.get(name);
 export const terrainFor = (sym) => terrainSyms.get(sym) || (/trap|pit|hole|mine|web|board|portal|square|teleporter/.test(sym) ? terrainSyms.get('trap') : terrainSyms.get('symbol'));
 
 const K = {
@@ -42,15 +44,17 @@ const creatureKey = (s) => (creatureNames.has(s.name + s.letter) ? s.name + s.le
 
 // What a model depends on. Two things with the same key look the same, so they share one sculpt.
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
-//   { kind: 'terrain', sym, color, variant }                          { kind: 'mark', letter, color }
+//   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
+//   { kind: 'decor', name }                                           only for show: src/view/themes.js says where
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
 export function modelKey(s) {
   switch (s.kind) {
     case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
-    case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}`; }
+    case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
+    case 'decor': return `decor:${s.name}`;
     case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}`;
     case 'effect': return `effect:${s.name}:${s.color}`;
     case 'sign': return `sign:${s.letter}:${s.color}`;
@@ -69,6 +73,7 @@ export function build(s) {
       break;
     }
     case 'object': { const d = objectNames.get(s.name) || objectClasses.get(s.cls) || objectClasses.get('tool'); o = d.make(K, spec); o.userData.flat = !!d.flat; o.userData.yaw = d.yaw || 0; break; }
+    case 'decor': o = decorNames.get(s.name).make(K); break;
     case 'prop': o = propNames.get(s.name).make(K, s); break;
     case 'effect': o = effectNames.get(s.name).make(K, spec); break;
     case 'terrain': o = terrainFor(s.sym).make(K, { ...spec, variant: s.variant || 0 }); break;
