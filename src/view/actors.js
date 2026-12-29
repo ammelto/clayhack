@@ -15,6 +15,7 @@ import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { Legs, planted, solesOf, stepping } from './feet.js';
 import { startFor } from './giveway.js';
 import { gaitOf } from './memory.js';
+import { Missiles, THROW } from './missiles.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 import { MOST, RUSH, lasts, pocket, trip } from './pocket.js';
 
@@ -119,14 +120,14 @@ export class Actors {
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
     stage.onView.push((first) => { if (!first && !this.aiming) this.marker.visible = false; this.marker.scale.set(...(first ? [0.8, 0.35, 0.8] : [1, 1, 1])); this.marker.material.opacity = first ? 0.5 : 1; this.marker.material.transparent = first; });
-    this.gear = null; this.hidden = null; this.pockets = new Set(); this.bits = new Set(); for (const b of BITS) shelf.get(bit(b)); this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
+    this.gear = null; this.hidden = null; this.pockets = new Set(); this.bits = new Set(); for (const b of BITS) shelf.get(bit(b)); this.missiles = new Missiles(this); this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
   }
   get busy() { return this.queue.length > 0; }
   // Whoever and whatever moves belongs to the level it is on.
   get scene() { return this.terrain.scene || this.stage.scene; }
 
   play(steps) { while (this.queue.length) this.step(this.queue.shift(), true); this.queue.push(...steps); this.wait = this.now; this.advance(); }
-  finish() { while (this.queue.length) this.step(this.queue.shift(), true); }
+  finish() { while (this.queue.length) this.step(this.queue.shift(), true); this.missiles.finish(); }
 
   advance() {
     while (this.queue.length && this.now >= this.wait - 1e-6) {
@@ -138,7 +139,7 @@ export class Actors {
 
   // A beam or an arrow is gone in a moment, so give the sculptor half a second to have it ready.
   unmade(q) {
-    if (!q[0].some((c) => c.do === 'cell' && (c.fly || c.cell.thing?.kind === 'effect') && !this.terrain.ready(c.cell))) { this.since = null; return false; }
+    if (!q[0].some((c) => (c.do === 'throw' && !this.missiles.ready(c)) || (c.do === 'cell' && !this.missiles.passes(c) && (c.fly || c.cell.thing?.kind === 'effect') && !this.terrain.ready(c.cell)))) { this.since = null; return false; }
     this.since ??= this.now; return this.now - this.since < 0.5;
   }
 
@@ -149,8 +150,9 @@ export class Actors {
       if (c.do !== 'cell') this.onCue(c, hurry);
       const a = this.all.get(c.key);
       switch (c.do) {
-        case 'reset': { const kept = this.terrain.leave(c.place); if (kept) { kept.actors = [...this.all.values()]; kept.hero = this.all.get(HERO) || null; for (const x of kept.actors) this.still(x); } else for (const x of this.all.values()) x.away(); this.all.clear(); for (const x of this.leaving) x.away(); this.leaving.clear(); for (const b of this.bits) this.scene.remove(b.o); this.bits.clear(); for (const p of this.pockets) this.empty(p); this.terrain.reset(c.place); this.fresh = true; break; }
-        case 'cell': this.terrain.set(c.cell, hurry ? null : c.fly, c.landed); break;
+        case 'reset': { this.missiles.finish(); const kept = this.terrain.leave(c.place); if (kept) { kept.actors = [...this.all.values()]; kept.hero = this.all.get(HERO) || null; for (const x of kept.actors) this.still(x); } else for (const x of this.all.values()) x.away(); this.all.clear(); for (const x of this.leaving) x.away(); this.leaving.clear(); for (const b of this.bits) this.scene.remove(b.o); this.bits.clear(); for (const p of this.pockets) this.empty(p); this.terrain.reset(c.place); this.fresh = true; break; }
+        case 'cell': if (this.missiles.passes(c) || this.missiles.keep(c)) break; this.missiles.clear(c.cell); this.terrain.set(c.cell, hurry ? null : c.fly, c.ends ? null : c.landed); break;      // ends: missiles.js has seen to its dent
+        case 'throw': if (hurry) this.missiles.skip(c); else hold = Math.max(hold, this.missiles.start(c)); break;
         case 'level': this.terrain.enter(c.style ?? this.terrain.style, c.name); break;
         case 'gear': this.gear = c.gear || c; this.all.get(HERO)?.dress(this.all.get(HERO).who, this.gear); this.stage.mood(this.gear.flags); break;
         case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.scene, this.terrain.memory.blows(c.who.key), c.who.key === HERO ? this.gear : null); this.all.set(c.who.key, n); } if (c.who.key === HERO) { n.dress(c.who, this.gear); this.follow(n, this.fresh); } else this.meet(c.who); break; }
@@ -180,7 +182,7 @@ export class Actors {
           a.act('die'); this.leaving.add(a); this.terrain.hold(a.to.x, a.to.y, a); if (a.me && !a.who.steed) a.fallen = new Fall(a.body, a.me, a.big, a.whole, this.terrain.remains(a.to.x, a.to.y)?.big); need('die');
         } break;
         case 'exit': if (a) { this.all.delete(c.key); a.away(); } break;
-        case 'beat': need('beat'); break;
+        case 'beat': if (!c.air) need('beat'); break;
         default:
       }
     }
@@ -193,9 +195,11 @@ export class Actors {
   footing(a) { return a.aloft ? 0.32 : this.terrain.height(a.to.x, a.to.y, a.who.letter === ';'); }
   // One blow between two of them. Where it lands is worked out when it is wanted: by then both are where they strike from. `a` may be nobody that can be seen.
   strike(a, t, dx, dy, far = Math.max(Math.abs(dx), Math.abs(dy)) > 1.5) {
-    const style = a ? a.style(far) : 'butt', side = a?.side ?? 1, at = (o) => ({ ...o.spot(this.terrain.under(o.to.x, o.to.y)), y: o.aloft ? 0.32 : this.terrain.height(o.to.x, o.to.y, o.who.letter === ';') }), n = (this.hits = (this.hits || 0) + 1), hit = { style, aim: null };
+    const style = a ? a.style(far) : 'butt', side = a?.side ?? 1, at = (o) => this.where(o), n = (this.hits = (this.hits || 0) + 1), hit = { style, aim: null };
     hit.solve = () => { hit.solve = () => {}; if (t.me) hit.aim = aim({ by: a?.me ? a.poise(at(a)) : a && { size: a.who.size }, on: t.poise(at(t)), dx, dy, style, side, far, n, weapon: a?.gear?.worn.weapon?.name }); }; return hit;
   }
+  // Where they stand, for aim.js.
+  where(o) { return { ...o.spot(this.terrain.under(o.to.x, o.to.y)), y: o.aloft ? 0.32 : this.terrain.height(o.to.x, o.to.y, o.who.letter === ';') }; }
   // They leave nothing, so the floor takes them in, and keeps some of their colour.
   sinks(a) { if (a.me && !a.who.detected) this.terrain.memory.smear(a.to.x, a.to.y, colorOf(a.me), a.who); }
   // Something to see in the air for a moment, in front of whoever it is: the sweep of a blade, a snap of teeth, a clay star where a blow lands (`hit`: which one).
@@ -274,6 +278,7 @@ export class Actors {
         k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
         if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p < 1) { const h = 4 * p * (1 - p); y = (crawls ? 0.03 : 0.2) * h; s = 0.94 + 0.16 * h; } else { s = 0.9; if (!k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); } } return t < LAST.move + 0.06; }
         if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; return p < 1; }
+        if (k.kind === 'throw') { const p = Math.min(1, t / THROW), b = strike(k.style, p, k.side, a.joints || {}), reach = b.reach || 0; x += k.dx * reach; z += k.dy * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'pocket') { const n = k.p.items.length, b = pocket(t, n, { free: k.p.free, up: a.aloft || !!a.who.steed || this.stage.calm, head: !!a.joints?.head }); a.facing = Math.atan2(k.p.to.x, k.p.to.z); lean = b.lean; roll = b.roll || 0; s = b.s; bent = b; return t < lasts(n); }
         if (k.kind === 'flinch') { if (k.hit) { k.hit.solve(); a.wound(k.hit); } const p = Math.min(1, t / 0.34), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += k.dx / l * 0.2 * w; z += k.dy / l * 0.2 * w; s = 1 - 0.32 * w; roll = 0.22 * w * (a.phase > 4 ? 1 : -1); return p < 1; }
         if (k.kind === 'dodge') { const p = Math.min(1, t / 0.32), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += -k.dy / l * 0.16 * w; z += k.dx / l * 0.16 * w; roll = 0.2 * w; return p < 1; }
@@ -296,7 +301,7 @@ export class Actors {
       this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
       if (hero) { this.stage.torch.position.set(x, first ? 1.15 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
     }
-    this.posePockets(now);
+    this.posePockets(now); this.missiles.pose(now);
   }
   // Puts the feet where they belong, now that the body is in its pose. `going`: how far through a step it is, or null.
   stance(a, here, floor, going) {
