@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { build, decor, decorNamed } from '../src/models/registry.js';
-import { THEME_NAMES, decorFor, themeFor } from '../src/view/themes.js';
+import { MARKS } from '../src/models/bodies/marks.js';
+import { THEME_NAMES, decorFor, markFor, themeFor } from '../src/view/themes.js';
 import tables from '../src/data/tables.json';
 
 // A little map: a lit room, a dark room, and a hallway with a bend between them.
@@ -14,14 +15,17 @@ const each = (f) => { for (const [style, name] of LEVELS) f(themeFor(style, name
 
 describe('decor', () => {
   it('treats solid rock and a place nobody has been alike, so it hints at nothing', () => each((t, n) => expect(all(look({ sym: 'S_stone', thing: null }), t), n).toEqual(all(look(null), t))));
-  it('stands only beside a hallway or on a wall, and lies flat on plain floor', () => each((t, n) => {
+  it('stands only beside a hallway or on a wall, never on a floor', () => each((t, n) => {
     for (const d of all(look(), t)) {
-      const wall = /wall|corn/.test(d.on), hall = d.on === 'S_corr'; expect(['S_room', 'S_darkroom'].includes(d.on) || wall || hall, `${n}: ${d.model} on ${d.on}`).toBe(true);
+      const wall = /wall|corn/.test(d.on), hall = d.on === 'S_corr'; expect(wall || hall, `${n}: ${d.model} on ${d.on}`).toBe(true);
       if (hall) expect(Math.max(Math.abs(d.x - d.sx), Math.abs(d.z - d.sy)), d.model).toBeGreaterThan(0.5);
-      if (!wall && !hall) expect(t.floorDecor).toContain(d.model);
     }
   }));
-  it('is flat enough to walk over, and inside its square', () => { for (const name of new Set(THEME_NAMES.flatMap((n) => themeFor(n, n).floorDecor))) { const b = new THREE.Box3().setFromObject(build({ kind: 'decor', name })); expect(b.max.y, name).toBeLessThan(0.05); expect(Math.max(b.max.x, b.max.z, -b.min.x, -b.min.z), name).toBeLessThan(0.56); } });
+  it('works patterns into the floor tile itself, no higher than a plain one', () => {
+    const tile = (form) => new THREE.Box3().setFromObject(build({ kind: 'terrain', sym: 'S_room', variant: 0, form })), plain = tile('slab');
+    for (const m of Object.keys(MARKS)) { const b = tile(`slab/${m}/c8503c`); expect(b.max.y, m).toBeLessThan(plain.max.y + 0.02); expect(b.max.x, m).toBeLessThan(0.55); }
+    each((t) => { let n = 0; for (let y = 1; y < 20; y++) for (let x = 1; x < 79; x++) if (markFor(x, y, t)) n++; if (t.motif) { expect(MARKS[t.motif], t.motif).toBeTruthy(); expect(n).toBeGreaterThan(60); } else expect(n).toBe(0); });
+  });
   it('gives way to anything that is really there', () => each((t, n) => {
     const things = {}; for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) things[`${x},${y}`] = { kind: 'object', name: 'dagger' };
     expect(all(look(null, things), t).filter((d) => d.on !== 'S_corr'), n).toEqual([]);
@@ -33,8 +37,8 @@ describe('decor', () => {
     const seen = new Set(); each((t) => { for (const d of all(look(), t)) seen.add(d.model); }); for (const m of ['torch', 'kerb', 'gutter']) expect([...seen]).toContain(m);
   });
   it('has a model for everything the themes ask for, none of them named like a real thing', () => {
-    const asked = new Set(['kerb', 'gutter', 'stake', 'torch-out', 'lantern-out']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.floorDecor, ...t.hang, ...t.top, t.corner, t.bed]) if (m) asked.add(m); }
-    expect([...asked].filter((m) => !decorNamed(m))).toEqual([]); expect(decor.map((d) => d.name).filter((m) => !asked.has(m))).toEqual([]);
+    const asked = new Set(['kerb', 'gutter', 'stake', 'torch-out', 'lantern-out']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner, t.bed]) if (m) asked.add(m); }
+    expect([...asked].filter((m) => !decorNamed(m))).toEqual([]); expect([...new Set(THEME_NAMES.flatMap((n) => themeFor(n, n).marks))].filter((m) => !MARKS[m])).toEqual([]); expect(decor.map((d) => d.name).filter((m) => !asked.has(m))).toEqual([]);
     const real = new Set(tables.objects.map((o) => o[0])); expect([...asked].filter((m) => real.has(m))).toEqual([]);
   });
   it('changes only with the squares right around it', () => { const t = themeFor('main', 'Dlvl:2'); for (let y = 1; y < 7; y++) for (let x = 1; x < 34; x++) { const at = look(); expect(decorFor(x, y, (a, b) => (Math.abs(a - x) < 2 && Math.abs(b - y) < 2 ? at(a, b) : null), t)).toEqual(decorFor(x, y, at, t)); } });

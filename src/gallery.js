@@ -1,6 +1,7 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor, or ?name=newt
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
+import { MARKS } from './models/bodies/marks.js';
 import { creatures, decor, effects, objects, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 
@@ -14,7 +15,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
-  : show === 'decor' ? [...decor.filter((d) => !d.bed).map((d) => ({ kind: 'decor', name: d.name })), ...['brick', 'rock', 'block', 'spike'].map((form) => ({ kind: 'terrain', sym: 'S_hwall', form, variant: 0, name: form })), ...['flag', 'earth'].map((form) => ({ kind: 'terrain', sym: 'S_room', form, variant: 0, name: form }))]
+  : show === 'decor' ? [...decor.filter((d) => !d.bed).map((d) => ({ kind: 'decor', name: d.name })), ...['brick', 'rock', 'block', 'spike'].map((form) => ({ kind: 'terrain', sym: 'S_hwall', form, variant: 0, name: form })), ...['flag', 'earth', ...Object.keys(MARKS).map((m) => `slab/${m}/c8503c`)].map((form) => ({ kind: 'terrain', sym: 'S_room', form, variant: 0, name: form }))]
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
 const from = +q.get('from') || 0, specs = all.slice(from, from + (+q.get('n') || 999));

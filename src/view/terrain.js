@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
-import { decorFor, hash, themeFor } from './themes.js';
+import { decorFor, hash, markFor, themeFor } from './themes.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
 const Q8 = Math.PI / 4;
@@ -60,7 +60,7 @@ class Crowd {
     this.tint = !!def.tint; this.parts = []; model.updateMatrixWorld(true);
     model.traverse((m) => {
       if (!m.isMesh) return; const n = this.parts.length, t = new Tiles(scene, m, 700); this.parts.push([t, m.matrixWorld.clone()]);
-      if (def.glow?.includes(n)) { m.material.emissive.set(m.material.color).lerp(new THREE.Color(0xff6a10), 0.7); m.material.emissiveIntensity = def.faint ? 0.3 : 0.55; t.mesh.castShadow = false; }
+      if (def.glow?.includes(n)) { m.material.emissive.set(m.material.color).lerp(new THREE.Color(0xff6a10), 0.7); m.material.emissiveIntensity = 0.55; t.mesh.castShadow = false; }
     });
   }
   put(key, matrix, color) { this.parts.forEach(([t, own], i) => t.put(key, W.multiplyMatrices(matrix, own), color !== null && this.tint && !i ? C.set(color) : C.setRGB(1, 1, 1))); }
@@ -149,7 +149,7 @@ this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter
   }
 
   lay(sq, x, y, terrain, def, have) {
-    const variant = Math.floor(hash(x, y, 1) * def.variants), form = def.forms && this.theme[def.forms], key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
+    const variant = Math.floor(hash(x, y, 1) * def.variants), mark = def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[def.forms] + (mark ? `/${mark}/${this.theme.accent.toString(16)}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
     have.tiles.push(key);
     const place = () => {
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
