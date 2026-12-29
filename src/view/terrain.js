@@ -76,7 +76,7 @@ const W = new THREE.Matrix4(), BED = 2.1, COURSE = 0.74;
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.beds = new Map(); this.shoved = new Map(); this.feet = null; this.style = 'main'; this.name = '';
+    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.beds = new Map(); this.shoved = new Map(); this.held = new Map(); this.feet = null; this.style = 'main'; this.name = '';
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
     this.tall = false; this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.layBed(); this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
   }
@@ -110,10 +110,16 @@ export class Terrain {
     for (const [sq, was] of this.shoved) { const to = sq === this.feet ? 1 : 0, now = was + Math.max(-0.35, Math.min(0.35, to - was)); if (now) this.shoved.set(sq, now); else this.shoved.delete(sq); if (now !== was) this.shove(sq); }
   }
   shove(sq) { const by = this.shoved.get(sq) || 0; for (const { o, x, z, to } of this.squares.get(sq)?.lying || []) { o.position.x = x + to.x * by; o.position.z = z + to.z * by; this.stage.dirty = true; } }
+  // While someone (`by`) dies on a square, what lies there is kept out of sight: a corpse is not to be seen next to the body it was.
+  hold(x, y, by) { const sq = y * COLS + x; this.held.set(sq, by); this.unveil(sq); }
+  release(x, y, by) { const sq = y * COLS + x; if (this.held.get(sq) !== by) return; this.held.delete(sq); this.unveil(sq); }      // someone else may have died there since
+  unveil(sq) { for (const o of this.squares.get(sq)?.loose || []) o.visible = !this.held.has(sq); this.stage.dirty = true; }
+  // Whether something is made and waiting to be seen on this square.
+  waits(x, y) { const sq = y * COLS + x; return this.held.has(sq) && !!this.squares.get(sq)?.loose.length; }
   // What lies under whoever stands here, and which way it was nudged, if it is something to look at.
   under(x, y) { const c = this.known.get(y * COLS + x), thing = c?.hero && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
-  reset() { this.known.clear(); this.shoved.clear(); this.feet = null; this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset() { this.known.clear(); this.shoved.clear(); this.held.clear(); this.feet = null; this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const [model, key] of d.put) this.crowds.get(model)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in.
@@ -176,7 +182,7 @@ export class Terrain {
     if (this.squares.get(sq)?.sig === sig) return;
     this.clear(sq); this.stage.dirty = true;
     if (terrain.unknown || terrain.sym === 'S_stone') { if (!thing) return; }
-    const have = { sig, tiles: [], props: [], lying: [] }; this.squares.set(sq, have);
+    const have = { sig, tiles: [], props: [], lying: [], loose: [] }; this.squares.set(sq, have);
     const def = terrainFor(terrain.sym);
     if (terrain.sym !== 'S_stone') {
       if (def.tile) { this.lay(sq, x, y, terrain, def, have); if (this.tall && def.forms === 'walls') this.lay(sq, x, y, terrain, def, have, { up: COURSE }); }
@@ -205,10 +211,10 @@ export class Terrain {
     const m = shelf.get(spec, made); if (m) made(m);
   }
 
-  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to } = {}) {
+  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.held.has(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
@@ -223,7 +229,7 @@ export class Terrain {
     if (t.kind === 'object' && fly) { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: t.name === 'boulder' ? 0 : 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95, own }); return; }
     if (t.kind === 'object') {
       this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { turn: turn * 4, own, to } : pick);
-      if (t.pile) this.stand(sq, sig, { kind: 'object', name: 'pile', cls: 'tool', color: 3 }, x, y, have, { turn: 1, scale: 0.6, dx: 0.27, dz: -0.24 });      // the hero makes room on the other side of it
+      if (t.pile) this.stand(sq, sig, { kind: 'object', name: 'pile', cls: 'tool', color: 3 }, x, y, have, { turn: 1, scale: 0.6, dx: 0.27, dz: -0.24, loose: true });      // the hero makes room on the other side of it
     } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, { turn: t.kind === 'corpse' ? turn : 0, own, to });
     else {
       const letter = t.kind === 'unseen' ? '?' : t.kind === 'warning' ? '!' : '*';
