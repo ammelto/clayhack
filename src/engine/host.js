@@ -7,7 +7,7 @@
 // One host is one game: the engine keeps global state, so a new game needs a new worker.
 import { TRAP } from '../game/state.js';
 import { customColor, letter } from './letters.js';
-import { STATUS } from '../protocol.js';
+import { COLS, STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
 
 // Fixed for this game, and passed as NETHACKOPTIONS.
@@ -40,7 +40,7 @@ export class Host {
   constructor(createModule, post) {
     this.create = createModule; this.post = post;
     this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
-    this.creatures = new Map(); this.place = null; this.saving = false; this.over = false;
+    this.creatures = new Map(); this.under = new Map(); this.told = new Map(); this.place = null; this.saving = false; this.over = false;
     this.lastWords = []; this.said = []; this.pages = [];
   }
 
@@ -85,7 +85,7 @@ export class Host {
       else if (kind === 'd') this.emit('death', { id: a });
       else if (kind === 'g') this.gearIs(a, b, c);
       else if (kind === 'u') { const sym = c < 0 ? null : glyphs.symbolName(c & 255); if (sym || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: sym && { sym, color: c >> 8 } }); this.trodden = !!sym && TRAP.test(sym); }
-      else if (kind === 'o') this.feet = a < 0 ? null : this.lying(a, b, c);
+      else if (kind === 'o') this.under.set(((b >> 12) & 31) * COLS + ((b >> 5) & 127), a < 0 ? null : this.lying(a, b, c));
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
@@ -148,7 +148,7 @@ export class Host {
   shim_destroy_nhwindow(id) { this.windows.delete(id); }
   shim_clear_nhwindow(id) {
     const w = this.windows.get(id); if (!w) return;
-    w.lines = []; if (w.type === WINDOW.map) this.emit('clear');
+    w.lines = []; if (w.type === WINDOW.map) { this.told.clear(); this.emit('clear'); }
   }
   shim_putstr(id, attr, text) {
     const w = this.windows.get(id);
@@ -206,14 +206,15 @@ export class Host {
     if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, ...own(g) };
     return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index), ...own(g) } : null;
   }
-  // What lies on the hero's own square, under them, or null.
+  // What lies on a square under whoever stands there, or null.
   lying(glyph, color, tint) { const t = this.item({ glyph, color: color & 15, tint: customColor(tint) }); return t && { ...t, pile: !!(color & 16) }; }
-  // Something may have been dropped or picked up without the hero being drawn again.
-  feetAre() { const thing = this.feet || null, now = JSON.stringify(thing); if (now === this.feetWas || !this.cursor) return; this.feetWas = now; this.emit('atfeet', { ...this.cursor, thing }); }
+  // Something may have been dropped, picked up or eaten without whoever stands there being drawn again. `under` holds what lies under
+  // each of them now, and `told` what was last said of it.
+  feetAre() { for (const [sq, thing] of this.under) { const now = JSON.stringify(thing); if (now === this.told.get(sq)) continue; this.told.set(sq, now); this.emit('atfeet', { x: sq % COLS, y: Math.floor(sq / COLS), thing }); } }
   shim_print_glyph(win, x, y, infoPtr, backPtr) {
     const id = this.cellId || 0; this.cellId = 0;
     const g = this.glyphInfo(infoPtr), d = glyphs.decode(g.glyph), pile = !!(g.flags & 128);
-    let terrain = null, thing = null, who = null;
+    const sq = y * COLS + x; let terrain = null, thing = null, who = null; this.told.delete(sq);
     if (d.kind === 'symbol') {
       const sym = glyphs.symbolName(g.sym);
       if (glyphs.isEffect(sym)) thing = { kind: 'effect', name: sym.slice(2), sym, color: g.color };
@@ -221,7 +222,7 @@ export class Host {
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
       who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
-      if (id === 1) { thing = this.feet || null; this.feetWas = JSON.stringify(thing); }
+      thing = this.under.get(sq) || null; this.told.set(sq, JSON.stringify(thing));
     } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
@@ -318,7 +319,7 @@ export class Host {
   async shim_nh_poskey(xPtr, yPtr, modPtr) {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
-    if (command) { this.M._clay_gear?.(); this.feetAre(); }
+    if (command) { this.under.clear(); this.M._clay_gear?.(); this.feetAre(); }
     if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {

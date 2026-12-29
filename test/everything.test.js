@@ -15,7 +15,7 @@ describe('everything in NetHack', () => {
     expect(tables.symbols.filter(([i, s]) => ((i >= 49 && i <= 71) || (i >= 33 && i <= 41)) && !syms.has(s)).map(([, s]) => s)).toEqual([]);
   }, 180000);
   it('has a shape for every tile number the engine can send', () => {
-    const cells = [], host = Object.create(Host.prototype); let glyph = 0; host.glyphInfo = (p) => (p ? { glyph, flags: 0, color: 7, sym: 0, ch: ' ' } : { glyph: 0, flags: 0, color: 0, sym: 0, ch: ' ' }); host.emit = (t, e) => cells.push(e);
+    const cells = [], host = new Host(() => {}, () => {}); let glyph = 0; host.glyphInfo = (p) => (p ? { glyph, flags: 0, color: 7, sym: 0, ch: ' ' } : { glyph: 0, flags: 0, color: 0, sym: 0, ch: ' ' }); host.emit = (t, e) => cells.push(e);
     const made = new Map(), bad = [];
     for (glyph = 0; glyph < tables.maxGlyph; glyph++) {
       if (decode(glyph).kind === 'symbol') continue;      // these come with a symbol of their own; the models' test has them all

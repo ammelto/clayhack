@@ -18,12 +18,13 @@ const GAP = { move: 0.17, attack: 0.36, die: 0.3, beat: 0.09, enter: 0.08 };    
 const FLAT = 0.7;      // how far into dying a body is pressed flat: what it leaves behind takes its place then
 const SIZE = [0.72, 0.85, 1, 1.18, 1.35, 1.5, 1.5, 1.7];
 const turnTo = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
+const ease = (was, to, by) => was + Math.max(-by, Math.min(by, to - was));
 const JOINTS = { right: 'arm-right', left: 'arm-left', head: 'head', tail: 'tail', ear: 'ear' }, BITS = [['swipe', 15], ['scratch', 15], ['chomp', 15], ['pow', 11]], bit = ([name, color]) => ({ kind: 'effect', name, color }), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 // Dying, pose by pose: a start of surprise, and then down, the way clay goes. DOWN is how flat it is, 0 to 1, up to FLAT.
 const DOWN = [0, 0.12, 0.6, 1, 1], START = [1.12, 1.04];
 // A twitch has four poses. How far each kind of joint goes in it.
 const JERK = [0.7, 1, -0.35, 0.12], HABITS = { ear: (k) => ({ ear: [0, 0, 0.55 * k] }), tail: (k) => ({ tail: [0, 0.4 * k, 0] }), head: (k) => ({ head: [0, 0.1 * k, 0.2 * k] }) }, FLICK = [0.7, 1.25, 0.4, 1];
-const MAKE_ROOM = 0.8;      // how far the hero steps back from what lies there, for each step it was nudged
+const MAKE_ROOM = 0.8;      // how far whoever stands there steps back from what lies there, for each step it was nudged
 let ball;
 
 class Actor {
@@ -56,9 +57,11 @@ class Actor {
     const hand = this.me?.getObjectByName('weapon'), own = this.gear ? this.gear.worn.weapon?.name : hand?.children.length > 0; this.blows = (this.blows ?? -1) + 1; this.side = this.blows % 2 ? -1 : 1;
     return styleFor({ fights: this.who.fights, n: this.blows, far, holds: own, hands: !!this.joints?.right });
   }
-  // Standing on something: the hero makes room for it, and after a moment turns to it and looks it over. Returns the pose, or null.
+  // Standing on something: everyone makes room for it.
+  share(here) { this.aside = ease(this.aside, here ? 1 : 0, 0.34); if (here) this.room = here.to; }
+  // And after a moment the hero turns to it and looks it over. Returns the pose, or null.
   regard(now, here, first, calm) {
-    const ease = (was, to, by) => was + Math.max(-by, Math.min(by, to - was)), sig = here && `${here.thing.kind}:${here.thing.name}:${here.thing.color}`; this.aside = ease(this.aside, here ? 1 : 0, 0.34); if (here) this.room = here.to;
+    const sig = here && `${here.thing.kind}:${here.thing.name}:${here.thing.color}`;
     if (this.acts.length || sig !== this.lies || first) { this.lies = sig; this.rested = now; } const way = now - this.rested >= WAIT ? wayFor(here?.thing, this.gear?.flags.includes('blind')) : null;
     if (way && way !== this.way) { this.way = way; this.since = now; } if (way) this.facing = Math.atan2(here.to.x, here.to.z);
     this.interest = ease(this.interest, way ? 1 : 0, way ? 0.2 : 0.34); if (!this.interest) this.way = null; if (!this.way) return null;
@@ -189,8 +192,8 @@ export class Actors {
         return false;
       });
       if (a.gone) { this.terrain.release(a.to.x, a.to.y, a); a.away(this.stage.scene); this.leaving.delete(a); continue; }
-      a.seen.set(x, z); const hero = a.who.key === HERO, look = hero && a.regard(now, this.terrain.under(a.to.x, a.to.y), this.stage.first, this.stage.calm);
-      if (hero && a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
+      a.seen.set(x, z); const hero = a.who.key === HERO, here = this.terrain.under(a.to.x, a.to.y), look = hero && a.regard(now, here, this.stage.first, this.stage.calm); a.share(here);
+      if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
       if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const still = a.idle(now, a.acts.length > 0 || !!a.lump, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
       const first = this.stage.first; a.group.visible = !(first && hero);

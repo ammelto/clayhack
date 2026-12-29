@@ -31,6 +31,7 @@ export function read(e, { scheme, kind = 'command', way = false, facing = null, 
   if (command || way || kind === 'position') {
     if (modern && plain && wasd(e) !== undefined) return { do: 'walk', step: wasd(e), run: e.shiftKey, pair: true };
     if (facing !== null && plain && !way && command && /^Arrow(Left|Right)$/.test(e.key)) return { do: 'turn', by: e.key === 'ArrowRight' ? 1 : -1 };
+    if (modern && plain && e.key in ARROWS) return { do: 'walk', step: ARROWS[e.key], run: e.shiftKey, pair: true };
     if (facing !== null && e.ctrlKey && !e.altKey && command && !digitsOn() && RING.includes(letter(e))) return { do: 'key', key: String.fromCharCode(RING[ahead(RING.indexOf(letter(e)), facing)].charCodeAt(0) - 96) };      // NetHack's rush
     if (facing !== null && !e.ctrlKey) {      // what is up the map from above is straight ahead from inside
       const k = gameKey(e), step = ARROWS[e.key] ?? (k ? (digitsOn() ? DIGITS.indexOf(k) : RING.indexOf(k.toLowerCase())) : -1);
@@ -64,7 +65,7 @@ export function keysFor(scheme, view, touch) {
   const modern = scheme === 'clayhack', first = view === 'first';
   if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag']] : [['Closer, further', 'Two fingers']])];
   return [
-    ['Walk', modern ? 'W A S D, two at once for a diagonal' : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
+    ['Walk', modern ? `W A S D${first ? '' : ' or arrows'}, two at once for a diagonal` : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
     ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle']] : []),
     [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
     ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, or Map'], ['Any command', '#, or More'], ...(modern ? [['NetHack\'s own w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
