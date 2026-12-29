@@ -5,6 +5,7 @@
 //   host.receive({ type: 'start', options: {...} });
 //
 // One host is one game: the engine keeps global state, so a new game needs a new worker.
+import { TRAP } from '../game/state.js';
 import { customColor, letter } from './letters.js';
 import { STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
@@ -82,7 +83,7 @@ export class Host {
       else if (kind === 'a') this.emit('attack', { attacker: a, target: b, hit: !!c });
       else if (kind === 'd') this.emit('death', { id: a });
       else if (kind === 'g') this.gearIs(a, b, c);
-      else if (kind === 'u') { if (c >= 0 || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: c < 0 ? null : { sym: glyphs.symbolName(c & 255), color: c >> 8 } }); this.trodden = c >= 0; }
+      else if (kind === 'u') { const sym = c < 0 ? null : glyphs.symbolName(c & 255); if (sym || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: sym && { sym, color: c >> 8 } }); this.trodden = !!sym && TRAP.test(sym); }
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }

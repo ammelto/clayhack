@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ascend } from './ascend.mjs';
+import { ascend, win } from './ascend.mjs';
+import { readScores } from '../src/game/scores.js';
+import { State } from '../src/game/state.js';
 import { tour } from './tour.mjs';
 
 describe('the whole dungeon', () => {
@@ -9,6 +11,12 @@ describe('the whole dungeon', () => {
   it('can be won', async () => {
     const { log } = await ascend({ seed: 3 });
     expect(log.crash).toBeNull(); expect(log.over?.text.join(' ')).toMatch(/when you ascended/);
+  }, 60000);
+  it('can be won in a game that counts, and the score is kept', async () => {
+    const { log, said } = await win({ seed: 3 }), s = new State(); for (const e of log.turns[0].events) s.apply(e);
+    expect(s.cell(s.hero.x, s.hero.y).terrain.sym).toBe('S_altar');      // under the hero from the first moment, though the map cannot show it
+    expect(log.crash).toBeNull(); expect(said.join(' ')).toMatch(/ascend to the status of Demigod/); expect(log.over.text.join(' ')).toMatch(/when you ascended/); expect(log.over.text.join(' ')).not.toMatch(/score list will not be checked/);
+    expect(readScores(log.over.keep['/record'])).toMatchObject([{ name: 'wizard', how: 'ascended', points: 30000 }]); expect(Object.keys(log.over.files || {})).toEqual([]);
   }, 60000);
   it('can be visited from top to bottom, and nobody goes missing', async () => {
     const { log, seen } = await tour({ moves: 30, seed: 5 });
