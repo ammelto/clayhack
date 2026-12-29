@@ -38,7 +38,7 @@ export function serpent(K, { coat, belly = coat, thin = 1, high = 0.42, hood, pe
   F.part('head', [0, high - 0.04, 0.01], () => {
   put(coat, [ball(0, H - 0.05, 0.09, 0.1 * head, 0.078 * head, 0.13 * head), rod([0, high - 0.03, 0.02], [0, H - 0.06, 0.06], r)], { k: 0.04, shine, paint: how });
   F.eyes(0.062 * head, H - 0.005, 0.115, 0.036 * head, { out: 0.4, white: 0xfff0a8, ...eye });
-  put(tongue, [rod([0, H - 0.075, 0.2], [0, H - 0.085, 0.27], 0.011), ...both((s) => rod([0, H - 0.085, 0.27], [s * 0.028, H - 0.075, 0.31], 0.009))], { k: 0.004, d: 70, lumps: 0.2 });
+  F.part('tongue', [0, H - 0.075, 0.2], () => put(tongue, [rod([0, H - 0.075, 0.2], [0, H - 0.085, 0.27], 0.011), ...both((s) => rod([0, H - 0.085, 0.27], [s * 0.028, H - 0.075, 0.31], 0.009))], { k: 0.004, d: 70, lumps: 0.2 }));
   });
   if (more) more(F, { H, high });
   return F.g;

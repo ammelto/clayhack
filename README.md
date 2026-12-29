@@ -22,7 +22,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
-- What lies under the hero still shows, beside them. Stand on it for a moment and they look it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
+- What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
@@ -39,7 +39,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 
 | | ClayHack | Classic |
 |---|---|---|
-| Walk | W A S D (two at once for a diagonal), arrows or number pad | arrows, number pad or `hjklyubn` |
+| Walk | W A S D or arrows (two at once for a diagonal), or number pad | arrows, number pad or `hjklyubn` |
 | Run | Shift and a walk key | Shift and a walk key |
 | Go there, fight, open | click | click |
 | Right-click, or touch and hold | what can be done there, or with that thing in a bag or chest | look (on the map) |
@@ -129,6 +129,16 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
+- What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
+  key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
+  - `src/view/memory.js` is what the clay remembers of each level: footprints, dents from blows, the groove behind a boulder, scorched craters, the
+    colour of whoever died there. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+    cracked by lava, and works the walls with each theme's own `tool`.
+  - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
+  - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
+  - `src/view/below.js` is the land far below: who lives there (`src/models/props/below.js`), the sculptors' tools at the edges of the world, and now and
+    then a hand that reshapes a hill where nothing is known above it.
+  - `src/models/bodies/pressed.js` squashes the dying, quickly enough to do while playing. Flames come in three takes (`flame.js`), swapped like an animator would.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.
@@ -211,7 +221,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero and what lies there, which level
+- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero, what lies under them and every other creature, which level
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.

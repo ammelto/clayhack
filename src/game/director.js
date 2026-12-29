@@ -23,7 +23,7 @@ export class Director {
       const change = S.apply(e);
       switch (e.t) {
         case 'message': messages.push(e.text); break;
-        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const to = events.slice(at).find((n) => n.t === 'level'); steps.push([{ do: 'reset' }, ...(to ? [{ do: 'level', name: to.name }] : [])]); break;      // dress the new level before it is drawn
+        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const ahead = (t) => events.slice(at).find((n) => n.t === t), to = ahead('level'), place = ahead('here')?.level ?? S.here?.level; steps.push([{ do: 'reset', ...(place !== undefined && { place }) }, ...(to ? [{ do: 'level', name: to.name }] : [])]); break;      // dress the new level before it is drawn
         case 'cell': {
           step.push({ do: 'cell', cell: change.cell });
           for (const id of change.left || []) missing.add(id);
@@ -64,7 +64,7 @@ export class Director {
       if (c.do === 'beat') beats++; if (c.do !== 'cell') continue;
       const sq = `${c.cell.x},${c.cell.y}`, was = shown.get(sq), t = c.cell.thing;
       if (was && was.beats < beats && beats - was.beats < 3 && (t?.name !== was.c.cell.thing.name)) { was.c.fly = { dx: 0, dy: 1 }; }
-      if (t?.kind === 'object' && !c.cell.hero) shown.set(sq, { c, beats }); else shown.delete(sq);
+      if (t?.kind === 'object' && !c.cell.stood) shown.set(sq, { c, beats }); else shown.delete(sq);
     }
     // Point each one the way it is going.
     for (const step of steps) for (const c of step) if (c.fly) { if (last && last.cell.thing.name === c.cell.thing.name) { const dx = Math.sign(c.cell.x - last.cell.x), dy = Math.sign(c.cell.y - last.cell.y); if (dx || dy) { c.fly = { dx, dy }; if (!last.aimed) last.fly = c.fly; c.aimed = true; } } last = c; }

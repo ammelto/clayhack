@@ -234,21 +234,26 @@ clay_id(struct monst *mon)
 extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
 
 /*
- * The hero hides what lies on their own square, but NetHack notes it down
- * there all the same: 'o' the glyph the hero remembers, its colour (and 16 for
- * a pile), the player's own colour for it.  The glyph is -1 inside a monster.
+ * Whoever stands on a square hides what lies there, but NetHack notes it down
+ * all the same: 'o' the glyph the hero remembers there, its colour (and 16 for
+ * a pile, and above that the square: x, then y from the 13th bit), the
+ * player's own colour for it.  The glyph is -1 inside a monster, and under a
+ * mimic, where what is noted down is only what it pretends to be.
  */
 static void
-clay_feet(void)
+clay_feet(coordxy x, coordxy y)
 {
-    int glyph = u.uswallow ? -1 : levl[u.ux][u.uy].glyph;
+    struct monst *mon = u_at(x, y) ? 0 : m_at(x, y);
+    int glyph = levl[x][y].glyph, at = (x << 5) | (y << 12);
 
-    if (glyph < 0 || glyph >= MAX_GLYPH)
-        clay_emit('o', -1, 0, 0);
+    if (u.uswallow || (mon && M_AP_TYPE(mon) == M_AP_OBJECT)
+        || glyph < 0 || glyph >= MAX_GLYPH)
+        clay_emit('o', -1, at, 0);
     else
         clay_emit('o', glyph,
                   glyphmap[glyph].sym.color
-                      | ((glyphmap[glyph].glyphflags & MG_OBJPILE) ? 16 : 0),
+                      | ((glyphmap[glyph].glyphflags & MG_OBJPILE) ? 16 : 0)
+                      | at,
                   (int) glyphmap[glyph].customcolor);
 }
 
@@ -270,8 +275,8 @@ clay_cell(coordxy x, coordxy y, int glyph)
                && mon->mx == x && mon->my == y) {
         id = clay_id(mon);
     }
-    if (id == 1)
-        clay_feet();
+    if (id == 1 || glyph_is_monster(glyph))
+        clay_feet(x, y);
     clay_emit('c', x, y, id);
 }
 
@@ -316,6 +321,7 @@ clay_gear(void)
     struct obj *worn[] = { uwep, uarms, uarmc, uarm, uarmu, uarmh, uarmg,
                            uarmf, uswapwep, ublindf };
     struct trap *t = u.uswallow ? 0 : t_at(u.ux, u.uy);
+    coordxy x, y;
     int i;
 
     /* the hero covers a trap that has been found, so say what is there */
@@ -335,7 +341,14 @@ clay_gear(void)
     } else {
         clay_emit('u', u.ux, u.uy, -1);
     }
-    clay_feet();
+    /* things are dropped, taken and eaten under those who stand still, and
+       then their squares are not drawn again */
+    clay_feet(u.ux, u.uy);
+    if (!u.uswallow)
+        for (x = 1; x < COLNO; x++)
+            for (y = 0; y < ROWNO; y++)
+                if (!u_at(x, y) && glyph_is_monster(glyph_at(x, y)))
+                    clay_feet(x, y);
     for (i = 0; i < (int) SIZE(worn); i++)
         clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
                   worn[i] ? (int) (objects[worn[i]->otyp].oc_color

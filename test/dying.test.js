@@ -27,6 +27,17 @@ describe('dying', () => {
   it('shrinks to nothing when it leaves nothing, and hides nothing that comes later', () => {
     const { actors, run } = scene(); actors.play([[cell(), die]]); expect(run(12).at(-1)).toEqual([0, 0]); actors.play([[cell(corpse)]]); expect(run(1)).toEqual([[0, 1]]);
   });
+  it('leaves what was already next to it where it is, and puts it back in the middle afterwards', () => {
+    const sword = { kind: 'object', name: 'long sword', cls: 'weapon', color: 6 }, { actors, terrain, run } = scene(), on = cell(sword); on.cell.stood = true;
+    const item = () => terrain.squares.get(4 * 80 + 4).lying[0], body = () => [...actors.all.values(), ...actors.leaving][0]?.group.position;
+    actors.play([[on]]); run(6); expect(item().o.position.x).toBeGreaterThan(4.2); expect(body().x).toBeLessThan(3.9); expect(body().z).toBeLessThan(3.9);
+    actors.play([[cell(sword), die]]); let last = null; for (let i = 0; i < 12; i++) { const [bodies, lying] = run(1)[0]; expect(lying).toBe(1); if (bodies) { last = body().x; expect(item().o.position.x - last).toBeGreaterThan(0.4); } }
+    expect(last).not.toBeNull(); expect(actors.leaving.size).toBe(0); expect(item().o.position.x).toBeCloseTo(4);
+  });
+  it('hides what it drops on top of that', () => {
+    const { actors, run } = scene(), on = cell({ kind: 'object', name: 'long sword', cls: 'weapon', color: 6 }); on.cell.stood = true; actors.play([[on]]); run(6);
+    actors.play([[cell(corpse), die]]); for (const [body, left] of run(12)) expect(body + left).toBe(1);
+  });
   it('is over at once when hurried', () => { const { actors, bodies, lying } = scene(); actors.step([cell(corpse), die], true); expect([bodies(), lying()]).toEqual([0, 1]); });
   it('does not follow the hero to another level', () => { const { actors, run } = scene(); actors.play([[cell(corpse), die]]); run(2); actors.play([[{ do: 'reset' }], [cell(corpse)]]); expect(run(1)).toEqual([[0, 1]]); });
 });

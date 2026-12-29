@@ -43,7 +43,7 @@ describe('the engine', () => {
 
   it('says what lies under the hero: dropped, walked off and onto, heaped up, picked up again', async () => {
     const s = new State(), seen = [], all = { on: 'menu', say: (a) => ({ picks: a.items.filter((i) => i.pick).map((i) => ({ index: i.index, count: -1 })) }) };
-    const here = () => { const c = s.cell(s.hero.x, s.hero.y); expect(c.hero).toBe(true); return c.thing && `${c.thing.name}${c.thing.pile ? ' and more' : ''}`; };
+    const here = () => { const c = s.cell(s.hero.x, s.hero.y); expect(c.stood).toBe(true); return c.thing && `${c.thing.name}${c.thing.pile ? ' and more' : ''}`; };
     const step = script([cmd('d'), { on: 'key', say: { key: 'b' } }, cmd('l'), cmd('h'), cmd('d'), { on: 'key', say: { key: 'a' } }, cmd('l'), cmd('h'), cmd(','), all]);
     const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push(here()); return step(ask); }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, seed: 1 });
     expect(log.crash).toBeNull(); expect(seen).toEqual([null, 'dagger', null, 'dagger', 'spear and more', null, 'spear and more', null]);
@@ -113,6 +113,19 @@ describe('the engine', () => {
       expect(asked.length, JSON.stringify(key)).toBe(3); expect(log.over).toBeNull(); expect(texts(log).join(' ')).not.toMatch(/disorder|yn_function/);
     }
     const rings = await play(script([cmd('\x17'), { on: 'line', say: { text: 'ring of adornment' } }, cmd('P'), { on: 'key', say: { key: 'e' } }, { on: 'key', say: { key: '\x1b' } }, cmd('s')]), { options, seed: 3 }); expect(texts(rings).join(' ')).not.toMatch(/disorder|yn_function/);
+  });
+
+  // Large boxes, because no pet can carry one off: whoever walks over them, they are there.
+  it('says what lies under any creature', async () => {
+    const s = new State(), boxes = new Set(), on = new Set(), all = (a) => ({ picks: a.items.filter((i) => i.pick).map((i) => ({ index: i.index, count: -1 })) }); let n = 0, wrong = [];
+    const keys = ['l', 'l', 'j', 'h', 'h'].flatMap((go) => ['\x17', 'D', go]);
+    const log = await play((ask, m) => {
+      for (const e of m.events) s.apply(e); if (ask.kind === 'line') return { text: 'large box' }; if (ask.kind === 'menu') return all(ask); if (ask.kind !== 'command') return { key: '\x1b' };
+      for (const c of s.cells.values()) if (c.thing?.name === 'large box') boxes.add(c);
+      for (const { x, y } of boxes) { const c = s.cell(x, y), who = s.creatureAt(x, y); if (c.thing?.name !== 'large box') wrong.push([n, x, y, who?.name]); if (who && !who.hero) on.add(who.name); }
+      return n < keys.length ? { key: keys[n++] } : n++ < 250 ? { key: 's' } : null;
+    }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'cat' }, seed: 5 });
+    expect(log.crash).toBeNull(); expect(new Set([...boxes].map((c) => `${c.x},${c.y}`)).size, texts(log).slice(-8).join(' ')).toBeGreaterThan(2); expect([...on].join()).toMatch(/kitten|cat/); expect(wrong).toEqual([]);
   });
 
   it('says which trap is under the hero once it has been found, and not before', async () => {
