@@ -23,6 +23,7 @@ export class Dialogs {
     if (ask.tower && this.map?.warm()) return this.tower(ask);
     if (isChoice(ask) && this.book?.warm()) return this.spells(ask);
     if (this.belt?.takes(ask)) return this.shots(ask);
+    if (this.counter?.takes(ask)) return this.bill(ask);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
@@ -58,6 +59,11 @@ export class Dialogs {
   spread(panel, now) {
     this.close(); this.root.className = 'open'; const e = panel.show(now); this.root.append(e); panel.lay(); e.focus({ preventScroll: true });
     this.open = { pile: true, walks: !now.asked, keeps: { leave: (f) => panel.put(f) }, own: (a) => panel.own(a), key: (k) => panel.key(k), arrow: (n) => panel.arrow(n), gone: () => panel.close() }; panel.asks = () => { this.open.walks = false; }; return true;
+  }
+  // What the hero owes in a shop, on the counter.
+  bill(ask) {
+    this.root.className = 'open'; const e = this.counter.show(ask, (a) => this.answer(a)); this.root.append(e); e.focus({ preventScroll: true });
+    this.open = { key: (k) => this.counter.key(k), arrow: (n) => this.counter.arrow(n), click: () => this.counter.leave(), gone: () => this.counter.close() }; return true;
   }
   // Every level the hero has been to, as a tower.
   tower(ask) {

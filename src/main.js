@@ -25,6 +25,7 @@ import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { BeltPanel } from './ui/belt.js';
+import { CounterPanel } from './ui/counter.js';
 import { PilePanel } from './ui/pile.js';
 import { SpellBook } from './ui/spellbook.js';
 import { SettingsCard } from './ui/settings-card.js';
@@ -84,7 +85,7 @@ function beltRoom() {
   if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
 { const round = new ResizeObserver(() => { book.settle(); panel.settle(); }); for (const id of ['tools', 'map', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture;
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
   if (side === 'sack') { dialogs.near = near; box.go({ menu: item }); return; } const ask = loot.inside(item), n = +box.count;
