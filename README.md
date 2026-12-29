@@ -26,6 +26,9 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
+- Piles are spread out on the square they lie on, as soon as you step there: click what you want, or take everything at once. A chest in the pile opens from there too.
+- A shop counter in clay for paying: what you owe lies on it with its prices, and one click pays for all of it, or for what you picked.
+- Gravestones, engravings, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
 - Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
@@ -53,6 +56,9 @@ The Fire button puts your belt on the screen, and takes it away again. The quive
 ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The ring at the end is for everything else you carry. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
+
+Step onto a pile and it is spread out. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
+chest. Walking on leaves it all there. `,` spreads it out again, with NetHack's letters and counts. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
 
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
@@ -87,6 +93,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
   `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
   only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
+- `src/ui/pile.js` is what lies at the hero's feet, spread out on the square by `src/view/pile.js`, in the dungeon itself: the camera leans in, or in first person looks
+  down. `src/game/pile.js` asks for it with NetHack's own `#pickup` after NetHack has said "Things that are here", and picks from that menu, so looking takes no time and
+  taking takes as long as ever. While it is open the keys still walk. It stays away when keys are waiting, or when something has just hurt the hero.
+- `src/ui/counter.js` is the counter in a shop, in place of NetHack's menu of what to pay for. `src/game/bill.js` reads that menu, `src/view/counter.js` draws it and
+  `src/models/props/counter.js` is the counter. `src/ui/gather.js` is what it and the pile have in common: picking several things, with NetHack's own menu keys.
+- `src/ui/reading.js` shows what there is to read. `src/game/reading.js` finds it in what NetHack says, `src/view/reading.js` carves it, once, into one of the
+  stones and papers in `src/models/props/tablet.js`. Help and lists stay plain text.
 - `src/ui/spellbook.js` is the spell book. It takes the place of NetHack's menu of spells and picks from it, so it knows and does no more than that menu.
   `src/game/spells.js` reads the menu, casts from it when the book is clicked later, and looks at NetHack's `#showspells` again (which takes no time) when
   something may have changed the chances: other clothes, a new level, a spell learnt or lost, or 200 turns. NetHack's `^A` then repeats that look.
@@ -220,6 +233,7 @@ After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes t
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
+- `test/browser-pile.js` does so for piles, shops and things to read: `await p.pile(['3 potions of healing', 'chest'])`, `await p.shop()`, `await p.grave()`, `await p.dust('Elbereth')`.
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
 - `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left, and

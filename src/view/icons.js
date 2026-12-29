@@ -23,3 +23,10 @@ export function picture(img, thing) {
   if (!set()) { img.remove(); return img; } const key = `${modelKey(thing)}|${thing.tint}`, put = (m) => { let u = done.get(key); if (!u) done.set(key, u = shoot(m, thing)); img.src = u; };
   if (done.has(key)) img.src = done.get(key); else { const m = shelf.get(thing, put); if (m) put(m); } return img;
 }
+export const canDraw = () => set();
+// A still picture of anything, w by h, at so many pixels of the page. It is drawn on the same hidden canvas, and handed over on one of its own.
+export function still(g, w, h, wide, high) {
+  if (!set()) return null; const fine = Math.min(2, devicePixelRatio || 1, 4000 / Math.max(wide, high)), W = Math.round(wide * fine), H = Math.round(high * fine), s = 1 / Math.max(w, h), out = document.createElement('canvas'); out.width = W; out.height = H; out.style.aspectRatio = `${wide} / ${high}`; out.style.width = `${wide}px`;
+  r.setSize(W, H, false); Object.assign(camera, { left: -w * s / 2, right: w * s / 2, top: h * s / 2, bottom: -h * s / 2 }); camera.updateProjectionMatrix(); holder.clear(); holder.add(g); holder.scale.setScalar(s); r.render(scene, camera); out.getContext('2d').drawImage(r.domElement, 0, 0);
+  holder.clear(); r.setSize(SIZE, SIZE, false); Object.assign(camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5 }); camera.updateProjectionMatrix(); return out;
+}

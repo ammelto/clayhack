@@ -102,7 +102,7 @@ export class SackView {
     for (const it of [...this.items.values(), ...this.fixed]) {
       const age = t - it.born, held = this.drag?.key === it.key && it.key, hot = this.hover === it.key && it.key, still = calm.matches;
       let z = 0.1, s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, r = 0;
-      if (held) { z = 1.7; s = 1.15; r = still ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : Math.sin(t * 8) * 0.09; }
+      if (held) { z = 1.7; s = 1.15; r = still ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : Math.sin(t * 8) * 0.09; } if (it.up) { z += 0.35; s *= 1.08; }
       it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r; it.g.scale.setScalar(s);
       if (it.hero && !still) { const j = t - (this.glad ?? -9), h = j >= 0 && j < 0.7 ? hop(j, 0.7, 0.5) : { y: 0, s: 1 + 0.02 * Math.sin(t * 3) }; it.g.position.y += h.y; squash(it.b, h.s); it.b.rotation.y = Math.sin(t * 0.8) * 0.22; }
     }

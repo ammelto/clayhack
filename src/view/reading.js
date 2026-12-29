@@ -1,0 +1,23 @@
+// Something to read, as a picture of the clay it is carved into. It is drawn once: words on a stone do not move.
+import * as THREE from 'three';
+import { FACE, LOOKS, STEP, paragraphs, tabletShape } from '../game/reading.js';
+import * as shelf from '../models/shelf.js';
+import { still } from './icons.js';
+import { plaque, wipe } from './plaque.js';
+import { wideOf } from './strokes.js';
+
+const UNIT = 150, CAP = 0.7, LINE = 1.3;      // pixels to a square, and what plaque.js makes of a line's size
+// Break a paragraph where the clay ends. room: how wide it is, in sizes of a letter.
+function lines(text, room) { const out = []; let line = ''; for (const word of text.split(/\s+/)) { const more = line ? `${line} ${word}` : word; if (line && wideOf(more) * CAP > room) { out.push(line); line = word; } else line = more; } if (line) out.push(line); return out; }
+// How it is laid out in a window with this much width for it. A few words are cut large, a long story small.
+export function layout({ on, words }, wide) {
+  const look = LOOKS[on], all = look.middle ? words.map((w) => w.trim()).filter(Boolean) : paragraphs(words), many = all.join(' ').length, size = (many < 40 ? 34 : many < 160 ? 26 : many < 500 ? 22 : 19) / UNIT, room = Math.min(wide / UNIT, look.wide ?? 9) - look.side * 2;
+  const text = all.flatMap((p, i) => [...(i && !look.middle ? [''] : []), ...lines(p, room / size)]), widest = Math.max(...text.map((t) => wideOf(t) * CAP * size)) + 0.04, cols = Math.max(4, Math.ceil(Math.min(room, widest) / STEP)), rows = Math.max(1, Math.ceil((text.length * LINE * size + 0.03) / STEP));
+  return { on, size, text, cols, rows, ...tabletShape(on, cols, rows) };
+}
+// ready(canvas) once it has been sculpted, or null if it cannot be drawn. The canvas is `css` pixels wide.
+export async function carve(reading, wide, ready) {
+  const l = layout(reading, wide), look = LOOKS[l.on], model = await shelf.want({ kind: 'prop', name: `tablet-${l.on}`, cols: l.cols, rows: l.rows }), g = new THREE.Group(); g.add(model.clone());
+  const p = plaque(l.text.map((text) => ({ text })), l.words.w, l.words.h, { size: l.size, align: look.middle ? 'center' : 'left', middle: true, bold: l.size > 0.2, ...(look.ink && { ink: look.ink }) }); p.position.set(0, l.y, FACE + 0.012); g.add(p);
+  const w = l.w + 0.24, h = l.h + 0.24, canvas = still(g, w, h, Math.round(w * UNIT), Math.round(h * UNIT)); wipe(p); ready(canvas);
+}

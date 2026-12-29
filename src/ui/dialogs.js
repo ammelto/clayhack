@@ -23,6 +23,8 @@ export class Dialogs {
     if (ask.tower && this.map?.warm()) return this.tower(ask);
     if (isChoice(ask) && this.book?.warm()) return this.spells(ask);
     if (this.belt?.takes(ask)) return this.shots(ask);
+    if (this.counter?.takes(ask)) return this.bill(ask);
+    const page = this.reading?.page(ask, () => this.answer({})); if (page) { this.root.className = 'open'; this.root.append(page.box); this.open = page.open; page.box.querySelector('.roll').focus({ preventScroll: true }); return true; }
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
@@ -54,6 +56,16 @@ export class Dialogs {
     this.close(); const card = el('section', 'card menu'); this.root.className = 'open'; this.root.append(box.behind(), card);
     this.ours = done; this.open = this.menu(ask, card); this.beside(card, near);
   }
+  // What lies here, spread out on the square. If it came up by itself the keys are still for walking.
+  spread(panel, now) {
+    this.close(); this.root.className = 'open'; const e = panel.show(now); this.root.append(e); panel.lay(); e.focus({ preventScroll: true });
+    this.open = { pile: true, walks: !now.asked, keeps: { leave: (f) => panel.put(f) }, own: (a) => panel.own(a), key: (k) => panel.key(k), arrow: (n) => panel.arrow(n), gone: () => panel.close() }; panel.asks = () => { this.open.walks = false; }; return true;
+  }
+  // What the hero owes in a shop, on the counter.
+  bill(ask) {
+    this.root.className = 'open'; const e = this.counter.show(ask, (a) => this.answer(a)); this.root.append(e); e.focus({ preventScroll: true });
+    this.open = { key: (k) => this.counter.key(k), arrow: (n) => this.counter.arrow(n), click: () => this.counter.leave(), gone: () => this.counter.close() }; return true;
+  }
   // Every level the hero has been to, as a tower.
   tower(ask) {
     this.root.className = 'open'; this.root.append(this.map.show(ask, (a) => this.answer(a))); this.map.begin();
@@ -61,7 +73,7 @@ export class Dialogs {
   }
   // Which spell to cast: the book asks, and stays open afterwards.
   spells(ask) {
-    this.open = { book: true, keeps: this.book, key: (k) => this.book.key(k), arrow: (n, e) => this.book.arrow(n, e), gone: () => this.book.chosen() }; this.book.choose(ask, (a) => this.answer(a)); return true;
+    this.open = { book: true, walks: true, keeps: this.book, key: (k) => this.book.key(k), arrow: (n, e) => this.book.arrow(n, e), gone: () => this.book.chosen() }; this.book.choose(ask, (a) => this.answer(a)); return true;
   }
   // What to fire, when nothing is readied: the belt asks, and stays open afterwards. keeps: it is put off rather than closed when the player does something else.
   shots(ask) {
