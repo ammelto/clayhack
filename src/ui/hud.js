@@ -1,10 +1,14 @@
 // The messages and the hero's state. Reads State; never changes it.
 import { paint } from './paint.js';
 const $ = (id) => document.getElementById(id);
-const CONDITION = { foodpois: 'food poisoning', termill: 'very ill', conf: 'confused', hallu: 'seeing things', stun: 'stunned', slime: 'turning to slime', strngl: 'choking', fly: 'flying', lev: 'floating', inlava: 'in lava', bareh: '', unconsc: 'out cold', parlyz: 'cannot move', elf_iron: 'iron burns', wolfgrip: 'held', holding: 'holding', slippery: 'slippery', submerged: 'underwater', tethered: 'tied', trapped: 'trapped', woundedl: 'hurt leg', withering: 'withering', sleeping: 'asleep', busy: 'busy', ride: 'riding', icy: 'icy', glowhands: 'glowing hands', grab: 'grabbed' };
+export const CONDITION = {      // every one NetHack has (BL_MASK_... in include/botl.h)
+  blind: 'blind', deaf: 'deaf', held: 'held', stone: 'turning to stone', foodpois: 'food poisoning', termill: 'very ill', conf: 'confused', hallu: 'seeing things', stun: 'stunned', slime: 'turning to slime', strngl: 'choking', fly: 'flying', lev: 'floating', inlava: 'in lava', bareh: 'bare hands', unconsc: 'out cold', parlyz: 'cannot move', elf_iron: 'iron burns', holding: 'holding', slippery: 'slippery', submerged: 'underwater', tethered: 'tied', trapped: 'trapped', woundedl: 'hurt leg', sleeping: 'asleep', busy: 'busy', ride: 'riding', icy: 'icy', glowhands: 'glowing hands', grab: 'grabbed' };
 
 export class Hud {
-  constructor(state) { this.state = state; this.seen = -1; }
+  constructor(state) {
+    this.state = state; this.seen = -1; const card = $('hud'); card.addEventListener('click', () => card.classList.toggle('open'));      // a finger cannot hover
+    new ResizeObserver(() => document.body.style.setProperty('--hud', `${card.offsetHeight}px`)).observe(card);      // on a phone the buttons sit on top of it
+  }
   setState(s) { this.state = s; $('log').replaceChildren(); this.pack(null); }
   status() {
     const s = this.state.status, looks = this.state.looks, hp = +s.hp || 0, max = +s.hpmax || 1, p = Math.max(0, Math.min(1, hp / max));
@@ -12,7 +16,7 @@ export class Hud {
     $('hp').style.setProperty('--fill', `${p * 100}%`); $('hp').dataset.state = p <= 0.33 ? 'low' : p <= 0.6 ? 'mid' : 'good'; $('hpText').textContent = `${hp} / ${max}`;
     $('pw').style.setProperty('--fill', `${Math.min(1, (+s.power || 0) / (+s.powermax || 1)) * 100}%`); $('pwText').textContent = `${s.power ?? 0} / ${s.powermax ?? 0}`;
     const facts = [s.hd ? ['Hit dice', 'hd'] : ['Level', 'level'], ['Armour', 'ac'], ['Gold', 'gold'], ['Turn', 'time'], ['Str', 'str'], ['Dex', 'dex'], ['Con', 'con'], ['Int', 'int'], ['Wis', 'wis'], ['Cha', 'cha'], ['Exp', 'exp'], ['Score', 'score'], ['Align', 'align']].filter(([, f]) => s[f] !== undefined && s[f] !== '');
-    $('facts').replaceChildren(...facts.map(([k, f], i) => { const d = document.createElement('div'); if (i > 3) d.className = 'extra'; const t = document.createElement('dt'), b = document.createElement('dd'); t.textContent = k; b.textContent = s[f]; paint(b, looks[f]); d.append(t, b); return d; }));
+    $('facts').replaceChildren(...facts.map(([k, f], i) => { const d = document.createElement('div'); if (i > 3 && f !== 'score') d.className = 'extra'; const t = document.createElement('dt'), b = document.createElement('dd'); t.textContent = k; b.textContent = s[f]; paint(b, looks[f]); d.append(t, b); return d; }));
     const moods = [...['hunger', 'burden'].map((f) => [s[f], looks[f]]), ...this.state.conditions.map((c) => [CONDITION[c] ?? c, this.state.moods[c]]), ...['weapon', 'armor', 'terrain', 'version'].map((f) => [s[f], looks[f], 'plain'])].filter(([x]) => x?.trim());
     $('moods').replaceChildren(...moods.map(([m, l, plain]) => { const x = paint(document.createElement('span'), l); if (plain) x.classList.add(plain); x.textContent = m; return x; }));
   }

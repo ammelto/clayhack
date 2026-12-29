@@ -63,6 +63,65 @@
                  print_glyph(WIN_MAP, x, y,
                              Glyphinfo_at(x, y, gptr->glyphinfo.glyph),
                              &bkglyphinfo);
+--- a/src/mail.c
++++ b/src/mail.c
+@@ -48,11 +48,27 @@
+ staticfn void read_simplemail(const char *mbox, boolean adminmsg);
+ #endif
+ 
+-#if !defined(UNIX) && !defined(VMS)
++#if (!defined(UNIX) && !defined(VMS)) || defined(FAKE_MAIL)
+ int mustgetmail = -1;
+ #endif
+ 
+-#ifdef UNIX
++#ifdef FAKE_MAIL
++/* ClayHack: a browser has no mailbox, so the daemon calls at random moments
++   as it does under MSDOS; there is no mailbox to look after either */
++void
++free_maildata(void)
++{
++    return;
++}
++
++void
++getmailstatus(void)
++{
++    return;
++}
++#endif /* FAKE_MAIL */
++
++#if defined(UNIX) && !defined(FAKE_MAIL)
+ #include <sys/stat.h>
+ #include <pwd.h>
+ /* DON'T trust all Unices to declare getpwuid() in <pwd.h> */
+@@ -455,7 +471,7 @@
+         pline("Hark!  \"%s.\"", info->display_txt);
+ }
+ 
+-#if !defined(UNIX) && !defined(VMS)
++#if (!defined(UNIX) && !defined(VMS)) || defined(FAKE_MAIL)
+ 
+ void
+ ckmailstatus(void)
+@@ -463,7 +479,7 @@
+     if (u.uswallow || !flags.biff)
+         return;
+     if (mustgetmail < 0) {
+-#if defined(AMIGA) || defined(MSDOS) || defined(TOS)
++#if defined(AMIGA) || defined(MSDOS) || defined(TOS) || defined(FAKE_MAIL)
+         mustgetmail = (svm.moves < 2000) ? (100 + rn2(2000))
+                                          : (2000 + rn2(3000));
+ #endif
+@@ -544,7 +560,7 @@
+ 
+ #endif /* !UNIX && !VMS */
+ 
+-#ifdef UNIX
++#if defined(UNIX) && !defined(FAKE_MAIL)
+ 
+ void
+ ckmailstatus(void)
 --- a/src/mhitm.c
 +++ b/src/mhitm.c
 @@ -4,6 +4,7 @@
@@ -288,10 +347,13 @@
  EMCC_LFLAGS += -s MODULARIZE
  EMCC_LFLAGS += -s EXPORTED_FUNCTIONS='["_main", "_shim_graphics_set_callback", "_repopulate_perminvent", "_malloc"]'
  EMCC_LFLAGS += -s EXPORTED_RUNTIME_METHODS='["cwrap", "ccall", "addFunction", \
-@@ -378,6 +382,8 @@
+@@ -377,7 +381,10 @@
+ WASM_CFLAGS += -DHACKDIR=\"$(HACKDIR)\"
  WASM_CFLAGS += -DDEFAULT_WINDOW_SYS=\"shim\" \
  #override TARGET_CFLAGS += -DGREPPATH=\"/usr/bin/grep\"
- WASM_CFLAGS += -DNOMAIL
+-WASM_CFLAGS += -DNOMAIL
++# ClayHack: the mail daemon brings its own letters, and showscore is offered
++WASM_CFLAGS += -DFAKE_MAIL -DSCORE_ON_BOTL
 +# ClayHack: sounds go to the browser, and a closed tab can be recovered from
 +WASM_CFLAGS += -DSND_LIB_CLAY -DSELF_RECOVER
  WASM_CFLAGS += $(LUAINCL)

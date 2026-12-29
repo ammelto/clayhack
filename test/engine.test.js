@@ -1,4 +1,6 @@
 // These tests play the real NetHack engine.
+import { CONDITION } from '../src/ui/hud.js';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { State, TRAP } from '../src/game/state.js';
 import { hunter, play, wanderer } from './player.mjs';
@@ -52,6 +54,32 @@ describe('the engine', () => {
     const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') at.push([s.gear?.flags.includes('underwater'), s.cell(s.hero.x, s.hero.y)?.terrain.sym]); return step(ask); }, { options, seed: 5 });
     expect(log.crash).toBeNull(); const under = at.filter(([wet]) => wet); expect(under.length, JSON.stringify([at, texts(log)])).toBeGreaterThan(0); for (const [, sym] of under) expect(sym).toMatch(/pool|water/);
     expect(at.at(-1)[1], JSON.stringify([at, texts(log)])).not.toMatch(/pool|water/);
+  });
+
+  it('has words for every condition NetHack can show', async () => {
+    const real = [...readFileSync('engine/include/botl.h', 'utf8').matchAll(/define BL_MASK_(\w+)\s+0x/g)].map((m) => m[1].toLowerCase()); expect(real.length).toBe(30);
+    expect(real.filter((c) => !CONDITION[c]?.trim())).toEqual([]); expect(Object.keys(CONDITION).filter((c) => !real.includes(c))).toEqual([]);
+    const s = new State(); let n = 0; const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') return [{ key: 'w' }, { key: 's' }][n++] || null; return { key: ask.kind === 'key' ? '-' : '\x1b' }; }, { options: { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, files: { '/.nethackrc': new TextEncoder().encode('OPTIONS=cond_barehanded\n') }, seed: 5 });
+    expect(log.crash).toBeNull(); expect(s.conditions).toContain('bareh');
+  });
+
+  it('has a mail daemon, who brings letters that can be read, unless told not to', async () => {
+    const wait = async (rc) => {
+      let n = 0, key = '', read = false; const who = new Set();
+      const log = await play((ask, m) => {
+        for (const e of m.events) { if (e.t === 'message') key ||= /^(\w) - .*stamped scroll/.exec(e.text)?.[1] || ''; if (e.t === 'cell' && e.who) who.add(e.who.name); }
+        if (ask.kind === 'command') { if (key && !read) { read = true; return { key: 'r' }; } return read || n++ > 2200 ? null : { key: 's' }; }
+        if (ask.kind === 'menu') return { picks: null }; return { key: /Read anyway/.test(ask.query || '') ? 'y' : /read/i.test(ask.query || '') ? key : /^Die/.test(ask.query || '') ? 'n' : '\x1b' };
+      }, { options: { role: 'Valkyrie', race: 'human', align: 'neutral', playmode: 'debug', pettype: 'none' }, files: rc && { '/.nethackrc': new TextEncoder().encode(rc) }, seed: 5 });
+      expect(log.crash).toBeNull(); return { who, read, said: texts(log).join(' ') };
+    };
+    const mail = await wait(); expect(mail.who).toContain('mail daemon'); expect(mail.said).toMatch(/I have some mail for you/); expect(mail.read).toBe(true); expect(mail.said).toMatch(/It reads:/);
+    const none = await wait('OPTIONS=!mail\n'); expect(none.said).not.toMatch(/some mail for you/);
+  }, 60000);
+
+  it('can show the score while playing', async () => {
+    const s = new State(); let n = 0; const log = await play((ask, m) => { for (const e of m.events) s.apply(e); return ask.kind === 'command' ? (n++ < 3 ? { key: 's' } : null) : { key: '\x1b' }; }, { files: { '/.nethackrc': new TextEncoder().encode('OPTIONS=showscore\n') }, seed: 5 });
+    expect(log.crash).toBeNull(); expect(s.status.score).toMatch(/\d/);
   });
 
   it('takes Escape, or a key that was not offered, as no', async () => {

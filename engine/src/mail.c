@@ -48,11 +48,27 @@ staticfn void newmail(struct mail_info *);
 staticfn void read_simplemail(const char *mbox, boolean adminmsg);
 #endif
 
-#if !defined(UNIX) && !defined(VMS)
+#if (!defined(UNIX) && !defined(VMS)) || defined(FAKE_MAIL)
 int mustgetmail = -1;
 #endif
 
-#ifdef UNIX
+#ifdef FAKE_MAIL
+/* ClayHack: a browser has no mailbox, so the daemon calls at random moments
+   as it does under MSDOS; there is no mailbox to look after either */
+void
+free_maildata(void)
+{
+    return;
+}
+
+void
+getmailstatus(void)
+{
+    return;
+}
+#endif /* FAKE_MAIL */
+
+#if defined(UNIX) && !defined(FAKE_MAIL)
 #include <sys/stat.h>
 #include <pwd.h>
 /* DON'T trust all Unices to declare getpwuid() in <pwd.h> */
@@ -455,7 +471,7 @@ newmail(struct mail_info *info)
         pline("Hark!  \"%s.\"", info->display_txt);
 }
 
-#if !defined(UNIX) && !defined(VMS)
+#if (!defined(UNIX) && !defined(VMS)) || defined(FAKE_MAIL)
 
 void
 ckmailstatus(void)
@@ -463,7 +479,7 @@ ckmailstatus(void)
     if (u.uswallow || !flags.biff)
         return;
     if (mustgetmail < 0) {
-#if defined(AMIGA) || defined(MSDOS) || defined(TOS)
+#if defined(AMIGA) || defined(MSDOS) || defined(TOS) || defined(FAKE_MAIL)
         mustgetmail = (svm.moves < 2000) ? (100 + rn2(2000))
                                          : (2000 + rn2(3000));
 #endif
@@ -544,7 +560,7 @@ RESTORE_WARNING_FORMAT_NONLITERAL
 
 #endif /* !UNIX && !VMS */
 
-#ifdef UNIX
+#if defined(UNIX) && !defined(FAKE_MAIL)
 
 void
 ckmailstatus(void)
