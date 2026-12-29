@@ -174,7 +174,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   - `src/view/boulder.js` is how a boulder lies and turns over. Where nothing has been dug yet it shoves the clay up before it (`shoving` in `stir.js`, drawn by `slab.js`).
   - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
   - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
-  - Flames come in three takes (`flame.js`), swapped like an animator would.
+  - Flames come in three takes (`flame.js`), swapped like an animator would. So does the water of a fountain (`src/models/bodies/spout.js`), in six, shown in order so that it runs.
 - `src/view/slab.js` is the slab of clay that the level is dug into, on the sculptors' table (`src/view/table.js`). `src/view/dig.js` has the rules: where it
   is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug is as high everywhere, so nothing sinks to promise a way on
   or rises to take one back. Rock the hero has looked at beside a floor is a finished wall, with courses pressed into it and a rolled rim. Where a floor borders on squares nobody has

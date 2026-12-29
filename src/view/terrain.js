@@ -11,7 +11,7 @@ import { tint } from './tint.js';
 import { takesWords } from '../game/carvings.js';
 import { inscribe } from './inscribe.js';
 import { wipe } from './plaque.js';
-import { flow, flowing } from './liquid.js';
+import { flow, flowing, run } from './liquid.js';
 import { blank, courseOf, heightAt, lowAt } from './dig.js';
 import { Memory, MOST, liquid as runs } from './memory.js';
 import { roomTrims } from './rooms.js';
@@ -107,9 +107,9 @@ export class Terrain {
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
 
-  // Traps that have been found, and fountains, keep moving a little. What they do goes by the clock and the square alone.
+  // Traps that have been found, and fountains, keep moving a little. What they do goes by the clock and the square alone. What `runs` keeps time with the liquids.
   move(t) {
-    this.now = t; for (const [sq, m] of this.movers) { const go = m.at === null ? 0 : (t - m.at) / 0.9; if (go >= 1) m.at = null; m.def.move(m.part, (this.stage.calm ? 0.4 : 1) * t + (sq % 17) * 0.7, go > 0 && go < 1 ? go : 0); }
+    this.now = t; for (const [sq, m] of this.movers) { const go = m.at === null ? 0 : (t - m.at) / 0.9; if (go >= 1) m.at = null; m.def.move(m.part, m.def.runs ? flow.time.value : (this.stage.calm ? 0.4 : 1) * t + (sq % 17) * 0.7, go > 0 && go < 1 ? go : 0); }
   }
   // What only shows: squares that come up, decor that was stirred, flames, and what the clay remembers.
   live(t) {
@@ -328,7 +328,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to, body = null } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own); if (worn(o, body)) o.userData.dented = true; o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = run(tint(model.clone(), own)); if (worn(o, body)) o.userData.dented = true; o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
