@@ -7,8 +7,8 @@ const seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647, hero = 
 const quitting = (ask) => (ask.kind === 'command' ? { key: '#' } : ask.kind === 'extended' ? { name: 'quit' } : ask.kind === 'key' ? { key: 'y' } : { picks: null, text: null });
 const all = (room) => [...room.middle, ...room.left, ...room.right];
 const flat = (s) => s.replace(/\s+/g, ' ').trim();
-// Every word NetHack had to show is somewhere in the room.
-const missing = (log, room) => { const said = flat(readOut(room).flatMap((p) => [p.title, ...p.lines]).join(' ')); return log.over.pages.flatMap((p) => p.lines || p.items.filter((i) => !i.heading).map((i) => i.text)).map(flat).filter((l) => l && !/:$|^[-*_/\\|)( ]+/.test(l) && !/^[ABC][^:]*$/.test(l) && !/^Your (str|dex|con|int|wis|cha)/.test(l) && !said.includes(l)); };
+// Every word NetHack had to show is somewhere in the room. How far down each part of the dungeon goes is told level by level.
+const missing = (log, room) => { const said = flat(readOut(room).flatMap((p) => [p.title, ...p.lines]).join(' ')), low = said.toLowerCase(); return log.over.pages.flatMap((p) => p.lines || p.items.filter((i) => !i.heading).map((i) => i.text)).map(flat).filter((l) => l && !/:$|^[-*_/\\|)( ]+/.test(l) && !/: levels -?\d+ (up )?to -?\d+$/.test(l) && !/^[ABC][^:]*$/.test(l) && !/^Your (str|dex|con|int|wis|cha)/.test(l) && !said.includes(l) && !(/^Level \d+: /.test(l) && low.includes(l.replace('<- ', '').toLowerCase()))); };
 
 describe('the end of a game', () => {
   it('asks nothing, whatever the player once told NetHack to ask', async () => {
@@ -61,6 +61,10 @@ describe('trophies', () => {
 });
 
 describe('the dungeon on its pedestals', () => {
+  it('has all that NetHack said of the levels, and no list of them beside it', () => {
+    const items = list(`${deep(3)}\n      A fountain.\n      Final resting place for\n         you, killed by a gnome.${wings}\n      Unsolved.`), room = trophies({ pages: [{ items }] });
+    expect(all(room).map((p) => p.kind)).toEqual(['world']); expect(readOut(room).at(-1)).toEqual({ title: 'The dungeon', lines: ['Level 1', 'Level 2', 'Level 3: You were here. A fountain. Final resting place for you, killed by a gnome.', 'Gnomish Mines, level 3', 'Gnomish Mines, level 5', 'Sokoban, level 5', 'Sokoban, level 6: Unsolved.'] });
+  });
   const list = (text) => text.split('\n').map((l) => { const m = /^(\s+)\[(\d+)\] (.*)/.exec(l); return m ? { text: `${m[1]}${m[3]}`, pick: true, level: +m[2] } : { text: l }; });
   const deep = (n) => `The Dungeons of Doom: levels 1 to ${n}\n${Array.from({ length: n }, (_, i) => `   [${i + 1}] Level ${i + 1}:${i + 1 === n ? ' <- You were here.' : ''}`).join('\n')}`;
   const wings = '\nThe Gnomish Mines: levels 3 to 5\n   [51] Level 3:\n   [53] Level 5:\nSokoban: levels 6 up to 5\n   [66] Level 5:\n   [65] Level 6:';
