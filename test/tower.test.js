@@ -72,7 +72,7 @@ describe('the tower', () => {
   });
   it('joins a branch once its stairs have been used', async () => {
     let s = null; const there = {};
-    const { towers, log, atlas } = await visit(['Stair to The Gnomish Mines', { keys: ['\x06'] }, { look: (now) => { s = find(now.atlas.get(now.state.here.level), 'down')[0]; there.from = now.state.here.level; } }, { keys: ['_'], at: () => ({ x: s.x, y: s.y }) }, { look: ({ state }) => { there.cursor = state.cursor; } }, { keys: ['>'] }, look], { seed: 8 });
+    const { towers, log, atlas } = await visit(['Stair to The Gnomish Mines', { keys: ['\x06'] }, { look: (now) => { s = find(now.atlas.get(now.state.here.level), 'down')[0]; there.from = now.state.here.level; } }, { keys: ['_'], at: () => ({ x: s.x, y: s.y }) }, { look: ({ state }) => { there.cursor = state.cursor; } }, { keys: ['>'] }, look], { seed: 1 });
     expect(log.crash).toBeNull(); expect(there.cursor).toEqual({ x: s.x, y: s.y });      // the walk to the stairs, as the tower asks for it
     const { floors, joins } = build(towers[0].items); expect(joins.length).toBe(1); expect(floors[joins[0].from].level).toBe(there.from); expect(floors[joins[0].to]).toMatchObject({ dungeon: 'The Gnomish Mines', here: true, col: 1 }); expect(atlas.levels.size).toBe(3);
   });

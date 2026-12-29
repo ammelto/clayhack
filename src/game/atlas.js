@@ -21,7 +21,7 @@ export function kindOf(sym) {
   if (!known.has(sym)) { let kind = 'none'; for (const [re, to] of RULES) { const m = re.exec(sym); if (m) { kind = typeof to === 'string' ? to : to(m); break; } } known.set(sym, kind); }
   return known.get(sym);
 }
-const itemOf = (t) => (!t ? 'none' : t.kind === 'object' ? (t.name === 'boulder' ? 'boulder' : t.cls) : t.kind === 'corpse' || t.kind === 'statue' ? t.kind : 'none');
+export const itemOf = (t) => (!t ? 'none' : t.kind === 'object' ? (t.name === 'boulder' ? 'boulder' : t.cls) : t.kind === 'corpse' || t.kind === 'statue' ? t.kind : 'none');
 const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 
 export class Atlas {

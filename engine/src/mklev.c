@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#include "clayevent.h"
 
 /* for UNIX, Rand #def'd to (long)lrand48() or (long)random() */
 /* croom->lx etc are schar (width <= int), so % arith ensures that */
@@ -1594,10 +1595,12 @@ mklev(void)
     if (getbones())
         return;
 
+    clay_arrive();
     gi.in_mklev = TRUE;
     makelevel();
 
     level_finalize_topology();
+    clay_arrived();
 
     reseed_random(rn2);
     reseed_random(rn2_on_display_rng);

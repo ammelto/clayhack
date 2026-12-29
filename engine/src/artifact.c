@@ -2838,6 +2838,20 @@ permapoisoned(struct obj *obj)
 {
     return (obj && is_art(obj, ART_GRIMTOOTH));
 }
+
+#ifdef __EMSCRIPTEN__
+/* ClayHack: whether artifact m has come into being (and then sets that, unless
+   exists is negative); -1 when there are no more of them */
+int
+clay_artifact(int m, int exists)
+{
+    if (m < 1 || m > NROFARTIFACTS)
+        return -1;
+    if (exists >= 0)
+        artiexist[m].exists = exists ? 1 : 0;
+    return artiexist[m].exists ? 1 : 0;
+}
+#endif
 #endif /* SFCTOOL */
 
 /*artifact.c*/

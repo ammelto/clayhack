@@ -6,20 +6,24 @@ import { fileURLToPath } from 'node:url';
 if (!isMainThread) {
   const { default: createModule } = await import('../src/engine/wasm/nethack.js');
   const { Host } = await import('../src/engine/host.js');
-  const host = new Host(createModule, (m) => parentPort.postMessage(m));
-  parentPort.on('message', (m) => host.receive(m));
+  let watched = [];
+  const host = new Host(createModule, (m) => { if (watched.length) { m.watched = watched; watched = []; } parentPort.postMessage(m); });
+  // `watch` looks at every level just as it was made, all of it, which the page never does.
+  parentPort.on('message', (m) => { if (m.watch) globalThis.clayCurious = (name) => watched.push((host.seen = { level: host.facts.level, name, style: 'main', squares: new Uint8Array(1680), items: new Uint8Array(1680), traps: [], who: [] })); host.receive(m); });
 }
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, choices, files, said, seed, timeout = 60000, onOther } = {}) {
+export function play(decide, { options, choices, files, said, seed, number, watch, timeout = 60000, onOther } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
-    const log = { turns: [], events: [], asks: {}, over: null, crash: null };
+    const log = { turns: [], events: [], asks: {}, over: null, crash: null, watched: [], rebuilt: null };
     const end = (e) => { clearTimeout(timer); w.terminate(); e ? reject(e) : resolve(log); };
     const timer = setTimeout(() => end(new Error(`stuck after ${log.turns.length} turns; last ask ${JSON.stringify(log.turns.at(-1)?.ask)?.slice(0, 300)}`)), timeout);
     w.on('error', end);
     w.on('message', (m) => {
       if (m.type === 'crash') { log.crash = m.error; return end(); }
+      if (m.watched) log.watched.push(...m.watched);
+      if (m.type === 'rebuilt') { log.rebuilt = m.levels; return end(); }
       if (m.type === 'checkpoint') { onOther?.(m); w.postMessage({ type: 'answer', n: log.turns.at(-1).ask.n, key: '\x1b' }); return; }
       for (const e of m.events || []) log.events.push(e);
       if (m.type === 'over') { log.over = m; return end(); }
@@ -28,7 +32,7 @@ export function play(decide, { options, choices, files, said, seed, timeout = 60
       if (a === null) return end();
       w.postMessage(a.type ? a : { type: 'answer', n: m.ask.n, ...a });
     });
-    w.postMessage({ type: 'start', options, choices, files, said, seed });
+    w.postMessage({ type: 'start', options, choices, files, said, seed, number, watch });
   });
 }
 

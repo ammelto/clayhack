@@ -174,7 +174,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); hall.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
-  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said });
+  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
 }
 
 // The end: the hand comes down on the hero, and makes a hall of trophies out of what was around them.

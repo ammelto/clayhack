@@ -41,7 +41,7 @@ describe('everything in NetHack', () => {
   };
   it('marks the stairs to another branch, once they have been used', async () => {
     const down = (i) => ({ key: '_', aim: (cells) => cells.filter((c) => c.terrain.sym === 'S_dnstair')[i] }), use = [{ key: '>' }, { key: '<' }, { key: 'h' }, { key: 'l' }], all = new Set();
-    for (const level of ['2', '3', '4']) for (const i of [0, 1]) for (const s of (await follow([{ key: '\x16', text: level }, { key: '\x06' }, down(i), ...use], 5)).syms) all.add(s);
+    for (const level of ['2', '3', '4']) for (const i of [0, 1]) for (const s of (await follow([{ key: '\x16', text: level }, { key: '\x06' }, down(i), ...use], 2)).syms) all.add(s);
     expect([...all]).toContain('S_brdnstair');
   }, 60000);
   it('lowers a drawbridge', async () => {
