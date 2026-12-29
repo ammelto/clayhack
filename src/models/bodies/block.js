@@ -57,8 +57,11 @@ function sheet(w, h, at, tint, { keep = null, loop = false, move = null } = {}) 
 
 // ---- hollows ----
 // How far a level has been dug out: { l, r, back }, from what has been seen of it. null when nothing has.
-export function hollowOf(level) {
-  const e = extent(level); if (!e) return null; const mid = ((e.x0 + e.x1 - COLS + 1) / 2) * SQUARE, half = Math.max(0.8, ((e.x1 - e.x0 + 1) / 2) * SQUARE + 0.24), most = WING / 2 - 0.3;
+// `least`: how wide it must be whatever was seen, for things to stand in its mouth.
+export function hollowOf(level, least = 0) {
+  const e = extent(level), most = WING / 2 - 0.3; if (!e && !least) return null; let mid = e ? ((e.x0 + e.x1 - COLS + 1) / 2) * SQUARE : 0, half = e ? Math.max(0.8, ((e.x1 - e.x0 + 1) / 2) * SQUARE + 0.24) : 0.8;
+  if (least / 2 > half) { half = Math.min(least / 2, most); mid = clamp(mid, Math.min(most - half, half - most + 0.95), most - half); }      // further from the left, where the number of the level is
+  if (!e) return { l: mid - half, r: mid + half, back: FRONT - 1.4 };
   return { l: Math.max(-most, mid - half), r: Math.min(most, mid + half), back: Math.max(-DEEP / 2 - 0.25, Math.min(FRONT - 0.9, (e.y0 - (ROWS - 1) / 2) * SQUARE - 0.3)) };
 }
 // The shape of its mouth: points round it, each with the way out of it. Then how far a place is outside that shape.

@@ -2,7 +2,8 @@
 // what is on them; this reads that list and gives each floor a place. No three.js here, so it can be tested alone.
 //
 //   Tower { floors: [Floor], joins: [{ from, to, up, kind }] }        from and to are places in floors
-//   Floor { level, index, dungeon, n, title, note, lines, here, blank, old, col, row }
+//   Floor { level, index, dungeon, n, title, note, lines, here, you, blank, old, col, row }
+//      you: NetHack's words for the hero being here.
 //      level: its number, as in the atlas. index: which item of the menu it is. row counts down from the top, col is the
 //      wing: 0 for the main dungeon, less than 0 to its left. blank: fallen past and never seen. old: no longer on the list
 const HEAD = /^(.+?):(?: levels (-?\d+) (up )?to (-?\d+))?$/, FLOOR = /^(?:Level (-?\d+)|(Plane of \w+|Astral Plane|unknown plane #-?\d+)):(.*)$/;
@@ -22,7 +23,7 @@ export function read(items) {
     const m = it.pick && FLOOR.exec(text);
     if (m) {
       const rest = m[3], note = /"(.*)"/.exec(rest)?.[1] ?? ''; if (!out.length) out.push({ name: MAIN, from: null, to: null, floors: [] });
-      floor = { level: it.level, index: it.index, n: m[1] ? +m[1] : PLANES.indexOf(m[2]), title: m[1] ? `Level ${m[1]}` : m[2], note, lines: [], here: /<- You \w+/.test(rest) }; out.at(-1).floors.push(floor);
+      floor = { level: it.level, index: it.index, n: m[1] ? +m[1] : PLANES.indexOf(m[2]), title: m[1] ? `Level ${m[1]}` : m[2], note, lines: [], here: /<- You \w+/.test(rest) }; if (floor.here) floor.you = /<- (You [^.]+)/.exec(rest)[1]; out.at(-1).floors.push(floor);
     } else if (floor) floor.lines.push(text);
   }
   return out;
