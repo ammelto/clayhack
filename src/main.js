@@ -104,6 +104,7 @@ if (actors) actors.onCue = (c, hurry) => {
     case 'sound': sound.play(c.name, c.volume); break; case 'tune': sound.playTune(c.instrument, c.notes, c.volume); break; case 'bell': sound.play('clay_bell', 40); break;
     case 'achievement': if (news) sound.play(c.id ? 'clay_feat' : 'clay_stronger', 70); else if (c.moment === 5) sound.play('clay_weaker', 70); break;
     case 'move': if (c.key === HERO && !c.far) sound.play('clay_step', 50); break; case 'attack': setTimeout(sound.play, 210, c.hit ? 'clay_hit' : 'clay_miss', 60); break;
+    case 'plucked': sound.play('clay_pluck', 50); break; case 'pocketed': sound.play('clay_pocket', 60); break;
     case 'hurt': sound.play('clay_hurt', 60); break; case 'die': sound.play('clay_die', 60); break; default:
   }
 };
