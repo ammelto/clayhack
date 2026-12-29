@@ -99,7 +99,7 @@ function climb(ask) {
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   hall.close(); playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onAnswer: (ask, a) => loot.sent(ask, a),
     onTurn(m) {
