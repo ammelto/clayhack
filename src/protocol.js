@@ -56,6 +56,7 @@
 //       bag is true when these are things the hero is carrying
 //       MenuItem { index, key, pick, alone, group, text, heading, selected, thing, look }   pick: it can be chosen, even if the letters
 //       ran out and key is ''. alone: leave it out when choosing everything. group: a key that chooses every item of its kind. thing is null or { kind, name, cls, color } as for a cell.
+//       given: NetHack has no letter for it, so key is only its place in this list.
 //       tower is true when this is a list of the levels the hero has been to (#overview after m). Then items that can be picked
 //       have a level, as in 'here'; the lines after each say what is there. Picking one is how a note is written on it.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.

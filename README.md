@@ -64,6 +64,11 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
+- `src/ui/box.js` is an open chest, box, ice box or bag, beside the hero's sack. Things are dragged (or clicked) from one to the other,
+  or dropped on the floor; a number typed first moves that many. `src/game/loot.js` does it all by answering NetHack's own container
+  menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
+  and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
+  necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
 - `src/ui/tower.js` is the map: this level in the corner, and every level so far carved into one giant block of clay that
   you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is in the block is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
@@ -138,6 +143,7 @@ checks this too.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
+- `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
 - `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
