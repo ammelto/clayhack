@@ -15,6 +15,7 @@ import { flow, flowing, run } from './liquid.js';
 import { blank, courseOf, heightAt, lowAt } from './dig.js';
 import { Memory, MOST, liquid as runs } from './memory.js';
 import { roomTrims } from './rooms.js';
+import { Crew } from './crew.js';
 import { Slab, hang } from './slab.js';
 import { BURIED, STIRS, TAKES, delay, rise, shoving, stir, takeAt } from './stir.js';
 import { rollBy, seat } from './boulder.js';
@@ -35,7 +36,7 @@ function effect(t) {
 // Each part of the dungeon has clay of its own (themes.js): what a tile's own colour is multiplied by to get the theme's.
 const base = (want, have) => { const a = new THREE.Color(want), b = new THREE.Color(have); return [a.r / b.r, a.g / b.g, a.b / b.b]; }, PLAIN = [1, 1, 1], SOOT = new THREE.Color(0x2a1c18), WHITE = new THREE.Color(0xffffff);
 // Seen from above, walls and hallways are lighter than the clay they are set in, so that they stand out from it.
-const lit = (c, by) => c.map((v, i) => v * by[i]), colours = (t, inside) => { const walls = base(t.wall, 0x8f82b0), halls = base(new THREE.Color(t.wall).lerp(new THREE.Color(0x84788c), 0.45), 0x84788c); return { walls: inside ? walls : lit(walls, [1.32, 1.28, 1.2]), floors: base(t.floor, 0xd6b48c), halls: inside ? halls : lit(halls, [1.4, 1.38, 1.42]) }; };
+const lit = (c, by) => c.map((v, i) => v * by[i]), colours = (t, inside) => { const walls = base(t.wall, 0x8f82b0), halls = base(new THREE.Color(t.wall).lerp(new THREE.Color(0x84788c), 0.45), 0x84788c); return { walls: inside ? walls : lit(walls, [1.22, 1.18, 1.12]), floors: base(t.floor, 0xd6b48c), halls: inside ? halls : lit(halls, [1.4, 1.38, 1.42]) }; };
 // How high the top of the furniture is: whoever or whatever is on that square is on top of it, not inside it.
 const TOP = { S_altar: 0.5, S_throne: 0.41, S_sink: 0.44, S_fountain: 0.26, S_grave: 0.08, S_upstair: 0.42, S_brupstair: 0.42 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), V = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
@@ -109,17 +110,17 @@ export class Terrain {
     this.written = () => null;      // what is known to be written on a square (game/carvings.js): main.js says
     this.cell = (x, y) => (x < 0 || x >= COLS ? undefined : this.known.get(y * COLS + x));
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
-    this.tall = false; this.perched = new Set(); this.use(new Ground(this, worked)); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
+    this.tall = false; this.perched = new Set(); this.use(new Ground(this, worked)); this.crew = new Crew(this); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.crew.pose(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
   }
 
-  use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; ground.group.visible = true; }
+  use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; if (this.crew) this.slab.root.add(this.crew.root); ground.group.visible = true; }
 
   // The hero is about to go to `place`. If that is to be shown (`keeping`), the level they are on stays as it is now, and the next is made beside it.
   // Returns what is kept: its Ground, the squares of it, its fires, the dark around it, and where the camera was. Whoever was there is for actors.js to add.
   leave(place) {
     const s = this.stage; if (!this.keeping || place == null || place === this.memory.place || !this.known.size) return null; this.keeping = false; this.drop();
     this.hurry(); const reach = s.reach; s.reach = COLS; this.slab.pose(); this.cull(); this.picture(); s.reach = reach;
-    this.kept = { ground: this.ground, squares: this.squares, fires: s.fires, night: s.scene.fog?.color.clone(), at: s.at.clone(), actors: [], hero: null }; this.use(this.spare || new Ground(this, wear())); this.spare = null;
+    this.kept = { ground: this.ground, squares: this.squares, fires: s.fires, night: s.scene.fog?.color.clone(), at: s.at.clone(), actors: [], hero: null }; this.crew.forget(); this.use(this.spare || new Ground(this, wear())); this.spare = null;
     this.squares = new Map(); this.decor = new Map(); this.movers = new Map(); s.fires = new Map(); useTool(this.theme.tool, this.ground.u); return this.kept;
   }
   // It is out of sight.
@@ -128,7 +129,7 @@ export class Terrain {
   }
   // Nothing is still on its way: all of it is as it is going to be.
   hurry() {
-    for (const r of this.rolling.values()) r.at = -99; this.trundle(); const up = [...this.newly.keys()], shaken = [...this.stirring.keys()]; this.newly.clear(); this.stirring.clear(); for (const sq of up) this.heave(sq); for (const sq of shaken) this.heave(sq, true); this.slab.fresh = this.slab.touched = true;
+    for (const r of this.rolling.values()) r.at = -99; this.trundle(); const up = [...this.newly.keys()], shaken = [...this.stirring.keys()]; this.newly.clear(); this.stirring.clear(); for (const sq of up) this.heave(sq); for (const sq of shaken) this.heave(sq, true); this.slab.fresh = this.slab.touched = true; this.crew.hurry();
   }
   // What the clay remembers. Says whether it had to be drawn again.
   picture() { return !!this.stage.renderer && (this.ground.pictures ||= new Pictures(this.stage.renderer, MOST, this.ground.u)).draw(this.memory); }
@@ -136,7 +137,7 @@ export class Terrain {
   // Go somewhere else: `style` is the kind of wall NetHack draws there, `name` what the status line calls the level.
   enter(style, name = this.name) { if (style === this.style && name === this.name) return; this.style = style; this.name = name; this.dressUp(); }
   dressUp() {
-    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.stage.stale = true; this.theme = t; useTool(t.tool, this.ground.u); this.colours = colours(t, this.tall); this.stage.setting(t); this.slab.reset(); this.rolling.clear(); this.push = null;
+    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.stage.stale = true; this.theme = t; useTool(t.tool, this.ground.u); this.colours = colours(t, this.tall); this.stage.setting(t); this.slab.reset(); this.crew.reset(); this.rolling.clear(); this.push = null;
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
 
@@ -248,7 +249,7 @@ export class Terrain {
   rest(x, y, t) { const body = this.bodyOf(y * COLS + x, t); return { body, floor: this.height(x, y), turn: body?.turn ?? (hash(x, y, 8) - 0.5) * 1.2, size: t?.kind === 'corpse' ? LAIN[t.size] ?? 1 : 0.95, by: this.shoved.get(y * COLS + x) || 0, to: t && tall(t) ? TALL : ASIDE }; }
 
   // `place` is the level that comes next: the clay remembers each of them.
-  reset(place = null) { this.stage.stale = true; this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset(place = null) { this.stage.stale = true; this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.crew.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const { crowd, key } of d.put) this.crowds.get(crowd)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
@@ -270,6 +271,9 @@ export class Terrain {
       }, m = shelf.get({ kind: 'decor', name: d.model }, made); if (m) made(m);
     });
   }
+  // Where the copies of one model near x are kept, and what that is called. For what the sculptors build (crew.js).
+  crowdKey(name, x) { return `built ${name}|${strip(Math.round(x))}`; }
+  crowd(name, x, model, def) { const key = this.crowdKey(name, x); if (!this.crowds.has(key)) { const c = new Crowd(this.ground, model, def); for (const [t] of c.parts) t.mesh.userData.rides = true; this.crowds.set(key, c); } return this.crowds.get(key); }
   clear(sq) {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
@@ -291,7 +295,7 @@ export class Terrain {
     const sq = cell.y * COLS + cell.x, old = this.known.get(sq), was = old?.terrain; this.known.set(sq, { ...cell }); this.happened(cell, old);
     if (blank(was) && !blank(cell.terrain) && !this.stage.calm && !this.rolling.has(sq)) this.newly.set(sq, null); if (cell.stood) this.stood.add(sq); else this.stood.delete(sq); if (cell.aim ? !this.aims.has(sq) : this.aims.delete(sq)) { if (cell.aim) this.aims.set(sq, cell); this.frame(); } if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (this.rolling.size) this.trundle(); if (landed) this.impact(cell.x, cell.y, cell.thing); if (was && !was.unknown && was.sym !== cell.terrain.sym) this.spring(cell.x, cell.y, 0.1);
     for (const j of [1, -1]) { const next = this.known.get((cell.y + j) * COLS + cell.x); if (next && this.raised((cell.y + j) * COLS + cell.x)) this.draw(next); }      // a wall may need to duck, or stand up again
-    this.slab.touch(); for (const sq of this.perched) this.perch(sq);
+    this.slab.touch(); this.crew.touch(); for (const sq of this.perched) this.perch(sq);
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.known.has((cell.y + j) * COLS + cell.x + i)) this.dress(cell.x + i, cell.y + j);
   }
   // What a change of one square says has happened there, for the clay to remember.

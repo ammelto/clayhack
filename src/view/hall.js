@@ -14,7 +14,9 @@ import { Clay, Dough, START, spread } from './sculpt.js';
 import { FPS } from './stage.js';
 import { tint } from './tint.js';
 import { FRONT, STOREY, WING, placeOf } from './rack.js';
-import { SIZE } from './tablet.js';
+import { SIZE, seen } from './tablet.js';
+import { copyOf, emptyWorld, finishing } from './diorama.js';
+import { all } from './garnish.js';
 import { TowerView } from './tower.js';
 
 const MID = 10.6, BAY = 6.6, BACK = -2.75, HANG = 2.35, STAND = 1.5, [PW, PH] = PANEL, FOV = Math.tan(THREE.MathUtils.degToRad(15));
@@ -161,7 +163,7 @@ export class Hall {
     if (!plan.floors.length) return; const finds = plan.floors.map(gather), v = new TowerView({ picture: false }), here = plan.floors.findIndex((f) => f.here), w = this.who, big = panel.w > PW;
     if (here >= 0 && w && this.atlas.get(plan.floors[here].level)) v.stand(w, w.x, w.y, w.kind); v.hero.visible = false; v.w = v.h = 1; v.cx = v.cy = 0.5;      // the hero is with the finds
     const foot = this.group(g, 0, -HANG, 1.05), stand = this.group(foot, 0, PEDESTAL, 0), own = this.group(stand); own.add(v.tower);
-    v.build(plan, this.atlas, Math.max(0, here), { quick: true, top, out: false }); v.fresh = false; v.span = 40; v.spanGoal = 1e4; const b = v.rack, main = [...new Set(plan.floors.filter((f) => !f.col).map((f) => f.dungeon))].join(' and ');
+    const full = new Map(); v.grown = (l) => full.get(l.level) || all(this.atlas.built?.get(l.level)); v.build(plan, this.atlas, Math.max(0, here), { quick: true, top, out: false }); v.fresh = false; v.span = 40; v.spanGoal = 1e4; const b = v.rack, main = [...new Set(plan.floors.filter((f) => !f.col).map((f) => f.dungeon))].join(' and ');
     const wide = (b.x1 - b.x0) * Math.cos(0.12) + (b.z1 - b.z0) * Math.sin(0.12), k = Math.min((panel.w - 0.2) / wide, 3.28 / (b.y1 - b.y0 + (top ? 0.9 : 0.3))); own.scale.setScalar(k); own.position.set((-(b.x0 + b.x1) / 2) * k, -b.y0 * k, (-(b.z0 + b.z1) / 2) * k);
     const half = Math.max(1, Math.min(panel.w / 2, (wide * k) / 2 + 0.1)); this.put(prop('hall-plinth'), foot, (o) => { o.scale.set(half / 1.24, PEDESTAL / 1.5, 0.95); });
     const sign = plaque([{ text: main }], Math.min(half * 1.6, 2.6), 0.3, { size: 0.17, align: 'center', bold: true, middle: true }); sign.position.set(0, 0.285, 0.64); foot.add(sign);
@@ -169,9 +171,14 @@ export class Hall {
     for (const name of new Set(plan.floors.filter((f) => f.col).map((f) => f.dungeon))) { const l = plaque([{ text: name }], 0.2 + name.length * 0.17, 0.42, { size: 0.3, align: 'center', paper: '#f7ead0', bold: true }); l.position.copy(placeOf(plan.floors.filter((o) => o.dungeon === name).reduce((p, q) => (q.row < p.row ? q : p)))).add(new THREE.Vector3(0, 1.3, FRONT + 0.09)); own.add(l); }
     for (const f of plan.floors) { const short = f.title.replace('Level ', '').replace(/^Plane of |unknown plane | Plane$/g, ''), broad = short.length > 3 ? 1.7 : 0.72, l = plaque([{ text: short }], broad, 0.46, { size: 0.4, align: 'center', paper: f.here ? '#f3cd4b' : '#f7ead0', bold: true }); l.position.copy(placeOf(f)).add(new THREE.Vector3(SIZE.x0 + 0.1 + broad / 2, -0.12, FRONT + 0.07)); own.add(l); }
     const how = { hero: w && { kind: 'creature', name: w.name, letter: w.letter, color: w.color, ...(w.wears && { wears: w.wears }) }, into: own, stand: this.stand.bind(this), put: this.put.bind(this) }; finds.forEach((list, i) => { if (list.length) setOut(v, i, list, how); });
-    stand.rotation.y = v.land.flow * (big ? 0.12 : 0.3); this.worlds.push({ view: v, own, panel, wide: half * 2 + 0.2, levels: plan.floors.map((f, i) => i).filter((i) => !plan.floors[i].blank), busy: true });      // turned a little, to show a side, and it stays that way
+    stand.rotation.y = v.land.flow * (big ? 0.12 : 0.3); this.worlds.push({ view: v, own, panel, wide: half * 2 + 0.2, levels: plan.floors.map((f, i) => i).filter((i) => !plan.floors[i].blank), busy: true, full, rest: this.sculpt(v, full) });      // turned a little, to show a side, and it stays that way
+  }
+  // The worlds on the slabs are finished one after another, a piece at a time, so that no clay is bare in the end (diorama.js).
+  *sculpt(v, full) {
+    for (const f of v.plan.floors) { const l = v.mapOf(f); if (!l) continue; const world = copyOf(this.atlas.built?.get(l.level) || emptyWorld()); yield* finishing(world, seen(l.squares), v.themeAt(f), this.atlas.seed); full.set(l.level, all(world)); yield true; }
   }
   carve() {
+    if (this.over) for (const w of this.worlds) if (!w.busy && w.rest) { const { done, value } = w.rest.next(); if (done) w.rest = null; else if (value) w.busy = true; }
     for (const w of this.worlds) { if (!w.busy) continue; const v = w.view; v.dirty = false; w.busy = v.stock(() => (v.plan.floors.length < 6 ? 3 : 2)) || shelf.busy() > 0; this.stage.dirty = true; }
   }
 

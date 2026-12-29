@@ -116,7 +116,7 @@ class Actor {
 
 export class Actors {
   constructor(stage, terrain) {
-    this.stage = stage; this.terrain = terrain; this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
+    this.stage = stage; this.terrain = terrain; if (terrain.crew) terrain.crew.others = () => [...this.all.values()].map((a) => a.to).filter((at) => terrain.clay(at.x, at.y) > 0); this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
     stage.onView.push((first) => { if (!first && !this.aiming) this.marker.visible = false; this.marker.scale.set(...(first ? [0.8, 0.35, 0.8] : [1, 1, 1])); this.marker.material.opacity = first ? 0.5 : 1; this.marker.material.transparent = first; });
@@ -165,6 +165,7 @@ export class Actors {
           if (c.key === HERO) this.follow(m, c.far && m.from.distanceTo(m.to) > 14); break;
         }
         case 'attack': {
+          this.terrain.crew?.hold();
           const t = this.all.get(c.target); if (a && t) { a.face(t.to.x - a.to.x, t.to.y - a.to.y); if (c.hit && !t.aloft && gaitOf(t.who)) this.terrain.memory.blow(t.to.x, t.to.y, t.to.x - a.to.x, t.to.y - a.to.y, t.who); }
           if (hurry && c.hit && t) { const hit = this.strike(a, t, t.to.x - (a || t).to.x, t.to.y - (a || t).to.y); hit.solve(); t.wound(hit); }
           if (!hurry) {
