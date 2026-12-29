@@ -58,11 +58,28 @@ function sheet(w, h, at, tint, { keep = null, loop = false, move = null } = {}) 
 // ---- hollows ----
 // How far a level has been dug out: { l, r, back }, from what has been seen of it. null when nothing has.
 // `least`: how wide it must be whatever was seen, for things to stand in its mouth.
-export function hollowOf(level, least = 0) {
-  const e = extent(level), most = WING / 2 - 0.3; if (!e && !least) return null; let mid = e ? ((e.x0 + e.x1 - COLS + 1) / 2) * SQUARE : 0, half = e ? Math.max(0.8, ((e.x1 - e.x0 + 1) / 2) * SQUARE + 0.24) : 0.8;
+export const hollowOf = (level, least = 0) => dig(extent(level), least);
+function dig(e, least) {
+  const most = WING / 2 - 0.3; if (!e && !least) return null; let mid = e ? ((e.x0 + e.x1 - COLS + 1) / 2) * SQUARE : 0, half = e ? Math.max(0.8, ((e.x1 - e.x0 + 1) / 2) * SQUARE + 0.24) : 0.8;
   if (least / 2 > half) { half = Math.min(least / 2, most); mid = clamp(mid, Math.min(most - half, half - most + 0.95), most - half); }      // further from the left, where the number of the level is
   if (!e) return { l: mid - half, r: mid + half, back: FRONT - 1.4 };
   return { l: Math.max(-most, mid - half), r: Math.min(most, mid + half), back: Math.max(-DEEP / 2 - 0.25, Math.min(FRONT - 0.9, (e.y0 - (ROWS - 1) / 2) * SQUARE - 0.3)) };
+}
+// One layer cut out of the block, for the map in the corner: { b, hollow, tint }, with the level at row 0. It is sliced open just above
+// the level, so that all of it is seen from above, along the pale seam it had with the layer over it, and there is some of the one below. It is no wider than it must
+// be. What has been seen counts a few squares at a time, or it would be a new piece at every step. tone is the colour of its clay.
+const RIM = 0.46, FOOT = 1.35, LEAST = 5, TUCK = 0.17;      // TUCK: how far below the floor the cut face ends, behind the edge that rolls over it
+export function segmentOf(level, tone) {
+  const e = extent(level), down = (v) => Math.max(0, Math.floor(v / 4) * 4), up = (v, all) => Math.min(all - 1, Math.ceil(v / 4) * 4), hollow = { ...dig(e && { x0: down(e.x0), y0: down(e.y0), x1: up(e.x1, COLS), y1: up(e.y1, ROWS) }, e ? 0 : 2), open: true };
+  const mid = (hollow.l + hollow.r) / 2, half = Math.max(LEAST / 2, (hollow.r - hollow.l) / 2 + 0.4), b = { col0: 0, col1: 0, row0: 0, row1: 0, x0: mid - half, x1: mid + half, y0: -FOOT, y1: RIM, z0: hollow.back - 0.42, z1: FRONT }, layers = strata({ ...b, row0: -1, row1: 1 }, () => tone);
+  return { b, hollow, tint: (x, y, z, out) => layers(x, y, z, out).lerp(CREAM, 0.34 * soft((y - RIM + 0.17) / 0.12)) };
+}
+// The top of such a piece: the cut all round the hollow, and the walls down to its floor.
+export function brim(b, tint, { l, r, back }) {
+  const w = Math.round((b.x1 - b.x0) / 0.05), h = Math.round((b.z1 - b.z0) / 0.05), rad = 0.3, half = (r - l) / 2 - rad, edge = 0.1;
+  const into = (x, z) => { const qx = Math.abs(x - (l + r) / 2) - half, qz = back + rad - z; return rad - Math.min(Math.max(qx, qz), 0) - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + 0.03 * noise3(x * 1.3, 0, z * 1.3, 42); };      // how far inside the hollow a place is
+  // The first row hangs down behind the cut face, and closes what is left open beside its mouth.
+  return sheet(w, h + 1, (i, j) => { const x = b.x0 + ((b.x1 - b.x0) * i) / w, z = b.z1 - ((b.z1 - b.z0) * Math.max(0, j - 1)) / h, p = crust(b, x, b.y1, z), k = soft(into(x, z) / edge); return [p[0] + (x - p[0]) * k, j <= 0 ? -SILL - 0.1 : p[1] + (-TUCK - 0.04 - p[1]) * k, p[2] + (z - p[2]) * k - (j <= 0 ? 0.03 : 0)]; }, (x, y, z, c) => { tint(x, y, z, c); c.multiplyScalar(0.78 + 0.26 * soft((y + 0.1) / RIM)); });
 }
 // The shape of its mouth: points round it, each with the way out of it. Then how far a place is outside that shape.
 const CORNERS = [0.12, 0.12, 0.42, 0.42];      // bottom left, bottom right, top right, top left
@@ -71,15 +88,16 @@ function mouth({ l, r }) {
   const bend = (x, y, rad, from) => { const n = Math.ceil(rad * 14); for (let i = 0; i < n; i++) { const a = from + (i / n) * Math.PI / 2; out.push([x + rad * Math.cos(a), y + rad * Math.sin(a), Math.cos(a), Math.sin(a)]); } }, [a, b, c, d] = CORNERS, q = Math.PI / 2;
   line(l + a, -SILL, r - b, -SILL, 0, -1); bend(r - b, -SILL + b, b, -q); line(r, -SILL + b, r, HIGH - c, 1, 0); bend(r - c, HIGH - c, c, 0); line(r - c, HIGH, l + d, HIGH, 0, 1); bend(l + d, HIGH - d, d, q); line(l, HIGH - d, l, -SILL + a, -1, 0); bend(l + a, -SILL + a, a, 2 * q); return out;
 }
-function outside({ l, r }, x, y) {
-  const right = x > (l + r) / 2, up = y > (HIGH - SILL) / 2, rad = CORNERS[up ? (right ? 2 : 3) : right ? 1 : 0], qx = Math.abs(x - (l + r) / 2) - (r - l) / 2 + rad, qy = Math.abs(y - (HIGH - SILL) / 2) - (HIGH + SILL) / 2 + rad; return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - rad;
+// open: it has no top, and there is no lip round it to hide where it ends.
+function outside({ l, r, open }, x, y) {
+  const high = open ? 99 : HIGH, sill = open ? TUCK : SILL, right = x > (l + r) / 2, up = y > (high - sill) / 2, rad = CORNERS[up ? (right ? 2 : 3) : right ? 1 : 0], qx = Math.abs(x - (l + r) / 2) - (r - l) / 2 + rad, qy = Math.abs(y - (high - sill) / 2) - (high + sill) / 2 + rad; return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - rad;
 }
 const faceAt = (b, x, y) => crust(b, x, y, b.z1);
 
 // The cut face of the block at one place in it, with the mouth of a hollow left open. `thumb` presses a thumb into clay that
 // nobody has carved. These are in the block's own measure, not a level's.
 export function face(b, col, row, tint, { hollow = null, thumb = false } = {}) {
-  const x0 = (col - 0.5) * WING, y0 = row === b.row1 ? b.y0 : -row * STOREY - LOW, y1 = row === b.row0 ? b.y1 : (1 - row) * STOREY - LOW, w = Math.round(WING / STEP), h = Math.round((y1 - y0) / FINE), cx = col * WING, cy = -row * STOREY, dx = WING / w, dy = (y1 - y0) / h, d = (i, j) => outside(hollow, x0 + i * dx - cx, y0 + j * dy - cy);
+  const x0 = col === b.col0 ? b.x0 : (col - 0.5) * WING, x1 = col === b.col1 ? b.x1 : (col + 0.5) * WING, y0 = row === b.row1 ? b.y0 : -row * STOREY - LOW, y1 = row === b.row0 ? b.y1 : (1 - row) * STOREY - LOW, w = Math.round((x1 - x0) / STEP), h = Math.round((y1 - y0) / FINE), cx = col * WING, cy = -row * STOREY, dx = (x1 - x0) / w, dy = (y1 - y0) / h, d = (i, j) => outside(hollow, x0 + i * dx - cx, y0 + j * dy - cy);
   const press = (x, y) => (thumb ? 0.2 * Math.exp(-(((x - cx) / 0.42) ** 2 + ((y - cy - 0.45) / 0.3) ** 4)) : 0);
   return sheet(w, h, (i, j) => { const x = x0 + i * dx, y = y0 + j * dy, p = faceAt(b, x, y); p[2] -= press(x, y); return p; }, (x, y, z, c) => { tint(x, y, z, c); if (thumb) c.multiplyScalar(1 - 1.1 * press(x, y)); }, hollow ? {
     keep: (i, j) => Math.max(d(i, j), d(i + 1, j), d(i, j + 1), d(i + 1, j + 1)) > 0,
