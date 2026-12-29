@@ -56,7 +56,7 @@ export class Dialogs {
     this.close(); const card = el('section', 'card menu'); this.root.className = 'open'; this.root.append(box.behind(), card);
     this.ours = done; this.open = this.menu(ask, card); this.beside(card, near);
   }
-  // What lies here, spread out on the square. If it came up by itself the keys are still for walking.
+  // What lies here, on a copy of the tile. If it came up by itself the keys are still for walking.
   spread(panel, now) {
     this.close(); this.root.className = 'open'; const e = panel.show(now); this.root.append(e); panel.lay(); e.focus({ preventScroll: true });
     this.open = { pile: true, walks: !now.asked, keeps: { leave: (f) => panel.put(f) }, own: (a) => panel.own(a), key: (k) => panel.key(k), arrow: (n) => panel.arrow(n), gone: () => panel.close() }; panel.asks = () => { this.open.walks = false; }; return true;

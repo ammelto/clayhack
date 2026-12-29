@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIELD, holds, pageOf, Pile, spread } from '../src/game/pile.js';
+import { FIELD, holds, pageOf, Pile, spread, tileRoom } from '../src/game/pile.js';
 import { play } from './player.mjs';
 
 // Plays through the real engine with things on the floor. `before` are answers to give first; `acts` are done one at a time to the spread pile.
@@ -48,11 +48,20 @@ describe('a pile on the floor', () => {
   });
 });
 
-describe('the room on a square', () => {
-  it('has a place for each thing, inside the square, and none on top of another', () => {
-    for (const narrow of [false, true]) for (let n = 1; n <= 40; n++) {
-      const { cells } = spread(n, { narrow }); expect(cells.length).toBe(n);
+describe('the room on a tile', () => {
+  it('has a place for each thing, on the tile, and none on top of another', () => {
+    for (const narrow of [false, true]) for (const front of [false, true]) for (let n = 1; n <= 40; n++) {
+      const { cells } = spread(n, { narrow, front }); expect(cells.length).toBe(n);
       for (const [i, c] of cells.entries()) { expect(c.x - c.w / 2).toBeGreaterThanOrEqual(FIELD.x0 - 1e-6); expect(c.x + c.w / 2).toBeLessThanOrEqual(FIELD.x1 + 1e-6); expect(c.z - c.d / 2).toBeGreaterThanOrEqual(FIELD.z0 - 1e-6); expect(c.z + c.d / 2).toBeLessThanOrEqual(FIELD.z1 + 1e-6); for (const o of cells.slice(0, i)) expect(Math.abs(o.x - c.x) >= c.w - 1e-6 || Math.abs(o.z - c.z) >= c.d - 1e-6).toBe(true); }
+    }
+  });
+  it('leaves the hero in the middle of the window in sight, and has room for the buttons', () => {
+    // [width, height, what is free above, at the right and below, the top of the hero's card, and the left, when something is in the way at the right]
+    for (const [w, h, top, right, bottom, hud, left] of [[1024, 768, 155, 14, 155, 607], [1440, 900, 176, 14, 120, 740], [1920, 1080, 176, 14, 120, 920], [768, 1024, 176, 14, 170, 870], [375, 812, 190, 8, 190, 683], [320, 568, 190, 8, 190, 440], [812, 375, 176, 14, 170, 215], [1280, 800, 176, 0, 170, 640, 14]]) {
+      const r = tileRoom({ w, h, top, right, bottom, hud, left }), name = `${w}x${h}`, box = { x0: r.left, x1: r.left + r.side, y0: r.top, y1: r.top + r.side }; expect(r.side, name).toBeGreaterThanOrEqual(90);
+      expect(box.x0, name).toBeGreaterThanOrEqual(0); expect(box.x1, name).toBeLessThanOrEqual(w); expect(box.y1, name).toBeLessThanOrEqual(h); expect(box.x0 < w / 2 && box.x1 > w / 2 && box.y0 < h / 2 && box.y1 > h / 2, name).toBe(false);
+      if (r.foot.beside) { expect(r.foot.left + r.foot.width, name).toBeLessThanOrEqual(r.left); expect(box.y1, name).toBeLessThanOrEqual(hud); } else expect(r.foot.top + 80, name).toBeLessThanOrEqual(h); expect(r.foot.left, name).toBeGreaterThanOrEqual(0); expect(r.foot.left + r.foot.width, name).toBeLessThanOrEqual(w);
+      expect(left == null ? r.left + r.off : r.left + r.side + r.off, name)[left == null ? 'toBeGreaterThanOrEqual' : 'toBeLessThanOrEqual'](left == null ? w : 0);      // it comes from outside the window
     }
   });
 });
