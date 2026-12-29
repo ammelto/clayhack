@@ -83,10 +83,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/hall.js` is the end of a game. NetHack asks nothing any more: a fist squashes the hero from head to toe, the hands push a new floor in
   and pull up a wall, and what its last windows would have said is on show: the strengths as columns, the pack on shelves, the
-  vanquished on mounts, cups and rosettes, and the dungeon in clay on pedestals. Whoever gets out alive is not hit. The arrows, a
-  swipe or the wheel go along the hall, a click goes up to a panel, and any key skips the acting. `host.js` collects those
+  vanquished on mounts, cups and rosettes, and the dungeon in clay on a pedestal. Whoever gets out alive is not hit. The arrows, a
+  swipe or the wheel go along the hall, a click goes up to a panel or a level of the dungeon, and any key skips the acting. `host.js` collects those
   windows once the game is over, and `src/game/trophies.js` sorts them, leaving nothing out. A part the player has turned off with
   NetHack's `disclose` option (`-v`, say) is not there.
+- `src/view/finds.js` stands what was found on each level in the mouth of that level, on the clay dungeon in the hall: fountains, shops with
+  their wares, graves with who lies there, and a flag where the hero was. `src/game/finds.js` reads them from NetHack's own words
+  in `#overview`. A line it does not know is written on a signpost, so nothing NetHack says is lost.
 - `src/models/bodies/squashed.js` is how clay gives way under a fist: thin parts first, bulging in the middle, folding and splitting,
   with no clay lost. It works on any creature, so on whatever the hero was at the time. It also has the blinks and twitches of a
   hero who stands still.

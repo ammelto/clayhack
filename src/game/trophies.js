@@ -7,8 +7,9 @@
 //   'things'     items: [{ thing, text }]             on shelves
 //   'heads'      items: [{ who, text, stone? }]       creatures on the wall. stone: as statues, for those there are no more of
 //   'honours'    items: [{ text, cup }]               a cup for an achievement, a rosette for a challenge kept
-//   'world'      plan, top                           the dungeon in clay, as on the map: a piece of game/tower.js's tower. top: with the grass on it
-import { SKY, build } from './tower.js';
+//   'world'      plan, top                           the dungeon in clay, as on the map, with what was found in it (game/finds.js): a piece of
+//                                                    game/tower.js's tower. top: with the grass on it
+import { SKY, build, nameOf } from './tower.js';
 
 export const FITS = { tablet: 22, things: 9, heads: 12, honours: 8 }, WIDE = 46;
 
@@ -86,7 +87,8 @@ export function trophies({ text = [], pages = [], events = [] }, scores = []) {
     if (p.items) {
       const things = p.items.filter((i) => !i.heading && i.text.trim()); if (!things.length) continue;
       if (things.some((i) => i.thing) || things.every((i) => i.key)) bag.push(...panels('things', 'What you had', things.map(({ thing, text }) => ({ thing: thing || null, text }))));
-      else { const list = []; for (const i of p.items) { if (!i.text.trim()) continue; if (i.heading || !/^\s/.test(i.text)) list.push({ head: i.text.trim().replace(/:$/, ''), lines: [] }); else { if (!list.length) list.push({ head: null, lines: [] }); list.at(-1).lines.push({ text: i.text, in: deep(i.text) }); } } if (p.items.some((i) => i.level !== undefined)) where.push(...blocks(p.items).map((b) => ({ kind: 'world', title: 'The dungeon', ...b }))); where.push(...tablets('Level by level', list)); }
+      else if (p.items.some((i) => i.level !== undefined)) where.push(...blocks(p.items).map((b) => ({ kind: 'world', title: 'The dungeon', ...b })));
+      else { const list = []; for (const i of p.items) { if (!i.text.trim()) continue; if (i.heading || !/^\s/.test(i.text)) list.push({ head: i.text.trim().replace(/:$/, ''), lines: [] }); else { if (!list.length) list.push({ head: null, lines: [] }); list.at(-1).lines.push({ text: i.text, in: deep(i.text) }); } } other.push(...tablets('And also', list)); }
       continue;
     }
     const top = p.lines.find((l) => l.trim()) || ''; if (!top || p.lines === last || p.lines.join('\n') === last.join('\n')) continue;
@@ -98,8 +100,10 @@ export function trophies({ text = [], pages = [], events = [] }, scores = []) {
   const best = scores.slice(0, 10).map((s, i) => ({ text: `${i + 1}. ${s.points.toLocaleString('en')}  ${s.name}, ${s.role}: ${s.how}` })), title = { ascended: 'Ascended', escaped: 'Got away' }[how] || (words.length ? 'Rest in peace' : 'The end');
   return { how, title, epitaph: words.length ? words : [name, { ascended: 'ascended', escaped: 'got out alive', quit: 'gave it up' }[how] || 'died'].filter(Boolean), middle: [...tablets('How it ended', [{ head: null, lines: after.map((t) => ({ text: t })) }, { head: 'The last words', lines: said.map((t) => ({ text: t })) }].filter((s) => s.lines.length)), ...(best.length ? tablets('High scores', [{ head: null, lines: best }]) : [])], left: [...you, ...bag], right: [...done, ...where, ...dead, ...gone, ...other] };
 }
+// All that NetHack said of a level, in one line: "Level 2: A fountain." The clay shows the same.
+export const tell = (f) => { const all = [f.note && `"${f.note}"`, f.here && `${f.you || 'You were here'}.`, ...f.lines].filter(Boolean); return `${nameOf(f)}${all.length ? `: ${all.join(' ')}` : ''}`; };
 // Everything in the room in plain words, for those who listen to the page: [{ title, lines: [string] }]
 export function readOut(room) {
-  const say = (p) => (p.kind === 'tablet' ? p.lines.map((l) => l.text) : p.kind === 'strengths' ? p.items.map((i) => `${i.name} ${i.value}${i.note ? `, ${i.note}` : ''}`) : [...p.items.map((i) => i.text), p.foot || '']).filter(Boolean);
-  return [{ title: room.title, lines: room.epitaph }, ...[...room.middle, ...room.left, ...room.right].filter((p) => p.kind !== 'world').map((p) => ({ title: p.title, lines: say(p) }))];
+  const say = (p) => (p.kind === 'world' ? p.plan.floors.filter((f) => !f.blank).map(tell) : p.kind === 'tablet' ? p.lines.map((l) => l.text) : p.kind === 'strengths' ? p.items.map((i) => `${i.name} ${i.value}${i.note ? `, ${i.note}` : ''}`) : [...p.items.map((i) => i.text), p.foot || '']).filter(Boolean);
+  return [{ title: room.title, lines: room.epitaph }, ...[...room.middle, ...room.left, ...room.right].map((p) => ({ title: p.title, lines: say(p) }))];
 }

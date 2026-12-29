@@ -25,6 +25,7 @@ const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
 const wobble = (n, k) => { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };      // -1 to 1, the same every time
+const BLANK = new Uint8Array(COLS * ROWS);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
 const STYLE = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', Gehennom: 'gehennom', "Vlad's Tower": 'gehennom', 'Fort Ludios': 'ludios' };
@@ -47,7 +48,7 @@ class Slab {
   // What the hero has seen of a level, or a lump of dough when they have seen nothing.
   show(level, theme, fine, room = null) {
     const lit = room ? Math.min(...room) * 1000 + room.size : 0; if (this.done && this.level === level && this.fine === fine && this.lit === lit && this.theme?.wall === theme.wall) return; this.scrape();
-    const geo = level && (this.hollow ? carved(level.squares, theme, this.hollow, { fine, room }) : relief(level.squares, theme, { fine, room }));
+    const geo = this.hollow ? carved(level?.squares || BLANK, theme, this.hollow, { fine, room }) : level && relief(level.squares, theme, { fine, room });
     if (geo) { this.mesh = new THREE.Mesh(geo, this.view.clay); this.mesh.castShadow = this.mesh.receiveShadow = true; this.g.add(this.mesh); }
     else if (this.lumpy) { const add = (m) => { if (!this.done || this.mesh) return; this.mesh = copies(m, [[0, 0, 0, 1, dough(theme).wall]]); this.g.add(this.mesh); this.view.dirty = true; }, m = shelf.get({ kind: 'prop', name: 'lump' }, add); this.done = true; if (m) add(m); }
     if (this.level !== level || !this.done) this.furnish(level); Object.assign(this, { done: true, level, theme, fine, lit }); this.view.dirty = true;
@@ -67,8 +68,9 @@ class Slab {
 
 export class TowerView {
   // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show (hall.js).
-  constructor({ picture = true } = {}) {
-    this.scene = new THREE.Scene(); if (picture) this.frameUp();
+  // room(floor): how wide the mouth of a level must be, at the least.
+  constructor({ picture = true, room = () => 0 } = {}) {
+    this.least = room; this.scene = new THREE.Scene(); if (picture) this.frameUp();
     this.clay = clay(0xffffff, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.35, boil: 0.003 }); this.dull = clay(0xcfc6cc, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.2, boil: 0.003 });      // for the floors nobody is looking at, close to
     this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.faces = new Map(); this.ways = []; this.crumbs = clay(0xffffff, { scale: 3 }); this.journey = null; this.corked = null; this.uncork = Infinity; this.seat = null; this.water = clay(0x4f9fe0, { scale: 3, shine: 1 }); this.shade = new THREE.MeshBasicMaterial({ color: 0x4a2c10, transparent: true, opacity: 0.3 }); this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;
@@ -125,7 +127,7 @@ export class TowerView {
   // top: whether it goes up to the grass, or is a piece from further down, cut off flat.
   build(tower, atlas, chosen, quick, top = true) {
     this.open = true; this.plan = tower; this.atlas = atlas; this.corner.visible = false; this.tower.visible = true; this.born = this.time - (quick || calm.matches ? 9 : 0); this.raze();
-    const under = tower.floors.filter((f) => !AIRY(f)), b = this.block = blockOf(under), tint = this.tint = strata(b, this.layers()); this.hollows = tower.floors.map((f) => (AIRY(f) ? null : hollowOf(this.mapOf(f)))); this.poses = tower.floors.map((f) => this.poseOf(f)); this.taken = new Map(under.map((f) => [`${f.col},${f.row}`, tower.floors.indexOf(f)]));
+    const under = tower.floors.filter((f) => !AIRY(f)), b = this.block = blockOf(under), tint = this.tint = strata(b, this.layers()); this.hollows = tower.floors.map((f) => (AIRY(f) ? null : hollowOf(this.mapOf(f), this.least(f)))); this.poses = tower.floors.map((f) => this.poseOf(f)); this.taken = new Map(under.map((f) => [`${f.col},${f.row}`, tower.floors.indexOf(f)]));
     for (const s of [-1, 1]) this.add(side(b, s, tint)); const land = this.land = meadow(atlas.seed, b, [b.col0, b.col1], WING); if (top) this.plant(land); else this.lid(b);
     // Down from the meadow, and from each floor to the next. A broad stairway where the hero knows the stairs at both ends, a scratch otherwise.
     // hi and lo: the floors it joins. above and below: their rows.
@@ -231,10 +233,11 @@ export class TowerView {
   get horizon() { const b = this.block, v = new THREE.Vector3((b.x0 + b.x1) / 2, b.y0, b.z0 - 7).project(this.camera); return ((1 - v.y) / 2) * this.h; }
   // How many pixels there are from one floor to the next.
   get storey() { return (STOREY * Math.cos(this.tilt) * this.room[0]) / this.span; }
+  // Which floor's clay a line meets in the cut: -1 where there is no floor in it, null past the edge of the block.
+  floorAt(ray) { const b = this.block, at = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT), P); return at && at.x > b.x0 && at.x < b.x1 && at.y > b.y0 && at.y < b.y1 ? this.taken.get(`${cellOf(b, at.x, at.y)}`) ?? -1 : null; }
   // Which floor is at a place in the picture: the clay of its level in the cut, or a Plane in the air.
   pick(x, y) {
-    const ray = new THREE.Raycaster(), b = this.block; ray.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera); const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT), P);
-    if (at && at.x > b.x0 && at.x < b.x1 && at.y > b.y0 && at.y < b.y1) return this.taken.get(`${cellOf(b, at.x, at.y)}`) ?? -1;
+    const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera); const i = this.floorAt(ray.ray); if (i !== null) return i;
     return this.plan.floors.findIndex((f, i) => { const r = AIRY(f) && this.rect(i); return r && x > r.left && x < r.right && y > r.top - 20 && y < r.bottom + 20; });
   }
 

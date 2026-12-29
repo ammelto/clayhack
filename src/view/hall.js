@@ -5,21 +5,24 @@
 import * as THREE from 'three';
 import { squash } from 'claymation/kit';
 import { SKY } from '../game/tower.js';
-import { WING } from '../models/bodies/block.js';
+import { tell } from '../game/trophies.js';
+import { FRONT, HIGH as MOUTH, STOREY, WING } from '../models/bodies/block.js';
 import { eyesOf, fidget, squashed } from '../models/bodies/squashed.js';
 import { HIGH, PANEL } from '../models/props/hall.js';
 import * as shelf from '../models/shelf.js';
+import { gather, roomFor, setOut } from './finds.js';
 import { fold, plaque, wipe } from './plaque.js';
 import { FPS } from './stage.js';
 import { tint } from './tint.js';
 import { TowerView } from './tower.js';
 
 const MID = 10.6, BAY = 6.6, BACK = -2.75, HANG = 2.35, STAND = 1.5, [PW, PH] = PANEL, FOV = Math.tan(THREE.MathUtils.degToRad(15));
-const HANDS = ['hand-fist', 'hand-push', 'hand-grab'], PARTS = ['hall-pillar', 'hall-plinth', 'hall-tablet', 'hall-case', 'hall-shelf', 'hall-mount', 'hall-cup', 'hall-rosette', 'hall-column'], SIX = [0xe2604c, 0x5fae5a, 0xf0893a, 0x5a8fd8, 0x9a6fd0, 0xeec043];
+const HANDS = ['hand-fist', 'hand-push', 'hand-grab'], PARTS = ['hall-pillar', 'hall-plinth', 'hall-tablet', 'hall-case', 'hall-shelf', 'hall-mount', 'hall-cup', 'hall-rosette', 'hall-column', 'find-flag'], SIX = [0xe2604c, 0x5fae5a, 0xf0893a, 0x5a8fd8, 0x9a6fd0, 0xeec043];
 // When each thing happens, in seconds.
 const COME = [0, 0.4], SLAM = [0.8, 0.92], LAND = 0.92, RISE = [1.45, 1.8], FLOOR = [1.75, 2.5], MEET = 2.5, GRIP = [2.55, 2.85], WALL = [2.85, 3.35], UP = 3.35, LET_GO = [3.45, 3.85], PLINTH = [2.95, 3.35], TOP = 3.55, BAYS = 3.3, HANGS = 3.6, SIGN = 3.9, END = 5;
 const GROW = 1.3;      // how much bigger the hero is on the plinth, once squashed
 const KEYS = 118;      // how much of the window's foot the buttons take
+const PEDESTAL = 0.6;   // how high the dungeon stands
 const part = (t, [a, b]) => Math.max(0, Math.min(1, (t - a) / (b - a))), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, over = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 const prop = (name, cols) => ({ kind: 'prop', name, ...(cols && { cols }) }), box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3();
 
@@ -43,33 +46,46 @@ export class Hall {
   // What hangs where: the hero in the middle, two panels to a bay on either side of them.
   plan() {
     const { middle, left, right } = this.room, tale = middle.filter((p) => p.title !== 'High scores'), best = middle.filter((p) => p.title === 'High scores'), first = tale.shift(), rest = [...best.slice(1), ...right], second = best[0] || tale.shift() || rest.shift();
-    // The dungeon has its notes beside it, so it begins a bay of its own.
-    const pairs = (list) => { const out = []; for (const p of list) if (!out.length || out.at(-1).length > 1 || (p.kind === 'world' && out.at(-1)[0].kind !== 'world')) out.push([p]); else out.at(-1).push(p); return out; }, bay = (panels, x, w) => ({ x, w, panels: panels.map((p, i) => ({ p, w: PW, x: x + (panels.length < 2 ? 0 : (i - 0.5) * (PW + 0.2)) })) });
+    // The dungeon has a bay to itself. When it is so deep that it comes in pieces, those with nothing beside them go two to a bay.
+    const worlds = right.filter((p) => p.kind === 'world'), alone = (p) => p.kind === 'world' && (worlds.length < 2 || new Set(p.plan.floors.map((f) => f.col)).size > 1);
+    const pairs = (list) => { const out = []; for (const p of list) if (!out.length || out.at(-1).length > 1 || alone(p) || alone(out.at(-1)[0]) || (p.kind === 'world' && out.at(-1)[0].kind !== 'world')) out.push([p]); else out.at(-1).push(p); return out; }, bay = (panels, x, w) => ({ x, w, panels: panels.map((p, i) => ({ p, w: alone(p) ? BAY - 0.7 : PW, x: x + (panels.length < 2 ? 0 : (i - 0.5) * (PW + 0.2)) })) });
     this.bays = [...pairs([...tale, ...left]).map((p, i) => bay(p, -(MID / 2 + BAY * (i + 0.5)), BAY)).reverse(), { x: 0, w: MID, middle: true, panels: [first && { p: first, x: -3.62 }, second && { p: second, x: 3.62 }].filter(Boolean) }, ...pairs(rest).map((p, i) => bay(p, MID / 2 + BAY * (i + 0.5), BAY))];
-    this.home = this.bays.findIndex((b) => b.middle); this.panels = this.bays.flatMap((b, i) => b.panels.map((p) => Object.assign(p, { bay: i }))); this.now = this.home; this.close_ = null;
+    this.home = this.bays.findIndex((b) => b.middle); this.panels = this.bays.flatMap((b, i) => b.panels.map((p) => Object.assign(p, { bay: i }))); this.now = this.home; this.close_ = this.deep = null;
   }
   // A window too narrow for a whole bay goes from panel to panel instead.
   get narrow() { return this.stage.camera.aspect < 1.05; }
   get stops() {
-    const whole = { x: 0, y: 2.35, w: this.narrow ? 3.4 : MID, h: 5.6, name: this.room.title, bay: this.home, middle: true }, same = (p) => this.panels.filter((q) => q.p.title === p.p.title), called = (p) => { const l = same(p); return l.length > 1 ? `${p.p.title}, ${l.indexOf(p) + 1} of ${l.length}` : p.p.title; }, one = (p) => ({ x: p.x, y: HANG + 0.12, w: PW + 0.1, h: PH + 0.75, name: called(p), bay: p.bay, panel: p });
+    const whole = { x: 0, y: 2.35, w: this.narrow ? 3.4 : MID, h: 5.6, name: this.room.title, bay: this.home, middle: true }, same = (p) => this.panels.filter((q) => q.p.title === p.p.title), called = (p) => { const l = same(p); return l.length > 1 ? `${p.p.title}, ${l.indexOf(p) + 1} of ${l.length}` : p.p.title; }, one = (p) => ({ x: p.x, y: HANG + (p.p.kind === 'world' ? -0.17 : 0.12), w: Math.max(PW, this.worlds.find((w) => w.panel === p)?.wide || 0) + 0.1, h: PH + (p.p.kind === 'world' ? 1.1 : 0.75), name: called(p), bay: p.bay, panel: p });
+    if (this.deep) return this.deep.levels.map((i) => this.level(this.deep, i));
     if (this.near || this.narrow) { const l = this.panels.map(one), i = l.findIndex((s) => s.x > 0); l.splice(i < 0 ? l.length : i, 0, whole); return l; }
     return this.bays.map((b, i) => (b.middle ? whole : { x: b.x, y: 2.3, w: BAY, h: 5.1, name: [...new Set(b.panels.map((p) => p.p.title))].join(' and '), bay: i }));
   }
-  get index() { const l = this.stops; const i = this.near || this.narrow ? l.findIndex((s) => (this.close_ ? s.panel === this.close_ : s.middle)) : this.now; return Math.max(0, i); }
+  // Close to one level of the dungeon.
+  level(world, i) {
+    const { view: v, own, panel } = world, f = v.plan.floors[i], sky = f.dungeon === SKY, k = own.scale.x, at = own.localToWorld(new THREE.Vector3(0, sky ? 0.35 : (MOUTH + 0.1) / 2, sky ? 1 : FRONT).applyMatrix4(v.poses[i])).sub(this.root.position); return { x: at.x, y: at.y, z: at.z, w: WING * k * 1.08, h: STOREY * k * 1.25, name: tell(f), bay: panel.bay, panel, floor: i };
+  }
+  get index() { const l = this.stops; const i = this.deep ? l.findIndex((s) => s.floor === this.floor) : this.near || this.narrow ? l.findIndex((s) => (this.close_ ? s.panel === this.close_ : s.middle)) : this.now; return Math.max(0, i); }
   moved() { const l = this.stops, i = this.index, s = l[i]; for (const [k, b] of this.bays.entries()) if (Math.abs(k - s.bay) < 2) for (const p of b.panels) this.fill(p); this.onMove({ name: s.name, first: i === 0, last: i === l.length - 1, near: !!this.near }); this.stage.dirty = true; }
   // Along the hall: 1 to the right, -1 to the left.
-  go(by) { if (!this.on) return; if (!this.over) this.skip(); const l = this.stops, s = l[Math.max(0, Math.min(l.length - 1, this.index + by))]; this.now = s.bay; this.close_ = s.panel || null; this.moved(); }
+  go(by) { if (!this.on) return; if (!this.over) this.skip(); const l = this.stops, s = l[Math.max(0, Math.min(l.length - 1, this.index + by))]; if (this.deep) { this.floor = s.floor; this.moved(); return; } this.now = s.bay; this.close_ = s.panel || null; this.moved(); }
   // Up to one panel, or back again.
-  visit(panel) { this.near = panel || null; this.close_ = panel || null; if (panel) this.now = panel.bay; this.moved(); }
+  visit(panel) { this.deep = null; this.near = panel || null; this.close_ = panel || null; if (panel) this.now = panel.bay; this.moved(); }
   // Up to a panel of where we are now, the nearest to the middle of the picture.
-  closer() { if (!this.near && !this.narrow) { const p = this.bays[this.now].panels[0]; if (p) this.visit(p); } }
-  back() { if (this.near || this.close_) { this.near = this.close_ = null; if (this.narrow) this.now = this.home; } else this.now = this.home; this.moved(); }
+  closer() { if (this.deep) return; const p = this.close_ || (this.narrow ? null : this.bays[this.now].panels[0]), w = this.worlds.find((o) => o.panel === p); if (w && (this.close_ || p.w > PW)) this.dive(w); else if (!this.near && !this.narrow && p) this.visit(p); }
+  // Up to a level of the dungeon: the one asked for, or where the hero was.
+  dive(world, i = world.view.plan.floors.findIndex((f) => f.here)) { this.deep = world; this.floor = world.levels.includes(i) ? i : world.levels[0]; this.now = world.panel.bay; this.close_ = world.panel; this.near = !this.narrow && world.panel.w <= PW ? world.panel : null; this.moved(); }
+  back() { if (this.deep) { this.deep = null; if (!this.near && !this.narrow) this.close_ = null; } else if (this.near || this.close_) { this.near = this.close_ = null; if (this.narrow) this.now = this.home; } else this.now = this.home; this.moved(); }
   pick(clientX, clientY) {
-    if (!this.on) return; if (!this.over) { this.skip(); return; } const hit = this.under(clientX, clientY); if (hit?.panel && hit.panel !== this.near) this.visit(hit.panel); else if (this.near) this.back(); else if (hit) { this.now = hit.bay; this.close_ = null; this.moved(); }
+    if (!this.on) return; if (!this.over) { this.skip(); return; } const hit = this.under(clientX, clientY); if (hit?.world && hit.level >= 0) this.dive(hit.world, hit.level); else if (this.deep) this.back(); else if (hit?.panel && hit.panel !== this.near) this.visit(hit.panel); else if (this.near) this.back(); else if (hit) { this.now = hit.bay; this.close_ = null; this.moved(); }
+  }
+  // Which level of the dungeon a line meets: -1 for clay with no level in it, null for a miss. The Planes hang in the air.
+  levelAt({ view: v }, ray) {
+    const fs = v.plan.floors; if (fs.some((f) => f.dungeon !== SKY)) return v.floorAt(ray); const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Vector3()), i = p ? fs.findIndex((f) => { const at = v.spotOf(f); return Math.abs(p.x - at.x) < 4 && p.y > at.y - 0.5 && p.y < at.y + 1.3; }) : -1; return i < 0 ? null : i;
   }
   under(clientX, clientY) {
-    const p = new THREE.Vector3(), z = this.root.position.z + BACK + 0.2; if (!this.stage.rayAt(clientX, clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p)) return null; const x = p.x - this.root.position.x, bay = this.bays.findIndex((b) => Math.abs(x - b.x) <= b.w / 2); if (bay < 0) return null;
-    return { bay, panel: this.panels.find((q) => Math.abs(q.x - x) < PW / 2 && Math.abs(p.y - HANG) < PH / 2) };
+    const ray = this.stage.rayAt(clientX, clientY).ray; for (const w of this.worlds) { const level = this.levelAt(w, ray.clone().applyMatrix4(w.own.matrixWorld.clone().invert())); if (level !== null) return { bay: w.panel.bay, panel: w.panel, world: w, level: w.levels.includes(level) ? level : -1 }; }
+    const p = new THREE.Vector3(), z = this.root.position.z + BACK + 0.2; if (!ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p)) return null; const x = p.x - this.root.position.x, bay = this.bays.findIndex((b) => Math.abs(x - b.x) <= b.w / 2); if (bay < 0) return null;
+    return { bay, panel: this.panels.find((q) => Math.abs(q.x - x) < (q.w || PW) / 2 && Math.abs(p.y - HANG) < PH / 2) };
   }
 
   // ---- building ----
@@ -97,12 +113,13 @@ export class Hall {
   }
 
   // What is on a panel is made when somebody comes near it.
-  fill(panel) { if (panel.full) return; panel.full = true; this[panel.p.kind](panel.p, this.group(panel.g)); }
+  fill(panel) { if (panel.full) return; panel.full = true; this[panel.p.kind](panel.p, this.group(panel.g), panel); }
   label(lines, g, x, y, w, h, z, how = {}) { const l = plaque(lines, w, h, { size: 0.092, align: 'center', paper: '#f7ead0', ...how }); l.position.set(x, y, z); g.add(l); return l; }
-  // Stand a model on something, as big as the place allows.
-  stand(spec, own, g, x, y, z, w, h, turn) {
-    this.put(spec, g, (o) => { const p = this.group(g, x, y, z), t = this.group(p), flat = spec.kind === 'object' && o.userData.flat; tint(o, own); t.add(o); o.rotation.y = flat ? Math.PI - (o.userData.yaw || 0) + 0.7 : o.rotation.y + turn; t.rotation.x = flat ? 1.32 : 0; if (!flat && spec.kind === 'object') { box.setFromObject(o, true).getSize(size); if (size.y < size.z * 0.45 && size.x < size.z * 2) t.rotation.x = 1.1; }      // what lies flat is tipped up to be seen
-      o.updateMatrixWorld(true); p.position.set(0, 0, 0); p.updateWorldMatrix(true, false); const inv = p.matrixWorld.clone().invert(); box.setFromObject(t, true).applyMatrix4(inv); box.getSize(size); box.getCenter(mid);
+  // Stand a model on something, as big as the place allows. tip: how far it leans back to show its top.
+  stand(spec, own, g, x, y, z, w, h, turn, tip = 0) {
+    this.put(spec, g, (o) => { const p = new THREE.Group(), t = this.group(p), flat = spec.kind === 'object' && o.userData.flat; tint(o, own); t.add(o); o.rotation.y = flat ? Math.PI - (o.userData.yaw || 0) + 0.7 : o.rotation.y + turn; t.rotation.x = flat ? 1.32 : tip; if (!flat && spec.kind === 'object') { box.setFromObject(o, true).getSize(size); if (size.y < size.z * 0.45 && size.x < size.z * 2) t.rotation.x = 1.1; }      // what lies flat is tipped up to be seen
+      box.setFromObject(t, true).getSize(size); g.add(p);      // measured by itself, before it is put where it goes
+      box.getCenter(mid);
       const k = Math.min(w / size.x, h / size.y, 1.05); if (!Number.isFinite(k)) return; p.scale.setScalar(k); p.position.set(x - mid.x * k, y - box.min.y * k, z - mid.z * k); });
   }
   tablet({ lines }, g) { this.put(prop('hall-tablet'), g); const few = lines.length < 9, t = plaque(lines, PW - 0.42, PH - 0.4, { size: few ? 0.15 : 0.12, middle: few }); t.position.z = 0.13; g.add(t); }
@@ -122,16 +139,22 @@ export class Hall {
     this.put(prop('hall-tablet'), g); items.forEach(({ text, cup }, i) => { const y = 1.24 - i * 0.355; this.put(prop(cup ? 'hall-cup' : 'hall-rosette'), g, (o) => { o.position.set(-1.17, y + (cup ? 0 : 0.03), cup ? 0.24 : 0.14); if (!cup) o.scale.multiplyScalar(0.86); }); const t = plaque(fold(text, 40), 2.25, 0.32, { size: 0.125, middle: true }); t.position.set(0.24, y + 0.01, 0.13); g.add(t); });
   }
 
-  // The dungeon as the map has it, on a pedestal in front of the wall. The clay is made a little at a time (carve).
-  world({ plan, top }, g) {
-    const v = new TowerView({ picture: false }), here = plan.floors.findIndex((f) => f.here), w = this.who, fine = plan.floors.length < 6; if (!plan.floors.length) return; if (here >= 0 && w && this.atlas.get(plan.floors[here].level)) v.stand(w, w.x, w.y, w.kind); else v.hero.visible = false; v.w = v.h = 1; v.cx = v.cy = 0.5;
-    const foot = this.group(g, 0, -HANG, 1.05); const stand = this.group(foot, 0, 0.75, 0), own = this.group(stand);      // turned a little, to show a side, and it stays that way
-    own.add(v.tower);
+  // The dungeon as the map has it, on a pedestal in front of the wall, with what was found on each level (finds.js). The clay is
+  // made a little at a time (carve).
+  world({ plan, top }, g, panel) {
+    if (!plan.floors.length) return; const finds = plan.floors.map(gather), v = new TowerView({ picture: false, room: (f) => roomFor(finds[plan.floors.indexOf(f)]) }), here = plan.floors.findIndex((f) => f.here), w = this.who, under = plan.floors.some((f) => f.dungeon !== SKY), big = panel.w > PW;
+    if (here >= 0 && w && this.atlas.get(plan.floors[here].level)) v.stand(w, w.x, w.y, w.kind); v.hero.visible = false; v.w = v.h = 1; v.cx = v.cy = 0.5;      // the hero is with the finds
+    const foot = this.group(g, 0, -HANG, 1.05), stand = this.group(foot, 0, PEDESTAL, 0), own = this.group(stand); own.add(v.tower);
     v.build(plan, this.atlas, Math.max(0, here), true, top); v.fresh = false; v.span = v.spanGoal = 1e4; for (const c of [...v.frameworks.children]) if (c.material === v.shade) c.removeFromParent();
-    const under = plan.floors.some((f) => f.dungeon !== SKY), b = under ? v.block : { x0: -2.4, x1: 2.4, y0: 1.4, y1: 13, z0: -1, z1: 1 }; if (!under) v.frameworks.visible = v.cut.visible = false;
-    const wide = (b.x1 - b.x0) * Math.cos(0.42) + (b.z1 - b.z0) * Math.sin(0.42), k = Math.min(2.75 / wide, (top ? 2.75 : 3.05) / (b.y1 - b.y0)); own.scale.setScalar(k); v.hero.scale.setScalar(1.9); this.put(prop('hall-plinth'), foot, (o) => { o.scale.set(Math.max(0.8, Math.min(1.13, wide * k * 0.42)), 0.5, 0.95); }); own.position.set((-(b.x0 + b.x1) / 2) * k, -b.y0 * k, (-(b.z0 + b.z1) / 2) * k);
-    plan.floors.forEach((f, i) => { const m = v.poses[i], e = new THREE.Vector3().setFromMatrixPosition(m), short = f.title.replace('Level ', '').replace(/^Plane of |unknown plane | Plane$/g, ''), l = plaque([{ text: short }], short.length > 3 ? 2.2 : 1.1, 0.66, { size: 0.5, align: 'center', paper: f.here ? '#f3cd4b' : '#f7ead0', bold: true }); l.position.set(e.x + (under ? -WING / 2 + 0.62 : 0), e.y + (under ? 0.6 : -0.5), under ? b.z1 + 0.06 : 1.9); own.add(l); });
-    stand.rotation.y = v.land.flow * 0.3; this.worlds.push({ view: v, fine: fine ? 10 : 99, busy: true });
+    const b = under ? v.block : { x0: -4.2, x1: 4.2, y0: 1.4, y1: 14.2, z0: -1, z1: 1 }; if (!under) v.frameworks.visible = v.cut.visible = false;
+    const wide = (b.x1 - b.x0) * Math.cos(0.12) + (b.z1 - b.z0) * Math.sin(0.12), k = Math.min((panel.w - 0.2) / wide, 3.28 / (b.y1 - b.y0 + (top ? 0.9 : 0))); own.scale.setScalar(k); own.position.set((-(b.x0 + b.x1) / 2) * k, -b.y0 * k, (-(b.z0 + b.z1) / 2) * k);
+    const half = Math.max(1, Math.min(panel.w / 2, (wide * k) / 2 + 0.1)); this.put(prop('hall-plinth'), foot, (o) => { o.scale.set(half / 1.24, PEDESTAL / 1.5, 0.95); });
+    const main = [...new Set(plan.floors.filter((f) => !f.col).map((f) => f.dungeon))].join(' and '), sign = plaque([{ text: main }], Math.min(half * 1.6, 2.6), 0.3, { size: 0.17, align: 'center', bold: true, middle: true }); sign.position.set(0, 0.285, 0.64); foot.add(sign);
+    // Each wing has its name over it.
+    for (const name of new Set(plan.floors.filter((f) => f.col).map((f) => f.dungeon))) { const f = plan.floors.filter((o) => o.dungeon === name).reduce((p, q) => (q.row < p.row ? q : p)), l = plaque([{ text: name }], 0.2 + name.length * 0.17, 0.42, { size: 0.3, align: 'center', paper: '#f7ead0', bold: true }); l.position.set(f.col * WING, 1.86 - f.row * STOREY, b.z1 + 0.09); own.add(l); }
+    plan.floors.forEach((f, i) => { const m = v.poses[i], e = new THREE.Vector3().setFromMatrixPosition(m), short = f.title.replace('Level ', '').replace(/^Plane of |unknown plane | Plane$/g, ''), l = plaque([{ text: short }], short.length > 3 ? 2.2 : 0.9, 0.6, { size: 0.5, align: 'center', paper: f.here ? '#f3cd4b' : '#f7ead0', bold: true }); l.position.set(e.x + (under ? -WING / 2 + 0.55 : 0), e.y + (under ? 0.6 : -0.5), under ? b.z1 + 0.14 : 1.9); own.add(l); });
+    const how = { hero: w && { kind: 'creature', name: w.name, letter: w.letter, color: w.color, ...(w.wears && { wears: w.wears }) }, into: own, stand: this.stand.bind(this), put: this.put.bind(this) }; finds.forEach((list, i) => { if (list.length) setOut(v, i, list, how); });
+    stand.rotation.y = v.land.flow * (big ? 0.12 : 0.3); this.worlds.push({ view: v, own, panel, wide: half * 2 + 0.2, levels: plan.floors.map((f, i) => i).filter((i) => !plan.floors[i].blank), fine: plan.floors.length < 6 ? 10 : 99, busy: true });      // turned a little, to show a side, and it stays that way
   }
   carve() {
     for (const w of this.worlds) { if (!w.busy) continue; const v = w.view; v.dirty = false; v.spanGoal = w.fine; v.stock(); v.pull(() => 9); w.busy = v.dirty || shelf.busy() > 0; this.stage.dirty = true; }
@@ -147,7 +170,7 @@ export class Hall {
   // Every frame, for the camera. Returns whether there is anything new to see.
   step(dt) {
     if (!this.over) { this.t += Math.min(dt, 0.1); if (this.t >= END) { this.act(END); this.finish(); } } const s = this.stage, a = s.camera.aspect;
-    const to = this.stops[this.index], deep = to.panel ? 0.4 : 0.9, foot = Math.min(0.3, KEYS / s.renderer.domElement.clientHeight), dist = Math.max(to.h / 2 / FOV / (1 - foot), to.w / 2 / FOV / a) * 1.03 + deep, down = foot * dist * FOV, end = { x: to.x, y: to.y - down + (to.panel ? 0.05 : 0.75), z: BACK + dist, tx: to.x, ty: to.y - down - (to.panel ? 0.05 : 0.2), tz: BACK };
+    const to = this.stops[this.index], deep = to.z !== undefined ? 0 : to.panel && to.panel.p.kind !== 'world' ? 0.4 : 0.9, foot = Math.min(0.3, KEYS / s.renderer.domElement.clientHeight), from = to.z ?? BACK, dist = Math.max(to.h / 2 / FOV / (1 - foot), to.w / 2 / FOV / a) * 1.03 + deep, down = foot * dist * FOV, end = { x: to.x, y: to.y - down + (to.panel ? 0.05 : 0.75), z: from + dist, tx: to.x, ty: to.y - down - (to.panel ? 0.05 : 0.2), tz: from };
     let c; if (this.over) c = end; else {
       const back = Math.max(1, 0.95 / a) * (1 + 0.55 * ease(part(this.t, [1.35, 1.95]))), k = ease(part(this.t, [0, 0.6])), j = ease(part(this.t, [2.3, 3.6])), low = { x: 0, y: 5.4 * back, z: 8 * back, tx: 0, ty: 0.8, tz: 0 }, first = { x: this.from.x, y: this.from.y, z: this.from.z, tx: this.look.x, ty: 0.2, tz: this.look.z }; c = {}; for (const n of Object.keys(end)) c[n] = mix(mix(first[n], low[n], k), end[n], j);
       const since = this.t - LAND; if (this.smash && since > 0 && since < 0.4) c.y += 0.16 * (1 - since / 0.4) * Math.sin(since * 70); this.cam = { ...c };
