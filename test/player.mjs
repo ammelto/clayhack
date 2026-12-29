@@ -11,7 +11,7 @@ if (!isMainThread) {
 }
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, choices, files, seed, timeout = 60000, onOther } = {}) {
+export function play(decide, { options, choices, files, said, seed, timeout = 60000, onOther } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: {} });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null };
@@ -28,7 +28,7 @@ export function play(decide, { options, choices, files, seed, timeout = 60000, o
       if (a === null) return end();
       w.postMessage(a.type ? a : { type: 'answer', n: m.ask.n, ...a });
     });
-    w.postMessage({ type: 'start', options, choices, files, seed });
+    w.postMessage({ type: 'start', options, choices, files, said, seed });
   });
 }
 

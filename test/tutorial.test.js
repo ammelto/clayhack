@@ -21,4 +21,15 @@ describe('the tutorial', () => {
     }, { options: { role: 'Samurai', tutorial: true, playmode: 'explore' }, seed: 6, timeout: 100000 });
     dice.mockRestore(); expect(log.crash).toBeNull(); expect(signs.size).toBeGreaterThan(12); expect(places).toContain('Tutorial:1'); expect(places.at(-1), `${places} ${d.state.messages.slice(-5)}`).toMatch(/Dlvl:1/);
   }, 120000);
+  it('has a second level, with stairs both ways and a portal out', async () => {
+    const d = new Director(), places = [], signs = []; let aim = null, n = 0;
+    const plan = ['\x16', '_sign', ':', '_stairs', '<', '>', '_portal', 'step', 's'];
+    const log = await play((ask, m) => {
+      d.take(m.events); if (places.at(-1) !== d.state.place) places.push(d.state.place); for (const e of m.events) if (e.t === 'message' && /^You read/.test(e.text)) signs.push(e.text);
+      if (ask.kind === 'position') { const at = aim; aim = null; return at ? { x: at.x, y: at.y } : { key: '\x1b' }; }
+      if (ask.kind === 'command') { const k = plan[n++]; if (!k) return null; if (k === 'step') { const me = [...d.state.creatures.values()].find((c) => c.hero), p = [...d.state.cells.values()].find((c) => /portal/.test(c.terrain.sym)); return { key: { '-1,0': 'h', '1,0': 'l', '0,-1': 'k', '0,1': 'j', '-1,-1': 'y', '1,-1': 'u', '-1,1': 'b', '1,1': 'n' }[`${p.x - me.x},${p.y - me.y}`] || 's' }; } if (k[1]) { const want = { _sign: /engr/, _stairs: /upstair/, _portal: /portal/ }[k]; aim = [...d.state.cells.values()].find((c) => want.test(c.terrain.sym)); } return { key: k[0] }; }
+      return ask.kind === 'line' ? { text: '2' } : ask.kind === 'menu' ? { picks: null } : { key: /tutorial/i.test(ask.query || '') || ask.choices?.includes('y') ? 'y' : '\x1b' };
+    }, { options: { role: 'Samurai', tutorial: true, playmode: 'debug' }, seed: 6 });
+    expect(log.crash).toBeNull(); expect(signs.join()).toMatch(/go up the stairs/); expect(places.filter(Boolean).join(' '), d.state.messages.slice(-6).join(' / ')).toMatch(/Tutorial:2 Tutorial:1 Tutorial:2 Dlvl:1/);
+  });
 });

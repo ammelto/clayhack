@@ -16,6 +16,11 @@ describe('a tab closed in the middle of a game', () => {
     expect(again.crash).toBeNull(); expect(status(again)).toMatchObject({ hp: status(first).hp, time: status(first).time, place: status(first).place });
     expect(again.events.some((e) => /Restoring save/.test(e.text || ''))).toBe(true);
   });
+  it('still remembers what was said', async () => {
+    const said = ['The newt bites!', 'You kill the newt!']; let n = 0, lines = null;
+    await play((ask) => { if (ask.kind === 'text') { lines = ask.lines; return {}; } return ask.kind === 'command' ? (n++ ? null : { key: '\x10' }) : { key: '\x1b' }; }, { seed: 9, said });
+    expect(lines.slice(0, 2)).toEqual(said); expect(lines.length).toBeGreaterThan(2);
+  });
   it('knows what the hero wears', async () => {
     const log = await play((ask) => (ask.kind === 'command' ? null : {}), { seed: 7 }), g = log.events.find((e) => e.t === 'gear');
     expect(g.worn.weapon.name).toBe('spear'); expect(g.worn.shield.name).toBe('small shield'); expect(g.shape.name).toBe('valkyrie'); expect(g.steed).toBeNull(); expect(g.flags).toEqual([]);
