@@ -7,8 +7,11 @@ let ctx = null, out = null, hush = null, live = 0; const last = new Map();
 
 function open() {
   if (ctx) return; const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return;
-  ctx = new AC(); out = ctx.createGain(); const soft = ctx.createDynamicsCompressor(); out.connect(soft).connect(ctx.destination); volume();
-  hush = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const b = hush.getChannelData(0); let s = 7; for (let i = 0; i < b.length; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; b[i] = s / 0x80000000; }
+  ctx = new AC(); out = desk(ctx); volume(); noise(ctx);
+}
+const desk = (c) => { const g = c.createGain(), soft = c.createDynamicsCompressor(); g.connect(soft).connect(c.destination); return g; };
+function noise(ctx) {
+  if (hush) return; hush = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const b = hush.getChannelData(0); let s = 7; for (let i = 0; i < b.length; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; b[i] = s / 0x80000000; }
 }
 export const wake = () => { open(); if (ctx?.state === 'suspended') ctx.resume(); };
 export const volume = () => { if (out) out.gain.setTargetAtTime(settings.get('volume') ** 1.6, ctx.currentTime, 0.02); };
@@ -36,4 +39,10 @@ export function play(name, loud = 100) {
   perform(r, 0.25 + 0.75 * Math.min(1, loud / 100), 0.94 + Math.random() * 0.12);
 }
 export const playTune = (n, notes, loud = 50) => perform(tune(n, notes), 0.4 + 0.6 * Math.min(1, loud / 100));
+// The same sound worked out in silence, for checking: resolves with its samples at full volume.
+export async function render(layers, seconds = 4, rate = 44100) {
+  const c = new OfflineAudioContext(1, seconds * rate, rate), to = desk(c); noise(c);
+  for (const l of layers) for (let i = 0; i < (l.n || 1); i++) layer(c, to, l, 0.01 + (l.at || 0) + i * (l.gap || 0), 1, 1);
+  return (await c.startRendering()).getChannelData(0);
+}
 export const state = () => ({ state: ctx?.state, live });

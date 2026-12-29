@@ -68,9 +68,11 @@ checks this too.
 
 ## Checking a change
 
-`npm test` plays real games in Node. Two more tools go further:
+`npm test` plays real games in Node. More tools go further:
 
 - `node scripts/play-every-role.mjs [turns]` has a simple explorer play every role, race and gender.
+- `node test/tour.mjs [moves] [role ...]` takes a strong hero to every special level, from the Oracle to the Astral Plane,
+  and `node test/ascend.mjs` wins the game.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 

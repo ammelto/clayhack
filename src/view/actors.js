@@ -108,10 +108,10 @@ export class Actors {
   pose(now) {
     this.now = now; this.advance();
     for (const a of [...this.all.values(), ...this.leaving]) {
-      let x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0;
+      const swims = a.who.letter === ';', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0;
       a.acts = a.acts.filter((k) => {
         k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { return true; }
-        if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; if (p < 1) { const h = 4 * p * (1 - p); y = 0.2 * h; s = 0.94 + 0.16 * h; } else s = 0.9; return t < LAST.move + 0.06; }
+        if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (p < 1) { const h = 4 * p * (1 - p); y = 0.2 * h; s = 0.94 + 0.16 * h; } else s = 0.9; return t < LAST.move + 0.06; }
         if (k.kind === 'attack') { const p = Math.min(1, t / LAST.attack), reach = p < 0.25 ? -0.14 * (p / 0.25) : p < 0.55 ? 0.5 * ((p - 0.25) / 0.3) : 0.5 * (1 - (p - 0.55) / 0.45), l = Math.hypot(k.dx, k.dy) || 1; x += k.dx / l * reach; z += k.dy / l * reach; y = p > 0.25 && p < 0.8 ? 0.12 : 0; s = p < 0.25 ? 0.86 : 1.06; lean = p > 0.2 && p < 0.7 ? 0.35 : 0; return p < 1; }
         if (k.kind === 'flinch') { const p = Math.min(1, t / 0.34), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += k.dx / l * 0.2 * w; z += k.dy / l * 0.2 * w; s = 1 - 0.32 * w; roll = 0.22 * w * (a.phase > 4 ? 1 : -1); return p < 1; }
         if (k.kind === 'dodge') { const p = Math.min(1, t / 0.32), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += -k.dy / l * 0.16 * w; z += k.dx / l * 0.16 * w; roll = 0.2 * w; return p < 1; }
@@ -123,7 +123,7 @@ export class Actors {
       a.seen.set(x, z); if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const idle = !a.acts.length ? 1 + 0.025 * Math.sin(now * 3.1 + a.phase) : 1;
       a.yaw = turnTo(a.yaw, a.flat ? Math.sin(a.facing) * 0.4 : a.facing, 0.55);
-      a.group.position.set(x, y, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, 0, roll); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
+      a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, 0, roll); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
       if (a.who.key === HERO) this.stage.torch.position.set(x, 2.1, z + 0.9);
     }
   }

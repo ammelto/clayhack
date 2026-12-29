@@ -22,6 +22,8 @@ const PLACES = {
   main: {}, mines: { wall: base(0xa67c52, WALL), floor: base(0xb99468, FLOOR) }, gehennom: { wall: base(0xb0523f, WALL), floor: base(0x8d6a66, FLOOR) }, ludios: { wall: base(0xd0a83e, WALL) }, sokoban: { wall: base(0x5c94ba, WALL), floor: base(0xcfcbb8, FLOOR) },
   'Astral Plane': { wall: base(0xd9d2ee, WALL), floor: base(0xe9e2f0, FLOOR) }, Fire: { wall: base(0xc0502c, WALL), floor: base(0x9a5a48, FLOOR) }, Earth: { wall: base(0x8c6a48, WALL), floor: base(0xa98258, FLOOR) }, Air: {}, Water: { floor: base(0xb9d8e6, FLOOR) },
 };
+// How high the top of the furniture is: whoever or whatever is on that square is on top of it, not inside it.
+const TOP = { S_altar: 0.5, S_throne: 0.41, S_sink: 0.44, S_fountain: 0.26, S_grave: 0.08, S_upstair: 0.42, S_brupstair: 0.42 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), C = new THREE.Color();
 
 // Copies of one tile share its clay, so shift the finger marks along for each: no two tiles look stamped out.
@@ -73,6 +75,8 @@ export class Terrain {
     this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style && (cell.terrain.style !== 'main' || !/^[A-Z]/.test(this.place))) this.enter(cell.terrain.style); this.draw(cell, fly);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
   }
+  // Where a creature's feet go. Things that swim sit down in the water.
+  height(x, y, swims) { const s = this.known.get(y * COLS + x)?.terrain.sym; return TOP[s] ?? (swims && /pool|water|lava$/.test(s) ? -0.18 : 0); }
   // A wall between the camera and a floor is cut low, so nobody hides behind it.
   low(x, y) { const n = this.known.get((y - 1) * COLS + x); return !!n && n.terrain.sym !== 'S_stone' && !terrainFor(n.terrain.sym).raised; }
 
@@ -109,7 +113,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1 } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = model.clone(); o.position.set(x + dx, lift, y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
+      const o = model.clone(); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
     };
     const m = shelf.get(spec, put); if (m) put(m);
   }
