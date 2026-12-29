@@ -93,6 +93,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   one (`dig.js`), only as far as the level has been seen: what nobody has seen is untouched clay. `src/view/rack.js` says where each stands on the tower,
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
+- All of it is in the sculptors' workshop. The tower stands on the floor, on legs that reach past the table, so its lowest slab is always above the tabletop.
+  `src/view/shop.js` says where the kiln, the potter's wheel, the shelves and the rest go, and makes the room as wide and as high as the tower needs; the models
+  are in `src/models/props/shop.js`. A wall is only there for a camera on the inner side of it, so nothing comes between when you go round the table.
+  `test/shop.test.js` checks that no two things are in the same place. In the game itself the floor can be seen, far down, past the edge of the table.
 - `src/game/meadow.js` makes up the land on the slab at the very top, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it and `src/models/bodies/lawn.js` is the grass.
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, the sculptor's hands put a new slab on the
