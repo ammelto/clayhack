@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import { TRAP } from '../game/state.js';
+import { dent, heal, recast } from '../models/bodies/dented.js';
+import { LAIN } from '../models/bodies/laid.js';
 import * as shelf from '../models/shelf.js';
 import { clayColor } from '../models/palette.js';
 import { tint } from './tint.js';
@@ -194,7 +196,7 @@ export class Terrain {
     for (const [sq, was] of this.shoved) { const to = this.shared(sq) ? 1 : 0, now = was + Math.max(-0.35, Math.min(0.35, to - was)); if (now) this.shoved.set(sq, now); else this.shoved.delete(sq); if (now !== was) this.shove(sq); }
   }
   shove(sq) { const by = this.shoved.get(sq) || 0; for (const { o, x, z, to } of this.squares.get(sq)?.lying || []) { o.position.x = x + to.x * by; o.position.z = z + to.z * by; this.stage.dirty = true; } }
-  // Whether what lies on a square has someone next to it. Whoever dies there stays until they are flat.
+  // Whether what lies on a square has someone next to it. Whoever dies there stays until they are down.
   shared(sq) { return this.stood.has(sq) || (this.held.has(sq) && !this.hidden(sq)); }
   // While someone (`by`) dies on a square, what they leave there is kept out of sight: a corpse is not to be seen next to the body it was.
   // What was there before them, next to them all along, stays.
@@ -202,8 +204,10 @@ export class Terrain {
   release(x, y, by) { const sq = y * COLS + x; if (this.held.get(sq) !== by) return; this.held.delete(sq); this.unveil(sq); }      // someone else may have died there since
   hidden(sq) { return this.held.has(sq) && !this.squares.get(sq)?.stood; }
   unveil(sq) { for (const o of this.squares.get(sq)?.loose || []) o.visible = !this.hidden(sq); this.stage.dirty = true; }
-  // Whether something is made and waiting to be seen on this square.
-  waits(x, y) { const sq = y * COLS + x; return this.hidden(sq) && !!this.squares.get(sq)?.loose.length; }
+  // The corpse that whoever dies on this square leaves: { big, made }, how big it is and whether it can be shown yet, or null if there is none.
+  remains(x, y) { const sq = y * COLS + x, t = this.known.get(sq)?.thing; return t?.kind === 'corpse' && this.hidden(sq) ? { big: LAIN[t.size] ?? 1, made: !!this.squares.get(sq)?.loose.length } : null; }
+  // Who died here, for their corpse to lie as they fell and with their dents, now or as soon as it shows. A corpse they stood on is not theirs.
+  fell(who, x, y, turn, cast) { const sq = y * COLS + x, c = this.known.get(sq), body = c?.thing?.kind === 'corpse'; if (body && this.squares.get(sq)?.stood) { this.memory.hurt.delete(who.key); return; } this.memory.fell(who.key, sq, body ? c.thing.name : who.name, turn, cast); if (body) this.recut(sq); }
   // What lies under whoever stands here, and which way it was nudged, if it is something to look at.
   under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
@@ -233,7 +237,7 @@ export class Terrain {
   clear(sq) {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
-    for (const o of have.props) { this.scene.remove(o); if (o.userData.plaque) wipe(o); }
+    for (const o of have.props) { this.scene.remove(o); if (o.userData.plaque) wipe(o); if (o.userData.dented) heal(o); }
     const m = this.movers.get(sq); if (m && m.at !== null) this.due.set(sq, { at: m.at, sym: m.sym });      // drawn again half way through: carry on
     this.squares.delete(sq); this.perched.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
@@ -274,6 +278,7 @@ export class Terrain {
   // Words that are cut into the floor of a square: { on, text }, {} if nobody has read them, or null. The hero covers what they have just written themselves,
   // and NetHack does not say that it is there, so what has been read counts too.
   words({ x, y, terrain }) { const engraved = /engr/.test(terrain.sym); return engraved || takesWords(terrain.sym) ? this.written(x, y) || (engraved ? {} : null) : null; }
+  bodyOf(sq, t) { return t?.kind === 'corpse' ? this.memory.body(sq, t.name) : null; }
   recut(sq) { const c = this.known.get(sq); if (c) this.draw(c); }
   // NetHack shows an engraving in place of the floor it is in, and so does not say that this is ice.
   icy(x, y, on) { if (on) return on === 'frost'; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = i || j ? this.cell(x + i, y + j)?.terrain.sym : ''; n += s === 'S_ice' ? 1 : /room$|corr$/.test(s || '') ? -1 : 0; } return n > 0; }
@@ -282,7 +287,7 @@ export class Terrain {
   tile(x, y) { const have = this.squares.get(y * COLS + x), one = have?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color, cut: have.cut, fixed: have.props.filter((o) => o.userData.fixed).map((o) => { const c = o.clone(); c.position.y = o.userData.rest; return c; }) } : null; }
 
   draw(cell, fly) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), sig = `${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), body = this.bodyOf(sq, thing) || this.bodyOf(sq, cell.under), sig = `${body ? `${body.id}!` : ''}${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
     const same = this.squares.get(sq); if (same?.sig === sig) { if (cell.stood) same.stood = true; return; }
     this.clear(sq); this.stage.dirty = true;
     if (blank(terrain)) { if (!thing) return; this.perched.add(sq); }
@@ -317,10 +322,10 @@ export class Terrain {
     const m = shelf.get(spec, made); if (m) made(m);
   }
 
-  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to } = {}) {
+  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to, body = null } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own); o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = tint(model.clone(), own), lying = body?.blows.length && o.getObjectByName('lying')?.children[0]; if (lying) { if (!recast(lying, body.cast)) for (const b of body.blows) dent(lying, b); o.userData.dented = true; } o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
@@ -336,7 +341,7 @@ export class Terrain {
     if (t.kind === 'object') {
       this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { own, to } : pick);
       if (t.pile) this.stand(sq, sig, { kind: 'object', name: 'pile', cls: 'tool', color: 3 }, x, y, have, { turn: 1, scale: 0.6, dx: 0.27, dz: -0.24, loose: true });      // whoever stands here makes room on the other side of it
-    } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, { turn: t.kind === 'corpse' ? turn : 0, own, to });
+    } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, t.kind === 'corpse' ? { turn: this.bodyOf(sq, t)?.turn ?? turn, scale: LAIN[t.size] ?? 1, body: this.bodyOf(sq, t), own, to } : { own, to });
     else {
       const letter = t.kind === 'unseen' ? '?' : t.kind === 'warning' ? '!' : '*';
       this.stand(sq, sig, { kind: 'mark', letter, color: t.kind === 'warning' ? 1 : t.color }, x, y, have, { lift: 0.1, scale: 0.8 });

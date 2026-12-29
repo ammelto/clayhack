@@ -13,7 +13,7 @@ export async function rows(list, { w = 213, h = 150, close = 0.3 } = {}) {
     const hero = name === 'hero', m = hero ? monsters.find((q) => q.name === 'jackal') : monsters.find((q) => q.name === name), key = 9000 + row;
     if (hero) actors.play([[{ do: 'gear', gear: { ...was, worn: { ...was.worn, weapon: extra ? { kind: 'object', name: extra, cls: 'weapon', color: 6 } : undefined } } }]]);
     actors.play([[{ do: 'enter', who: { ...m, key, id: key, x: x + 1, y } }]]); await nap(1600);
-    const a = hero ? me : actors.all.get(key); if (typeof extra === 'number') a.blows = extra - 2;
+    const a = hero ? me : actors.all.get(key); if (typeof extra === 'number') a.struck = extra - 2;
     let t = actors.now; actors.play([[{ do: 'attack', key: hero ? me.who.key : key, target: hero ? key : me.who.key, hit: true }]]);
     for (let i = 0; i < 6; i++) { t += 1 / 12; actors.pose(t); stage.renderer.shadowMap.needsUpdate = true; stage.lens.render(i); const s = src.width * close; g.drawImage(src, (src.width - s) / 2 + src.width * 0.035, (src.height - s * h / w) / 2 - src.height * 0.03, s, s * h / w, i * w, row * h, w, h); }
     g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(`${name} ${extra ?? ''}: ${a.acts.find((k) => k.style)?.style || ''}`, 5, row * h + 15);
