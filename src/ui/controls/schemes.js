@@ -9,6 +9,8 @@ export const DELTA = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]
 export const ahead = (step, facing) => (step + (facing ?? 0) + 8) % 8;
 // The key NetHack wants for a step. `facing` is which way the hero looks in first person, and nothing from above.
 export const stepKey = (step, run, facing) => { const k = RING[ahead(step, facing)]; return walk(run ? k.toUpperCase() : k); };
+// Which of the eight a push or a distance points to: x to the right, y down.
+export const sector = (x, y) => (Math.round(Math.atan2(x, -y) / (Math.PI / 4)) + 8) % 8;
 export const asksWay = (ask) => ask?.kind === 'key' && /direction/i.test(ask.query || '');
 
 // The letter on a key, whatever Alt or the keyboard's language makes of it.

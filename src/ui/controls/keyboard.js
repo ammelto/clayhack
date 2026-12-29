@@ -11,7 +11,7 @@ export class Pair {
   // Where the keys held now point. Opposite keys do not add up: the newer one wins.
   get step() { const [b, a] = this.held.slice(-2).reverse(); if (a === undefined) return b; const d = (b - a + 8) % 8; return d === 2 ? (a + 1) % 8 : d === 6 ? (b + 1) % 8 : b; }
   go(next) { this.waiting = false; const s = this.step; if (s === undefined) return; this.fire(s, this.run); if (this.held.length) this.after(next, () => this.again()); }
-  again() { if (this.ready()) this.go(AGAIN); else this.after(30, () => this.again()); }
+  again() { if (this.ready()) this.go(AGAIN); else if (this.held.length) this.after(30, () => this.again()); }
   down(step, run) {
     if (this.held.includes(step)) return; const alone = !this.held.length; this.held.push(step); this.run = run;
     if (alone || this.step % 2 === 0) { this.waiting = true; this.after(WAIT, () => this.go(FIRST - WAIT)); } else this.go(FIRST);
@@ -27,7 +27,9 @@ export class Keyboard {
   // now() is what read() wants to know, or null when keys are not for the game; `typing` in it leaves all but Escape alone.
   constructor({ now, act, arrow }) {
     this.last = 0;
-    this.pair = new Pair((step, run) => { const kind = now()?.kind; act({ do: 'walk', step, run }); if (kind !== 'command') this.pair.clear(); }, () => now()?.ready);
+    // A key still held when a menu or a question comes up must not go on to answer it.
+    const walks = (n) => n && ((n.kind === 'command' && !n.open) || n.kind === 'position');
+    this.pair = new Pair((step, run) => { const n = now(); if (walks(n) || n?.way || (n && !n.ready)) act({ do: 'walk', step, run }); if (n?.ready && !walks(n)) this.pair.clear(); }, () => { const n = now(); if (!n || (n.ready && !walks(n))) this.pair.clear(); return n?.ready && walks(n); });
     addEventListener('keydown', (e) => {
       if (e.metaKey) this.pair.clear();
       const n = now(); if (!n) return; if (arrow(e.key)) { e.preventDefault(); return; }

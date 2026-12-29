@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameKey, useDigits } from '../src/ui/input.js';
 import { Pair } from '../src/ui/controls/keyboard.js';
+import { Gamepad } from '../src/ui/controls/gamepad.js';
+import { nearest } from '../src/ui/focus.js';
 import { DELTA, RING, asksWay, begins, read, stepKey } from '../src/ui/controls/schemes.js';
 
 const ev = (key, more = {}) => ({ key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === ' ' ? 'Space' : key, shiftKey: /^[A-Z]$/.test(key), ctrlKey: false, altKey: false, metaKey: false, ...more });
@@ -70,5 +72,30 @@ describe('two keys at once', () => {
   });
   it('opposite keys do not cancel or add up, and it waits for NetHack', () => {
     pair.down(A); wait(100); pair.down(D); wait(70); expect(went).toEqual([6, 2]); ready = false; wait(2000); expect(went).toEqual([6, 2]); ready = true; wait(30); expect(went).toEqual([6, 2, 2]); pair.clear(); wait(900); expect(went.length).toBe(3);
+  });
+});
+describe('a gamepad', () => {
+  const setup = (mode = 'play', first = false) => {
+    const log = [], pad = { connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }, say = (n) => (...a) => { log.push([n, ...a]); }, s = { mode, t: 0, log, pad, first, ready: true };
+    s.wheel = { open: false, at: null, show() { this.open = true; }, point(i) { this.at = i ?? this.at; }, hide() { this.open = false; const a = this.at; this.at = null; return a === null ? null : `item ${a}`; } };
+    s.g = new Gamepad({ mode: () => s.mode, ready: () => s.ready, act: (a) => log.push(a), menu: say('menu'), cancel: say('cancel'), point: say('point'), look: say('look'), move: say('move'), press: say('press'), wheel: s.wheel, pair: { down: say('down'), up: say('up'), clear() {} }, first: () => s.first, used() {}, pads: () => [null, pad] });
+    s.run = (ms = 16) => { for (const end = s.t + ms; s.t < end;) s.g.poll(s.t += 16); return log.splice(0); }; s.set = (i, on) => { pad.buttons[i].pressed = on; }; s.tap = (i) => { s.set(i, true); const a = s.run(); s.set(i, false); return [...a, ...s.run()]; }; s.stick = (x, y) => { pad.axes[0] = x; pad.axes[1] = y; }; s.run(); return s;
+  };
+  it('points without moving, and steps on A', () => {
+    const s = setup(); s.stick(0.8, -0.8); expect(s.run(200)).toEqual([['point', 1]]); expect(s.tap(0)).toEqual([{ do: 'walk', step: 1, run: false }]); s.set(6, true); expect(s.tap(0)).toEqual([{ do: 'walk', step: 1, run: true }]);
+    s.set(6, false); s.set(0, true); expect(s.run(700).length).toBe(1 + 3); s.ready = false; expect(s.run(700)).toEqual([]);
+  });
+  it('does the common things, and what can be done here or there', () => {
+    const s = setup(); expect([2, 3, 0, 1, 9].map((b) => s.tap(b)[0])).toEqual([{ do: 'key', key: 's' }, { do: 'bag' }, { do: 'here' }, ['menu', null], { do: 'settings' }]); s.stick(1, 0); s.run(); expect(s.tap(1)).toEqual([['menu', 2]]);
+    expect(setup('play', true).tap(0)).toEqual([{ do: 'walk', step: 0, run: false }]);
+  });
+  it('has a ring: hold, point, let go', () => { const s = setup(); s.set(4, true); s.run(); s.stick(0, 1); s.run(); s.stick(0, 0); s.run(); s.set(4, false); expect(s.run()).toEqual([{ do: 'key', key: 'item 4' }]); s.set(4, true); s.run(); s.set(4, false); expect(s.run()).toEqual([]); });
+  it('works dialogs, and what was held before one opened does not press anything in it', () => {
+    const s = setup(); s.stick(0, 1); s.set(0, true); s.run(); s.mode = 'dialog'; expect(s.run(900)).toEqual([]); s.stick(0, 0); s.set(0, false); s.run(); expect(s.tap(13)).toEqual([['move', [0, 1]]]); expect(s.tap(0)).toEqual([['press']]); expect(s.tap(1)).toEqual([['cancel']]);
+    s.set(15, true); expect(s.run(600).length).toBeGreaterThan(2); s.set(15, false); s.run(); s.mode = 'way'; s.run(); expect(s.tap(14)).toEqual([{ do: 'walk', step: 6 }, ['up', 6]]); s.mode = 'spot'; s.run(); s.set(12, true); s.set(15, true); expect(s.run()).toEqual([{ do: 'walk', step: 1, run: false }]);
+  });
+  it('goes to the nearest button in a direction', () => {
+    const box = (left, top, width = 40, height = 20) => ({ left, top, width, height, right: left + width, bottom: top + height }), at = [box(0, 0), box(50, 0), box(100, 0), box(0, 40, 200), box(60, 80)];
+    expect(nearest(at[0], at, [1, 0])).toBe(1); expect(nearest(at[0], at, [0, 1])).toBe(3); expect(nearest(at[3], at, [0, 1])).toBe(4); expect(nearest(at[0], at, [-1, 0])).toBe(-1);
   });
 });

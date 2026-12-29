@@ -108,7 +108,9 @@ export class Actors {
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12, at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
-  ahead(a) { const [dx, dy] = DELTA[this.stage.facing], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  // A gamepad's stick may point elsewhere, and then the ring shows from above too.
+  point(step) { this.pointed = step; if (step === null && !this.stage.first && !this.aiming) this.marker.visible = false; this.stage.dirty = true; }
+  ahead(a) { const [dx, dy] = DELTA[((this.pointed ?? 0) + (this.stage.facing ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
 
   // Twelve times a second, put everyone in their next pose.
   pose(now) {
@@ -131,7 +133,7 @@ export class Actors {
       const first = this.stage.first, hero = a.who.key === HERO; a.group.visible = !(first && hero);
       a.yaw = turnTo(a.yaw, !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, 0, roll); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
-      if (hero) { this.stage.torch.position.set(x, first ? 1.5 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first) this.ahead(a); }
+      if (hero) { this.stage.torch.position.set(x, first ? 1.5 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
     }
   }
 }

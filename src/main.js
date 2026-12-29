@@ -18,7 +18,10 @@ import { SettingsCard } from './ui/settings-card.js';
 import { useDigits, walk } from './ui/input.js';
 import { Keyboard } from './ui/controls/keyboard.js';
 import { Pointer } from './ui/controls/pointer.js';
-import { RING, asksWay, begins, stepKey } from './ui/controls/schemes.js';
+import { Gamepad } from './ui/controls/gamepad.js';
+import { move, reachable } from './ui/focus.js';
+import { Wheel } from './ui/wheel.js';
+import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/controls/schemes.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Stage } from './view/stage.js';
@@ -66,7 +69,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
       if (m.ask.kind === 'command') check(false);
-      const open = dialogs.show(m.ask); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
+      const open = dialogs.show(m.ask); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move($('dialog'), [0, 1]);
       const again = m.ask.kind === 'command' && dialogs.again;
       if (waiting.length) press(waiting.shift());
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
@@ -105,7 +108,7 @@ function press(k) {
 function act(a) {
   switch (a.do) {
     case 'key': press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
-    case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': card.show(); view(); break; default:
+    case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
 // A square was chosen. `right` is the right mouse button, or a long touch: what can be done there, or in the classic scheme a look.
@@ -128,7 +131,7 @@ function squareAt(x, y) { return stage.first ? stage.sight(x, y, (cx, cy, h) => 
 // "In what direction?" From inside, the way the hero looks. From above, towards the square that was clicked.
 function wayTo(sq) {
   if (stage.first) return stepKey(0, false, stage.facing); const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
-  return dx || dy ? stepKey(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)), false) : '.';
+  return dx || dy ? stepKey(sector(dx, dy), false) : '.';
 }
 // Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
 function view() {
@@ -136,6 +139,22 @@ function view() {
   stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
 }
 dialogs.facing = () => stage.facing;
+// The gamepad. What it can press is whatever is on top: a card, a screen outside the game, or a dialog.
+const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? $('dialog') : [...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length));
+const gamepad = new Gamepad({
+  mode() {
+    if (document.querySelector('dialog[open]')) return 'dialog'; if (document.body.dataset.screen !== 'play') return top() ? 'dialog' : null;
+    const ask = session?.ask; if (!ask) return gamepad.held; return ask.kind === 'command' && !dialogs.open ? 'play' : asksWay(ask) ? 'way' : ask.kind === 'position' ? 'spot' : 'dialog';
+  },
+  ready: () => !!session?.ask || document.body.dataset.screen !== 'play', act, first: () => stage.first, pair: keyboard.pair, wheel: new Wheel($('game')), point: (s) => actors.point(s),
+  menu(step) { const me = director.state.cursor; if (!me) return; const [dx, dy] = step === null ? [0, 0] : DELTA[ahead(step, stage.facing)]; at({ x: me.x + dx, y: me.y + dy }, true); },
+  look: (x, y) => { if (stage.first) { const s = settings.get('lookSpeed') * 0.0032; stage.gaze(x * s, -y * s); } else stage.zoomBy(Math.exp(y * 0.0015)); },
+  move: (way) => { const t = top(); if (t) move(t, way); },
+  press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },
+  cancel() { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (document.body.dataset.screen === 'play') press('\x1b'); else top()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); },
+  used: () => { document.body.dataset.pad = true; },
+}); gamepad.start();
+for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
@@ -162,7 +181,7 @@ settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
