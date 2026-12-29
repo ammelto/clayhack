@@ -32,7 +32,7 @@ describe('dying', () => {
     const item = () => terrain.squares.get(4 * 80 + 4).lying[0], body = () => [...actors.all.values(), ...actors.leaving][0]?.group.position;
     actors.play([[on]]); run(6); expect(item().o.position.x).toBeGreaterThan(4.2); expect(body().x).toBeLessThan(3.9); expect(body().z).toBeLessThan(3.9);
     actors.play([[cell(sword), die]]); let last = null; for (let i = 0; i < 12; i++) { const [bodies, lying] = run(1)[0]; expect(lying).toBe(1); if (bodies) { last = body().x; expect(item().o.position.x - last).toBeGreaterThan(0.4); } }
-    expect(last).not.toBeNull(); expect(actors.leaving.size).toBe(0); expect(item().o.position.x).toBeCloseTo(4);
+    expect(last).not.toBeNull(); expect(actors.leaving.size).toBe(0); run(3); expect(item().o.position.x).toBeCloseTo(4);
   });
   it('hides what it drops on top of that', () => {
     const { actors, run } = scene(), on = cell({ kind: 'object', name: 'long sword', cls: 'weapon', color: 6 }); on.cell.stood = true; actors.play([[on]]); run(6);

@@ -12,6 +12,7 @@ import * as kit from 'claymation/kit';
 import { textShape } from 'claymation/text';
 import { letterMonster, letterShape } from './letters.js';
 import { loosenEar } from './bodies/ear.js';
+import { laid, pale } from './bodies/laid.js';
 import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
 
@@ -90,13 +91,10 @@ export function build(s) {
   return o;
 }
 
-// Flat on its back, feet in the air, a little paler.
+// Flat on its back, or with its feet in the air, and a little paler (bodies/laid.js). The body itself is in 'lying', for the dents it died with.
 function corpse(o) {
-  const g = new THREE.Group(), in_ = new THREE.Group(); in_.add(o);
-  const box = new THREE.Box3().setFromObject(o), h = box.max.y, flat = o.userData.facesCamera || h > (box.max.z - box.min.z) * 1.3;     // tall ones lie down
-  if (flat) { in_.rotation.x = -Math.PI / 2; in_.position.set(0, Math.min(0.2, -box.min.z), h / 2); } else { in_.rotation.z = Math.PI * 0.92; in_.position.y = h * 0.96; }
-  g.add(in_); g.scale.setScalar(0.8);
-  o.traverse((m) => { if (m.isMesh && m.material.color) m.material.color.lerp(new THREE.Color(0xd8cfc4), 0.3); });
+  const g = new THREE.Group(), in_ = new THREE.Group(), { at, turn, size } = laid(o); in_.name = 'lying'; in_.add(o);
+  in_.quaternion.copy(turn); in_.position.copy(at); in_.scale.setScalar(size); g.add(in_); pale(o);
   return g;
 }
 function statue(o) {

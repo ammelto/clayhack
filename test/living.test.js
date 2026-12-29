@@ -6,7 +6,6 @@ import { COLS, ROWS } from '../src/protocol.js';
 import tables from '../src/data/tables.json';
 import { monsters } from '../src/engine/glyphs.js';
 import { build, creatures, decorNamed } from '../src/models/registry.js';
-import { pressed } from '../src/models/bodies/pressed.js';
 import { KINDS, LIFE, MOST, Memory, damp, gaitOf, pitOf } from '../src/view/memory.js';
 import { roomTrims } from '../src/view/rooms.js';
 import { BURIED, STIRS, delay, opening, rise, stir } from '../src/view/stir.js';
@@ -55,10 +54,6 @@ describe('what moves', () => {
   it('gives only when stirred, and always comes to rest', () => {
     for (const [model, s] of Object.entries(STIRS)) { expect(decorNamed(model), model).toBeTruthy(); for (const how of ['pass', 'shake']) if (s[how]) for (const luck of [0, 0.4, 1]) { expect(stir(model, how, 2, luck), model).toBeNull(); expect(Object.values(stir(model, how, 0.15, luck)).every(Number.isFinite), model).toBe(true); } }
     expect(stir('pillar', 'pass', 0)).toBeNull(); expect(stir('urn', 'pass', 0)).toBeNull();
-  });
-  it('squashes the dying flat without losing a point, and leaves the living model alone', () => {
-    const body = new THREE.Group(), g = new THREE.SphereGeometry(0.3, 16, 12), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x44aa44 })); m.position.y = 0.3; body.add(m); const was = [...g.attributes.position.array], p = pressed(body), top = () => new THREE.Box3().setFromObject(p.model, true);
-    const tall = top().max.y; p.press(1); const flat = top(); expect(flat.max.y).toBeLessThan(tall * 0.6); expect(flat.max.x).toBeGreaterThan(0.3); expect(flat.min.y).toBeGreaterThanOrEqual(-1e-6); expect([...g.attributes.position.array]).toEqual(was); p.press(0); expect(top().max.y).toBeCloseTo(tall, 4); expect(p.color).toBe(0x44aa44); p.dispose();
   });
   it('gives cats and dogs an ear to twitch', () => {
     for (const name of ['little dog', 'kitten', 'jackal', 'sewer rat']) { expect(creatures.some((c) => [].concat(c.name).includes(name)), name).toBe(true); expect(build({ kind: 'creature', name, letter: 'd', color: 3 }).getObjectByName('ear'), name).toBeTruthy(); }
