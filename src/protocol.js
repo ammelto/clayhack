@@ -43,6 +43,10 @@
 //   achievement { id, moment, again }        id is from NetHack's enum achivements; if 0, moment 4 is a level gained and 5 lost
 //   gear     { worn, shape, steed, flags }   what the hero wears (slot -> thing), the creature they are, what they ride,
 //                                            and any of invisible, floating, flying, underwater, blind, hallucinating, trapped, changed
+//   shots    { items: [Shot] }               what the hero carries that is meant to be fired or thrown, and whatever is readied, in the order of the pack
+//                      Shot { key, text, count, thing, readied, wielded, other, ammo, launcher, fetches, waits }   key: its letter in the pack
+//                      other: it is the alternate weapon. ammo: it needs something to shoot it: launcher says that is in hand, fetches that
+//                      #fire would take it out. waits: it is ammo, but #fire would throw what is in hand instead, which comes back
 //   here     { level, hidden }               which level this is: a number no other level has, unlike its name. hidden: the hero is
 //                                            swallowed or underwater, so the squares shown are not the level's
 //

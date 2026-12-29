@@ -400,7 +400,7 @@
  }
  
  void shim_player_selection() {
-@@ -202,13 +207,244 @@
+@@ -202,13 +207,308 @@
      "viip",
      A2P window, A2P request, P2V wri)
  #endif
@@ -476,12 +476,12 @@
 +        clay_feet(x, y);
 +    clay_emit('c', x, y, id);
 +}
- 
++
 +void
 +clay_attack(struct monst *magr, struct monst *mdef, boolean hit)
 +{
 +    int aid = clay_id(magr), did = clay_id(mdef);
-+
+ 
 +    if (aid <= 1 && did <= 1 && aid == did)
 +        return;
 +    flush_screen(1); /* show both where they stand before they fight */
@@ -560,6 +560,70 @@
 +              | (Upolyd ? 128 : 0), 0);
 +    clay_emit('g', 23, (int) ledger_no(&u.uz),
 +              (u.uswallow || (Underwater && !Is_waterlevel(&u.uz))) ? 1 : 0);
++}
++
++/*
++ * What the hero could fire or throw, for the belt: its letter, what it is, its
++ * colour (as in clay_gear()), how it stands, and its name as the inventory has
++ * it.  Called from JavaScript while NetHack waits for a command.  These are
++ * the things that #fire would ready by itself, whatever is readied already,
++ * and ammunition of every kind; other things can be thrown too, but nobody
++ * means to.  Only what the hero knows is told, and looking teaches nothing.
++ */
++EM_JS(void, clay_shot, (int invlet, int otyp, int color, int how, int many,
++                        const char *name), {
++    if (globalThis.clayShot)
++        globalThis.clayShot(String.fromCharCode(invlet), otyp, color, how, many,
++                            UTF8ToString(name));
++})
++
++EMSCRIPTEN_KEEPALIVE void
++clay_shots(void)
++{
++    struct obj *obj, *bow;
++    int how;
++    boolean stone;
++
++    for (obj = gi.invent; obj; obj = obj->nobj) {
++        if (obj != uquiver) {
++            if (!obj->dknown || (obj->owornmask & (W_ARMOR | W_ACCESSORY)))
++                continue;
++            stone = (obj->otyp == ROCK
++                     || (objects[obj->otyp].oc_name_known
++                         && (obj->otyp == FLINT
++                             || (obj->oclass == GEM_CLASS
++                                 && objects[obj->otyp].oc_material
++                                    == GLASS))));
++            if (!stone && (obj->oclass != WEAPON_CLASS
++                           || !(is_ammo(obj) || throwing_weapon(obj))))
++                continue;
++        }
++        how = (obj == uquiver ? 1 : 0) | (obj == uwep ? 2 : 0)
++              | (obj == uswapwep ? 4 : 0) | (is_ammo(obj) ? 8 : 0);
++        if (is_ammo(obj)) {
++            /* 16: what shoots it is in hand; 32: #fire will take it out */
++            if (ammo_and_launcher(obj, uwep))
++                how |= 16;
++            else if (iflags.fireassist)
++                for (bow = gi.invent; bow; bow = bow->nobj)
++                    if (ammo_and_launcher(obj, bow)
++                        && !(bow->cursed && bow->bknown))
++                        how |= 32;
++        }
++        /* 64: #fire would throw what is in hand and not this, as in dofire() */
++        if (is_ammo(obj) && uwep
++            && (uwep->otyp == AKLYS || uwep->otyp == BOOMERANG
++                || (is_art(uwep, ART_MJOLLNIR) && Role_if(PM_VALKYRIE)
++                    && ACURR(A_STR) >= STR19(25))))
++            how |= 64;
++        ++gd.distantname; /* or doname() would count as a closer look */
++        clay_shot(obj->invlet, obj->otyp,
++                  objects[obj->otyp].oc_color
++                      | (glyphmap[objnum_to_glyph(obj->otyp)].customcolor
++                         << 4),
++                  how, (int) obj->quan, doname(obj));
++        --gd.distantname;
++    }
 +}
 +
 +/*
@@ -646,7 +710,7 @@
       | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
      (0
  #if defined(SELECTSAVED)
-@@ -218,7 +454,8 @@
+@@ -218,7 +518,8 @@
       | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
       | WC2_RESET_STATUS
  #endif
@@ -656,7 +720,7 @@
      {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
      shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
      shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
-@@ -248,7 +485,7 @@
+@@ -248,7 +549,7 @@
      shim_preference_update,
      shim_getmsghistory, shim_putmsghistory,
      shim_status_init,
@@ -665,7 +729,7 @@
  #ifdef STATUS_HILITES
      shim_status_update,
  #else
-@@ -262,6 +499,8 @@
+@@ -262,6 +563,8 @@
  #ifdef __EMSCRIPTEN__
  /* convert the C callback to a JavaScript callback */
  EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
@@ -674,7 +738,7 @@
      // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
      // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
      // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break
-@@ -292,16 +531,24 @@
+@@ -292,16 +595,24 @@
  
          // do the callback
          let userCallback = globalThis[cbName];

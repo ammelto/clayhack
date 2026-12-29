@@ -11,7 +11,7 @@ const COMMON = 'pray loot chat open close kick force sit offer engrave enhance r
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer, bag = null, map = null, book = null) { this.book = book; this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
+  constructor(root, answer, bag = null, map = null, book = null, belt = null) { this.book = book; this.belt = belt; this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
   close() { this.ours = null; this.open?.gone?.(); if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { const to = this.ours || this.send; this.close(); to(a); }
 
@@ -22,6 +22,7 @@ export class Dialogs {
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
     if (ask.tower && this.map?.warm()) return this.tower(ask);
     if (isChoice(ask) && this.book?.warm()) return this.spells(ask);
+    if (this.belt?.takes(ask)) return this.shots(ask);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
@@ -60,7 +61,11 @@ export class Dialogs {
   }
   // Which spell to cast: the book asks, and stays open afterwards.
   spells(ask) {
-    this.open = { book: true, key: (k) => this.book.key(k), arrow: (n, e) => this.book.arrow(n, e), gone: () => this.book.chosen() }; this.book.choose(ask, (a) => this.answer(a)); return true;
+    this.open = { book: true, keeps: this.book, key: (k) => this.book.key(k), arrow: (n, e) => this.book.arrow(n, e), gone: () => this.book.chosen() }; this.book.choose(ask, (a) => this.answer(a)); return true;
+  }
+  // What to fire, when nothing is readied: the belt asks, and stays open afterwards. keeps: it is put off rather than closed when the player does something else.
+  shots(ask) {
+    this.open = { keeps: this.belt, key: (k) => this.belt.key(k), arrow: (n, e) => this.belt.arrow(n, e), gone: () => this.belt.chosen() }; this.belt.choose(ask, (a) => this.answer(a)); return true;
   }
   // NetHack's list of what can be done with a thing from the sack. A drag has already said which.
   act(ask, { keys, item, hand }) {

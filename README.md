@@ -25,6 +25,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
+- A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
 - Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
@@ -47,6 +48,11 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 | NetHack's own `w` `a` `s` `d` | Alt and the letter | the letter |
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
+
+The Fire button puts your belt on the screen, and takes it away again. The quiver holds what is readied, and `f` still fires that at once. Click anything on the belt to
+ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The ring at the end is for everything else you carry. When nothing is readied, `f`
+opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
+On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
@@ -78,6 +84,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
   and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
   necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
+- `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
+  `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
+  only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
 - `src/ui/spellbook.js` is the spell book. It takes the place of NetHack's menu of spells and picks from it, so it knows and does no more than that menu.
   `src/game/spells.js` reads the menu, casts from it when the book is clicked later, and looks at NetHack's `#showspells` again (which takes no time) when
   something may have changed the chances: other clothes, a new level, a spell learnt or lost, or 200 turns. NetHack's `^A` then repeats that look.
@@ -207,6 +216,7 @@ After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes t
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
+- `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
 - `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left, and
   `await h.sheet([1.1, 2.6, 4])` shows moments of the acting side by side. The hands by themselves are in `gallery.html?show=hands`.
@@ -229,7 +239,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero, what lies under them and every other creature, which level
+- `win/shim/winshim.c`: send those events, what the hero wears and wields, what could be fired or thrown, the trap, furniture or water under the hero, what lies under them and every other creature, which level
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.

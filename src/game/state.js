@@ -10,7 +10,7 @@ export class State {
     this.cells = new Map();        // square -> { x, y, terrain, thing, stood }   stood: someone stands here, and thing lies under them
     this.creatures = new Map();    // creature key -> { key, id, name, x, y, ... }
     this.at = new Map();           // square -> creature key
-    this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.here = null; this.spare = 0;
+    this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.shots = []; this.here = null; this.spare = 0;
   }
   cell(x, y) { return this.cells.get(key(x, y)); }
   creatureAt(x, y) { return this.creatures.get(this.at.get(key(x, y))); }
@@ -34,6 +34,7 @@ export class State {
       case 'level': this.place = e.name; return {};
       case 'message': this.messages.push(e.text); if (this.messages.length > 200) this.messages.shift(); return {};
       case 'gear': this.gear = e; return {};
+      case 'shots': this.shots = e.items; return {};
       case 'here': this.here = { level: e.level, hidden: e.hidden }; return {};
       case 'cursor': this.cursor = { x: e.x, y: e.y }; return {};
       default: return {};
