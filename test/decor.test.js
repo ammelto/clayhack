@@ -26,6 +26,13 @@ describe('decor', () => {
     for (const m of Object.keys(MARKS)) { const b = tile(`slab/${m}/c8503c`); expect(b.max.y, m).toBeLessThan(plain.max.y + 0.02); expect(b.max.x, m).toBeLessThan(0.55); }
     each((t) => { let n = 0; for (let y = 1; y < 20; y++) for (let x = 1; x < 79; x++) if (markFor(x, y, t)) n++; if (t.motif) { expect(MARKS[t.motif], t.motif).toBeTruthy(); expect(n).toBeGreaterThan(60); } else expect(n).toBe(0); });
   });
+  it('presses clay in slopes that the mesh can show, so no pattern has jagged edges', () => {
+    const pressed = Object.entries(MARKS).filter(([, m]) => m.press || m.tint); expect(pressed.length).toBeGreaterThan(7);
+    for (const [name, m] of pressed) for (const v of [0, 1, 2]) for (const [f, most] of [[m.press, 0.85], [m.tint, 0.75]]) if (f) {
+      const cell = 1 / (m.detail || 30); let steep = 0, low = 1, high = 0; for (let x = -0.45; x < 0.45; x += 0.01) for (let z = -0.45; z < 0.45; z += 0.01) { const h = f(x, z, v); low = Math.min(low, h); high = Math.max(high, h); steep = Math.max(steep, Math.abs(f(x + cell, z, v) - h), Math.abs(f(x, z + cell, v) - h)); }
+      expect(low, name).toBeGreaterThanOrEqual(0); expect(high, name).toBeLessThanOrEqual(1); expect(steep, `${name} ${v}`).toBeLessThan(most); expect(steep, `${name} ${v}`).toBeGreaterThan(0.05);
+    }
+  });
   it('gives way to anything that is really there', () => each((t, n) => {
     const things = {}; for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) things[`${x},${y}`] = { kind: 'object', name: 'dagger' };
     expect(all(look(null, things), t).filter((d) => d.on !== 'S_corr'), n).toEqual([]);
