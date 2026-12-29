@@ -10,7 +10,7 @@ export const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s 
 
 // wall, floor, corr: colours. walls, floors: the shape of the blocks. marks: patterns worked into the floor tiles.
 // roof: what is overhead in first person, and whether beams hold it up; under an open sky there is none.
-// tool: what the walls were worked with (worked.js). dusk: how much purple is in the clay of the slab, where it would be too like the table.
+// tool: what the walls were worked with (worked.js).
 // hang: on the front of a wall. top: on top of a side wall. corner: on the corners of rooms. clouds: under the Planes, which hang in the air; everything else
 // is dug into a slab of clay on a table (slab.js). slab: false where there is nothing solid at all.
 const THEMES = {
@@ -19,7 +19,7 @@ const THEMES = {
   crypt: { tool: 'comb', wall: 0x7486ac, floor: 0xb9ab9e, walls: 'brick', roof: 'slab', floors: 'slab', night: 0x131826, marks: ['cracks', 'cord', 'inlaid', 'chatter', 'corners'], hang: ['torch', 'crest', 'banner', 'torch'], top: ['urn', 'crystals'], corner: 'pillar', accents: [0x5a78c8, 0x8a5ab0, 0xb8bccb] },
   warren: { tool: 'thumb', wall: 0xb67c80, floor: 0xd2ab90, walls: 'rock', roof: 'rock', floors: 'earth', night: 0x24141c, marks: ['coils', 'ripple', 'swept', 'flower', 'thumbs'], hang: ['torch', 'lantern', 'torch', 'vines'], top: ['crystals', 'mushrooms'], corner: 'stalagmite', accents: [0xe88fb0, 0xf0a860, 0xb158ad] },
   deep: { tool: 'brush', wall: 0x5f969a, floor: 0xaeb0a6, walls: 'rock', roof: 'rock', floors: 'slab', night: 0x0d1d24, marks: ['ripple', 'marbled', 'corners', 'chatter', 'moss'], hang: ['torch', 'crest', 'torch', 'lantern'], top: ['crystals', 'crystals'], corner: 'stalagmite', accents: [0x7fe0d8, 0x8fb4f0, 0xb8a0f0] },
-  mines: { tool: 'pick', dusk: 0.5, wall: 0xa67c52, floor: 0xb99468, walls: 'rock', roof: 'rock', beams: true, floors: 'earth', night: 0x1a1410, marks: ['ripple', 'thumbs', 'coils', 'cracks'], hang: ['beam', 'lantern', 'beam'], top: ['mushrooms', 'crystals', 'stalagmite'], corner: 'stalagmite', accents: [0xf0a83c] },
+  mines: { tool: 'pick', wall: 0xa67c52, floor: 0xb99468, walls: 'rock', roof: 'rock', beams: true, floors: 'earth', night: 0x1a1410, marks: ['ripple', 'thumbs', 'coils', 'cracks'], hang: ['beam', 'lantern', 'beam'], top: ['mushrooms', 'crystals', 'stalagmite'], corner: 'stalagmite', accents: [0xf0a83c] },
   sokoban: { tool: 'wire', wall: 0x5c94ba, floor: 0xcfcbb8, walls: 'block', roof: 'slab', floors: 'slab', night: 0x101c28, marks: ['checker'], hang: ['lantern', 'banner'], top: ['ball'], corner: 'blocks', accents: [0xe0a83a, 0xc8503c, 0x5c9c4c] },
   ludios: { tool: 'comb', wall: 0xd0a83e, floor: 0xd6b48c, walls: 'brick', roof: 'slab', beams: true, floors: 'flag', night: 0x1d1808, marks: ['inlaid', 'corners'], hang: ['banner', 'torch', 'crest'], top: ['urn'], corner: 'pillar', accents: [0xa02c3c] },
   gehennom: { tool: 'claw', wall: 0xb0523f, floor: 0x8d6a66, walls: 'spike', roof: 'rock', floors: 'earth', night: 0x260c0e, marks: ['embers', 'cracks'], hang: ['skull', 'torch', 'torch', 'chains'], top: ['spikes'], corner: 'horns', accents: [0x6a1c24] },
