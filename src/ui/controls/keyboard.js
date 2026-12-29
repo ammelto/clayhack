@@ -32,7 +32,7 @@ export class Keyboard {
     this.pair = new Pair((step, run) => { const n = now(); if (walks(n) || n?.way || (n && !n.ready)) act({ do: 'walk', step, run }); if (n?.ready && !walks(n)) this.pair.clear(); }, () => { const n = now(); if (!n || (n.ready && !walks(n))) this.pair.clear(); return n?.ready && walks(n); });
     addEventListener('keydown', (e) => {
       if (e.metaKey) this.pair.clear();
-      const n = now(); if (!n) return; if (arrow(e.key)) { e.preventDefault(); return; }
+      const n = now(); if (!n) return; if (arrow(e.key, e)) { e.preventDefault(); return; }
       if (n.typing && e.key !== 'Escape') return;
       const a = read(e, n); if (!a) return; if (e.target.closest?.('button') && /^(Enter| |Tab)$/.test(e.key)) return;
       e.preventDefault();
