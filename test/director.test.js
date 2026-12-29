@@ -33,6 +33,18 @@ describe('the director', () => {
     const cells = d.take([at(6, dagger), { t: 'beat' }, at(6, null), at(8, dagger), { t: 'beat' }, at(8, null), at(9, dagger)]).steps.flat().filter((c) => c.do === 'cell' && c.cell.thing);
     expect(cells.map((c) => c.fly || null)).toEqual([{ dx: 1, dy: 0 }, { dx: 1, dy: 0 }, null]);
   });
+  describe('with something under the hero', () => {
+    const coin = { kind: 'object', name: 'gold piece', cls: 'coin', color: 11, pile: false }, on = (x, thing) => ({ ...cell(x, 5, who(1, 'valkyrie')), thing }), bare = (x, thing = null) => ({ ...cell(x, 5), thing }), things = (r) => r.steps.flat().filter((c) => c.do === 'cell').map((c) => [c.cell.x, c.cell.thing?.name || null, !!c.cell.hero]);
+    it('goes on showing it', () => { const d = start(); d.take([bare(6, coin)]); expect(things(d.take([bare(5), on(6, coin)]))).toEqual([[5, null, false], [6, 'gold piece', true]]); expect(things(d.take([bare(6, coin), on(5, null)]))).toEqual([[6, 'gold piece', false], [5, null, true]]); });
+    it('lets the hero arrive before it is picked up, and does not take that for a throw', () => {
+      const d = start(); d.take([bare(6, coin)]); const r = d.take([bare(5), on(6, coin), { t: 'beat' }, { t: 'atfeet', x: 6, y: 5, thing: null }]);
+      expect(things(r).slice(1)).toEqual([[6, 'gold piece', true], [6, null, true]]); expect(r.steps.flat().some((c) => c.fly)).toBe(false);
+    });
+    it('says nothing when nothing has changed, and keeps it under a passing beam', () => {
+      const d = start(); d.take([bare(5), on(6, coin)]); expect(d.take([{ t: 'atfeet', x: 6, y: 5, thing: { ...coin } }]).steps).toEqual([]);
+      d.take([{ ...bare(6), terrain: null, thing: { kind: 'effect', name: 'hbeam', sym: 'S_hbeam', color: 4 } }]); expect(d.state.cell(6, 5)).toMatchObject({ hero: true, under: { name: 'gold piece' } });
+    });
+  });
   // NetHack does not say what is under a boulder, so in a new hallway there is little to go by.
   describe('supposes the floor under a boulder', () => {
     const square = (x, y, sym) => ({ t: 'cell', x, y, terrain: { sym, color: 7 }, thing: null, who: null }), boulder = (x) => ({ t: 'cell', x, y: 5, terrain: null, thing: { kind: 'object', name: 'boulder', cls: 'boulder', color: 7 }, who: null });

@@ -26,7 +26,7 @@ export const TRAIL = { chop: 'swipe', slash: 'swipe', rake: 'scratch', paw: 'scr
 
 const ease = (t) => t * t * (3 - 2 * t);
 // A value that goes through [when, what] in turn.
-function path(p, ...keys) { let i = 0; while (i < keys.length - 2 && p > keys[i + 1][0]) i++; const [a, x] = keys[i], [b, y] = keys[i + 1]; return x + (y - x) * ease(Math.min(1, Math.max(0, (p - a) / (b - a)))); }
+export function path(p, ...keys) { let i = 0; while (i < keys.length - 2 && p > keys[i + 1][0]) i++; const [a, x] = keys[i], [b, y] = keys[i + 1]; return x + (y - x) * ease(Math.min(1, Math.max(0, (p - a) / (b - a)))); }
 // Rest, wind up, strike, follow through, rest.
 const blow = (p, back, hit, after = hit * 0.6) => path(p, [0, 0], [0.24, back], [HIT, hit], [0.66, after], [1, 0]);
 

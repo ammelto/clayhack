@@ -7,6 +7,7 @@ import * as shelf from '../models/shelf.js';
 import { arm, thin } from './hands.js';
 import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
+import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 
 const LAST = { move: 0.25, attack: 0.5, die: 0.55, beat: 0.09, enter: 0.25 };      // seconds each kind of cue takes
@@ -14,12 +15,13 @@ const GAP = { move: 0.17, attack: 0.36, die: 0.3, beat: 0.09, enter: 0.08 };    
 const SIZE = [0.72, 0.85, 1, 1.18, 1.35, 1.5, 1.5, 1.7];
 const turnTo = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 const JOINTS = { right: 'arm-right', left: 'arm-left', head: 'head', tail: 'tail' }, BITS = [['swipe', 15], ['scratch', 15], ['chomp', 15], ['pow', 11]], bit = ([name, color]) => ({ kind: 'effect', name, color }), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ');
+const MAKE_ROOM = 0.8;      // how far the hero steps back from what lies there, for each step it was nudged
 let ball;
 
 class Actor {
   constructor(who, scene) {
     this.who = who; this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); scene.add(this.group);
-    this.from = new THREE.Vector2(who.x, who.y); this.to = this.from.clone(); this.seen = this.from.clone(); this.facing = this.yaw = who.hero ? 0.35 : 0.2; this.acts = []; this.phase = Math.random() * 9;
+    this.from = new THREE.Vector2(who.x, who.y); this.to = this.from.clone(); this.seen = this.from.clone(); this.facing = this.yaw = who.hero ? 0.35 : 0.2; this.acts = []; this.aside = this.interest = 0; this.phase = Math.random() * 9;
     this.dress(who);
   }
   dress(who, gear = this.gear) {
@@ -45,6 +47,14 @@ class Actor {
   style(far) {
     const hand = this.me?.getObjectByName('weapon'), own = this.gear ? this.gear.worn.weapon?.name : hand?.children.length > 0; this.blows = (this.blows ?? -1) + 1; this.side = this.blows % 2 ? -1 : 1;
     return styleFor({ fights: this.who.fights, n: this.blows, far, holds: own, hands: !!this.joints?.right });
+  }
+  // Standing on something: the hero makes room for it, and after a moment turns to it and looks it over. Returns the pose, or null.
+  regard(now, here, first, calm) {
+    const ease = (was, to, by) => was + Math.max(-by, Math.min(by, to - was)), sig = here && `${here.thing.kind}:${here.thing.name}:${here.thing.color}`; this.aside = ease(this.aside, here ? 1 : 0, 0.34); if (here) this.room = here.to;
+    if (this.acts.length || sig !== this.lies || first) { this.lies = sig; this.rested = now; } const way = now - this.rested >= WAIT ? wayFor(here?.thing, this.gear?.flags.includes('blind')) : null;
+    if (way && way !== this.way) { this.way = way; this.since = now; } if (way) this.facing = Math.atan2(here.to.x, here.to.z);
+    this.interest = ease(this.interest, way ? 1 : 0, way ? 0.2 : 0.34); if (!this.interest) this.way = null; if (!this.way) return null;
+    const { weapon, shield } = this.gear?.worn || {}, w = this.interest; return partly(inspect(this.way, now - this.since, { free: weapon && !shield ? 'left' : 'right', up: this.aloft || !!this.who.steed, calm, head: !!this.joints?.head }), w * w * (3 - 2 * w));
   }
   act(kind, data = {}) { this.acts.push({ kind, t: 0, start: null, ...data }); }
   face(dx, dy) { if (dx || dy) this.facing = Math.atan2(dx, dy); }
@@ -157,9 +167,11 @@ export class Actors {
         return false;
       });
       if (a.gone) { this.stage.scene.remove(a.group); this.leaving.delete(a); continue; }
-      a.seen.set(x, z); if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
+      a.seen.set(x, z); const hero = a.who.key === HERO, look = hero && a.regard(now, this.terrain.under(a.to.x, a.to.y), this.stage.first, this.stage.calm);
+      if (hero && a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
+      if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const idle = !a.acts.length ? 1 + 0.025 * Math.sin(now * 3.1 + a.phase) : 1;
-      const first = this.stage.first, hero = a.who.key === HERO; a.group.visible = !(first && hero);
+      const first = this.stage.first; a.group.visible = !(first && hero);
       a.yaw = turnTo(a.yaw, !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, turn, roll); a.bend(bent); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
       if (hero) { this.stage.torch.position.set(x, first ? 1.5 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
