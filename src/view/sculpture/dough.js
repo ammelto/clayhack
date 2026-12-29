@@ -7,11 +7,12 @@ export class Dough {
   take(pos, col, index, normal = null) { if (pos.length) { this.parts.push({ pos, col, index, normal: normal || facing(pos, index) }); this.points += pos.length / 3; this.corners += index.length; } }
 
   // (nu + 1) by (nv + 1) points: at(a, b, p, c) puts a place in p and a colour in c. Rows go up as columns go right, seen from the front.
-  grid(nu, nv, at) {
+  // keep(a, b): whether there is any clay from that point to the next ones.
+  grid(nu, nv, at, keep = null) {
     const n = (nu + 1) * (nv + 1), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), index = new Uint32Array(nu * nv * 6), p = new Vector3(), c = new Color(); let k = 0;
     for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++, k += 3) { at(a, b, p, c); pos[k] = p.x; pos[k + 1] = p.y; pos[k + 2] = p.z; col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; }
-    k = 0; for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const i = b * (nu + 1) + a, j = i + nu + 1; index[k++] = i; index[k++] = i + 1; index[k++] = j; index[k++] = i + 1; index[k++] = j + 1; index[k++] = j; }
-    this.take(pos, col, index);
+    k = 0; for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { if (keep && !keep(a, b)) continue; const i = b * (nu + 1) + a, j = i + nu + 1; index[k++] = i; index[k++] = i + 1; index[k++] = j; index[k++] = i + 1; index[k++] = j + 1; index[k++] = j; }
+    if (k) this.take(pos, col, k < index.length ? index.slice(0, k) : index);
   }
   // Triangles with a face of their own each, for whatever has edges: three places after one another.
   loose(places, color) { const n = places.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), index = new Uint32Array(n); places.forEach((q, i) => { pos.set(q, i * 3); col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; index[i] = i; }); this.take(pos, col, index); }

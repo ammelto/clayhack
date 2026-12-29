@@ -1,42 +1,56 @@
-// What there is of the finished dungeon besides its floors: the rock it all stands on, the turrets between its sections with the stairs that wind up in them, what is on
+// What there is of the finished dungeon besides its floors: the hill it all stands on, the turrets between its sections with the stairs that wind up in them, the bridges, what is on
 // top of a section, and the clouds under the Planes. Like the floors (storey.js) it is cut in a worker from plain numbers, each thing as it lies in its own section.
 import { Color } from 'three';
 import { Dough } from './dough.js';
-import { BACK, FRONT, HALF, HIGH, REACH, SPAN } from './layout.js';
+import { RADIUS, RISE, SOLE, broad, brook, ground, off, place, pools, water } from './land.js';
+import { BACK, FRONT, HIGH } from './layout.js';
 import { PI, cl, fr, hs, n3, sm, vor } from './relief.js';
 import { SHELLS } from './shells.js';
 import { FINE, GREEN, PALE, around, cutStorey, turned, wallOf } from './storey.js';
 
-const DEEP = [BACK - 0.15, FRONT + 0.15], ZM = (DEEP[0] + DEEP[1]) / 2, CLOUD = new Color(0xeef2fa), DUSK = new Color(0xaebfe0), SLATE = new Color(0x5d6a80), STONE = new Color(0x8b8580);
+const DEEP = [BACK - 0.15, FRONT + 0.15], ZM = (DEEP[0] + DEEP[1]) / 2, CLOUD = new Color(0xeef2fa), DUSK = new Color(0xaebfe0), SLATE = new Color(0x5d6a80), STONE = new Color(0x8b8580), BLUE = new Color(0x3f8fc4), FOAM = new Color(0xe8f6fa), TILE = 13;
 export const TURRET = { rx: 1.12, rz: 1.62, room: 0.8, zc: 0.52, newel: 0.5, tread: 0.68, rise: 0.075, spire: 2.9 };      // its half width and depth, the round room for the stairs and where the middle of that is, the pillar they wind round, how far out they go
 
 const toneOf = (p, last) => { const real = p.storeys.filter((s) => s.theme), s = last ? real.at(-1) : real[0]; return s && { kind: s.theme.kind, wall: wallOf(s.theme), accents: s.theme.accents, outside: s.outside }; };
 // Each has `on`: the section or turret it is part of.
 export function restOf(layout) {
-  const out = [], { parts, turrets, base } = layout, last = parts.length - 1;
-  for (const p of parts) {
-    const low = toneOf(p, true), top = toneOf(p, false); if (!low) continue; if (p.sky) out.push({ what: 'clouds', on: p, y0: p.on, y1: p.y0 });
-    if (!p.room) out.push({ what: 'rock', on: p, n: p.n, y1: 0, y0: -base, ends: [p.n === 0, p.n === last] });
-    if (!p.lawn) out.push({ what: p.walk ? 'deck' : 'crag', on: p, y1: p.y1, y0: p.y1 - 0.1, wide: around(p.storeys[0].out).A, theme: top, sky: p.sky, seed: p.n * 3 + 1 });
-  }
-  for (const t of turrets) { const a = parts[t.n], b = parts[t.n + 1], tall = a.sky ? b : b.sky ? a : a.y1 > b.y1 ? a : b; out.push({ what: 'turret', on: t, y0: t.y0, y1: t.y1, doors: t.doors, theme: toneOf(tall, false) || toneOf(tall, true), seed: t.n * 5 + 2 }); }
+  const out = [], { parts, turrets, bridges, land } = layout, hill = { x: 0, z: 0, turn: 0 };
+  for (const p of parts) { const top = toneOf(p, false); if (!top) continue; if (p.sky) out.push({ what: 'clouds', on: p, y0: p.on, y1: p.y0 }); if (!p.lawn) out.push({ what: p.walk ? 'deck' : 'crag', on: p, y1: p.y1, y0: p.y1 - 0.1, wide: around(p.storeys[0].out).A, theme: top, sky: p.sky, seed: p.n * 3 + 1 }); }
+  turrets.forEach((t, n) => { const tall = [...t.by].sort((a, b) => b.y1 - a.y1)[0]; out.push({ what: 'turret', on: t, y0: t.y0, y1: t.y1, doors: t.doors, theme: toneOf(tall, false) || toneOf(tall, true), seed: n * 5 + 2 }); });
+  for (const b of bridges) out.push({ what: 'bridge', on: b, y0: b.y0, y1: b.y1, long: b.long, theme: toneOf(b.of, true) });
+  // The hill, in tiles.
+  const wide = land.side * ((RADIUS + Math.max(0, land.back)) / RADIUS) + 0.6, most = land.front + 0.6 + (wide * wide) / 2 / RADIUS, z0 = -land.back - 0.6, nx = Math.ceil((2 * wide) / TILE), nz = Math.ceil((most - z0) / TILE), dx = (2 * wide) / nx, dz = (most - z0) / nz;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x0 = -wide + i * dx, z1 = most - j * dz, near = land.spots.filter((q) => Math.abs(q.x - x0 - dx / 2) < dx / 2 + 9 && Math.abs(q.z - z1 + dz / 2) < dz / 2 + 9); out.push({ what: 'hill', on: hill, box: [x0, z1 - dz, x0 + dx, z1], y0: -land.base - SOLE, y1: (land.rows - 1) * RISE + 0.5, land: { ...land, spots: near } }); }
   return out.map((o, n) => ({ ...o, id: layout.storeys.length + n }));
 }
-export function cutRest(job, q = 0) { const out = new Dough(); const lamps = ({ rock, deck, crag, clouds, turret })[job.what](out, job, FINE[q], q); return { clay: out.done(lamps || []) }; }
+export function cutRest(job, q = 0) { const out = new Dough(); const wet = new Dough(), lamps = ({ hill, bridge, deck, crag, clouds, turret })[job.what](out, job, FINE[q], q, wet); return { clay: out.done(lamps || []), glaze: wet.done() }; }
 // Everything a worker may be asked for. The place it goes to is not its business.
 export const cut = (job, q) => (job.what ? cutRest(job, q) : cutStorey(job, q));
 
-// ---- the base ----
-// Craggy rock, level under the section and falling away in front and behind, and at the ends of the row to the side as well. Moss lies where it is not too steep.
-function rock(out, { n: k, y0, ends }, { ds }) {
-  const base = STONE, x0 = -SPAN / 2 - (ends[0] ? 2.4 : 0.35), x1 = SPAN / 2 + (ends[1] ? 2.4 : 0.35), z0 = DEEP[0] - 2.1, z1 = DEEP[1] + 2.9, d = Math.max(0.035, ds * 1.5), N = Math.round((x1 - x0) / d), M = Math.round((z1 - z0) / d), side = HALF + REACH + 0.5, X0 = k * SPAN;
-  const at = (x, z) => {
-    const u = X0 + x, ex = Math.max(ends[0] ? -side - x : 0, ends[1] ? x - side : 0, 0), ez = Math.max(DEEP[0] - 0.12 - z, z - DEEP[1] - 0.12, 0), e = Math.hypot(ex, ez), t = cl((e * (1 + 0.45 * n3(u * 0.4, z * 0.4, 3, 2))) / 2.1), on = sm(0.05, 0.5, e);
-    // Broken off in blocks: cells of rock, each with a slope and a height of its own, and layers that run through all of them.
-    const v = vor(u * 0.75 + 0.3 * n3(u, z, 2, 1), z * 0.95, 11), tilt = (hs(Math.floor(v.id * 991), 2) - 0.5) * v.dx + (hs(Math.floor(v.id * 991), 5) - 0.5) * v.dy, crack = sm(0, 0.09, v.e), ridge = 1 - Math.abs(n3(u * 0.8, z * 0.8, 5, 4)) * 2, raw = y0 * Math.pow(sm(0, 1, t), 0.9) + on * (1 - t) * (0.5 * (v.id - 0.62) + 0.55 * tilt + 0.16 * ridge) - on * 0.12 * (1 - crack), layer = 0.21, k1 = Math.floor(raw / layer), f = raw / layer - k1, y = -0.012 + raw + on * 0.55 * (layer * (k1 + sm(0.25, 0.85, f)) - raw) + on * 0.035 * n3(u * 5, z * 5, 2, 9);
-    return [Math.max(y0, Math.min(y, e < 0.4 ? 0.02 : 0.3)), ridge * 0.6 + 0.4 * (2 * v.id - 1), crack];
-  };
-  out.grid(N, M, (a, b, p, c) => { const x = x0 + ((x1 - x0) * a) / N, z = z1 + ((z0 - z1) * b) / M, rim = !a || !b || a === N || b === M, [y, ridge, crack] = at(x, z), [yx] = at(x + 0.05, z), [yz] = at(x, z + 0.05), steep = Math.hypot(yx - y, yz - y) / 0.05; p.set(x, rim ? y0 : y, z); const moss = sm(1.0, 0.35, steep) * sm(-0.25, 0.25, n3((X0 + x) * 0.9, z * 0.9, 6, 2) + 0.2); c.copy(base).lerp(PALE, 0.08 + 0.3 * Math.max(0, ridge)).lerp(SLATE, 0.35 * sm(0.2, -0.6, ridge)).multiplyScalar(0.62 + 0.38 * crack).lerp(GREEN, 0.8 * moss); });
+// ---- the hill ----
+function hill(out, { box: [x0, z0, x1, z1], land }, { ds }, q, wet) {
+  const d = [0.2, 0.085, 0.045][q], N = Math.round((x1 - x0) / d), M = Math.round((z1 - z0) / d), at = (a, b) => [x0 + ((x1 - x0) * a) / N, z1 + ((z0 - z1) * b) / M], G = Array.from({ length: (N + 3) * (M + 3) }, (_, i) => ground(land, ...at((i % (N + 3)) - 1, Math.floor(i / (N + 3)) - 1))), get = (a, b) => G[(b + 1) * (N + 3) + a + 1], sole = -land.base - SOLE;
+  const lies = (a, b) => [0, 1].some((i) => [0, 1].some((j) => !get(a + i, b + j).out)), leaf = new Color();
+  out.grid(N, M, (a, b, p, c) => {
+    const g = get(a, b), [x, z] = at(a, b), gx = (get(a + 1, b).y - get(a - 1, b).y) / (2 * d), gz = (get(a, b - 1).y - get(a, b + 1).y) / (2 * d), steep = Math.hypot(gx, gz); p.set(x, g.y, z);
+    // The rim runs along the edge of the hill, not along the squares it is cut in.
+    if (g.past > 0) { const ex = get(a + 1, b).past - get(a - 1, b).past, ez = get(a, b - 1).past - get(a, b + 1).past, e = Math.hypot(ex, ez) || 1, far = Math.min(g.past, 1.4 * d); p.x -= (ex / e) * far; p.z -= (ez / e) * far; }
+    // A cliff is broken off in blocks that stand out of it by different amounts, one course over another.
+    let block = 1; if (steep > 0.8 && !g.wet) { const course = g.y / 0.85 + 0.25 * n3(g.s * 0.5, g.y * 0.4, 1, 7), v = vor(g.s * 0.6 + 0.2 * n3(g.s, g.y, 8, 3), course, 23), k = sm(0.8, 2, steep) * sm(0.1, 0.9, g.free) * sm(sole, sole + 0.6, g.y) * sm(1.0, 1.7, off(land, g.s, g.w)), face = sm(0, 0.12, v.e), far = k * (0.75 * (v.id - 0.35) * face + 0.12 * n3(g.s * 2.4, g.y * 2.4, 9, 4)); p.x -= (gx / steep) * far; p.z -= (gz / steep) * far; block = 1 - k * (0.45 * (1 - face) + 0.22 * (0.5 - v.id)); }
+    const moss = sm(1.0, 0.3, steep) * sm(-0.35, 0.1, n3(g.s * 0.7, g.w * 0.7, 6, 2) + 0.35 * (1 - g.cliff)) * (g.y > sole + 0.12 ? 1 : 0), bank = sm(1.0, 0.65, off(land, g.s, g.w));
+    c.copy(STONE).lerp(PALE, 0.06 + 0.3 * Math.max(0, g.ridge)).lerp(SLATE, 0.4 * sm(0.2, -0.6, g.ridge)).multiplyScalar((0.6 + 0.4 * g.crack) * block); leaf.copy(GREEN).offsetHSL(0.03 * n3(g.s * 0.3, g.w * 0.3, 2, 8), 0.05, 0.05 * n3(g.s * 1.3, g.w * 1.3, 2, 6)); c.lerp(leaf, 0.86 * moss * (1 - bank)); if (g.wet) c.multiplyScalar(0.7);
+  }, lies);
+  // The brook: thick glaze in its bed, white where it falls.
+  const [spring, pond] = pools(land), n = Math.round(1.6 / d), w0 = pond.w - pond.r, w1 = spring.w + spring.r, long = Math.round((w1 - w0) / d), inside = (a, b) => { const [x, z] = place(brook(land, w0 + ((w1 - w0) * b) / long), w0 + ((w1 - w0) * b) / long); return x >= x0 && x < x1 && z >= z0 && z < z1; };
+  wet.grid(n, long, (a, b, p, c) => { const w = w0 + ((w1 - w0) * b) / long, u = (a / n - 0.5) * 2, s = brook(land, w) + u * broad(land, w), [x, z] = place(s, w), drop = cl(Math.abs(water(land, ...place(s, w + 0.1)) - water(land, ...place(s, w - 0.1))) / 0.5), wave = n3(u * 2.2 + 0.3 * Math.sin(w * 2), w * (2.6 - 2 * drop), 3, 4); p.set(x, water(land, x, z) + 0.02 * wave - 0.12 * Math.pow(Math.abs(u), 6) + 0.05 * drop * (1 - u * u), z); c.copy(BLUE).lerp(FOAM, cl(0.75 * drop * sm(-0.3, 0.5, wave) + 0.25 * sm(0.35, 0.6, wave))); }, inside);
+}
+// Arches over the terrace below, from one turret to the other, with a wall on both sides of the way.
+function bridge(out, { y0, y1, long, theme }, { ds }) {
+  const L = long - 2.2, W = 0.42, base = new Color(theme.wall).lerp(STONE, 0.45), pale = base.clone().lerp(PALE, 0.35), many = Math.max(2, Math.round(L / 2.3)), P = L / many, r = P / 2 - 0.24, foot = y0 - 0.35, crown = y1 - 0.3, N = many * Math.max(8, Math.round(P / ds)), xs = (a) => -L / 2 + (L * a) / N, spring = crown - r;
+  const under = (x) => { const u = Math.abs((fr((x + L / 2) / P) - 0.5) * P); return u >= r ? foot : spring + Math.sqrt(Math.max(0, r * r - u * u)); }, M = Math.max(4, Math.round((y1 - foot) / ds / 1.4));
+  for (const f of [1, -1]) out.grid(N, M, (a, b, p, c) => { const x = f * xs(a), lo = under(x), y = lo + ((y1 + 0.02 - lo) * b) / M, u = Math.abs((fr((x + L / 2) / P) - 0.5) * P), far = y > spring ? Math.hypot(u, y - spring) - r : u - r, ring = sm(0.17, 0.14, far), j = Math.min(fr(y / 0.19), fr(x / 0.36 + (Math.floor(y / 0.19) % 2) * 0.5)) < 0.09 ? 1 : 0; p.set(x, y, f * (W + 0.04 * ring - 0.014 * j * (1 - ring))); c.copy(base).lerp(PALE, 0.1 + 0.25 * ring).multiplyScalar(j && !ring ? 0.75 : 1); });
+  out.grid(N, 4, (a, b, p, c) => { const x = xs(a); p.set(x, under(x), W * (b / 2 - 1)); c.copy(base).multiplyScalar(0.8); });
+  out.grid(N, 2, (a, b, p, c) => { p.set(xs(a), y1 + 0.02, W * (1 - b)); c.copy(pale); }); for (const s of [-1, 1]) { out.block(0, y1 + 0.1, s * (W - 0.05), L, 0.17, 0.12, pale); for (let k = 0; k <= many * 2; k++) out.block(-L / 2 + (L * k) / (many * 2), y1 + 0.17, s * (W - 0.05), 0.17, 0.32, 0.17, pale); }
 }
 
 // ---- on top of a section ----
@@ -64,8 +78,8 @@ function turret(out, { y0, y1, doors, theme, seed }, { ds, post: [round] }, q) {
   out.grid(NS, up, (a, b, p, c) => { const t = a0 + (2 * (PI - a0) * a) / NS, y = y0 + (h * b) / up, e = open ? sm(0, 0.1, Math.min(t - a0, 2 * PI - a0 - t)) : 1, [x, z] = oval(t, skin(t * 1.15, y, c, e)); p.set(x, b ? y : y - 0.05, z); });
   if (open) {
     // The room for the stairs, with the doors to both sides in it.
-    const line = edge[1] - zc, arc = PI * room, all = 2 * line + arc, NI = Math.max(12, Math.round(all / ds)), side = (s) => { if (s < line) { const f = s / line; return [-(edge[0] + (room - edge[0]) * f), edge[1] + (zc - edge[1]) * f, 1, 0]; } if (s > line + arc) { const f = (all - s) / line; return [edge[0] + (room - edge[0]) * f, edge[1] + (zc - edge[1]) * f, -1, 0]; } const b = ((s - line) / arc - 0.5) * PI; return [room * Math.sin(b), zc - room * Math.cos(b), -Math.sin(b), Math.cos(b)]; }, where = [line + arc * 0.13, line + arc * 0.87];
-    out.grid(NI, up, (a, b, p, c) => { const s = (all * a) / NI, y = y0 + (h * b) / up, [x, z, nx, nz] = side(s); let d = 0.012 * n3(s * 3, y * 3, seed, 4), dark = 0.1, ring = 0; const k = Math.floor(y / 0.17), j = Math.min(fr(s / 0.34 + (k % 2) * 0.5), 1 - fr(s / 0.34 + (k % 2) * 0.5)) * 0.34; if (Math.min(j, fr(y / 0.17) * 0.17) < 0.014) { d -= 0.014; dark = 0.3; } for (const o of doors) { const u = s - where[o.side < 0 ? 0 : 1], v = y - o.y - 0.09, far = v < 0.42 ? Math.abs(u) : Math.hypot(u, v - 0.42); if (v < 0 || v > 0.75) continue; const hole = sm(0.2, 0.18, far); if (hole) { d = -0.1 * hole; dark = 0.1 + 0.72 * hole; } else if (far < 0.27) { d = 0.03; ring = 1; } } p.set(x + nx * d, y, z + nz * d); c.copy(ring ? pale : base).lerp(PALE, 0.12).multiplyScalar(ring ? 1 : 1 - dark); });
+    const line = edge[1] - zc, arc = PI * room, all = 2 * line + arc, NI = Math.max(12, Math.round(all / ds)), side = (s) => { if (s < line) { const f = s / line; return [-(edge[0] + (room - edge[0]) * f), edge[1] + (zc - edge[1]) * f, 1, 0]; } if (s > line + arc) { const f = (all - s) / line; return [edge[0] + (room - edge[0]) * f, edge[1] + (zc - edge[1]) * f, -1, 0]; } const b = ((s - line) / arc - 0.5) * PI; return [room * Math.sin(b), zc - room * Math.cos(b), -Math.sin(b), Math.cos(b)]; }, where = { [-1]: line + arc * 0.13, 0: line + arc / 2, 1: line + arc * 0.87 };
+    out.grid(NI, up, (a, b, p, c) => { const s = (all * a) / NI, y = y0 + (h * b) / up, [x, z, nx, nz] = side(s); let d = 0.012 * n3(s * 3, y * 3, seed, 4), dark = 0.1, ring = 0; const k = Math.floor(y / 0.17), j = Math.min(fr(s / 0.34 + (k % 2) * 0.5), 1 - fr(s / 0.34 + (k % 2) * 0.5)) * 0.34; if (Math.min(j, fr(y / 0.17) * 0.17) < 0.014) { d -= 0.014; dark = 0.3; } for (const o of doors) { if (!(o.side in where)) continue; const u = s - where[o.side], v = y - o.y - 0.09, far = v < 0.42 ? Math.abs(u) : Math.hypot(u, v - 0.42); if (v < 0 || v > 0.75) continue; const hole = sm(0.2, 0.18, far); if (hole) { d = -0.1 * hole; dark = 0.1 + 0.72 * hole; } else if (far < 0.27) { d = 0.03; ring = 1; } } p.set(x + nx * d, y, z + nz * d); c.copy(ring ? pale : base).lerp(PALE, 0.12).multiplyScalar(ring ? 1 : 1 - dark); });
     // Bands across the front hold it together, one to every other floor, and a lintel under the roof.
     const band = (ya, yb) => { const n = Math.max(6, Math.round(1.1 / ds)), at = (k, back) => { const t = -a0 + (2 * a0 * k) / n, [x, z] = oval(t, 0.05); return [x, back ? z - 0.2 : z]; }, m = Math.max(2, Math.round((yb - ya) / ds)), arch = (k) => 0.1 * Math.pow(Math.abs(k / n - 0.5) * 2, 2.5); out.grid(n, m, (a, b, p, c) => { const [x, z] = at(a), y = ya - arch(a) + ((yb - ya + arch(a)) * b) / m; p.set(x, y, z); skin(x, y, c); c.lerp(PALE, 0.18); }); out.grid(n, 1, (a, b, p, c) => { const [x, z] = at(a, !b); p.set(x, ya - arch(a), z); c.copy(base).multiplyScalar(0.8); }); out.grid(n, 1, (a, b, p, c) => { const [x, z] = at(a, b); p.set(x, yb, z); c.copy(pale); }); out.grid(n, 1, (a, b, p, c) => { const [x, z] = at(n - a, true); p.set(x, b ? yb : ya - arch(n - a), z); c.copy(base).multiplyScalar(0.8); }); };
     for (let y = y0 + 2 * HIGH; y < y1 - 1.2; y += 2 * HIGH) band(y - 0.18, y); band(y1 - 0.34, y1);
@@ -82,7 +96,7 @@ function turret(out, { y0, y1, doors, theme, seed }, { ds, post: [round] }, q) {
 }
 // Steps let into the pillar at one end and into the wall at the other. They begin at the lowest door and end at the highest, and there is a landing at each.
 function stairs(out, { doors, zc, newel, tread, rise, room }, color, q) {
-  const list = [...doors].sort((a, b) => a.y - b.y), low = list[0], high = list.at(-1), side = (s) => s * PI * 0.74, y0 = low.y + 0.09, n = Math.max(1, Math.round((high.y - low.y) / rise)), want = side(high.side) - side(low.side), turn = 2 * PI * Math.round(((n * PI) / 9 - want) / (2 * PI)) + want, each = turn / n, soup = [], at = (a, r, y) => [r * Math.sin(a), y, zc + r * Math.cos(a)], quad = (a, b, c, d) => soup.push(a, b, c, a, c, d);
+  const list = [...doors].sort((a, b) => a.y - b.y), low = list[0], high = list.at(-1), side = (s) => (s === 0 ? PI : s === 2 ? 0 : s * PI * 0.74), y0 = low.y + 0.09, n = Math.max(1, Math.round((high.y - low.y) / rise)), want = side(high.side) - side(low.side), turn = 2 * PI * Math.round(((n * PI) / 9 - want) / (2 * PI)) + want, each = turn / n, soup = [], at = (a, r, y) => [r * Math.sin(a), y, zc + r * Math.cos(a)], quad = (a, b, c, d) => soup.push(a, b, c, a, c, d);
   const wedge = (a, b, top, deep, r1) => { const r0 = newel - 0.03, cuts = Math.max(1, Math.round(Math.abs(b - a) / (q ? 0.18 : 0.4))); if (b < a) [a, b] = [b, a]; for (let k = 0; k < cuts; k++) { const u = a + ((b - a) * k) / cuts, v = a + ((b - a) * (k + 1)) / cuts; quad(at(u, r0, top), at(u, r1, top), at(v, r1, top), at(v, r0, top)); quad(at(u, r1, top - deep), at(v, r1, top - deep), at(v, r1, top), at(u, r1, top)); if (q) quad(at(u, r1, top - deep), at(u, r0, top - deep), at(v, r0, top - deep), at(v, r1, top - deep)); } quad(at(a, r0, top - deep), at(a, r1, top - deep), at(a, r1, top), at(a, r0, top)); quad(at(b, r1, top - deep), at(b, r0, top - deep), at(b, r0, top), at(b, r1, top)); };
   for (let k = 0; k < n; k++) wedge(side(low.side) + each * k, side(low.side) + each * (k + 1.08), y0 + (k + 1) * ((high.y - low.y) / n), 0.17, tread); for (const o of list) wedge(side(o.side) - 0.42, side(o.side) + 0.42, o.y + 0.09, 0.15, room + 0.02);
   out.loose(soup, color);

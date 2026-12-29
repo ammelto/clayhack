@@ -10,6 +10,7 @@ import { COLS } from '../../protocol.js';
 import { SQUARE } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
+import { growth } from './land.js';
 import { BACK, FRONT, HALF, REACH, UNDER, px, pz } from './layout.js';
 import { TURRET, restOf } from './rest.js';
 import { jobOf } from './storey.js';
@@ -24,6 +25,8 @@ export function fired(options = {}) {
   m.onBeforeCompile = (s) => { was(s); s.uniforms.uWarm = warm; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp; varying float vLamp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uWarm; varying float vLamp;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nreflectedLight.directDiffuse += vLamp * uWarm * BRDF_Lambert(material.diffuseColor) * (0.75 + 0.5 * clamp(dot(normal, normalize(vNormal)) , 0.0, 1.0) - 0.25);'); };
   m.customProgramCacheKey = () => `${key}-lamps`; return m;
 }
+// Clay that has been dipped in glaze: it shines like glass.
+export function glazed(options = {}) { const m = fired({ prints: 0.1, detail: 0.25, shine: 1, ...options }); m.roughness = 0.2; m.clearcoat = 1; m.clearcoatRoughness = 0.07; return m; }
 function geometry({ position, normal, color, index }) {
   const g = new THREE.BufferGeometry(), tint = new THREE.InterleavedBuffer(color, 4); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(tint, 3, 0, true)); g.setAttribute('lamp', new THREE.InterleavedBufferAttribute(tint, 1, 3, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
 }
@@ -31,10 +34,10 @@ function geometry({ position, normal, color, index }) {
 export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
-    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired() };
-    const wide = HALF + REACH + 0.5, plain = ({ on, ...job }) => job; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.part, job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: plain(job), y0: job.y0, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
-    for (const p of this.pieces) { const w = p.job.what, x = w === 'rock' ? wide + 2.2 : w === 'turret' ? 1.1 : wide, z = w === 'rock' ? 2.4 : 0.8, at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z); Object.assign(p, { at, cuts: [], shown: -1, used: 0, own: new THREE.Box3(new THREE.Vector3(-x, p.y0, BACK - z), new THREE.Vector3(x, p.y1, FRONT + z)), id: p.job.id }); p.box = p.own.clone().applyMatrix4(at); }
-    this.furnish(); if (layout.parts.some((p) => p.lawn)) this.grow();
+    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() };
+    const wide = HALF + REACH + 0.5, plain = ({ on, ...job }) => job; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.part, job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: plain(job), y0: job.y0, tile: job.box, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
+    for (const p of this.pieces) { const w = p.job.what, x = w === 'turret' ? 1.4 : w === 'bridge' ? p.job.long / 2 : wide, z = 0.8, at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z); Object.assign(p, { at, cuts: [], shown: -1, used: 0, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-x, p.y0, BACK - z), new THREE.Vector3(x, p.y1, FRONT + z)), id: p.job.id }); p.box = p.own.clone().applyMatrix4(at); }
+    this.furnish(); this.plant(); if (layout.parts.some((p) => p.lawn)) this.grow();
   }
   // All of it, cut coarse. It is there when this is kept.
   start(first = 0) { this.left = this.pieces.length; return new Promise((ok) => { this.whole = ok; for (const p of this.pieces) this.want(p, 0, Math.abs((p.y0 + p.y1) / 2 - first)); if (!this.left) ok(); }); }
@@ -68,6 +71,8 @@ export class Cave {
       for (const m of set.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     } return true;
   }
+  // Trees and flowers on the hill (land.js).
+  plant() { const prop = (name) => ({ kind: 'prop', name }), hills = this.pieces.filter((p) => p.tile), look = meadow(this.seed, { x0: -4, x1: 4, y1: 0, z0: -1, z1: 1 }).look; for (const t of growth(this.layout.land)) { const piece = hills.find((p) => t.x >= p.tile[0] && t.x <= p.tile[2] && t.z >= p.tile[1] && t.z <= p.tile[3]); if (!piece) continue; const put = (spec, k, color) => this.put(spec, piece, [t.x, t.y - 0.02, t.z, t.scale * k, color, t.turn]); if (t.kind === 'tree') { put(prop('trunk'), look.crown === 'pine' ? 0.8 : 1); put(prop(look.crown), 1, look.leaves?.[Math.floor(t.hue * look.leaves.length)] ?? 0x6fae4a); } else if (t.kind === 'stone' || t.kind === 'bush') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, 0.3); else { put(prop('stalk'), 1); put(prop('flower'), 1, look.flowers[Math.floor(t.hue * look.flowers.length)]); } } }
   // The land the way in is on, which is the same for the same game as it was in the tower (game/meadow.js).
   grow() {
     const on = this.layout.parts.find((p) => p.lawn), wide = HALF + REACH - 0.02, b = { x0: -wide, x1: wide, y1: on.y1 - 0.02, z0: BACK - 0.13, z1: FRONT + 0.13 }, land = this.land = meadow(this.seed, b), skin = this.grass = clay(0xffffff, { vertexColors: true, scale: 3, prints: 0.8, boil: 0 }), m = new THREE.Mesh(turf(b, land), skin), piece = this.pieces.find((p) => p.storey?.part === on); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(piece.at); this.lawn = m; this.root.add(m);
