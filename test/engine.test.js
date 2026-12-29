@@ -3,6 +3,7 @@ import { CONDITION } from '../src/ui/hud.js';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { State, TRAP } from '../src/game/state.js';
+import { Explorer } from './explorer.mjs';
 import { hunter, play, wanderer } from './player.mjs';
 
 const texts = (log) => log.events.filter((e) => e.t === 'message').map((e) => e.text);
@@ -23,6 +24,21 @@ describe('the engine', () => {
   it('is NetHack 5.0.1', async () => {
     const log = await play(script([cmd('#'), { on: 'extended', say: { name: 'versionshort' } }, cmd('s')]));
     expect(texts(log).join('\n')).toMatch(/NetHack Version 5\.0\.1/);
+  });
+
+  // The sides of hallways stand only where rock has been seen (view/themes.js), so the two must be told apart.
+  it('tells rock the hero has seen from squares nobody has, and remembers it on coming back', async () => {
+    const s = new State(), bot = new Explorer({ descend: false }), hall = (c) => /corr$/.test(c?.terrain.sym || ''), kind = (x, y) => { const c = s.cell(x, y); return !c || c.terrain.unknown ? 'unseen' : c.terrain.sym; };
+    const round = (x, y) => [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => [x + i, y + j])).filter(([a, b]) => a !== x || b !== y); let walked = 0, before = null, after = null, unseen = 0; const jumps = ['2', '1'];
+    const log = await play((ask, m) => {
+      for (const e of m.events) s.apply(e); if (ask.kind === 'line') return { text: jumps.shift() ?? null }; if (ask.kind !== 'command') return bot.reply(ask);
+      const map = () => new Map([...s.cells.values()].filter(hall).flatMap((c) => round(c.x, c.y)).map(([x, y]) => [`${x},${y}`, kind(x, y)]));
+      if (before) { if (jumps.length) return { key: '\x16' }; after = map(); return null; }
+      const h = s.hero; if (h && hall(s.cell(h.x, h.y))) { walked++; for (const [x, y] of round(h.x, h.y)) if (kind(x, y) === 'unseen') unseen++; }
+      if (walked >= 30) { before = map(); return { key: '\x16' }; } return { key: bot.next(s)[0] };
+    }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, seed: 4 });
+    expect(log.crash).toBeNull(); expect(unseen).toBe(0); const rock = [...before].filter(([, k]) => k === 'S_stone'); expect(rock.length).toBeGreaterThan(8); expect([...before.values()]).toContain('unseen');
+    expect(jumps).toEqual([]); for (const [at] of rock) expect(after.get(at), at).toBe('S_stone');
   });
 
   it('shows every part of the status line, in the colours the player asked for', async () => {

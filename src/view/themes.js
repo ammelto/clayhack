@@ -4,7 +4,8 @@
 //   - It is worked out from what the player can already see (the squares shown, and the level's name), never from the engine.
 //   - Nothing is ever put on a floor. A floor's pattern is part of the tile (markFor), so what lies on one is really there.
 //   - None of it looks like something NetHack has for real, such as candles, boxes or books.
-//   - A square nobody has seen is treated the same whatever the reason: solid rock and an undiscovered passage look alike.
+//   - Rock the hero has looked at and a passage hidden in it look alike: NetHack shows both as S_stone, and so do we.
+//   - Hallways have a side only where that rock has been seen. Where nobody has looked yet there may be a way on, so nothing stands there.
 export const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 
 // wall, floor, corr: colours. walls, floors: the shape of the blocks. edge: what hallways run between. marks: patterns worked into the floor tiles.
@@ -48,12 +49,18 @@ export function decorFor(x, y, at, theme) {
   const sym = (i, j) => { const c = at(x + i, y + j); return c && c.sym !== 'S_stone' ? c.sym : null; };
   const add = (model, o = {}) => out.push({ model, x, y: 0, z: y, turn: 0, tall: 1, color: null, light: 0, ...o });
   if (HALL.test(me.sym)) {
+    const rock = (i, j) => at(x + i, y + j)?.sym === 'S_stone', kind = theme.edge === 'water' ? 'gutter' : 'kerb';
+    const put = (part, i, j, turn) => add(kind + part, { x: x + i, z: y + j, turn: -turn * Math.PI / 2, color: theme.wall });
     SIDES.forEach(([i, j], side) => {
-      if (sym(i, j)) return;
-      // Each side is two short lengths, so that a hallway that turns a corner diagonally is not walled off.
+      if (!rock(i, j)) return;
+      // Each side is two halves, and what comes next along it says how each one ends. A bend is one piece for the halves on
+      // both sides of it, so only the half along the top or bottom of a square puts one up.
       for (const half of [-1, 1]) {
-        const ci = i || half, cj = j || half; if (WALK.test(sym(ci, cj) || '')) continue;
-        add(theme.edge === 'water' ? 'gutter' : 'kerb', { x: x + i * 0.62 + (i ? 0 : half * 0.25), z: y + j * 0.62 + (j ? 0 : half * 0.25), turn: -side * Math.PI / 2 + (hash(x + ci, y + cj, 3) < 0.5 ? 0 : Math.PI) * (theme.edge === 'water' ? 0 : 1), tall: theme.edge === 'water' ? 1 : j === 1 ? 0.3 : 0.75 + 0.5 * hash(x * 2 + ci, y * 2 + cj, theme.seed), color: theme.wall });
+        const [a, b] = SIDES[(side + half + 4) % 4], next = sym(a, b) || '', across = sym(a + i, b + j) || '', walk = WALK.test(across);
+        if (HALL.test(across)) { if (j) put('-in', i, j, side + (half < 0 ? 2 : 1)); }                          // round the corner of the rock
+        else if (rock(a, b) && !walk) { if (j) put('-out', 0, 0, side + (half < 0 ? 3 : 0)); }                  // round the corner of this square
+        else if (!walk && (across || (rock(a + i, b + j) && WALK.test(next)))) put('', i * 0.62 + a * 0.25, j * 0.62 + b * 0.25, side);      // straight on, or up against a wall
+        else put('-end', i * 0.62, j * 0.62, side + (half < 0 ? 2 : 0));                                        // nobody knows yet what is there
       }
       if (j === -1 && h(20) < 0.2 && !WALK.test(sym(-1, -1) || '') && !WALK.test(sym(1, -1) || '')) add('stake', { z: y - 0.52, light: 0.7 });
     });

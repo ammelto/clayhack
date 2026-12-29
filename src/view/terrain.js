@@ -105,7 +105,7 @@ export class Terrain {
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const [model, key] of d.put) this.crowds.get(model)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in.
-  raise(list) { return this.tall ? list.map((d) => (d.y > 0.5 ? { ...d, y: d.y + COURSE } : d.model === 'kerb' ? { ...d, tall: 3.4 + d.tall } : d)) : list; }
+  raise(list) { return this.tall ? list.map((d) => (d.y > 0.5 ? { ...d, y: d.y + COURSE } : /^kerb/.test(d.model) ? { ...d, model: `high-${d.model}` } : d)) : list; }
   // Letters and marks are flat: from inside, they turn to whoever is looking.
   turnFlats() { if (!this.tall) return; const { x, z } = this.stage.at; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
   // Whether something on a square is in the way of a look that passes over it at this height.
