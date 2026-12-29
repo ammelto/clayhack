@@ -5,8 +5,10 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { State } from './game/state.js';
 import * as shelf from './models/shelf.js';
+import { feat } from './game/feats.js';
 import { readScores } from './game/scores.js';
 import { arrowsOn, settings } from './settings.js';
+import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
 import { Chooser } from './ui/chooser.js';
@@ -26,6 +28,18 @@ const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag);
 
 try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
+// What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
+if (actors) actors.onCue = (c, hurry) => {
+  const news = c.do === 'achievement' && feat(c); if (news) hud.banner(news);
+  if (hurry && !news) return;
+  switch (c.do) {
+    case 'sound': sound.play(c.name, c.volume); break; case 'tune': sound.playTune(c.instrument, c.notes, c.volume); break; case 'bell': sound.play('clay_bell', 40); break;
+    case 'achievement': if (news) sound.play(c.id ? 'clay_feat' : 'clay_stronger', 70); else if (c.moment === 5) sound.play('clay_weaker', 70); break;
+    case 'move': if (c.key === HERO && !c.far) sound.play('clay_step', 50); break; case 'attack': setTimeout(sound.play, 110, c.hit ? 'clay_hit' : 'clay_miss', 60); break;
+    case 'hurt': sound.play('clay_hurt', 60); break; case 'die': sound.play('clay_die', 60); break; default:
+  }
+};
+
 function fail(text, e) { console.error(e); $('troubleText').textContent = text; $('troubleMore').textContent = String(e?.message || e?.error || e || ''); show('trouble'); }
 
 // What a new player starts with. NetHack asks its own questions at the end of a game, as it should.
@@ -38,7 +52,7 @@ function check(now) { if (session?.ask?.kind !== 'command' || (!now && (++moves 
 function begin(options, { files = {}, places = [], said = [] } = {}) {
   playing = options; moves = 0;
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
@@ -57,7 +71,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
-      await storage.clearGame(); theEnd(m.text); setTimeout(() => show('over'), 900);
+      await storage.clearGame(); theEnd(m.text); sound.play('clay_end', 70); setTimeout(() => show('over'), 900);
     },
     onCrash(m) { session = null; fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
@@ -71,7 +85,7 @@ function theEnd(lines) {
   $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
 }
 
-async function title(note = '') { titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return;
@@ -103,6 +117,7 @@ $('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question 
 $('play').onclick = () => { if (!saved || confirm('Start a new game? The one you have going will be lost.')) choose(); };
 $('resume').onclick = () => begin(saved.options || {}, saved);
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
@@ -115,13 +130,13 @@ function scores() {
 }
 // Settings that belong to this browser.
 const arrows = () => { document.body.dataset.arrows = arrowsOn(); $('arrows').checked = arrowsOn(); };
-$('volume').value = settings.get('volume'); $('volume').oninput = (e) => settings.set('volume', +e.target.value); $('arrows').onchange = (e) => { settings.set('arrows', e.target.checked); arrows(); }; arrows();
+$('volume').value = settings.get('volume'); $('volume').oninput = (e) => { settings.set('volume', +e.target.value); sound.volume(); }; $('volume').onchange = () => sound.play('canine_yip'); $('arrows').onchange = (e) => { settings.set('arrows', e.target.checked); arrows(); }; arrows();
 for (const b of document.querySelectorAll('.settings')) b.onclick = () => $('settings').showModal();
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings') || e.target.closest('.close')) $('settings').close(); });
 $('settings').addEventListener('close', () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); });
 
 // For tests and tinkering.
-window.clayhack = { get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.

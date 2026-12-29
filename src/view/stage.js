@@ -16,7 +16,7 @@ export class Stage {
     this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
     setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true;
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1;
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
@@ -28,6 +28,12 @@ export class Stage {
     const p = this.renderer.domElement.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
+  }
+  // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
+  mood(flags) {
+    const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater');
+    const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
+    this.set.key.color.set(this.wet ? 0x9fdcf0 : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark; this.torch.color.set(this.wet ? 0xa6e6ff : 0xffcf9c); this.dirty = true;
   }
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
   // Keep the hero in the middle of what is left when something covers this many pixels on the right.
@@ -42,7 +48,8 @@ export class Stage {
     if (pose) {
       this.frame = frame; boil(frame);
       for (const f of this.onPose) f(frame / FPS, frame);
-      this.torch.intensity = 8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5;
+      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1);
+      if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }
       this.set.root.position.set(Math.round(this.at.x), 0, Math.round(this.at.z));
       this.renderer.shadowMap.needsUpdate = true;
     }

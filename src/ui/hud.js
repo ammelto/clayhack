@@ -14,6 +14,11 @@ export class Hud {
     $('facts').replaceChildren(...facts.map(([k, v], i) => { const d = document.createElement('div'); if (i > 3) d.className = 'extra'; const t = document.createElement('dt'), b = document.createElement('dd'); t.textContent = k; b.textContent = v; d.append(t, b); return d; }));
     const moods = [s.hunger, s.burden, ...this.state.conditions.map((c) => CONDITION[c] ?? c)].filter((x) => x?.trim()); $('moods').replaceChildren(...moods.map((m) => { const x = document.createElement('span'); x.textContent = m; return x; }));
   }
+  // Good news, one piece at a time, at the top of the window.
+  banner(text) {
+    if (text === (this.news ||= []).at(-1) || text === this.telling) return; this.news.push(text); if (this.telling) return; const b = $('banner');
+    const next = () => { const t = this.news.shift(); this.telling = t || null; b.classList.toggle('on', !!t); if (t) { b.textContent = t; setTimeout(() => { b.classList.remove('on'); setTimeout(next, 250); }, 2600); } }; next();
+  }
   // What was said before the game was put away.
   recall(lines) { this.say(lines); for (const x of $('log').children) x.classList.remove('new'); }
   say(lines) {

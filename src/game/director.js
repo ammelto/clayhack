@@ -1,7 +1,9 @@
 // Turns a turn's events into cues the view can act out, in order. No three.js here, so it can be tested alone.
 //
 // Cue kinds: { do: 'cell', cell }  { do: 'enter', who }  { do: 'move', key, from, to, far, who }  { do: 'exit', key }
+//   { do: 'gear', gear }  { do: 'sound', name, volume }  { do: 'tune', ... }  { do: 'bell' }  { do: 'achievement', id, moment, again }
 //   { do: 'die', key }  { do: 'attack', key, target, hit }  { do: 'hurt', key }  { do: 'beat' }  { do: 'reset', place }
+// A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked.
 // Cues come in steps: everything inside one step happens together, and steps follow one another.
 import { HERO } from '../protocol.js';
 import { State } from './state.js';
@@ -34,15 +36,36 @@ export class Director {
           else if (change.changed) { missing.delete(change.changed.key); step.push({ do: 'change', who: change.changed }); }
           break;
         }
+        case 'cursor': {      // An invisible or blind hero is not drawn, but the player should still see who they are.
+          const g = S.gear, me = S.hero; if (!e.hero || !g?.shape || (me && S.creatureAt(e.x, e.y) === me)) break;
+          const c = S.cell(e.x, e.y); if (c?.thing?.kind === 'effect') break;
+          const seen = S.apply({ x: e.x, y: e.y, t: 'cell', terrain: null, thing: c?.thing || null, who: { ...g.shape, id: HERO, hero: true, steed: g.steed || undefined } });
+          missing.delete(HERO); step.push({ do: 'cell', cell: seen.cell }); const m = seen.moved;
+          step.push(m ? { do: 'move', key: HERO, from: m.from, to: { x: e.x, y: e.y }, far: Math.max(Math.abs(m.from.x - e.x), Math.abs(m.from.y - e.y)) > 2, who: m.who } : { do: 'enter', who: seen.came || seen.changed }); break;
+        }
         case 'attack': close(); steps.push([{ do: 'attack', key: e.attacker, target: e.target, hit: e.hit }]); break;
         case 'death': this.dying.add(e.id); break;
+        case 'gear': case 'sound': case 'tune': case 'bell': case 'achievement': { const { t, ...rest } = e; step.push({ do: t, ...rest }); break; }
         case 'beat': close(); steps.push([{ do: 'beat' }]); break;
         case 'status': if (e.field === 'hp') { const now = +e.value; if (now < hp) step.push({ do: 'hurt', key: HERO, by: hp - now }); hp = now; } break;
         default:
       }
     }
     for (const cell of S.settle()) step.push({ do: 'cell', cell });
-    close(); this.dying.clear();
+    close(); this.dying.clear(); this.flights(steps);
     return { steps, messages };
+  }
+
+  // An object that shows on a square for only a beat is on its way somewhere.
+  flights(steps) {
+    const shown = new Map(); let beats = 0, last = null;
+    for (const step of steps) for (const c of step) {
+      if (c.do === 'beat') beats++; if (c.do !== 'cell') continue;
+      const sq = `${c.cell.x},${c.cell.y}`, was = shown.get(sq), t = c.cell.thing;
+      if (was && was.beats < beats && beats - was.beats < 3 && (t?.name !== was.c.cell.thing.name)) { was.c.fly = { dx: 0, dy: 1 }; }
+      if (t?.kind === 'object') shown.set(sq, { c, beats }); else shown.delete(sq);
+    }
+    // Point each one the way it is going.
+    for (const step of steps) for (const c of step) if (c.fly) { if (last && last.cell.thing.name === c.cell.thing.name) { const dx = Math.sign(c.cell.x - last.cell.x), dy = Math.sign(c.cell.y - last.cell.y); if (dx || dy) { c.fly = { dx, dy }; if (!last.aimed) last.fly = c.fly; c.aimed = true; } } last = c; }
   }
 }

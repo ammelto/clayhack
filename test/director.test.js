@@ -24,6 +24,15 @@ describe('the director', () => {
   it('jumps rather than walks across the map', () => { expect(start().take([cell(5, 5), cell(20, 9, who(1, 'valkyrie'))]).steps.flat().find((c) => c.do === 'move').far).toBe(true); });
   it('starts afresh on a new level', () => { const d = start(); expect(d.take([{ t: 'clear' }, cell(30, 3, who(1, 'valkyrie'))]).steps[0][0].do).toBe('reset'); expect(d.state.creatures.size).toBe(1); });
 
+  it('keeps showing a hero who cannot be seen', () => {
+    const d = start(), shape = { name: 'valkyrie', letter: '@', color: 15, size: 2 }; d.take([{ t: 'gear', worn: {}, shape, steed: null, flags: ['invisible'] }, cell(5, 5), { t: 'cursor', x: 5, y: 5, hero: true }]);
+    expect(d.state.hero).toMatchObject({ x: 5, y: 5, name: 'valkyrie' }); expect(acts(d.take([{ t: 'cursor', x: 5, y: 6, hero: true }]))).toEqual(['move:1']); expect(d.state.creatures.size).toBe(2);
+  });
+  it('sends a thrown dagger through the air, and lets it land', () => {
+    const dagger = { kind: 'object', name: 'dagger', cls: 'weapon', color: 6 }, at = (x, thing) => ({ t: 'cell', x, y: 5, terrain: floor, thing, who: null }), d = start();
+    const cells = d.take([at(6, dagger), { t: 'beat' }, at(6, null), at(8, dagger), { t: 'beat' }, at(8, null), at(9, dagger)]).steps.flat().filter((c) => c.do === 'cell' && c.cell.thing);
+    expect(cells.map((c) => c.fly || null)).toEqual([{ dx: 1, dy: 0 }, { dx: 1, dy: 0 }, null]);
+  });
   it('keeps the cast right over long real games', async () => {
     const games = await Promise.all([11, 22, 33, 44].map((seed) => deep(1500, { seed })));
     for (const { log, state, cues } of games) {

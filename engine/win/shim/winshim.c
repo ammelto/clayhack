@@ -307,6 +307,13 @@ clay_checkpoint(void)
     return 1;
 }
 
+/* The number behind a '#' answered to a yes-or-no question about a stack. */
+EMSCRIPTEN_KEEPALIVE void
+clay_count(int n)
+{
+    yn_number = (long) n;
+}
+
 #ifdef SND_LIB_CLAY
 /* A sound library that hands everything to the browser: 's' sound effect,
    'n' an instrument (its notes follow in 'N', one at a time), 'v' an

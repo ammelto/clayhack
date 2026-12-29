@@ -57,7 +57,7 @@ export class Host {
       onRuntimeInitialized: () => {
         // NetHack's own files are unpacked by now, and the game has not started.
         M.FS.writeFile('/.nethackrc', RC(choices));
-        if (options.playmode === 'debug') M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
+        this.wizard = options.playmode === 'debug'; if (this.wizard) M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
         try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
         for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
         M.ccall('shim_graphics_set_callback', null, ['string'], ['clayCallback'], { async: true });
@@ -193,7 +193,7 @@ export class Host {
       if (glyphs.isEffect(sym)) thing = { kind: 'effect', name: sym.slice(2), sym, color: g.color };
       else terrain = { sym, color: g.color };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
-      who = { id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
+      who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: glyphs.monster(d.index) });
     } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
@@ -267,8 +267,8 @@ export class Host {
   async shim_nh_poskey(xPtr, yPtr, modPtr) {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
-    if (this.cursor) this.emit('cursor', this.cursor);
     if (command) this.M._clay_gear?.();
+    if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {
       this.M.setValue(xPtr, a.x, 'i16'); this.M.setValue(yPtr, a.y, 'i16'); this.M.setValue(modPtr, a.look ? 2 : 1, 'i32');
@@ -280,7 +280,9 @@ export class Host {
     if (this.saving) return 'y'.charCodeAt(0);
     if (this.recover && /^Old game in progress/.test(query)) { this.recover = false; return 'r'.charCodeAt(0); }
     const visible = choices ? choices.split('\x1b')[0] : '';
-    return this.keyCode(await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' }));
+    const a = await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' });
+    this.M._clay_count?.(a.key === '#' && a.count > 0 ? Math.min(a.count, 1e6) : 0);
+    return this.keyCode(a);
   }
   async shim_getlin(query, bufPtr) {
     const a = await this.ask('line', { query });
@@ -291,13 +293,13 @@ export class Host {
     const M = this.M, base = globalThis.nethackGlobal.pointers.extcmdlist, list = [];
     for (let i = 0; i < 400; i++) {
       const name = M.getValue(base + i * EXTCMD_SIZE + 4, '*'); if (!name) break;
-      list.push({ name: M.UTF8ToString(name), about: M.UTF8ToString(M.getValue(base + i * EXTCMD_SIZE + 8, '*')) });
+      const flags = M.getValue(base + i * EXTCMD_SIZE + 16, 'i32'), hidden = flags & 0x50 || (flags & 4 && !this.wizard);      // broken, internal, or for debug mode
+      if (!hidden) list.push({ index: i, name: M.UTF8ToString(name), about: M.UTF8ToString(M.getValue(base + i * EXTCMD_SIZE + 8, '*')) });
     }
     return (this.commands = list);
   }
   async shim_get_ext_cmd() {
     const list = this.extended(), a = await this.ask('extended', { commands: list });
-    const i = list.findIndex((c) => c.name === a.name);
-    return i;
+    return list.find((c) => c.name === a.name)?.index ?? -1;
   }
 }

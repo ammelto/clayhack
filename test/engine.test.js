@@ -59,7 +59,7 @@ describe('the engine', () => {
   it('never gives one creature two places at once', async () => {
     const log = await play(wanderer(500));
     for (const turn of log.turns) {
-      const last = new Map(); for (const e of turn.events) if (e.t === 'cell') last.set(`${e.x},${e.y}`, e.who?.id || 0);
+      const last = new Map(); for (const e of turn.events) if (e.t === 'clear') last.clear(); else if (e.t === 'cell') last.set(`${e.x},${e.y}`, e.who?.id || 0);      // a trap door is two levels in one turn
       const ids = [...last.values()].filter(Boolean); expect(new Set(ids).size).toBe(ids.length);
     }
   });

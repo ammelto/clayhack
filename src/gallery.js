@@ -1,7 +1,7 @@
-// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain, or ?name=newt
+// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects, or ?name=newt
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
-import { creatures, objects, terrain } from './models/registry.js';
+import { creatures, effects, objects, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 
 const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], show = q.get('show') || 'creatures';
@@ -12,6 +12,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
+  : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));

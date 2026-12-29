@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { hop, squash } from 'claymation/kit';
 import { HERO } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
+import { arm, thin } from './hands.js';
 
 const LAST = { move: 0.25, attack: 0.42, die: 0.55, beat: 0.09, enter: 0.25 };      // seconds each kind of cue takes
 const GAP = { move: 0.17, attack: 0.34, die: 0.3, beat: 0.09, enter: 0.08 };        // and how long until the next step
@@ -17,12 +18,22 @@ class Actor {
     this.from = new THREE.Vector2(who.x, who.y); this.to = this.from.clone(); this.seen = this.from.clone(); this.facing = this.yaw = who.hero ? 0.35 : 0.2; this.acts = []; this.phase = Math.random() * 9;
     this.dress(who);
   }
-  dress(who) {
-    this.who = who; const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color }, key = `${who.name}:${who.color}`;
-    if (key === this.wearing) return; this.wearing = key;
-    const wear = (m) => { if (this.wearing !== key) return; this.body.clear(); const o = m.clone(); o.scale.multiplyScalar(SIZE[who.size] ?? 1); this.body.add(o); this.flat = !!m.userData.facesCamera; this.act('enter'); };
+  dress(who, gear = this.gear) {
+    this.gear = gear; this.who = who; const has = (f) => !!gear?.flags.includes(f), ghostly = who.detected || has('invisible'), spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color };
+    this.aloft = has('floating') || has('flying'); const key = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.pet}:${ghostly}`;
+    if (key === this.wearing) { this.hold(); return; } this.wearing = key; this.me = this.mount = null;
+    const wear = (m) => {
+      if (this.wearing !== key) return; this.body.clear(); const o = this.me = m.clone(), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
+      if (ghostly) thin(o, 0.4); this.body.add(o); this.flat = !!m.userData.facesCamera; this.held = null; this.hold(); this.ride(); this.act('enter');
+      if (who.pet) { const put = (h) => { if (this.me !== o) return; const t = h.clone(); t.position.y = new THREE.Box3().setFromObject(m).max.y * size + 0.17; this.body.add(t); }, h = shelf.get({ kind: 'effect', name: 'heart', color: 13 }, put); if (h) put(h); }
+    };
+    if (who.steed) { const get = (m) => { if (this.wearing !== key) return; this.mount = m; this.ride(); }, m = shelf.get({ kind: 'creature', name: who.steed.name, letter: who.steed.letter, color: who.steed.color }, get); if (m) this.mount = m; }
     const m = shelf.get(spec, wear); if (m) wear(m); else { ball ||= shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); if (ball) this.body.add(ball.clone()); }
   }
+  // Sit on the steed: a little below its highest point, which is its head.
+  ride() { if (!this.mount || !this.me) return; const s = this.mount.clone(), size = SIZE[this.who.steed.size] ?? 1; s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.mount = null; }
+  // The hero carries what the hero really carries.
+  hold() { if (!this.gear || !this.me) return; const { weapon, shield } = this.gear.worn, now = JSON.stringify([weapon, shield]); if (now === this.held) return; this.held = now; arm(this.me, (slot) => this.gear.worn[slot], true); }
   act(kind, data = {}) { this.acts.push({ kind, t: 0, start: null, ...data }); }
   face(dx, dy) { if (dx || dy) this.facing = Math.atan2(dx, dy); }
 }
@@ -32,6 +43,7 @@ export class Actors {
     this.stage = stage; this.terrain = terrain; this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
+    this.gear = null; this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
   }
   get busy() { return this.queue.length > 0; }
 
@@ -40,20 +52,29 @@ export class Actors {
 
   advance() {
     while (this.queue.length && this.now >= this.wait - 1e-6) {
+      if (this.unmade(this.queue)) return;
       const step = this.queue.shift(), dur = this.step(step, false);
       this.wait = Math.max(this.wait, this.now - 1 / 12) + dur;      // counted from when it was due, so poses do not add up to delays
     }
+  }
+
+  // A beam or an arrow is gone in a moment, so give the sculptor half a second to have it ready.
+  unmade(q) {
+    if (!q[0].some((c) => c.do === 'cell' && (c.fly || c.cell.thing?.kind === 'effect') && !this.terrain.ready(c.cell))) { this.since = null; return false; }
+    this.since ??= this.now; return this.now - this.since < 0.5;
   }
 
   // Start one step. Returns how long to hold before the next.
   step(cues, hurry) {
     let hold = 0; const need = (k) => { hold = Math.max(hold, GAP[k]); };
     for (const c of cues) {
+      if (c.do !== 'cell') this.onCue(c, hurry);
       const a = this.all.get(c.key);
       switch (c.do) {
         case 'reset': for (const x of this.all.values()) this.stage.scene.remove(x.group); this.all.clear(); this.terrain.reset(); this.fresh = true; break;
-        case 'cell': this.terrain.set(c.cell); break;
-        case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.stage.scene); this.all.set(c.who.key, n); } if (c.who.key === HERO) this.follow(n, this.fresh); break; }
+        case 'cell': this.terrain.set(c.cell, hurry ? null : c.fly); break;
+        case 'gear': this.gear = c.gear || c; this.all.get(HERO)?.dress(this.all.get(HERO).who, this.gear); this.stage.mood(this.gear.flags); break;
+        case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.stage.scene); this.all.set(c.who.key, n); } if (c.who.key === HERO) { n.dress(c.who, this.gear); this.follow(n, this.fresh); } break; }
         case 'change': a ? a.dress(c.who) : null; if (this.all.get(c.who.key)) this.all.get(c.who.key).dress(c.who); break;
         case 'move': {
           const m = this.all.get(c.key) || new Actor({ ...c.who, x: c.from.x, y: c.from.y }, this.stage.scene); this.all.set(c.key, m); m.dress(c.who);
@@ -97,7 +118,7 @@ export class Actors {
         return false;
       });
       if (a.gone) { this.stage.scene.remove(a.group); this.leaving.delete(a); continue; }
-      a.seen.set(x, z);
+      a.seen.set(x, z); if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const idle = !a.acts.length ? 1 + 0.025 * Math.sin(now * 3.1 + a.phase) : 1;
       a.yaw = turnTo(a.yaw, a.flat ? Math.sin(a.facing) * 0.4 : a.facing, 0.55);
       a.group.position.set(x, y, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, 0, roll); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);

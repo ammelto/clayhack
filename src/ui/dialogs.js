@@ -83,7 +83,14 @@ export class Dialogs {
   }
   question(ask, box) {
     box.classList.add('small'); const q = ask.query || 'Press a key to go on'; box.append(el('h2', '', q.replace(/\s*\[[^\]]*\]\s*$/, '')));
-    const foot = el('div', 'foot'), say = (k) => this.answer({ key: k }), WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' };
+    const foot = el('div', 'foot'), say = (k) => (k === '#' && /y/.test(ask.choices || '') ? howMany() : this.answer({ key: k })), WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' };
+    // Only some of a stack: ask for the number here, and send it along with the '#'.
+    const howMany = (first = '') => {
+      const form = el('form'), input = el('input'); input.type = 'number'; input.min = 0; input.inputMode = 'numeric'; input.value = first; input.setAttribute('aria-label', 'How many?'); const ok = this.button('That many', null, 'btn main'); ok.type = 'submit';
+      const row = el('div', 'foot'); row.append(ok, this.button('Never mind', () => this.answer({ key: 'q' }))); form.append(input, row); foot.replaceWith(form); setTimeout(() => input.focus());
+      form.onsubmit = (e) => { e.preventDefault(); this.answer(+input.value > 0 ? { key: '#', count: Math.floor(+input.value) } : { key: 'n' }); };
+      this.open.typing = true; this.open.key = (k) => { if (k === '\x1b') this.answer({ key: 'q' }); return true; };
+    };
     if (/direction/i.test(q)) {
       const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k)); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); pad.append(b); }
       box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k)));
@@ -93,7 +100,7 @@ export class Dialogs {
       for (const c of keys) foot.append(this.button(c === '?' ? 'Show me' : c === '*' ? 'Everything' : c === '-' ? 'Nothing' : c, () => say(c)));
     }
     if (!/n/.test(ask.choices || '')) foot.append(this.button('Never mind', () => say('\x1b'))); box.append(foot);
-    return { key: (k) => { if (k === '\r' && ask.initial) say(ask.initial); else if (!ask.choices || ask.choices.includes(k) || k === '\x1b') say(k); return true; } };
+    return { key: (k) => { if (k === '\r' && ask.initial) say(ask.initial); else if (/^\d$/.test(k) && /#/.test(ask.choices || '')) howMany(k); else if (!ask.choices || ask.choices.includes(k) || k === '\x1b') say(k); return true; } };
   }
   pause(ask, box) { box.classList.add('hint'); box.append(this.button('Click or press a key to carry on', () => this.answer({}), 'plain')); return { through: true, click: () => this.answer({}), key: () => { this.answer({}); return true; } }; }
   position(ask, box) { box.classList.add('hint'); box.append(el('p', '', 'Choose a spot: click it, or move with the arrows and press Enter')); box.append(this.button('Never mind', () => this.answer({ key: '\x1b' }))); return { through: true, click: (at) => this.answer(at), key: (k) => { this.answer({ key: k === '\r' ? '.' : k }); return true; } }; }

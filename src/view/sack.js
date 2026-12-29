@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clay, claySet, hop, setupRenderer, squash } from 'claymation/kit';
 import * as shelf from '../models/shelf.js';
 import { HERO_ROWS, SLOTS, shape, slotBox } from '../game/pack.js';
+import { arm } from './hands.js';
 import { FPS } from './stage.js';
 
 const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12];
@@ -76,17 +77,8 @@ export class SackView {
     const s = it.hero ? Math.min((it.box.w - 0.3) / size.x, 4.3 / size.y) : Math.min((it.box.w - 0.2) / size.x, (it.box.h - 0.2) / size.y, 2.6), holder = new THREE.Group();
     holder.add(turn); turn.position.set(-mid.x, it.hero ? -box.min.y : -mid.y, -box.min.z); holder.scale.set(s, s, it.hint ? s * 0.12 : Math.min(s, 1.9)); holder.position.set(0, it.hero ? -2.25 : 0, it.hint ? 0.02 : 0.08);
     if (it.hint) holder.traverse((m) => { if (m.isMesh) { m.material = this.pressed; m.castShadow = false; } });
-    if (it.hero) this.arm(it, o);
+    if (it.hero) arm(o, (slot) => it.holds.get(slot)?.thing, it.whole, () => { this.dirty = true; });
     it.b.clear(); it.b.add(holder);
-  }
-
-  // Put what is really wielded and carried in the hero's hands, if this body has hands to put it in.
-  arm(it, body) {
-    for (const [slot, flip, size] of [['weapon', -Math.PI / 2, 0.8], ['shield', Math.PI / 2, 0.62]]) {
-      const hand = body.getObjectByName(slot), thing = it.holds.get(slot)?.thing; if (!hand || (!thing && !it.whole)) continue; hand.clear(); if (!thing) continue;
-      const hold = (m) => { const o = m.clone(), g = new THREE.Group(); o.rotation.y = -(m.userData.yaw || 0); g.add(o); if (m.userData.flat) g.rotation.x = flip; g.scale.setScalar(size); if (slot === 'weapon') g.position.y = m.userData.flat ? 0.16 : -0.05; hand.add(g); this.dirty = true; };
-      const m = shelf.get(thing, hold); if (m) hold(m);
-    }
   }
 
   start() { if (this.on) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; requestAnimationFrame(loop); this.time += Math.min(1, (now - this.last) / 1000); this.last = now; this.tick(); }; requestAnimationFrame(loop); }

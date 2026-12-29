@@ -8,7 +8,7 @@ export class State {
     this.cells = new Map();        // square -> { x, y, terrain, thing }
     this.creatures = new Map();    // creature key -> { key, id, name, x, y, ... }
     this.at = new Map();           // square -> creature key
-    this.status = {}; this.conditions = []; this.messages = []; this.place = ''; this.cursor = null; this.spare = 0;
+    this.status = {}; this.conditions = []; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.spare = 0;
   }
   cell(x, y) { return this.cells.get(key(x, y)); }
   creatureAt(x, y) { return this.creatures.get(this.at.get(key(x, y))); }
@@ -23,6 +23,7 @@ export class State {
       case 'conditions': this.conditions = e.list; return {};
       case 'level': this.place = e.name; return {};
       case 'message': this.messages.push(e.text); if (this.messages.length > 200) this.messages.shift(); return {};
+      case 'gear': this.gear = e; return {};
       case 'cursor': this.cursor = { x: e.x, y: e.y }; return {};
       default: return {};
     }
@@ -49,7 +50,7 @@ export class State {
         out.moved = { from: { x: prev.x, y: prev.y }, who: now };
       } else if (!prev) out.came = now; else out.changed = now;
       this.creatures.set(id, now); this.at.set(k, id);
-    } else if (before !== undefined) this.leave(before, k, out);
+    } else if (before !== undefined && thing?.kind !== 'effect') this.leave(before, k, out);      // a beam passes over; whoever is there still is
     return out;
   }
   // Something stands on a square never seen bare: suppose it is like its neighbours. NetHack will correct it.

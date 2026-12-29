@@ -5,6 +5,17 @@ import { terrainFor } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
 
 const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+// How each of NetHack's passing symbols is shown: which model, and which way it is turned.
+const Q8 = Math.PI / 4;
+function effect(t) {
+  const s = t.sym, at = (name, turn = 0, more) => ({ spec: { kind: 'effect', name, color: t.color }, turn, ...more });
+  if (s === 'S_vbeam') return at('beam'); if (s === 'S_hbeam') return at('beam', Math.PI / 2); if (s === 'S_lslant') return at('beam', Q8, { long: 1.42 }); if (s === 'S_rslant') return at('beam', -Q8, { long: 1.42 });
+  if (s === 'S_digbeam') return at('dust'); if (s === 'S_flashbeam') return at('flash'); if (/boom/.test(s)) return { spec: { kind: 'object', name: 'boomerang', cls: 'weapon', color: 3 }, turn: /left/.test(s) ? 0 : 2.4, lift: 0.45 };
+  if (/^S_ss/.test(s)) return at('spark', +s.at(-1) * 0.4); if (s === 'S_goodpos') return at('spot'); if (s === 'S_expl_mc') return at('burst'); if (/expl/.test(s)) return at('blast', s.charCodeAt(7) + s.charCodeAt(8));
+  // Parts of a swallower go round from the top left, row by row, leaving out the hero in the middle.
+  if (t.part !== undefined) { const i = t.part < 4 ? t.part : t.part + 1, dx = (i % 3) - 1, dy = Math.floor(i / 3) - 1; return at('gullet', Math.atan2(-dx, -dy), { long: 1, wide: dx && dy ? 1.25 : 1 }); }
+  return at('cloud', 1);
+}
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), C = new THREE.Color();
 
 // Copies of one tile share its clay, so shift the finger marks along for each: no two tiles look stamped out.
@@ -45,15 +56,16 @@ export class Terrain {
     this.squares.delete(sq);
   }
 
-  set(cell) {
-    this.known.set(cell.y * COLS + cell.x, cell); this.draw(cell);
+  // `fly` is { dx, dy } while an object is in the air.
+  set(cell, fly = null) {
+    this.known.set(cell.y * COLS + cell.x, cell); this.draw(cell, fly);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
   }
   // A wall between the camera and a floor is cut low, so nobody hides behind it.
   low(x, y) { const n = this.known.get((y - 1) * COLS + x); return !!n && n.terrain.sym !== 'S_stone' && !terrainFor(n.terrain.sym).raised; }
 
-  draw(cell) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}` : ''}|${terrainFor(terrain.sym).raised ? this.low(x, y) : ''}`;
+  draw(cell, fly) {
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}` : ''}|${terrainFor(terrain.sym).raised ? this.low(x, y) : ''}`;
     if (this.squares.get(sq)?.sig === sig) return;
     this.clear(sq); this.stage.dirty = true;
     if (terrain.unknown || terrain.sym === 'S_stone') { if (!thing) return; }
@@ -63,7 +75,8 @@ export class Terrain {
       if (def.tile) this.lay(sq, x, y, terrain, def, have);
       else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have); }
     }
-    if (thing) this.thing(sq, sig, thing, x, y, have);
+    if (thing?.kind === 'effect' && cell.under) this.thing(sq, sig, cell.under, x, y, have);
+    if (thing) this.thing(sq, sig, thing, x, y, have, fly);
   }
 
   lay(sq, x, y, terrain, def, have) {
@@ -80,22 +93,27 @@ export class Terrain {
     const m = shelf.get(spec, made); if (m) made(m);
   }
 
-  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0 } = {}) {
+  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1 } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = model.clone(); o.position.set(x + dx, lift, y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); this.scene.add(o); have.props.push(o); this.stage.dirty = true;
+      const o = model.clone(); o.position.set(x + dx, lift, y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
     };
     const m = shelf.get(spec, put); if (m) put(m);
   }
 
-  thing(sq, sig, t, x, y, have) {
+  // Whether everything a cell shows is made already. If not, making it starts now.
+  ready({ thing: t }) { return !t || !!shelf.get(t.kind === 'effect' ? effect(t).spec : t.kind === 'object' ? { kind: 'object', name: t.name, cls: t.cls, color: t.color } : { kind: 'mark', letter: '*', color: 7 }); }
+
+  thing(sq, sig, t, x, y, have, fly) {
     const turn = (hash(x, y, 8) - 0.5) * 1.2, pick = { turn, scale: 0.95 };
+    if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45; this.stand(sq, sig, spec, x, y, have, how); return; }
+    if (t.kind === 'object' && fly) { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: t.name === 'boulder' ? 0 : 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95 }); return; }
     if (t.kind === 'object') {
       this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { turn: turn * 4 } : pick);
       if (t.pile) this.stand(sq, sig, { kind: 'object', name: 'pile', cls: 'tool', color: 3 }, x, y, have, { turn: 1, scale: 0.6, dx: 0.27, dz: -0.24 });
     } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, { turn: t.kind === 'corpse' ? turn : 0 });
     else {
-      const letter = t.kind === 'unseen' ? '?' : t.kind === 'warning' ? '!' : /beam|slant/.test(t.sym) ? '*' : '*';
+      const letter = t.kind === 'unseen' ? '?' : t.kind === 'warning' ? '!' : '*';
       this.stand(sq, sig, { kind: 'mark', letter, color: t.kind === 'warning' ? 1 : t.color }, x, y, have, { lift: 0.1, scale: 0.8 });
     }
   }
