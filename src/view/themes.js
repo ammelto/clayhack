@@ -9,21 +9,22 @@
 export const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 
 // wall, floor, corr: colours. walls, floors: the shape of the blocks. edge: what hallways run between. marks: patterns worked into the floor tiles.
+// roof: what is overhead in first person, and whether beams hold it up; under an open sky there is none.
 // hang: on the front of a wall. top: on top of a side wall. corner: on the corners of rooms. bed: what lies far below it all.
 const THEMES = {
-  cellar: { wall: 0x8f82b0, floor: 0xd6b48c, walls: 'brick', floors: 'flag', edge: 'wall', night: 0x1d1726, marks: ['combed', 'inlaid', 'thumbs', 'cracks'], hang: ['torch', 'banner', 'torch', 'torch', 'vines'], top: ['urn', 'mushrooms'], corner: 'pillar', bed: 'mound', bedColor: 0x4a3f63, accents: [0xc8503c, 0x4a72c4, 0xe0a83a] },
-  garden: { wall: 0x86a06e, floor: 0xcdb98a, walls: 'rock', floors: 'flag', edge: 'water', night: 0x121d18, marks: ['moss', 'swept', 'flower', 'marbled', 'moss'], hang: ['vines', 'torch', 'torch', 'lantern'], top: ['mushrooms', 'mushrooms'], corner: 'toadstool', bed: 'mound', bedColor: 0x35543c, accents: [0xd8564a, 0xe88fb0, 0xe0a83a] },
-  crypt: { wall: 0x7486ac, floor: 0xb9ab9e, walls: 'brick', floors: 'slab', edge: 'wall', night: 0x131826, marks: ['cracks', 'cord', 'inlaid', 'chatter', 'corners'], hang: ['torch', 'crest', 'banner', 'torch'], top: ['urn', 'crystals'], corner: 'pillar', bed: 'spires', bedColor: 0x37446b, accents: [0x5a78c8, 0x8a5ab0, 0xb8bccb] },
-  warren: { wall: 0xb67c80, floor: 0xd2ab90, walls: 'rock', floors: 'earth', edge: 'wall', night: 0x24141c, marks: ['coils', 'ripple', 'swept', 'flower', 'thumbs'], hang: ['torch', 'lantern', 'torch', 'vines'], top: ['crystals', 'mushrooms'], corner: 'stalagmite', bed: 'mound', bedColor: 0x643848, accents: [0xe88fb0, 0xf0a860, 0xb158ad] },
-  deep: { wall: 0x5f969a, floor: 0xaeb0a6, walls: 'rock', floors: 'slab', edge: 'water', night: 0x0d1d24, marks: ['ripple', 'marbled', 'corners', 'chatter', 'moss'], hang: ['torch', 'crest', 'torch', 'lantern'], top: ['crystals', 'crystals'], corner: 'stalagmite', bed: 'spires', bedColor: 0x245560, accents: [0x7fe0d8, 0x8fb4f0, 0xb8a0f0] },
-  mines: { wall: 0xa67c52, floor: 0xb99468, walls: 'rock', floors: 'earth', edge: 'wall', night: 0x1a1410, marks: ['ripple', 'thumbs', 'coils', 'cracks'], hang: ['beam', 'lantern', 'beam'], top: ['mushrooms', 'crystals', 'stalagmite'], corner: 'stalagmite', bed: 'mound', bedColor: 0x553c26, accents: [0xf0a83c] },
-  sokoban: { wall: 0x5c94ba, floor: 0xcfcbb8, walls: 'block', floors: 'slab', edge: 'wall', night: 0x101c28, marks: ['checker'], hang: ['lantern', 'banner'], top: ['ball'], corner: 'blocks', bed: 'cubes', bedColor: 0x2c4d68, accents: [0xe0a83a, 0xc8503c, 0x5c9c4c] },
-  ludios: { wall: 0xd0a83e, floor: 0xd6b48c, walls: 'brick', floors: 'flag', edge: 'wall', night: 0x1d1808, marks: ['inlaid', 'corners'], hang: ['banner', 'torch', 'crest'], top: ['urn'], corner: 'pillar', bed: 'cubes', bedColor: 0x5e4a1c, accents: [0xa02c3c] },
-  gehennom: { wall: 0xb0523f, floor: 0x8d6a66, walls: 'spike', floors: 'earth', edge: 'wall', night: 0x260c0e, marks: ['embers', 'cracks'], hang: ['skull', 'torch', 'torch', 'chains'], top: ['spikes'], corner: 'horns', bed: 'spires', bedColor: 0x7a2a1c, accents: [0x6a1c24] },
-  quest: { wall: 0x9a9a62, floor: 0xd0b486, walls: 'brick', floors: 'flag', edge: 'wall', night: 0x171a10, marks: ['corners', 'cord', 'moss', 'combed'], hang: ['banner', 'torch', 'crest'], top: ['urn', 'mushrooms'], corner: 'pillar', bed: 'mound', bedColor: 0x4a5230, accents: [0x4a72c4, 0xc8503c] },
+  cellar: { wall: 0x8f82b0, floor: 0xd6b48c, walls: 'brick', roof: 'slab', beams: true, floors: 'flag', edge: 'wall', night: 0x1d1726, marks: ['combed', 'inlaid', 'thumbs', 'cracks'], hang: ['torch', 'banner', 'torch', 'torch', 'vines'], top: ['urn', 'mushrooms'], corner: 'pillar', bed: 'mound', bedColor: 0x4a3f63, accents: [0xc8503c, 0x4a72c4, 0xe0a83a] },
+  garden: { wall: 0x86a06e, floor: 0xcdb98a, walls: 'rock', roof: 'rock', floors: 'flag', edge: 'water', night: 0x121d18, marks: ['moss', 'swept', 'flower', 'marbled', 'moss'], hang: ['vines', 'torch', 'torch', 'lantern'], top: ['mushrooms', 'mushrooms'], corner: 'toadstool', bed: 'mound', bedColor: 0x35543c, accents: [0xd8564a, 0xe88fb0, 0xe0a83a] },
+  crypt: { wall: 0x7486ac, floor: 0xb9ab9e, walls: 'brick', roof: 'slab', floors: 'slab', edge: 'wall', night: 0x131826, marks: ['cracks', 'cord', 'inlaid', 'chatter', 'corners'], hang: ['torch', 'crest', 'banner', 'torch'], top: ['urn', 'crystals'], corner: 'pillar', bed: 'spires', bedColor: 0x37446b, accents: [0x5a78c8, 0x8a5ab0, 0xb8bccb] },
+  warren: { wall: 0xb67c80, floor: 0xd2ab90, walls: 'rock', roof: 'rock', floors: 'earth', edge: 'wall', night: 0x24141c, marks: ['coils', 'ripple', 'swept', 'flower', 'thumbs'], hang: ['torch', 'lantern', 'torch', 'vines'], top: ['crystals', 'mushrooms'], corner: 'stalagmite', bed: 'mound', bedColor: 0x643848, accents: [0xe88fb0, 0xf0a860, 0xb158ad] },
+  deep: { wall: 0x5f969a, floor: 0xaeb0a6, walls: 'rock', roof: 'rock', floors: 'slab', edge: 'water', night: 0x0d1d24, marks: ['ripple', 'marbled', 'corners', 'chatter', 'moss'], hang: ['torch', 'crest', 'torch', 'lantern'], top: ['crystals', 'crystals'], corner: 'stalagmite', bed: 'spires', bedColor: 0x245560, accents: [0x7fe0d8, 0x8fb4f0, 0xb8a0f0] },
+  mines: { wall: 0xa67c52, floor: 0xb99468, walls: 'rock', roof: 'rock', beams: true, floors: 'earth', edge: 'wall', night: 0x1a1410, marks: ['ripple', 'thumbs', 'coils', 'cracks'], hang: ['beam', 'lantern', 'beam'], top: ['mushrooms', 'crystals', 'stalagmite'], corner: 'stalagmite', bed: 'mound', bedColor: 0x553c26, accents: [0xf0a83c] },
+  sokoban: { wall: 0x5c94ba, floor: 0xcfcbb8, walls: 'block', roof: 'slab', floors: 'slab', edge: 'wall', night: 0x101c28, marks: ['checker'], hang: ['lantern', 'banner'], top: ['ball'], corner: 'blocks', bed: 'cubes', bedColor: 0x2c4d68, accents: [0xe0a83a, 0xc8503c, 0x5c9c4c] },
+  ludios: { wall: 0xd0a83e, floor: 0xd6b48c, walls: 'brick', roof: 'slab', beams: true, floors: 'flag', edge: 'wall', night: 0x1d1808, marks: ['inlaid', 'corners'], hang: ['banner', 'torch', 'crest'], top: ['urn'], corner: 'pillar', bed: 'cubes', bedColor: 0x5e4a1c, accents: [0xa02c3c] },
+  gehennom: { wall: 0xb0523f, floor: 0x8d6a66, walls: 'spike', roof: 'rock', floors: 'earth', edge: 'wall', night: 0x260c0e, marks: ['embers', 'cracks'], hang: ['skull', 'torch', 'torch', 'chains'], top: ['spikes'], corner: 'horns', bed: 'spires', bedColor: 0x7a2a1c, accents: [0x6a1c24] },
+  quest: { wall: 0x9a9a62, floor: 0xd0b486, walls: 'brick', roof: 'slab', beams: true, floors: 'flag', edge: 'wall', night: 0x171a10, marks: ['corners', 'cord', 'moss', 'combed'], hang: ['banner', 'torch', 'crest'], top: ['urn', 'mushrooms'], corner: 'pillar', bed: 'mound', bedColor: 0x4a5230, accents: [0x4a72c4, 0xc8503c] },
   'Astral Plane': { wall: 0xd9d2ee, floor: 0xe9e2f0, walls: 'brick', floors: 'slab', edge: 'wall', night: 0x4a4474, marks: ['corners'], hang: ['banner', 'crest'], top: ['urn'], corner: 'pillar', bed: 'puffs', bedColor: 0x9a90d0, accents: [0xf3cd4b, 0xf4f0ff] },
   Fire: { wall: 0xc0502c, floor: 0x9a5a48, walls: 'spike', floors: 'earth', edge: 'wall', night: 0x3b120a, marks: ['embers'], hang: ['torch'], top: ['spikes'], corner: 'stalagmite', bed: 'spires', bedColor: 0xa03a18, accents: [0xf0702a] },
-  Earth: { wall: 0x8c6a48, floor: 0xa98258, walls: 'rock', floors: 'earth', edge: 'wall', night: 0x17110c, marks: ['ripple', 'coils', 'cracks'], hang: ['vines'], top: ['stalagmite'], corner: 'stalagmite', bed: 'mound', bedColor: 0x4a3623, accents: [0x8a6a3a] },
+  Earth: { wall: 0x8c6a48, floor: 0xa98258, walls: 'rock', roof: 'rock', floors: 'earth', edge: 'wall', night: 0x17110c, marks: ['ripple', 'coils', 'cracks'], hang: ['vines'], top: ['stalagmite'], corner: 'stalagmite', bed: 'mound', bedColor: 0x4a3623, accents: [0x8a6a3a] },
   Air: { wall: 0x8f82b0, floor: 0xd6b48c, walls: 'slab', floors: 'slab', edge: 'wall', night: 0x6d9ccb, marks: [], hang: [], top: [], bed: 'puffs', bedColor: 0xc8dcf4, accents: [0xffffff] },
   Water: { wall: 0x8f82b0, floor: 0xb9d8e6, walls: 'slab', floors: 'slab', edge: 'wall', night: 0x113a58, marks: [], hang: [], top: [], bed: 'puffs', bedColor: 0x1f6288, accents: [0xffffff] },
 };
@@ -36,10 +37,19 @@ export function themeFor(style, name = '') {
   return { ...t, kind, n, seed: n * 13 + kind.length, accent: t.accents[n % t.accents.length], motif: t.marks[n % (t.marks.length || 1)], edge: n % 3 === 2 ? (t.edge === 'wall' && /cellar|crypt|warren|quest/.test(kind) ? 'water' : t.edge) : t.edge };
 }
 
+export const ROOF = 1.42;      // how high it is: just under the top of a wall two blocks high
 const HALL = /^S_(lit|engr)?corr$/, WALL = /^S_(?!lava).*(wall|corn)$/, CORNER = /^S_(tl|tr|bl|br)corn$/, WALK = /room$|corr$|door$|stair$|ladder$|bridge$/;
 const LATTICE = { inlaid: (x, y) => (x + 2 * y) % 5 === 0, corners: (x, y) => (2 * x + y) % 7 === 0 && y % 2 === 0, flower: (x, y) => (x + 3 * y) % 7 === 0, checker: (x, y) => (x + y) % 2 === 0 };
 // The pattern in the floor tile at x, y, or null. It goes by the place alone: neither light nor anything that lies there changes it.
 export const markFor = (x, y, { motif, seed }) => (motif && (LATTICE[motif] ? LATTICE[motif](x, y) : hash(x, y, seed + 21) < 0.17) ? motif : null);
+// What is over one square when it is seen from inside, as decorFor has it. There is a roof over all that has been seen, and none over rock
+// or where nobody has looked, which stay alike. The way up is open.
+export function roofFor(x, y, at, theme) {
+  const sym = at(x, y)?.sym; if (!theme.roof || !sym || sym === 'S_stone' || /up(stair|ladder)$/.test(sym)) return [];
+  const wall = WALL.test(sym), dim = sym === 'S_darkroom' || sym === 'S_corr' ? 0.62 : 0.9, tone = [16, 8, 0].reduce((c, b) => c | (Math.round(((theme.wall >> b) & 255) * dim * (0.9 + 0.16 * hash(x, y, theme.seed + 31))) << b), 0);
+  const out = [{ model: `roof-${theme.roof}`, x, y: ROOF + (hash(x, y, theme.seed + 32) - 0.5) * 0.03, z: y, turn: Math.floor(hash(x, y, theme.seed + 33) * 4) * Math.PI / 2, tall: 1, color: tone, light: 0 }];
+  if (theme.beams && !wall && x % 3 === theme.n % 3) out.push({ model: 'roof-beam', x, y: ROOF, z: y, turn: 0, tall: 1, color: null, light: 0 }); return out;
+}
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 // What decorates one square. `at(x, y)` is the square as the player sees it: { sym, thing } or null when it has not been seen.
