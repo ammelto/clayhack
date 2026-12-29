@@ -63,7 +63,7 @@ export class TowerMap {
   usual() { return innerWidth < 700 ? 8.9 : 10.4; }
   // Over the slab the card is below it, as a slab is wide and not deep.
   lay() {
-    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = this.over ? 'Scroll to come closer. Drag to move about.' : 'Drag to turn it. Scroll to go up and down.';
+    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = this.over ? 'Drag to look around. Scroll to come closer. Right-drag to move. Double-click to straighten.' : 'Drag to turn it. Scroll to go up and down.';
     if (this.over) this.view.fit(w, h, w / 2, (h - this.card.offsetHeight - 10) / 2); else this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3);
   }
   // Keep the buttons over their floors.
@@ -101,12 +101,12 @@ export class TowerMap {
 
   key(k) {
     if (/^[\x1b ]$/.test(k)) this.cancel(); else if (k === '\r' || k === 'n') this.write(); else if (k === 't' && this.over) this.tower(); else if ((k === '+' || k === '=') && !this.over && this.plan.floors[this.chosen].here) this.study(); else if (k === '-' && this.over && this.view.spanGoal > this.view.slabSpan * 0.99) this.tower(); else if (k === '+' || k === '=') this.zoom(this.view.spanGoal / 1.3); else if (k === '[' || k === ']') this.view.spin(k === '[' ? -0.35 : 0.35); else if (k === '-') this.zoom(this.view.spanGoal * 1.3);
-    else if ((k === '<' || k === '>') && this.plan.floors[this.chosen].here) { const s = this.stairs().find((x) => x.way === (k === '<' ? 'up' : 'down')); if (s) this.go(s); } else if (/^[hjkl]$/.test(k)) this.arrow({ h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' }[k]);
+    else if ((k === '<' || k === '>') && this.plan.floors[this.chosen].here) { const s = this.stairs().find((x) => x.way === (k === '<' ? 'up' : 'down')); if (s) this.go(s); } else if (/^[hjkl]$/i.test(k)) this.arrow({ h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' }[k.toLowerCase()], { shiftKey: k < 'a' });
     return true;
   }
-  // Up and down go through the floors of a wing; left and right go to the next wing. Over the slab they move about on it.
-  arrow(name) {
-    const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[name] || []; if (dx === undefined) return false; if (this.over) this.view.pan(dx * 90, dy * 90); else this.step(dx, dy); return true;
+  // Up and down go through the floors of a wing; left and right go to the next wing. Over the slab they go round it, and with Shift they move about on it.
+  arrow(name, e) {
+    const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[name] || []; if (dx === undefined) return false; if (this.over && e?.shiftKey) this.view.pan(dx * 90, dy * 90); else if (this.over) this.view.spin(dx * 0.3, -dy * 0.15); else this.step(dx, dy); return true;
   }
   step(dx, dy) {
     const f = this.plan.floors[this.chosen]; let best = -1, least = Infinity;
@@ -115,15 +115,15 @@ export class TowerMap {
   }
   // Come closer to the place at x, y of the picture, over the slab, so that it stays where it is.
   nearer(span, x, y) { const v = this.view, was = v.spanGoal; v.zoom(span); const k = was / v.spanGoal - 1; if (k) v.pan((x - v.cx) * k, (y - v.cy) * k); }
-  // Drag to turn, pinch to come closer, wheel to climb. Over the slab a drag moves about and the wheel comes closer. A press that goes nowhere picks what is under it.
+  // Drag to turn, pinch to come closer, wheel to climb. Over the slab a drag goes round it, one with the right button, Shift or two fingers moves about on it, and the wheel comes closer. A press that goes nowhere picks what is under it.
   hands() {
-    const at = new Map(); let climbed = 0, apart = 0, far = 0; const gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    const at = new Map(); let climbed = 0, apart = 0, far = 0, slide = false; this.floors.addEventListener('contextmenu', (e) => e.preventDefault()); this.floors.addEventListener('dblclick', (e) => { if (this.over && !e.target.closest('button')) this.study(); }); const gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     this.floors.addEventListener('wheel', (e) => { e.preventDefault(); if (this.over) { this.nearer(this.view.spanGoal * Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); return; } if (e.ctrlKey || e.metaKey) { this.zoom(this.view.spanGoal * Math.exp(e.deltaY * 0.004)); return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.view.spin(e.deltaX * 0.004); return; } climbed += e.deltaY * (e.deltaMode ? 30 : 1); while (Math.abs(climbed) >= 60) { this.step(0, Math.sign(climbed)); climbed -= 60 * Math.sign(climbed); } }, { passive: false });
-    this.floors.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; this.floors.setPointerCapture?.(e.pointerId); if (!at.size) far = 0; at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size > 1) { apart = gap(); far = 99; } });
+    this.floors.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; this.floors.setPointerCapture?.(e.pointerId); if (!at.size) { far = 0; slide = e.button === 2 || e.shiftKey; } at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size > 1) { apart = gap(); far = 99; } });
     this.floors.addEventListener('pointermove', (e) => {
       const was = at.get(e.pointerId); if (!was) return; const dx = e.clientX - was[0], dy = e.clientY - was[1]; at.set(e.pointerId, [e.clientX, e.clientY]); far += Math.hypot(dx, dy);
-      if (at.size > 1) { const now = gap(); if (apart && now) { const span = this.view.spanGoal * apart / now, [a, b] = [...at.values()]; if (this.over) { this.nearer(span, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); this.view.pan(-dx / 2, -dy / 2); } else this.zoom(span); } apart = now; } else if (far > 5 && this.over) this.view.pan(-dx, -dy); else if (far > 5) this.view.spin(-dx * 0.008, dy * 0.005);
+      if (at.size > 1) { const now = gap(); if (apart && now) { const span = this.view.spanGoal * apart / now, [a, b] = [...at.values()]; if (this.over) { this.nearer(span, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); this.view.pan(-dx / 2, -dy / 2); } else this.zoom(span); } apart = now; } else if (far > 5 && this.over && slide) this.view.pan(-dx, -dy); else if (far > 5) this.view.spin(-dx * 0.008, dy * 0.005);
     });
-    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; if (e.type === 'pointerup' && far <= 5) { const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
+    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; if (e.type === 'pointerup' && far <= 5 && !slide) { const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
   }
 }

@@ -37,8 +37,18 @@ describe('the tower', () => {
   it('can be left for the slab on the table, seen whole from above, and come back to', () => {
     const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 250 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); const tower = v.whole(), turn = v.turn;
     v.study(true, true); v.zoom(1e3); expect(v.spanGoal).toBe(v.slabSpan); expect(v.spanGoal).toBeGreaterThan(SIZE.x1 - SIZE.x0); expect(v.spanGoal).toBeLessThan(tower); expect(v.goal.x).toBeCloseTo(v.work.x); expect(v.goal.z).toBeCloseTo(v.work.z + (SIZE.z0 + SIZE.z1) / 2); v.pan(500, 500); expect(v.goal.x).toBeCloseTo(v.work.x);
-    v.study(true, true); v.zoom(3); expect(v.goal.x).toBeLessThan(v.work.x); v.pan(1e5, 0); expect(v.goal.x + 1.5).toBeCloseTo(v.work.x + SIZE.x1 + 0.25); v.pan(-1e5, 0); expect(v.goal.x - 1.5).toBeCloseTo(v.work.x + SIZE.x0 - 0.25);
+    v.study(true, true); v.zoom(3); expect(v.goal.x).toBeCloseTo(v.work.x + v.spot.at.x); v.pan(1e5, 0); expect(v.goal.x).toBeCloseTo(v.work.x + SIZE.x1); v.pan(-1e5, 0); expect(v.goal.x).toBeCloseTo(v.work.x + SIZE.x0);
     v.study(false); expect(v.turn).toBe(turn); expect(v.whole()).toBeCloseTo(tower);
+  });
+  it('lets the camera go all the way round the slab on the table', () => {
+    const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 250 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); v.study(true, true); const there = () => { v.yaw = v.turn; v.tilt = v.lean; };
+    for (let i = 0; i < 24; i++) {      // all of it stays in the picture, from every side
+      v.spin(Math.PI / 12, i % 2 ? 0.4 : -0.4); there(); const [w, h] = v.room, e = v.bounds([[SIZE.x0, SIZE.x1, SIZE.y0, SIZE.y1, SIZE.z0, SIZE.z1]]); expect(e.x1 - e.x0).toBeLessThan(v.spanGoal); expect(e.y1 - e.y0).toBeLessThan((v.spanGoal * h) / w); expect(v.aside).toBe(Math.cos(v.turn) < 0.3);
+    }
+    v.spin(0, 9); expect(v.lean).toBeLessThan(Math.PI / 2); v.spin(0, -9); expect(v.lean).toBeGreaterThan(0);
+    v.study(true, true); v.zoom(3); const at = v.goal.clone(); v.spin(2, -0.3); there(); expect(v.goal).toEqual(at); expect(v.spanGoal).toBe(3);      // what is looked at stays there
+    const [r] = v.axes(); v.eye.copy(v.work); v.aim(); const from = v.goal.clone(); v.pan(50, 0); expect(v.goal.clone().sub(from).normalize().dot(r)).toBeCloseTo(1);      // across is across the picture, from any side
+    v.spin(9); there(); v.study(true); expect(Math.abs(v.yaw)).toBeLessThanOrEqual(Math.PI);
   });
   it('is made of the same slabs as the map in the corner', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
 });
