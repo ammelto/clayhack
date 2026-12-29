@@ -276,7 +276,7 @@ export class Host {
     const items = w.items.map((it, index) => {
       let key = it.key;
       if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
-      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing, look: it.look };
+      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing, look: it.look, ...(it.identifier && !it.key && { given: true }) };
     });
     // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
     const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));
