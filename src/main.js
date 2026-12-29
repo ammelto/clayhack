@@ -7,7 +7,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
-import { readOut, trophies } from './game/trophies.js';
+import { trophies } from './game/trophies.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
@@ -22,7 +22,9 @@ import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { SettingsCard } from './ui/settings-card.js';
+import { inWords, tour } from './ui/hall.js';
 import { useDigits, walk } from './ui/input.js';
+import { share } from './ui/share.js';
 import { Keyboard } from './ui/controls/keyboard.js';
 import { Pointer } from './ui/controls/pointer.js';
 import { Gamepad } from './ui/controls/gamepad.js';
@@ -39,7 +41,7 @@ import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
-let stage, terrain, actors, titleSet, hall, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null;
+let stage, terrain, actors, titleSet, hall, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
 const hero = () => director.state.hero && { ...director.state.hero, wears: director.state.gear?.worn };
@@ -131,8 +133,8 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 async function farewell(m) {
   const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.bend(null); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
-  $('hallText').replaceChildren(...readOut(room).flatMap(({ title, lines }) => [title, ...lines].map((t, i) => { const e = document.createElement(i ? 'p' : 'h2'); e.textContent = t; return e; })));
-  actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); const gone = actors.all.get(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
+  inWords(room);
+  actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; const gone = actors.all.get(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
   hall.open({ room, atlas, who, at, hero: me, stood, clay, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
 }
 // What there is of the dungeon for the hands to work on. The bed is what lies far below.
@@ -210,21 +212,8 @@ $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
-// Round the hall of trophies: arrows or a swipe along it, up to a panel and back. Until it is built, any key or click builds it at once.
-if (hall) {
-  const o = $('overScreen'); let down = null, rolled = 0, turned = 0; hall.onMove = ({ name, first, last }) => { $('hallName').textContent = name; $('hallBack').disabled = first; $('hallNext').disabled = last; };
-  $('hallBack').onclick = () => hall.go(-1); $('hallNext').onclick = () => hall.go(1);
-  addEventListener('keydown', (e) => {
-    if (document.body.dataset.screen !== 'over' || !hall.on || e.ctrlKey || e.metaKey || e.altKey) return; const pad = document.body.dataset.pad && !e.isTrusted, done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (!hall.over) { done(); if (!e.repeat) hall.skip(); return; } if (pad && e.key !== 'Escape') return;
-    const way = { ArrowLeft: () => hall.go(-1), ArrowRight: () => hall.go(1), ArrowUp: () => hall.closer(), ArrowDown: () => hall.back(), Escape: () => hall.back() }[e.key]; if (way) { done(); way(); }
-  }, { capture: true });
-  o.addEventListener('pointerdown', (e) => { down = e.target === o ? { x: e.clientX, y: e.clientY } : null; });
-  o.addEventListener('pointerup', (e) => { if (!down) return; const dx = e.clientX - down.x, far = Math.hypot(dx, e.clientY - down.y); down = null; if (far < 12) hall.pick(e.clientX, e.clientY); else if (Math.abs(dx) > 40) hall.go(dx < 0 ? 1 : -1); });
-  o.addEventListener('pointermove', (e) => { o.style.cursor = e.target === o && hall.over && hall.under(e.clientX, e.clientY)?.panel ? 'pointer' : ''; });
-  o.addEventListener('wheel', (e) => { const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (e.timeStamp - turned > 200) rolled = 0; turned = e.timeStamp; rolled += by; if (Math.abs(rolled) > 60 && e.timeStamp - (hall.rolled || 0) > 380) { hall.rolled = e.timeStamp; hall.go(Math.sign(rolled)); rolled = 0; } }, { passive: true });
-  addEventListener('resize', () => { if (hall.on) hall.moved(); });
-}
+if (hall) tour(hall);
+$('share').onclick = () => { if (ended) share(ended); };
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
