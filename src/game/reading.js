@@ -35,3 +35,14 @@ export function pageOfWords(ask) {
 }
 // What was one paragraph run together, to be broken again to fit. One that is set in further begins where that begins.
 export function paragraphs(words) { const out = []; let now = '', far = 0; for (const l of [...words, '']) { const at = l.search(/\S/); if (now && (at < 0 || Math.abs(at - far) > 3)) { out.push(now); now = ''; } if (at >= 0) { now = now ? `${now} ${l.trim()}` : l.trim(); far = at; } } return out; }
+
+// What each is carved into: its shape (models/props/tablet.js), its colours, what is down in the letters, and how much clay there is around the words.
+export const FACE = 0.09, STEP = 0.25;
+const slab = (color, more) => ({ shape: 'slab', color, side: 0.22, top: 0.2, foot: 0.2, middle: true, ...more });
+export const LOOKS = {
+  dust: slab(0xcf9c62), frost: slab(0xc3e0ec, { ink: '#4b7f9c', shine: 0.8 }), stone: slab(0xb3a8b8), burnt: slab(0xbda58f, { ink: '#231512' }), paint: slab(0xb3a8b8, { ink: '#246f78' }), blood: slab(0xb3a8b8, { ink: '#8c1c22' }),
+  grave: { shape: 'grave', color: 0xaaa5b0, side: 0.24, top: 0.42, foot: 0.3, middle: true, wide: 1.75 }, paper: { shape: 'paper', color: 0xf6e8c8, side: 0.18, top: 0.14, foot: 0.16, middle: true },
+  page: { shape: 'page', color: 0xf0dcae, trim: 0x9a5f3c, side: 0.36, top: 0.36, foot: 0.36 }, book: { shape: 'book', color: 0xf6e8c8, trim: 0x8e3b3f, side: 0.32, top: 0.28, foot: 0.28 }, oracle: { shape: 'oracle', color: 0xdfe4ea, trim: 0xf2eee6, side: 0.42, top: 0.28, foot: 0.28 },
+};
+// How big all of it is for so much room for words, and where the middle of the words is.
+export function tabletShape(on, cols, rows) { const l = LOOKS[on]; return { w: cols * STEP + l.side * 2, h: rows * STEP + l.top + l.foot, y: (l.foot - l.top) / 2, words: { w: cols * STEP, h: rows * STEP } }; }

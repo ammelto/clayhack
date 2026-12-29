@@ -21,3 +21,6 @@ export async function shop(count = 2) {
   for (const { x, y } of near) { await say({ key: '\x14' }); for (let i = 0; i < 5 && g().session.ask.kind !== 'position'; i++) await say(g().session.ask.kind === 'menu' ? { picks: null } : {}); await say({ x, y }); while (g().session.ask.kind !== 'command') await say({}); await say({ key: ',' }); }
   g().session.answer({ key: 'p' }); await until(() => g().session?.ask); await nap(600); return state();
 }
+// Things to read: a grave with a stone, and words in the dust, on the square east of the stairs.
+export async function grave() { await d.start({ role: 'Valkyrie', pettype: 'none' }); await say({ key: 'h' }); await d.wish('grave'); await say({ key: 'l' }); await say({ key: 'h' }); await nap(1500); return state(); }
+export async function dust(text = 'Elbereth') { await d.start({ role: 'Valkyrie', pettype: 'none' }); await say({ key: 'h' }); await say({ key: 'E' }); await say({ key: '-' }); for (let i = 0; i < 9 && g().session.ask.kind !== 'command'; i++) { const a = g().session.ask; await say(a.kind === 'line' ? { text } : a.kind === 'menu' ? { picks: null } : a.kind === 'key' ? { key: a.choices?.includes('n') ? 'n' : ' ' } : {}); } await say({ key: 'l' }); await say({ key: 'h' }); await nap(1500); return state(); }

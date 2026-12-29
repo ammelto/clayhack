@@ -24,6 +24,7 @@ export class Dialogs {
     if (isChoice(ask) && this.book?.warm()) return this.spells(ask);
     if (this.belt?.takes(ask)) return this.shots(ask);
     if (this.counter?.takes(ask)) return this.bill(ask);
+    const page = this.reading?.page(ask, () => this.answer({})); if (page) { this.root.className = 'open'; this.root.append(page.box); this.open = page.open; page.box.querySelector('.roll').focus({ preventScroll: true }); return true; }
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;

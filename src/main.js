@@ -27,6 +27,7 @@ import { TextMap } from './ui/textmap.js';
 import { BeltPanel } from './ui/belt.js';
 import { CounterPanel } from './ui/counter.js';
 import { PilePanel } from './ui/pile.js';
+import { Reading } from './ui/reading.js';
 import { SpellBook } from './ui/spellbook.js';
 import { SettingsCard } from './ui/settings-card.js';
 import { inWords, tour } from './ui/hall.js';
@@ -85,7 +86,7 @@ function beltRoom() {
   if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
 { const round = new ResizeObserver(() => { book.settle(); panel.settle(); }); for (const id of ['tools', 'map', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game')); let turning = false; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
   if (side === 'sack') { dialogs.near = near; box.go({ menu: item }); return; } const ask = loot.inside(item), n = +box.count;
@@ -134,15 +135,16 @@ function climb(ask) {
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   hall.close(); playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
-  session = new Session({
-    onAnswer: (ask, a) => loot.sent(ask, a),
-    onTurn(m) {
+  director = new Director(new State()); hud.setState(director.state); dialogs.close(); reading.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  const on = {
+    onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
+    onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
+    turn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
       const { steps, messages } = director.take(m.events);
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
-      actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) hud.say(messages);
+      actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) { hud.say(messages); if (!waiting.length && !settings.get('text')) reading.heard(messages); }
       if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && map.warm()) trip = t; }
       if (m.ask.kind === 'command') { if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); check(false); }
       if (climb(m.ask) || onward(m.ask)) return;
@@ -166,12 +168,14 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
     onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); hall.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
-  });
+  };
+  session = new Session(on);
   session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said });
 }
 
 // The end: the hand comes down on the hero, and makes a hall of trophies out of what was around them.
 async function farewell(m) {
+  reading.close();
   const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   inWords(room);
@@ -182,7 +186,7 @@ async function farewell(m) {
 const clay = () => { const beds = [terrain.slab.root], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && !beds.includes(o) && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o)) }; };
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -291,7 +295,7 @@ const card = new SettingsCard({ onClose: () => { view(); if (document.body.datas
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, pile, spread, heap, spells, book, belt, panel, stage, actors, terrain, shelf, press, titleSet, hall, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
+window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, reading, pile, spread, heap, spells, book, belt, panel, stage, actors, terrain, shelf, press, titleSet, hall, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
