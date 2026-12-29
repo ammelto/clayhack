@@ -46,7 +46,7 @@ function fail(text, e) { console.error(e); $('troubleText').textContent = text; 
 // What a new player starts with. NetHack asks its own questions at the end of a game, as it should.
 const CHOICES = { disclose: 'ni na nv ng nc no', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
-const record = (files, extra) => ({ files, places: [...bag.places], options: playing, about: aboutNow(), said: director.state.messages.slice(-8), ...extra });
+const record = (files, extra) => ({ files, places: [...bag.places], options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
 function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
 
@@ -57,9 +57,9 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
   session = new Session({
     onTurn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
-      for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on);
+      for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
       const { steps, messages } = director.take(m.events);
-      if (said.length) { hud.recall(said); said = []; }
+      if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
       if (m.ask.kind === 'command') check(false);
       actors.mark(m.ask.kind === 'position' ? director.state.cursor : null);
@@ -78,7 +78,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
     },
     onCrash(m) { session = null; fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
-  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files } });
+  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said });
 }
 
 // NetHack draws its gravestone with punctuation. Lift the words off it and carve them into ours.

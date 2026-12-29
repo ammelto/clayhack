@@ -23,6 +23,8 @@
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban
+//   pack     { items: [{ key, text, heading, thing }] | null }   the list that stays open (option perm_invent)
+//   packfocus {}            #perminv: the player wants to look through that list
 //   beat     {}                              a moment to let the picture so far be seen (arrows, zaps, running)
 //   bell     {}
 //   numberpad { on }                         the player changed NetHack's number_pad option: digits walk, not letters
@@ -48,7 +50,8 @@
 //
 // VIEW -> ENGINE:
 //   { type: 'start', options, choices, files, seed }  files: { path: Uint8Array } from an earlier 'over' or 'checkpoint'
-//       options are fixed for the game (name, role, ...); choices are a new player's settings; seed is for tests
+//       options are fixed for the game (name, role, ...); choices are a new player's settings; seed is for tests;
+//       said is what was said before the game was put away, for ^P
 //   { type: 'answer', n, ...answer }         an answer to an old ask is ignored
 //   { type: 'checkpoint' }                   only while ask.kind is 'command'
 //   { type: 'save' }                         only while ask.kind is 'command'

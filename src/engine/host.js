@@ -11,10 +11,10 @@ import * as glyphs from './glyphs.js';
 // Fixed for this game, and passed as NETHACKOPTIONS.
 const DEFAULTS = {
   name: 'Clay', role: 'Valkyrie', race: 'human', gender: 'female', align: 'neutral', legacy: false, tutorial: false, splash_screen: false,
-  perm_invent: false, color: true, mouse_support: true, number_pad: 0, news: false, hilite_pet: true, sounds: true,
+  color: true, mouse_support: true, number_pad: 0, news: false, hilite_pet: true, sounds: true,
 };
 // The player's own to change with O, and to keep with #saveoptions. These start out in .nethackrc.
-const CHOICES = { autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '-i -a -v -g -c -o', bones: false };
+const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '-i -a -v -g -c -o', bones: false };
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
@@ -46,7 +46,8 @@ export class Host {
   }
 
   // Settings kept from an earlier game win over the ones a new player starts with.
-  async start({ options = {}, choices = {}, files = {}, seed } = {}) {
+  async start({ options = {}, choices = {}, files = {}, seed, said = [] } = {}) {
+    this.said = [...said];
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     globalThis.claySeed = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : undefined;
     const M = this.M = {
@@ -60,6 +61,7 @@ export class Host {
         this.wizard = options.playmode === 'debug'; if (this.wizard) M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
         try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
         for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
+        const rc = M.FS.readFile('/.nethackrc', { encoding: 'utf8' }); if (!/perm_?invent/i.test(rc)) M.FS.writeFile('/.nethackrc', `OPTIONS=!perm_invent\n${rc}`);      // options kept before there was such a list
         M.ccall('shim_graphics_set_callback', null, ['string'], ['clayCallback'], { async: true });
       },
     };
@@ -76,6 +78,7 @@ export class Host {
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
+      else if (kind === 'i') { if (!a) this.packIs(null); else if (b) this.emit('packfocus'); }
       else if (kind === 'v') this.emit('achievement', { id: a, moment: b, again: !!c });
     };
     globalThis.clayError = (e, where) => this.crash(e, where);
@@ -95,6 +98,8 @@ export class Host {
     else if (slot === 20) g.shape = glyphs.monster(v); else if (slot === 21) g.steed = v >= 0 ? glyphs.monster(v) : null;
     else { g.flags = Object.entries(FLAGS).filter(([bit]) => v & bit).map(([, f]) => f); const now = JSON.stringify(g); if (now !== this.gearWas) { this.gearWas = now; this.emit('gear', JSON.parse(now)); } }
   }
+  // NetHack's perm_invent option: a list of the hero's things that stays open. null when it is off.
+  packIs(items) { const now = JSON.stringify(items); if (now === (this.packWas ?? 'null')) return; this.packWas = now; this.emit('pack', { items }); }
   // Files worth keeping whatever becomes of this game: high scores, bones and options.
   keepsakes() {
     const FS = this.M.FS, files = {};
@@ -135,7 +140,7 @@ export class Host {
   }
   shim_raw_print(text) { this.message(text); }
   shim_raw_print_bold(text) { this.message(text); }
-  shim_putmsghistory() {}
+  shim_putmsghistory(text) { if (text) this.said.push(text); }
   shim_getmsghistory() { return ''; }
   shim_get_color_string() { return ''; }
   message(text) { if (text?.trim()) { this.said.push(text); if (this.said.length > 200) this.said.shift(); this.emit('message', { text }); this.lastWords = [...this.lastWords.slice(-7), text]; } }
@@ -229,14 +234,18 @@ export class Host {
   }
 
   // ---- menus ----
-  shim_start_menu(id) { const w = this.windows.get(id); if (w) { w.items = []; w.title = ''; } }
+  shim_start_menu(id, behaviour) { const w = this.windows.get(id); if (w) { w.stays = !!(behaviour & 1); w.items = []; w.title = ''; } }
   shim_add_menu(id, glyphInfo, identifier, ch, group, attr, color, text, flags) {
     const w = this.windows.get(id); if (!w) return;
     w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1), alone: !!(flags & 2), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
   }
   shim_end_menu(id, prompt) { const w = this.windows.get(id); if (w) w.title = prompt || ''; }
-  async shim_select_menu(id, how, listPtr) {
+  shim_select_menu(id, how, listPtr) {
     const w = this.windows.get(id); if (!w) return 0;
+    if (w.stays) { this.packIs(w.items.map((i) => ({ key: i.identifier ? i.key : '', text: i.text, heading: i.heading, thing: i.thing }))); return 0; }
+    return this.choose(w, how, listPtr);
+  }
+  async choose(w, how, listPtr) {
     const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', used = new Set(w.items.map((i) => i.key));
     let next = 0;
     const items = w.items.map((it, index) => {
@@ -259,7 +268,13 @@ export class Host {
     M.setValue(listPtr, base, '*');
     return picks.length;
   }
-  shim_message_menu() { return 0; }
+  // A list of just one thing. It is still worth showing, and picking it answers the question that led here.
+  async shim_message_menu(letter, how, text) {
+    const key = typeof letter === 'string' ? letter : String.fromCharCode(letter);
+    if (how === 0) { this.message(text); return 0; }
+    const a = await this.ask('menu', { title: '', how: 'one', bag: false, items: [{ index: 0, key, pick: true, alone: false, group: '', text: text.replace(/^. - /, ''), heading: false, selected: false, thing: null }] });
+    return a.picks?.length ? key.charCodeAt(0) : 0;
+  }
   async shim_doprev_message() { await this.ask('text', { title: 'What was said', lines: this.said.slice(-40) }); return 0; }
 
   // ---- questions ----

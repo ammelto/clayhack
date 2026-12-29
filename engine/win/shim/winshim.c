@@ -175,10 +175,14 @@ VDECLCB(shim_status_update,
 #ifdef __EMSCRIPTEN__
 /* XXX: calling repopulate_perminvent() from shim_update_inventory() causes reentrancy that breaks emscripten Asyncify */
 /* this should be fine since according to windows.doc, the only purpose of shim_update_inventory() is to call repopulate_perminvent() */
-void shim_update_inventory(int a1 UNUSED) {
+/* ClayHack: also say when the list has been turned off, and when #perminv
+   asks for it (a1 is then not zero) */
+extern void clay_emit(int, int, int, int);
+void shim_update_inventory(int a1) {
     if(iflags.perm_invent) {
         repopulate_perminvent();
     }
+    clay_emit('i', iflags.perm_invent ? 1 : 0, a1, 0);
 }
 
 void shim_player_selection() {
@@ -363,7 +367,7 @@ struct window_procs shim_procs = {
     WPID(shim),
     (0
      | WC_ASCII_MAP
-     | WC_MOUSE_SUPPORT
+     | WC_MOUSE_SUPPORT | WC_PERM_INVENT
      | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
     (0
 #if defined(SELECTSAVED)

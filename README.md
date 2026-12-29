@@ -24,6 +24,7 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - All of NetHack's commands, menus and options, by keyboard, mouse or touch. `More` finds any command by name.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
+- NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## How it fits together
@@ -73,6 +74,7 @@ checks this too.
 - `node scripts/play-every-role.mjs [turns]` has a simple explorer play every role, race and gender.
 - `node test/tour.mjs [moves] [role ...]` takes a strong hero to every special level, from the Oracle to the Astral Plane,
   and `node test/ascend.mjs` wins the game.
+- `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 
