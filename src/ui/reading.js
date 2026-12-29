@@ -9,7 +9,7 @@ import { el } from './gather.js';
 export class Reading {
   constructor(root) { this.root = root; this.box = el('div'); this.box.id = 'reading'; this.box.setAttribute('aria-hidden', 'true'); root.append(this.box); this.turn = 0; }      // the messages have the same words, and are read out
   // From the messages of a turn. Only the last of them: there is one place to look at.
-  heard(messages) { const last = readingsIn(messages).at(-1); if (!last || !canDraw()) return; this.close(); const t = this.turn; this.soon = setTimeout(() => carve(last, Math.min(440, innerWidth - 28), (c) => { if (c && t === this.turn) this.box.replaceChildren(c); }).catch(console.warn), 60); }
+  heard(messages) { const last = readingsIn(messages).at(-1); if (!last || !canDraw()) return; this.close(); const t = this.turn; this.soon = setTimeout(() => carve(last, innerWidth <= 700 ? 250 : 440, (c) => { if (c && t === this.turn) this.box.replaceChildren(c); }).catch(console.warn), 60); }
   close() { this.turn++; clearTimeout(this.soon); if (this.box.firstChild) this.box.replaceChildren(); }
 
   // A page in place of the plain card, or null if it is not one.

@@ -36,7 +36,7 @@ export class PilePanel extends Gather {
   mark(it, on) { const b = this.buttons.get(it.index); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); this.view().want(it.index, on); }
   tell() {
     const { items } = this.now, n = this.picked.size, on = this.on, some = on && this.picked.get(on.index) > 0 ? `, ${this.picked.get(on.index)} of them` : ''; if (!this.label) return;
-    this.label.textContent = this.count ? `How many: ${this.count}` : on ? on.text + some : n ? items.filter((i) => this.picked.has(i.index)).map((i) => `${this.picked.get(i.index) > 0 ? `${this.picked.get(i.index)} of ` : ''}${short(i.text)}`).join(', ') : this.view().named ? 'Click what you want' : items.map((i) => short(i.text)).join(', '); paint(this.label, !this.count && on?.look);
+    this.label.textContent = this.count ? `How many: ${this.count}` : on ? on.text + some : n ? items.filter((i) => this.picked.has(i.index)).map((i) => `${this.picked.get(i.index) > 0 ? `${this.picked.get(i.index)} of ` : ''}${short(i.text)}`).join(', ') : this.view().named ? 'Pick what you want' : items.map((i) => short(i.text)).join(', '); paint(this.label, !this.count && on?.look);
     const text = n ? (n === items.length ? 'Take it all' : `Take ${n === 1 ? 'it' : `these ${n}`}`) : 'Take everything'; if (this.main.dataset.text !== text) { this.main.dataset.text = text; this.main.textContent = text; hot(this.main, '\r'); }
     const boxes = items.filter(holds), box = on && holds(on) ? on : boxes.find((i) => this.picked.has(i.index)) || (boxes.length === 1 ? boxes[0] : this.box && boxes.length ? this.box : boxes[0]); this.box = box; this.chest.hidden = !box; if (box) this.chest.textContent = `Open the ${/box|chest/.exec(box.text)?.[0] || 'bag'}`;
   }
