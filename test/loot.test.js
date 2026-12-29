@@ -50,6 +50,22 @@ describe('a chest or a sack', () => {
   it('hands over to NetHack’s own menus when asked, and leaves them alone', async () => {
     const { seen, shown } = await open([...wish('sack'), ...use(/ bag$/)], [() => ({ list: true })]); expect(seen.length).toBe(1); expect(shown.map((a) => a.title)).toEqual([expect.stringMatching(/bag/)]);
   });
+  it('lists what can be done with a thing the hero has, with the container on top, and comes back to it', async () => {
+    const lists = [], picks = [null, /^Put one in your bag$/, /^Put them in your bag$/, null, /^Drop /]; const pick = (ask, loot) => { if (!/^Do what with/.test(ask.title) || !loot.menu) return null; lists.push(ask); const re = picks.shift(), it = re && find(ask.items, re); return loot.chosen({ picks: it ? [{ index: it.index, count: -1 }] : null }); };
+    const { seen, said, loot } = await open([...wish('sack'), ...wish('7 apples'), ...use(/ bag$/)], [(n) => ({ menu: find(n.pack, /apples/) }), (n) => ({ menu: find(n.pack, /apples/) }), (n) => ({ menu: find(n.pack, /apples/) }), (n) => ({ menu: find(n.pack, /being worn/) }), (n) => ({ menu: find(n.pack, /dagger/) })], { also: pick });
+    expect(lists[0].items.slice(0, 2).map((i) => i.text)).toEqual(['Put them in your bag', 'Put one in your bag']); expect(has(lists[0].items.map((i) => i.text), /^Eat /)).toBe(true); expect(new Set(lists[0].items.map((i) => i.key)).size).toBe(lists[0].items.length);
+    expect(has(lists[3].items.map((i) => i.text), /^Put /)).toBe(false); expect(has(lists[3].items.map((i) => i.text), /^Take off/)).toBe(true);
+    expect(seen.map((s) => s.contents.map((t) => +/^\d+/.exec(t)?.[0] || 1))).toEqual([[], [], [1], [7], [7]]); expect(seen[1].turn).toBe(seen[0].turn); expect(seen[4].turn).toBe(seen[3].turn);
+    expect(has(said, /^You drop .*dagger/)).toBe(true); expect(loot.on).toBe(false);
+  });
+  it('opens another bag from such a list, and stays with that one', async () => {
+    const { seen } = await open([...wish('empty unlocked chest'), ...drop(/chest/), ...wish('empty sack'), { key: '#' }, { name: 'loot' }], [(n) => ({ menu: find(n.pack, /bag$/) }), (n) => ({ put: find(n.pack, /food ration/) })], { also: (ask, loot) => (loot.menu ? loot.chosen({ picks: [{ index: ask.items.find((i) => i.key === 'a').index }] }) : null) });
+    expect(seen.map((s) => [s.kind, s.contents.length])).toEqual([['chest', 0], ['bag', 0], ['bag', 1]]);
+  });
+  it('lists what can be done with a thing in the container', async () => {
+    const l = new Loot(), text = (t) => l.inside({ text: t }).items.map((i) => i.text); expect(text('a spear')).toEqual(['Take it out', 'Drop it on the floor']); expect(text('7 apples')).toEqual(['Take them out', 'Take one out', 'Drop them on the floor']);
+    const { seen } = await open([...wish('sack'), ...wish('7 apples'), ...use(/ bag$/)], [(n) => ({ put: find(n.pack, /apples/) }), (n) => l.inside(n.contents[0]).items[1].what]); expect(seen.at(-1).contents).toEqual([expect.stringMatching(/^6 .*apples/)]);
+  });
   it('stops when the letters of things move about', async () => {
     const { seen } = await open([...wish('sack'), ...use(/ bag$/)], [(n) => ({ put: find(n.pack, /food ration/) })], { choices: { fixinv: false } }); expect(seen.length).toBe(1);
   });

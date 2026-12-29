@@ -1,8 +1,9 @@
 // An open chest or sack beside the hero's own. Things are dragged from one to the other, or onto the floor, which is anywhere else;
-// a click moves a thing across. It is only a picture: game/loot.js picks each move from NetHack's own menus, and after each the
+// a click moves a thing across, and a right-click asks what else can be done with it. It is only a picture: game/loot.js picks each move from NetHack's own menus, and after each the
 // picture is drawn again from what NetHack says is where.
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
+import { other } from './controls/pointer.js';
 import { SLOTS, pack, slotBox } from '../game/pack.js';
 import { boxShape, colsFor } from '../game/loot.js';
 import { BoxView } from '../view/box.js';
@@ -13,8 +14,9 @@ const HANDS = / \((weapon in|tethered to|wielded|alternate weapon|in quiver|at t
 
 export class Box {
   // bag is the hero's sack (ui/bag.js), which stands beside it; act(what) tells game/loot.js what was done, and
-  // refuses(item, now) says why something will not go in.
-  constructor({ hero, bag, act, refuses }) { this.refuses = (it) => refuses(it, this.now); this.hero = hero; this.bag = bag; this.act = act; this.places = new Map(); this.el = null; addEventListener('resize', () => { if (this.el?.isConnected && this.now) this.draw(true); }); }
+  // refuses(item, now) says why something will not go in. menus() says whether a right-click asks what can be done with a
+  // thing, and about(item, side, { x, y }) then shows it.
+  constructor({ hero, bag, act, refuses, about, menus = () => false }) { this.about = about; this.menus = menus; this.refuses = (it) => refuses(it, this.now); this.hero = hero; this.bag = bag; this.act = act; this.places = new Map(); this.el = null; addEventListener('resize', () => { if (this.el?.isConnected && this.now) this.draw(true); }); }
   warm() { if (this.view === undefined) try { this.view = this.bag.warm() ? new BoxView() : null; } catch (e) { console.warn(e); this.view = null; } if (this.view) BoxView.warm(innerWidth <= 700 ? 7 : 8); return !!this.view; }
 
   // Show what is where now. Returns the element, which stays the same while one container is open.
@@ -64,7 +66,7 @@ export class Box {
     const { contents, title, pack: mine } = this.now, n = contents.length, more = this.count ? `How many: ${this.count}` : null;
     for (const s of ['box', 'sack']) { this.label[s].textContent = s === side ? text : more || (s === 'box' ? (n ? `${title}: ${n} thing${n === 1 ? '' : 's'}. Drag one out, or click it.` : `${title} is empty.`) : mine.length ? 'What you have. Drag something over to put it in.' : 'You have nothing.'); paint(this.label[s], s === side && look); }
   }
-  go(what) { if (this.busy || !this.now) return; this.busy = true; this.act({ ...what, count: +this.count || 0 }); }
+  go(what) { if (this.busy || !this.now) return; this.busy = true; this.act({ ...what, count: what.count || +this.count || 0 }); }
   // Across to the other side, or say why not.
   cross(i, side) {
     if (side === 'box') return this.go({ take: i.it }); const no = this.refuses(i.it); if (no) { this.say('sack', no); return; }
@@ -77,6 +79,7 @@ export class Box {
     const hot = (on) => { v.hover = on ? i.key : null; if (on) this.say(side, it.text, it.look); else this.say(); };
     b.onpointerenter = b.onfocus = () => { if (!this.held) hot(true); }; b.onpointerleave = b.onblur = () => { if (!this.held) hot(false); };
     let dragged = false; b.onclick = () => { if (!dragged) this.cross(i, side); dragged = false; };
+    other(b, this.menus, (x, y) => { if (this.held || this.busy) return; b.onpointermove = b.onpointerup = b.onpointercancel = null; dragged = true; this.about(it, side, { x, y }); });
     b.onpointerdown = (e) => {
       dragged = false; if (e.button || this.busy) return; const x0 = e.clientX, y0 = e.clientY; b.setPointerCapture(e.pointerId);
       const no = side === 'sack' && this.refuses(it), other = side === 'box' ? 'sack' : 'box';

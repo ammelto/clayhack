@@ -2,6 +2,7 @@
 // answers with its own list of what can be done with it. Dragging picks from both lists at once.
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
+import { other } from './controls/pointer.js';
 import { HERO_ROWS, SLOTS, fits, handFor, inTheWay, intent, pack, sizeOf, slotBox, taken } from '../game/pack.js';
 import { SackView } from '../view/sack.js';
 
@@ -11,7 +12,8 @@ const SMALL = 700, WIDE = 900;
 
 export class Bag {
   // hero() is who to draw; health() is how they are; aside(px) asks the dungeon to make room on the right.
-  constructor({ hero, health, aside }) { this.hero = hero; this.health = health; this.aside = aside; this.places = new Map(); this.box = null; addEventListener('resize', () => { if (this.ask && this.box?.isConnected) this.draw(true); }); }
+  // menus() says whether a right-click asks what can be done with a thing, as it does on the map.
+  constructor({ hero, health, aside, menus = () => false }) { this.menus = menus; this.hero = hero; this.health = health; this.aside = aside; this.places = new Map(); this.box = null; addEventListener('resize', () => { if (this.ask && this.box?.isConnected) this.draw(true); }); }
   // Get the canvas ready before it is first wanted. Without WebGL to spare, the plain list does the job.
   warm() { if (this.view === undefined) try { this.view = new SackView(); } catch (e) { console.warn(e); this.view = null; } return !!this.view; }
 
@@ -50,6 +52,7 @@ export class Bag {
     const hot = (on) => { this.view.hover = on ? item.key : null; this.say(on ? item : null); };
     b.onpointerenter = b.onfocus = () => hot(true); b.onpointerleave = b.onblur = () => { if (!this.held) hot(false); };
     let dragged = false; b.onclick = () => { if (!dragged) this.pick(item); dragged = false; };
+    other(b, this.menus, () => { if (this.held || this.title) return; b.onpointermove = b.onpointerup = b.onpointercancel = null; dragged = true; this.pick(item); });
     b.onpointerdown = (e) => {
       dragged = false; if (e.button || !this.whole) return; const x0 = e.clientX, y0 = e.clientY, grab = loose && this.view.square('grid', x0, y0); b.setPointerCapture(e.pointerId);
       const move = (m) => {

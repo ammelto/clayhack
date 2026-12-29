@@ -39,7 +39,7 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 | Walk | W A S D (two at once for a diagonal), arrows or number pad | arrows, number pad or `hjklyubn` |
 | Run | Shift and a walk key | Shift and a walk key |
 | Go there, fight, open | click | click |
-| Right-click, or touch and hold | what can be done there | look |
+| Right-click, or touch and hold | what can be done there, or with that thing in a bag or chest | look (on the map) |
 | Space, Tab, Enter | wait and search, bag, what can be done here | as in NetHack |
 | NetHack's own `w` `a` `s` `d` | Alt and the letter | the letter |
 
@@ -65,7 +65,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
 - `src/ui/box.js` is an open chest, box, ice box or bag, beside the hero's sack. Things are dragged (or clicked) from one to the other,
-  or dropped on the floor; a number typed first moves that many. `src/game/loot.js` does it all by answering NetHack's own container
+  or dropped on the floor; a number typed first moves that many. In the ClayHack scheme a right-click lists what else can be done with a thing: for what the hero
+  has, that is NetHack's own list with the container on top. `src/game/loot.js` does it all by answering NetHack's own container
   menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
   and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
   necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.

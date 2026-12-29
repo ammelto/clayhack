@@ -9,8 +9,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export class Dialogs {
   constructor(root, answer, bag = null, map = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
-  close() { this.open?.gone?.(); if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
-  answer(a) { this.close(); this.send(a); }
+  close() { this.ours = null; this.open?.gone?.(); if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
+  answer(a) { const to = this.ours || this.send; this.close(); to(a); }
 
   // Returns true if this ask needs a dialog.
   show(ask) {
@@ -39,9 +39,15 @@ export class Dialogs {
   }
   // An open chest or sack, which stays up from one thing done with it to the next.
   container(box, now) {
+    this.near = null;
     if (this.open?.box) { box.show(now); return true; }
     this.close(); const e = box.show(now); this.root.className = 'open'; this.root.append(e); e.focus({ preventScroll: true });
     this.open = { bag: true, box: true, key: (k) => box.key(k), arrow: (n) => box.arrow(n), click: () => box.key('\x1b'), gone: () => box.stop() }; return true;
+  }
+  // What can be done with a thing in there. NetHack has no such list, so this one is ours, and done(answer) hears what was picked.
+  about(box, ask, near, done) {
+    this.close(); const card = el('section', 'card menu'); this.root.className = 'open'; this.root.append(box.behind(), card);
+    this.ours = done; this.open = this.menu(ask, card); this.beside(card, near);
   }
   // Every level the hero has been to, as a tower.
   tower(ask) {

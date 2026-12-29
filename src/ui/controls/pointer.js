@@ -2,6 +2,14 @@
 // In first person the mouse is captured and turns the hero's head; without that, and with a finger, dragging does.
 const HOLD = 550, SLIP = 8, MOUSE = 0.0024, DRAG = 0.0052;
 
+// The right mouse button, or a long touch, on one thing in a picture. on() says whether that means anything now; act(x, y) is told where.
+export function other(e, on, act) {
+  let held = 0, x = 0, y = 0; const off = () => clearTimeout(held);
+  e.addEventListener('contextmenu', (m) => { if (!on()) return; m.preventDefault(); if (m.pointerType !== 'touch') act(m.clientX, m.clientY); });
+  e.addEventListener('pointerdown', (m) => { off(); if (m.pointerType !== 'touch' || !on()) return; x = m.clientX; y = m.clientY; held = setTimeout(() => { document.body.dataset.pressing = true; act(x, y); }, HOLD); });
+  e.addEventListener('pointermove', (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) >= 7) off(); }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, off);
+}
+
 export class Pointer {
   // act(point, right) is told where; zoom(f) comes closer or steps back; look(dx, dy) turns the head; escaped() is called when the
   // player presses Escape while the mouse is captured, which the browser keeps to itself. first() says which view it is.
