@@ -4,7 +4,7 @@
 // Clay that nobody has dug is as high everywhere, whether the hero has looked at it or not: it never sinks to promise a way on, and never rises to
 // take one back. What the player needs to see is where they have not looked yet, and that is only in how it is finished. Rock the hero has looked at
 // beside a floor is a finished wall: cut clean, with courses pressed into it and a rolled rim. Where nobody has looked the clay is raw (`rawAt`): the
-// skin of the slab, soft at the edge, with a thumb pressed into each square. That says where to look, never what is there: NetHack shows a hidden
+// skin of the slab, its rim still being pinched open by a thumb, press beside press, as a pot is. That says where to look, never what is there: NetHack shows a hidden
 // passage as rock, so it is finished too. From inside there is clay only where rock has been seen, and where nobody has looked it is dark.
 import { COLS, ROWS } from '../protocol.js';
 import { terrainFor } from '../models/registry.js';

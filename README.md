@@ -178,7 +178,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/slab.js` is the slab of clay that the level is dug into, on the sculptors' table (`src/view/table.js`). `src/view/dig.js` has the rules: where it
   is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug is as high everywhere, so nothing sinks to promise a way on
   or rises to take one back. Rock the hero has looked at beside a floor is a finished wall, with courses pressed into it and a rolled rim. Where a floor borders on squares nobody has
-  looked at yet the clay is left raw, with a thumbprint in each; a hidden passage looks like rock to the player, so it has a finished wall. `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
+  looked at yet the clay is left raw, and its rim is still being pinched open like that of a pot, thumb press beside thumb press; a hidden passage looks like rock to the player, so it has a finished wall. `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.
