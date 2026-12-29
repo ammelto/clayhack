@@ -12,6 +12,7 @@ npm install
 npm run dev        # play at the address it prints
 npm test           # plays real NetHack games, so it needs the built engine in src/engine/wasm
 npm run build      # dist/ is a static site that works from any folder of any host
+npm start          # serves dist/, with a picture for every shared trophy room (see below)
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
@@ -30,6 +31,7 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
+- Trophy rooms to share: at the end of a game, `Share` makes a link that holds the whole run. Whoever opens it walks round that hall, and in a chat the link shows a card of how far the hero got.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -90,6 +92,12 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   swipe or the wheel go along the hall, a click goes up to a panel or a level of the dungeon, and any key skips the acting. `host.js` collects those
   windows once the game is over, and `src/game/trophies.js` sorts them, leaving nothing out. A part the player has turned off with
   NetHack's `disclose` option (`-v`, say) is not there.
+- `src/game/run.js` packs a finished game into the link itself (`/trophies?run=...`), so nothing is stored anywhere. `src/game/squeeze.js` does the
+  squeezing, starting from what NetHack usually says (`src/data/phrases.json`). A link stays under 2000 characters, the most Discord takes: when
+  a run is too long for that, maps of levels are left out first, the hero's own level last, and the page says what is missing. The names in the high scores are never in a link.
+  Links must go on working, so **never change `squeeze.js` or `phrases.json`**: give a new way of packing a new first letter. A test keeps an old link to check.
+  `src/visit.js` is the page that opens one, with the hall and no game.
+- `server/` makes the cards, see [below](#shared-trophy-rooms). `src/game/facts.js` picks what goes on one.
 - `src/view/finds.js` stands what was found on each level in the mouth of that level, on the clay dungeon in the hall: fountains, shops with
   their wares, graves with who lies there, and a flag where the hero was. `src/game/finds.js` reads them from NetHack's own words
   in `#overview`. A line it does not know is written on a signpost, so nothing NetHack says is lost.
@@ -140,6 +148,19 @@ and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with 
 
 Things that look alike until they are identified must share one model, or the clay would give the secret away. A test
 checks this too.
+
+## Shared trophy rooms
+
+Chats do not run a page, they only read its head, so the words and the picture of a card have to come from a server. `server/share.js` is that
+part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and draws the card in plain JavaScript from the
+pictures in `server/art`.
+
+- `npm start` runs it with the built site on plain Node. `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
+- `npm run dev` and `npm run preview` answer the same links.
+- Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
+- On a host that only serves files, a shared room still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
+
+After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait.
 
 ## Checking a change
 
