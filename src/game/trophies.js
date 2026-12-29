@@ -31,21 +31,21 @@ function tablets(title, sections) {
   return out;
 }
 // NetHack's pages of text: headings end in a colon and stand at the margin, what is under them is set in.
-function sections(lines) {
+export function sections(lines) {
   const out = []; for (const l of lines) { if (!l.trim()) continue; if (/^\S.*:$/.test(l)) out.push({ head: l.slice(0, -1), lines: [] }); else { if (!out.length) out.push({ head: null, lines: [] }); out.at(-1).lines.push({ text: l }); } } return out;
 }
 
 // NetHack breaks its sentences to fit 80 columns. Put them together again.
-const whole = (lines) => { const out = []; for (const l of lines) if (/^\s*[a-z]/.test(l) && out.length && !/[.:!?]\s*$/.test(out.at(-1)) && out.at(-1).trim()) out.push(`${out.pop()} ${l.trim()}`); else out.push(l); return out; };
+export const together = (lines) => { const out = []; for (const l of lines) if (/^\s*[a-z]/.test(l) && out.length && !/[.:!?]\s*$/.test(out.at(-1)) && out.at(-1).trim()) out.push(`${out.pop()} ${l.trim()}`); else out.push(l); return out; };
 
 const SHORT = { strength: 'Str', dexterity: 'Dex', constitution: 'Con', intelligence: 'Int', wisdom: 'Wis', charisma: 'Cha' };
 // "Your strength was 18/50 (limit:18/100)." Exceptional strength goes from 18/01 to 18/100, on the way to 19.
-function strength(line) {
+export function strength(line) {
   const m = /^\s*Your (\w+) (?:was|is) (\d+)(?:\/(\d+|\*\*))?(?: \((.*)\))?\.$/.exec(line); if (!m || !SHORT[m[1]]) return null; const [, name, n, more, note = ''] = m;
   return { name: SHORT[name], value: more ? `${n}/${more}` : n, note: note.replace(/:/g, ' '), high: Math.min(1, (+n + (more ? (more === '**' ? 100 : +more) / 101 : 0)) / 25) };
 }
 function self(lines) {
-  const all = sections(whole(lines.slice(1))), six = [];
+  const all = sections(together(lines.slice(1))), six = [];
   for (const s of all) if (/Characteristics$/.test(s.head || '')) s.lines = s.lines.filter(({ text }) => { const it = strength(text); if (it) six.push(it); return !it; });
   return [...(six.length ? [{ kind: 'strengths', title: 'Strengths', items: six }] : []), ...tablets('Who you were', all.filter((s) => s.lines.length))];
 }
@@ -74,7 +74,7 @@ const deep = (l) => Math.min(4, Math.floor(/^ */.exec(l)[0].length / 3));
 // The words on NetHack's gravestone, which it draws with punctuation, and what comes after it.
 export function grave(lines) {
   const words = lines.map((l) => /\|(.*)\|/.exec(l)?.[1].trim()).filter((t) => t && !/^[*\s]+$/.test(t)), foot = lines.findLastIndex((l) => /_\)?_*$|\/\\/.test(l));
-  return { words, after: whole((words.length ? lines.slice(foot + 1) : lines).map((l) => l.trim()).filter(Boolean)) };
+  return { words, after: together((words.length ? lines.slice(foot + 1) : lines).map((l) => l.trim()).filter(Boolean)) };
 }
 
 // The page that tells how it ended.
