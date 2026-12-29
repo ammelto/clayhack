@@ -23,7 +23,7 @@
 //   conditions { list: [string], looks: { name: look } }
 //                      look: how the player's hilite_status rules want it shown, { color, bold, dim, italic, underline, blink, inverse }, or null
 //   level    { name }                        the hero arrived on this level
-//   underfoot { x, y, terrain }             a trap that has been found, a doorway or furniture under the hero; terrain null: a trap is gone
+//   underfoot { x, y, terrain }             a trap that has been found, or a doorway, furniture, water, lava, ice, air or cloud, under the hero; terrain null: a trap is gone
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban

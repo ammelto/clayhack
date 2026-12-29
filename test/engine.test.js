@@ -34,6 +34,26 @@ describe('the engine', () => {
     expect(s.conditions).toContain('blind'); expect(s.moods.blind).toEqual({ color: 11, inverse: true });
   });
 
+  it('can turn on the weapon, armour and terrain parts of the status line from the Options menu', async () => {
+    const options = { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, names = /^\s*(weaponstatus|armorstatus|terrainstatus)\b/, s = new State(); let n = 0, picked = [];
+    const log = await play((ask, m) => {
+      for (const e of m.events) s.apply(e);
+      if (ask.kind === 'command') return [{ key: 'm' }, { key: 'O' }, { key: 's' }][n++] || null;
+      if (ask.kind === 'menu') { const on = ask.items.filter((i) => i.pick !== false && names.test(i.text)); picked.push(...on.map((i) => names.exec(i.text)[1])); return { picks: on.length ? on.map((i) => ({ index: i.index, count: -1 })) : null }; }
+      return { key: '\x1b' };
+    }, { options, seed: 5 });
+    expect(log.crash).toBeNull(); expect([...new Set(picked)].sort()).toEqual(['armorstatus', 'terrainstatus', 'weaponstatus']);
+    expect(texts(log).join(' ')).not.toMatch(/not supported/); for (const f of ['weapon', 'armor', 'terrain']) expect(s.status[f]?.trim(), f).toBeTruthy();
+  });
+
+  it('knows the water the hero is under, and the floor again afterwards', async () => {
+    const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, s = new State(), at = [];
+    const step = script([cmd('\x17'), { on: 'line', say: { text: 'blessed amulet of magical breathing' } }, cmd('P'), { on: 'key', say: (a) => ({ key: a.choices?.[0] || 'e' }) }, cmd('\x17'), { on: 'line', say: { text: 'pool' } }, cmd('h'), cmd('m'), cmd('l'), cmd('m'), cmd('h'), cmd('s')]);
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') at.push([s.gear?.flags.includes('underwater'), s.cell(s.hero.x, s.hero.y)?.terrain.sym]); return step(ask); }, { options, seed: 5 });
+    expect(log.crash).toBeNull(); const under = at.filter(([wet]) => wet); expect(under.length, JSON.stringify([at, texts(log)])).toBeGreaterThan(0); for (const [, sym] of under) expect(sym).toMatch(/pool|water/);
+    expect(at.at(-1)[1], JSON.stringify([at, texts(log)])).not.toMatch(/pool|water/);
+  });
+
   it('takes Escape, or a key that was not offered, as no', async () => {
     const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' };
     for (const key of ['\x1b', 'Z', '\r', 'N']) {
@@ -50,7 +70,7 @@ describe('the engine', () => {
     // It is made hidden, right under the hero: nothing is said of it until it goes off on the way back.
     expect(log.crash).toBeNull(); expect(seen.slice(0, 4).map(([, sym, told]) => [/board/.test(sym), told]), JSON.stringify([seen, texts(log)])).toEqual(Array(4).fill([false, false]));
     expect(texts(log).join(' ')).toMatch(/squeaks/); expect(seen.at(-1).slice(1)).toEqual(['S_squeaky_board', true]);
-    const wild = await play(wanderer(400), { seed: 9 }), feet = wild.events.filter((e) => e.t === 'underfoot' && e.terrain); for (const e of feet) expect(TRAP.test(e.terrain.sym) || /stair|ladder|door|altar|throne|sink|fountain|grave/.test(e.terrain.sym), e.terrain.sym).toBe(true);
+    const wild = await play(wanderer(400), { seed: 9 }), feet = wild.events.filter((e) => e.t === 'underfoot' && e.terrain); for (const e of feet) expect(TRAP.test(e.terrain.sym) || /stair|ladder|door|altar|throne|sink|fountain|grave|pool|water|lava|ice|air|cloud|bridge|bars/.test(e.terrain.sym), e.terrain.sym).toBe(true);
   });
 
   it('marks the squares a jump can reach, and only while aiming', async () => {

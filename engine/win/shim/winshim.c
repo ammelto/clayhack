@@ -301,11 +301,13 @@ clay_gear(void)
     if (t && t->tseen && !Hallucination) {
         i = trap_to_defsym(t->ttyp);
         clay_emit('u', u.ux, u.uy, i | (defsyms[i].color << 8));
-    } else if (!u.uswallow && !Underwater && !Blind
-               && (IS_FURNITURE(levl[u.ux][u.uy].typ)
-                   || IS_DOOR(levl[u.ux][u.uy].typ))
+    } else if (!u.uswallow && !Blind
+               && levl[u.ux][u.uy].typ >= POOL
+               && levl[u.ux][u.uy].typ != CORR
+               && levl[u.ux][u.uy].typ != ROOM
                && glyph_is_cmap(back_to_glyph(u.ux, u.uy))) {
-        /* nor has the map said what this is, when a game is taken up again */
+        /* nor has the map said what this is, when a game is taken up again
+           or the hero is under water; plain floor needs no saying */
         i = back_to_glyph(u.ux, u.uy);
         clay_emit('u', u.ux, u.uy,
                   glyph_to_cmap(i) | (glyphmap[i].sym.color << 8));
@@ -418,7 +420,7 @@ struct window_procs shim_procs = {
      | WC2_RESET_STATUS
 #endif
      | WC2_DARKGRAY | WC2_SUPPRESS_HIST | WC2_STATUSLINES
-     | WC2_U_UTF8STR | WC2_EXTRACOLORS),
+     | WC2_U_UTF8STR | WC2_EXTRACOLORS | WC2_EXTRASTATUS),
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
     shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
     shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
