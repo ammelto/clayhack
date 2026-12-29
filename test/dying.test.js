@@ -10,7 +10,7 @@ const corpse = { kind: 'corpse', name: 'newt', letter: ':', color: 3 }, cell = (
 function scene() {
   const stage = { scene: new THREE.Scene(), onPose: [], onView: [], at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} };
   const terrain = new Terrain(stage), actors = new Actors(stage, terrain); let t = 0;
-  const lying = () => stage.scene.children.filter((o) => o.visible && ['corpse', 'object', 'statue'].includes(o.userData.spec?.kind)).length, bodies = () => new Set([...actors.all.values(), ...actors.leaving]).size;
+  const lying = () => terrain.scene.children.filter((o) => o.visible && ['corpse', 'object', 'statue'].includes(o.userData.spec?.kind)).length, bodies = () => new Set([...actors.all.values(), ...actors.leaving]).size;
   const pose = () => { t += 1 / 12; for (const f of stage.onPose) f(t); return [bodies(), lying()]; }, run = (n) => Array.from({ length: n }, pose);
   actors.play([[{ do: 'reset' }, cell(), { do: 'enter', who: newt }]]); run(6); return { actors, terrain, run, bodies, lying };
 }

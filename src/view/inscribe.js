@@ -27,17 +27,18 @@ function top(geometry, own, cx, cz, w, h) {
 // What nobody has read yet: that there is something, but not what.
 const SCRAWL = ['~~~~ ~~~', '~~ ~~~~~', '~~~~~ ~~'];
 // carving: { on, text } from game/carvings.js, or {} for a scrawl. The words lie where the tile does, the right way up for the map.
-export function inscribe(geometry, own, { on, text } = {}, { fine } = {}) {
+// u: what has been done to the clay of this level (worked.js).
+export function inscribe(geometry, own, { on, text } = {}, { fine, u } = {}) {
   const { size, lines } = text ? fitted(text) : { size: 0.2, lines: SCRAWL }, ink = LOOKS[on]?.ink;
-  return press(plaque(lines.map((l) => ({ text: l })), W, H, { size, align: 'center', middle: true, bold: true, fine, ...(ink && { ink }) }), geometry, own, own.elements[12], own.elements[14], W, H);
+  return press(plaque(lines.map((l) => ({ text: l })), W, H, { size, align: 'center', middle: true, bold: true, fine, ...(ink && { ink }) }), geometry, own, own.elements[12], own.elements[14], W, H, 9, u);
 }
 // Lay a plaque of w by h over the top of a tile, with its middle at x, z on the map. deep: how far it follows a joint down. Small words would be lost in one.
-export function press(m, geometry, own, x, z, w, h, deep = 9) {
+export function press(m, geometry, own, x, z, w, h, deep = 9, u = worked) {
   const high = top(geometry, own, x, z, w, h), g = new THREE.PlaneGeometry(w, h, N, N).rotateX(-Math.PI / 2), p = g.attributes.position, least = Math.max(...high) - deep;
   for (let i = 0; i < p.count; i++) p.setY(i, Math.max(least, high[i] > -9 ? high[i] : 0) + OVER); g.computeVertexNormals(); m.geometry.dispose(); m.geometry = g; m.position.set(x, 0, z);
   const a = m.material; a.polygonOffset = true; a.polygonOffsetFactor = a.polygonOffsetUnits = -2;
   a.onBeforeCompile = (s) => {      // dents, as the tiles have them (worked.js)
-    Object.assign(s.uniforms, { uDents: worked.uDents, uAt: { value: new THREE.Vector2(x, z) } });
+    Object.assign(s.uniforms, { uDents: u.uDents, uAt: { value: new THREE.Vector2(x, z) } });
     s.vertexShader = s.vertexShader.replace('void main() {', 'uniform sampler2D uDents; uniform vec2 uAt;\nvoid main() {').replace('#include <project_vertex>', `transformed.y += texture2D(uDents, (position.xz + uAt + 0.5) / vec2(${COLS}.0, ${ROWS}.0)).r;\n#include <project_vertex>`);
   };
   a.customProgramCacheKey = () => 'inscribed'; return m;

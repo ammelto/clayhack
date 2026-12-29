@@ -47,7 +47,7 @@ import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Hall } from './view/hall.js';
 import { PileView } from './view/pile.js';
-import { HANDS } from './view/journey.js';
+import { Passage } from './view/passage.js';
 import { furnish } from './view/shop.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
@@ -94,7 +94,7 @@ function aboutThing(item, side, near) {
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); hall = new Hall(stage); heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); stage.hidden = () => !!trip || map.away; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); hall = new Hall(stage); map.passage = new Passage(stage, terrain, actors); heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -131,13 +131,13 @@ function onward(ask) {
 // when keys are waiting: whoever types ahead is in a hurry.
 function climb(ask) {
   if (!trip) return false; if (!trip.asked) { trip.asked = 1; session.answer({ key: 'm' }); return true; } if (trip.asked === 1 && !ask.tower) { trip.asked = 2; session.answer({ key: '\x0f' }); return true; }
-  const t = trip; trip = null; if (!ask.tower) return false; if (!waiting.length) map.travel(ask, t, $('game'), sound.play, stage.first ? 1 : stage.back); session.answer({ picks: null }); return true;
+  const t = trip; trip = null; if (!ask.tower) { map.clear(); return false; } if (waiting.length) map.clear(); else map.travel(ask, t, $('game'), sound.play, view); session.answer({ picks: null }); return true;
 }
 
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   hall.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) for (const name of HANDS) shelf.get({ kind: 'prop', name });
-  director = new Director(new State()); hud.setState(director.state); dialogs.close(); reading.close(); actors.gear = null; terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => hall.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
+  director = new Director(new State()); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
     onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
     onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
@@ -146,9 +146,10 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
       const { steps, messages: all } = director.take(m.events), messages = atlas.carvings.looking ? all.filter((t) => t !== 'You see no objects here.') : all;      // nobody asked about objects
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
+      // Some stairs: what is on the stage now has to stay there, to be put away.
+      if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && !stage.calm) { trip = t; map.clear(); map.passage.leave(); } }
       actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) hud.say(messages);
       const read = readingsIn(messages); for (const sq of atlas.carvings.note(director.state, read)) terrain?.recut(sq); if (read.length && !waiting.length && !settings.get('text')) reading.heard(read);
-      if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && map.warm()) trip = t; }
       if (m.ask.kind === 'command') { if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); check(false); }
       if (climb(m.ask) || onward(m.ask)) return;
       const p = pile.step(m.ask, { hp: +director.state.status.hp, idle: !half && !waiting.length && !later && !dialogs.again && !map.noting && !atlas.carvings.looking }); if (p?.said) { hud.say(p.said); director.state.messages.push(...p.said); } if (p?.answer) { session.answer(p.answer); return; }
@@ -244,7 +245,7 @@ function wayTo(sq) {
 // Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
 function view() {
   // The click that starts a game is what lets the page capture the mouse, so that is when to ask.
-  if (!stage || !session) { stage?.see(false); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
+  if (!stage || !session) { stage?.see(false); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position' && !trip && !map.away;
   stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
 }
 dialogs.facing = () => stage.facing;

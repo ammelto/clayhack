@@ -5,6 +5,7 @@
 //   { do: 'pickup', key, x, y, thing }
 //   { do: 'die', key }  { do: 'attack', key, target, hit }  { do: 'hurt', key }  { do: 'beat' }  { do: 'reset', place }
 // A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked, and landed: { dx, dy } where it comes down after that.
+// A level cue after a reset has the style of its walls too.
 // Cues come in steps: everything inside one step happens together, and steps follow one another.
 import { HERO } from '../protocol.js';
 import { State } from './state.js';
@@ -16,6 +17,8 @@ export class Director {
   take(events) {
     const S = this.state, steps = []; let step = [], missing = new Set(), hp = +S.status.hp || 0;
     const messages = [];
+    // The hero is never seen without what they wear: when it is told for the first time, it comes first.
+    const dressed = !S.gear && events.find((e) => e.t === 'gear'); if (dressed) { const { t, ...rest } = dressed; steps.push([{ do: t, ...rest }]); }
     const close = () => {
       for (const id of missing) { step.push({ do: this.dying.has(id) ? 'die' : 'exit', key: id }); this.dying.delete(id); S.forget(id); }
       missing = new Set(); if (step.length) steps.push(step); step = [];
@@ -24,7 +27,7 @@ export class Director {
       const change = S.apply(e);
       switch (e.t) {
         case 'message': messages.push(e.text); break;
-        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const ahead = (t) => events.slice(at).find((n) => n.t === t), to = ahead('level'), place = ahead('here')?.level ?? S.here?.level; steps.push([{ do: 'reset', ...(place !== undefined && { place }) }, ...(to ? [{ do: 'level', name: to.name }] : [])]); break;      // dress the new level before it is drawn
+        case 'clear': step = step.filter((c) => c.do !== 'cell'); missing = new Set(); close(); const rest = events.slice(at + 1), until = rest.findIndex((n) => n.t === 'clear'), to = rest.slice(0, until < 0 ? undefined : until).find((n) => n.t === 'level'), place = e.level ?? rest.find((n) => n.t === 'here')?.level ?? S.here?.level; steps.push([{ do: 'reset', ...(place !== undefined && { place }) }, ...(to || e.style ? [{ do: 'level', ...(to && { name: to.name }), ...(e.style && { style: e.style }) }] : [])]); break;      // dress the new level before it is drawn
         case 'cell': {
           step.push({ do: 'cell', cell: change.cell });
           for (const id of change.left || []) missing.add(id);
