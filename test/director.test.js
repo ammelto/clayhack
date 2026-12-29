@@ -33,6 +33,18 @@ describe('the director', () => {
     const cells = d.take([at(6, dagger), { t: 'beat' }, at(6, null), at(8, dagger), { t: 'beat' }, at(8, null), at(9, dagger)]).steps.flat().filter((c) => c.do === 'cell' && c.cell.thing);
     expect(cells.map((c) => c.fly || null)).toEqual([{ dx: 1, dy: 0 }, { dx: 1, dy: 0 }, null]);
   });
+  // NetHack does not say what is under a boulder, so in a new hallway there is little to go by.
+  describe('supposes the floor under a boulder', () => {
+    const square = (x, y, sym) => ({ t: 'cell', x, y, terrain: { sym, color: 7 }, thing: null, who: null }), boulder = (x) => ({ t: 'cell', x, y: 5, terrain: null, thing: { kind: 'object', name: 'boulder', cls: 'boulder', color: 7 }, who: null });
+    const push = (d, from, to) => { for (let x = from; x <= to; x++) { d.take([boulder(x + 1), cell(x, 5, who(1, 'valkyrie')), square(x - 1, 5, d.state.cell(x - 1, 5).terrain.sym)]); for (const at of [x, x + 1]) expect(d.state.cell(at, 5).terrain.sym, `${at} with the hero at ${x}`).toBe(d.hall); } };
+    const start = (sym, more = []) => { const d = new Director(); d.hall = sym; d.take([{ t: 'clear' }, ...more, square(4, 5, sym), cell(5, 5, who(1, 'valkyrie')), boulder(6)]); return d; };
+    it('to be hallway all along a hallway nobody has seen', () => { push(start('S_corr'), 6, 12); });
+    it('to be hallway beside the wall of a room', () => { push(start('S_corr', Array.from({ length: 12 }, (_, i) => square(3 + i, 4, 'S_hwall'))), 6, 12); });
+    it('to be as light as the hallway around it', () => { push(start('S_litcorr'), 6, 12); });
+    it('to be hallway where something unseen had been sensed before', () => { push(start('S_corr', [{ t: 'cell', x: 8, y: 5, terrain: { sym: 'S_stone', color: 0, unknown: true }, thing: null, who: null }]), 6, 12); });
+    it('to be room by the wall inside a room', () => { const d = new Director(); d.take([{ t: 'clear' }, square(4, 4, 'S_hwall'), square(5, 4, 'S_hwall'), square(6, 4, 'S_hwall'), square(4, 5, 'S_room'), boulder(5)]); expect(d.state.cell(5, 5).terrain.sym).toBe('S_room'); });
+    it('afresh each turn, so that two guesses do not hold each other up', () => { const d = start('S_corr'); push(d, 6, 6); d.take([square(4, 5, 'S_room'), square(5, 5, 'S_room')]); expect(d.state.cell(7, 5).terrain.sym).toBe('S_room'); });
+  });
   it('keeps the cast right over long real games', async () => {
     const games = await Promise.all([11, 22, 33, 44].map((seed) => deep(1500, { seed })));
     for (const { log, state, cues } of games) {
