@@ -28,7 +28,8 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 - A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
 - Piles are spread out on the square they lie on, as soon as you step there: click what you want, or take everything at once. A chest in the pile opens from there too.
 - A shop counter in clay for paying: what you owe lies on it with its prices, and one click pays for all of it, or for what you picked.
-- Gravestones, engravings, scraps of paper, prophecies and passages from books are shown carved in clay.
+- What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
+- Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
 - Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
@@ -100,6 +101,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/models/props/counter.js` is the counter. `src/ui/gather.js` is what it and the pile have in common: picking several things, with NetHack's own menu keys.
 - `src/ui/reading.js` shows what there is to read. `src/game/reading.js` finds it in what NetHack says, `src/view/reading.js` carves it, once, into one of the
   stones and papers in `src/models/props/tablet.js`. Help and lists stay plain text.
+- `src/game/carvings.js` keeps the words on the floors, by level and square, with the saved game. `src/view/inscribe.js` cuts them into the top of a tile, for the
+  dungeon and for the piece at the side. After the hero has written something it looks at the square once (`:`, which takes no time), but never when they are blind.
 - `src/ui/spellbook.js` is the spell book. It takes the place of NetHack's menu of spells and picks from it, so it knows and does no more than that menu.
   `src/game/spells.js` reads the menu, casts from it when the book is clicked later, and looks at NetHack's `#showspells` again (which takes no time) when
   something may have changed the chances: other clothes, a new level, a spell learnt or lost, or 200 turns. NetHack's `^A` then repeats that look.

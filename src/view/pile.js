@@ -23,7 +23,7 @@ export class PileView {
   open(items, at) {
     this.end(); const s = this.stage, first = s.first, sym = this.terrain.known.get(at.y * 80 + at.x)?.terrain.sym || ''; this.at = at; this.first = first; this.yaw = first ? s.yawGoal : 0;
     const turned = 1 / (Math.abs(Math.cos(this.yaw)) + Math.abs(Math.sin(this.yaw))), fit = this.fit = sym === 'S_altar' ? 0.78 : first ? turned : 1; this.lift = (first && /stair|ladder/.test(sym) ? this.top(at) : this.terrain.height(at.x, at.y)) + 0.015;
-    this.narrow = innerWidth <= NARROW; const { cells } = this.plan = spread(items.length, { narrow: this.narrow }); this.named = items.length <= (this.narrow ? 4 : 8) && PLAIN.test(sym);
+    this.narrow = innerWidth <= NARROW; const { cells } = this.plan = spread(items.length, { narrow: this.narrow }); this.named = items.length <= (this.narrow ? 4 : 8) && PLAIN.test(sym) && !this.terrain.squares.get(at.y * 80 + at.x)?.cut;
     const g = this.group = new THREE.Group(); g.position.set(at.x, this.lift, at.y); g.rotation.y = -this.yaw; g.scale.setScalar(fit); s.scene.add(g); this.slip = first ? -0.15 : 0; this.items = new Map(); this.since = null; this.to = 1; this.gone = null;
     items.forEach((it, i) => {
       const c = cells[i], o = new THREE.Group(), e = { it, o, c, up: 0, at: i * APART }; o.visible = false; g.add(o); this.items.set(it.index, e);

@@ -23,4 +23,7 @@ export async function shop(count = 2) {
 }
 // Things to read: a grave with a stone, and words in the dust, on the square east of the stairs.
 export async function grave() { await d.start({ role: 'Valkyrie', pettype: 'none' }); await say({ key: 'h' }); await d.wish('grave'); await say({ key: 'l' }); await say({ key: 'h' }); await nap(1500); return state(); }
-export async function dust(text = 'Elbereth') { await d.start({ role: 'Valkyrie', pettype: 'none' }); await say({ key: 'h' }); await say({ key: 'E' }); await say({ key: '-' }); for (let i = 0; i < 9 && g().session.ask.kind !== 'command'; i++) { const a = g().session.ask; await say(a.kind === 'line' ? { text } : a.kind === 'menu' ? { picks: null } : a.kind === 'key' ? { key: a.choices?.includes('n') ? 'n' : ' ' } : {}); } await say({ key: 'l' }); await say({ key: 'h' }); await nap(1500); return state(); }
+export async function dust(text = 'Elbereth', off = ['h', 'l', 'j', 'k']) {
+  await d.start({ role: 'Valkyrie', pettype: 'none' }); const was = { ...g().state.hero }; for (const key of off) { await say({ key }); if (g().state.hero.x !== was.x || g().state.hero.y !== was.y) break; } await write(text); await nap(1500); return state();
+}
+export async function write(text, tool = '-') { await say({ key: 'E' }); await say({ key: tool }); for (let i = 0; i < 9 && g().session.ask.kind !== 'command'; i++) { const a = g().session.ask; await say(a.kind === 'line' ? { text } : a.kind === 'menu' ? { picks: null } : a.kind === 'key' ? { key: a.choices?.includes('n') ? 'n' : ' ' } : {}); } }

@@ -8,8 +8,8 @@ const rgb = (c) => { const k = new THREE.Color(c); return [k.r, k.g, k.b].map((v
 // FINE is how many dots there are to a square: more for a small slip, whose letters are small.
 // lines: [{ text, head, in }]. `size` is how big the letters may be: they shrink until everything fits. `paper` is the colour of a slip of clay of its own
 // to cut them into; without it they go into whatever is behind. ink: how dark it is down in the groove. rim: the clay that is pushed up. A head is cut with a thicker tool.
-export function plaque(lines, w, h, { size = 0.11, align = 'left', paper = null, ink = INK, rim = '#fff6e4', bold = false, middle = false } = {}) {
-  const FINE = w * h < 0.7 ? 520 : 300, W = Math.round(w * FINE), H = Math.round(h * FINE), canvas = document.createElement('canvas'), c = canvas.getContext('2d', { willReadFrequently: true }); canvas.width = W; canvas.height = H;
+export function plaque(lines, w, h, { size = 0.11, align = 'left', paper = null, ink = INK, rim = '#fff6e4', bold = false, middle = false, fine = 0 } = {}) {
+  const FINE = fine || (w * h < 0.7 ? 520 : 300), W = Math.round(w * FINE), H = Math.round(h * FINE), canvas = document.createElement('canvas'), c = canvas.getContext('2d', { willReadFrequently: true }); canvas.width = W; canvas.height = H;
   const pad = paper ? 0.035 : 0.012, room = w - pad * 2, wide = (l, s) => wideOf(l.text) * s * CAP + (l.in || 0) * s * 1.1; let s = Math.min(size, (h - pad * 2) / (lines.length * 1.3)); const most = Math.max(...lines.map((l) => wide(l, s))); if (most > room) s *= room / most;
   // How deep it is everywhere: the tool goes over every stroke a few times, narrower each time. Red is the groove, green the clay beside it.
   const step = s * 1.3, top = middle || paper ? (h - step * lines.length) / 2 : 0, k = s * CAP * FINE; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter';

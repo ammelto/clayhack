@@ -1,15 +1,23 @@
 // Something to read, carved in clay. What the hero reads in passing comes up beside the game, and goes when the player does the next thing. A whole page
 // of it stays until the player carries on. Either way the words themselves are there too, for whoever does not read them from a picture.
-import { pageOfWords, readingsIn } from '../game/reading.js';
+import { pageOfWords } from '../game/reading.js';
 import { canDraw } from '../view/icons.js';
-import { carve } from '../view/reading.js';
+import { ON_FLOOR } from '../game/carvings.js';
+import { breakout, carve } from '../view/reading.js';
 import { hot } from './hot.js';
 import { el } from './gather.js';
 
 export class Reading {
-  constructor(root) { this.root = root; this.box = el('div'); this.box.id = 'reading'; this.box.setAttribute('aria-hidden', 'true'); root.append(this.box); this.turn = 0; }      // the messages have the same words, and are read out
-  // From the messages of a turn. Only the last of them: there is one place to look at.
-  heard(messages) { const last = readingsIn(messages).at(-1); if (!last || !canDraw()) return; this.close(); const t = this.turn; this.soon = setTimeout(() => carve(last, innerWidth <= 700 ? 250 : 440, (c) => { if (c && t === this.turn) this.box.replaceChildren(c); }).catch(console.warn), 60); }
+  // tile(): the tile the hero stands on, as terrain.js has it, or null while there is none.
+  constructor(root, { tile = () => null } = {}) { this.root = root; this.tile = tile; this.box = el('div'); this.box.id = 'reading'; this.box.setAttribute('aria-hidden', 'true'); root.append(this.box); this.turn = 0; }      // the messages have the same words, and are read out
+  // What there was to read in the messages of a turn. Only the last of it: there is one place to look at.
+  heard(readings) {
+    const last = readings.findLast((r) => r.words.some((w) => w.trim())); if (!last || !canDraw()) return; this.close(); const t = this.turn, put = (c) => { if (c && t === this.turn) this.box.replaceChildren(c); };
+    const slab = () => carve(last, innerWidth <= 700 ? 250 : 440, put).catch(console.warn);
+    // The hero may still be on the way there, or the tile on the bench. If it does not come, a plain slab does.
+    const look = (tries) => { if (t !== this.turn) return; const tile = ON_FLOOR.has(last.on) && this.tile(); if (tile) put(breakout(tile, { on: last.on, text: last.words.join(' ').trim() }, 330)); else if (ON_FLOOR.has(last.on) && tries) this.soon = setTimeout(() => look(tries - 1), 120); else slab(); };
+    this.soon = setTimeout(() => look(12), 60);
+  }
   close() { this.turn++; clearTimeout(this.soon); if (this.box.firstChild) this.box.replaceChildren(); }
 
   // A page in place of the plain card, or null if it is not one.
