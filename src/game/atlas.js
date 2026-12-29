@@ -25,9 +25,10 @@ const same = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) r
 
 export class Atlas {
   // `saved` is what save() gave.
-  constructor(saved) { this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; }      // tower: the last one built (tower.js)
+  // tower: the last one built (tower.js). seed: this game's own number, for the land above the dungeon (meadow.js).
+  constructor(saved) { this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); }
   get(level) { return this.levels.get(level); }
-  save() { return { levels: [...this.levels.values()], tower: this.tower }; }
+  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed }; }
 
   // Notes down the level the hero is on. Returns it if that changed anything, or null.
   note(state) {

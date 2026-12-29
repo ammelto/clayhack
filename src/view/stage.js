@@ -27,8 +27,8 @@ export class Stage {
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), settle = () => { this.calm = calm.matches; this.heat.strength = this.calm ? 0.25 : 1; this.mood(this.flags || []); }; calm.addEventListener('change', settle); settle();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
-    let last = performance.now();
-    const loop = (now) => { requestAnimationFrame(loop); this.tick(Math.min(0.1, (now - last) / 1000)); last = now; };
+    let last = performance.now(); this.hidden = () => false;      // while it says so the picture stays as it is, and time stands still
+    const loop = (now) => { requestAnimationFrame(loop); if (this.hidden()) { last = now; return; } this.tick(Math.min(0.1, (now - last) / 1000)); last = now; };
     requestAnimationFrame(loop);
   }
   resize() {

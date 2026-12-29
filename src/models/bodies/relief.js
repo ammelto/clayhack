@@ -7,9 +7,9 @@ import { noise3 } from 'claymation/kit';
 import { KINDS } from '../../game/atlas.js';
 import { COLS, ROWS } from '../../protocol.js';
 
-export const SQUARE = 0.1, WIDE = COLS * SQUARE, DEEP = ROWS * SQUARE, THICK = 0.1;
+export const SQUARE = 0.1, WIDE = COLS * SQUARE, DEEP = ROWS * SQUARE;
 const HEIGHT = { wall: 1.45, floor: 0, hall: 0.35, door: 0.7, doorway: 0.12, water: -0.3, lava: -0.3, ice: 0.05, tree: 1.3, bars: 0.7, bridge: 0.15, air: -0.1, cloud: 0.5, trap: -0.45 };      // in squares
-const COLOR = { door: 0xb4733a, doorway: 0xb4733a, water: 0x4f97d6, lava: 0xf0702a, ice: 0xbfe6ee, tree: 0x5c9c4c, bars: 0xb8bccb, bridge: 0xb4733a, air: 0x9cc6ee, cloud: 0xeef2fa, trap: 0xc8503c };
+export const COLOR = { door: 0xb4733a, doorway: 0xb4733a, water: 0x4f97d6, lava: 0xf0702a, ice: 0xbfe6ee, tree: 0x5c9c4c, bars: 0xb8bccb, bridge: 0xb4733a, air: 0x9cc6ee, cloud: 0xeef2fa, trap: 0xc8503c };
 const HALL = KINDS.indexOf('hall'), WALL = KINDS.indexOf('wall'), MID = -0.35, UNDER = -1.05, ROLL = 0.47;
 export const heightOf = (kind) => (HEIGHT[kind] ?? HEIGHT.floor) * SQUARE;
 // Nothing a child makes is straight or level. Everything on the map goes through here: x, z and how far it sags.
@@ -24,14 +24,10 @@ export function dough(theme) {
   return { wall: bright(theme.wall, 0.1, 0.06), floor: bright(theme.floor, 0.06, 0.02), hall: bright(theme.floor, 0.1, -0.05).lerp(bright(theme.wall, 0.1, 0.1), 0.45) };
 }
 
-// `squares` is a level's from the atlas. `fine` has three samples to a square and is for looking at closely; otherwise there are two.
-// `room` is the room the hero is in, which is made of yellow dough.
-// null when there is nothing to show.
-export function relief(squares, theme, { fine = true, room: lit = null } = {}) {
-  let x0 = COLS, x1 = -1, y0 = ROWS, y1 = -1; squares.forEach((k, i) => { if (k) { const x = i % COLS, y = (i - x) / COLS; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }); if (x1 < 0) return null;
-  const n = fine ? 3 : 2, w = (x1 - x0 + 3) * n, h = (y1 - y0 + 3) * n, at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : squares[y * COLS + x]);
-  // How far inside the dough each sample is (0 is the edge), and which kind of square it belongs to.
-  const deep = new Float32Array(w * h), kind = new Uint8Array(w * h), glow = new Uint8Array(w * h), X = (i) => x0 - 1.5 + (i + 0.5) / n, Y = (j) => y0 - 1.5 + (j + 0.5) / n;
+// How far inside the dough each sample of a grid is (0 is the edge), and which kind of square it belongs to. There are `n`
+// samples to a square, w across and h down, and the first is a square and a half before square x0, y0.
+export function sample(squares, { x0, y0, w, h, n, lit = null }) {
+  const at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : squares[y * COLS + x]), deep = new Float32Array(w * h), kind = new Uint8Array(w * h), glow = new Uint8Array(w * h), X = (i) => x0 - 1.5 + (i + 0.5) / n, Y = (j) => y0 - 1.5 + (j + 0.5) / n;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = X(i), y = Y(j), fx = Math.floor(x), fy = Math.floor(y), u = x - fx, v = y - fy, cx = Math.round(x), cy = Math.round(y); let cover = 0, most = 0, best = 0;
     for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const k = at(fx + a, fy + b), part = (a ? u : 1 - u) * (b ? v : 1 - v); if (!k || k === HALL) continue; cover += part; if (part > most) { most = part; best = k; } }
@@ -41,6 +37,15 @@ export function relief(squares, theme, { fine = true, room: lit = null } = {}) {
     }
     const room = (cover - 0.4) / 0.6, roll = 1 - near / ROLL, own = at(cx, cy), o = j * w + i; deep[o] = Math.max(room, roll); kind[o] = roll > room ? HALL : own && own !== HALL ? own : best; glow[o] = lit && roll <= room && (lit.has(cy * COLS + cx) || (!own && [[0, 0], [1, 0], [0, 1], [1, 1]].some(([a, b]) => lit.has((fy + b) * COLS + fx + a)))) ? 1 : 0;
   }
+  return { deep, kind, glow, X, Y };
+}
+
+// `squares` is a level's from the atlas. `fine` has three samples to a square and is for looking at closely; otherwise there are two.
+// `room` is the room the hero is in, which is made of yellow dough.
+// null when there is nothing to show.
+export function relief(squares, theme, { fine = true, room: lit = null } = {}) {
+  let x0 = COLS, x1 = -1, y0 = ROWS, y1 = -1; squares.forEach((k, i) => { if (k) { const x = i % COLS, y = (i - x) / COLS; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }); if (x1 < 0) return null;
+  const n = fine ? 3 : 2, w = (x1 - x0 + 3) * n, h = (y1 - y0 + 3) * n, { deep, kind, glow, X, Y } = sample(squares, { x0, y0, w, h, n, lit });
   const pos = [], col = [], index = [], top = new Int32Array(w * h).fill(-1), across = new Int32Array(w * h).fill(-1), down = new Int32Array(w * h).fill(-1), tub = dough(theme);
   const tones = KINDS.map((k) => tub[k] || (COLOR[k] ? new THREE.Color(COLOR[k]) : tub.floor)), highs = KINDS.map((k) => HEIGHT[k] ?? HEIGHT.floor);
   const warm = tones.map((c, i) => (KINDS[i] === 'wall' ? new THREE.Color(0xffe68a) : KINDS[i] === 'floor' || KINDS[i] === 'doorway' ? new THREE.Color(0xffce3a) : c));
@@ -60,18 +65,4 @@ export function relief(squares, theme, { fine = true, room: lit = null } = {}) {
     for (let e = 1; e < ring.length - 1; e++) { const [p, q, r] = [ring[0], ring[e], ring[e + 1]]; index.push(p[0], q[0], r[0], p[0] + p[1], r[0] + r[1], q[0] + q[1]); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
-}
-
-// A snake of dough rolled between two hands and pressed on at both ends. `points` are where it goes; two colours are twisted together.
-export function snake(points, { radius = 0.12, colors, twist = 5, press = 1.7, seed = 1 }) {
-  const curve = new THREE.CatmullRomCurve3(points), long = curve.getLength(), n = Math.max(8, Math.ceil(long / 0.11)), R = 12, f = curve.computeFrenetFrames(n), pos = [], col = [], index = [], v = new THREE.Vector3(), c = new THREE.Color(), [one, two] = colors.map((x) => new THREE.Color(x));
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, p = curve.getPointAt(t), end = Math.min(t, 1 - t) * long, fat = 1 + (press - 1) * Math.exp(-((end / 0.16) ** 2)) + 0.2 * noise3(t * long * 1.5, seed, 0, 3);
-    for (let k = 0; k < R; k++) {
-      const a = (k / R) * Math.PI * 2, stripe = 0.5 + 0.5 * Math.tanh(2.5 * Math.sin(a * 1 + t * long * twist)), r = radius * fat * (1 + 0.1 * noise3(Math.cos(a) * 1.4 + seed, Math.sin(a) * 1.4, t * long * 3, 8) + 0.07 * stripe);
-      v.copy(f.normals[i]).multiplyScalar(Math.cos(a)).addScaledVector(f.binormals[i], Math.sin(a)).multiplyScalar(r).add(p); pos.push(v.x, v.y, v.z); c.copy(one).lerp(two, stripe); col.push(c.r, c.g, c.b);
-      if (i < n) { const x = i * R + k, y = i * R + ((k + 1) % R); index.push(x, y, x + R, y, y + R, x + R); }
-    }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals(); return g;
 }

@@ -21,7 +21,7 @@ export async function climb(stops = [], { open = true, seen = true } = {}) {
 }
 // Walks to the stairs down with the tower's own buttons, and takes them, until the way to another part of the dungeon is known.
 export async function branch(tries = 12) {
-  const m = g().map, log = [], quiet = async () => { let q = 0; for (let i = 0; i < 100 && q < 3; i++) { await nap(60); q = g().session.ask?.kind === 'command' && !m.box ? q + 1 : 0; } return q >= 3; };
+  const m = g().map, log = [], quiet = async () => { let q = 0; for (let i = 0; i < 100 && q < 3; i++) { await nap(60); m.skip(); q = g().session.ask?.kind === 'command' && !m.box ? q + 1 : 0; } return q >= 3; };
   const look = async () => { if (!m.box) { if (!(await quiet())) return false; g().openMap(); for (let i = 0; i < 100 && !m.box; i++) await nap(40); } return !!m.box; }; let n = 0;
   for (let k = 0; k < tries; k++) {
     if (!(await look())) return { log, stuck: g().session.ask }; if (m.plan.joins.length) break; const all = m.stairs().filter((x) => x.way === 'down'), s = all[n % all.length]; if (!s) break;

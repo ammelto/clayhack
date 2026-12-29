@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KINDS, roomAt } from '../src/game/atlas.js';
-import { relief, snake } from '../src/models/bodies/relief.js';
+import { relief } from '../src/models/bodies/relief.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { themeFor } from '../src/view/themes.js';
-import * as THREE from 'three';
 
 // Two rooms with a crooked hallway between them.
 const MAP = ['-----            ', '|...|      ----- ', '|...+##    |...| ', '|...|  ##  |...| ', '-----    ##....| ', '           ----- '];
@@ -26,5 +25,4 @@ describe('a level in dough', () => {
     const level = { squares: draw(MAP) }, room = roomAt(level, 12, 7); expect(room.size).toBe(25); expect(roomAt(level, 22, 7).size).toBeLessThan(26); expect(roomAt(level, 15, 7)).toBeNull(); expect(roomAt({ squares: new Uint8Array(COLS * ROWS).fill(KINDS.indexOf('floor')) }, 40, 10)).toBeNull();
     const lit = relief(level.squares, theme, { room }), plain = relief(level.squares, theme); expect(lit.attributes.position.array).toEqual(plain.attributes.position.array); expect(lit.attributes.color.array).not.toEqual(plain.attributes.color.array);
   });
-  it('rolls a snake between two places', () => { const g = snake([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.3, -1, 0), new THREE.Vector3(1, -3, 0.2)], { colors: [0xff0000, 0x00ff00] }); g.computeBoundingBox(); expect(g.boundingBox.min.y).toBeLessThan(-2.9); expect([...g.attributes.normal.array].every(Number.isFinite)).toBe(true); });
 });

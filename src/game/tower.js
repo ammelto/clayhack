@@ -7,7 +7,8 @@
 //      wing: 0 for the main dungeon, less than 0 to its left. blank: fallen past and never seen. old: no longer on the list
 const HEAD = /^(.+?):(?: levels (-?\d+) (up )?to (-?\d+))?$/, FLOOR = /^(?:Level (-?\d+)|(Plane of \w+|Astral Plane|unknown plane #-?\d+)):(.*)$/;
 const JOIN = /^(One way stairs|Stairs|Portal|Sealed portal|Connection)(?: (up|down))? to (.+?)(?:, level -?\d+)?\.$/;
-const MAIN = 'The Dungeons of Doom', BELOW = 'Gehennom', SKY = 'The Elemental Planes';
+export const SKY = 'The Elemental Planes';
+const MAIN = 'The Dungeons of Doom', BELOW = 'Gehennom';
 // Where each wing would like to stand. The first place with room for it is taken.
 const WISH = { 'The Gnomish Mines': [1, -1], Sokoban: [-1, 1], 'The Quest': [1, -1], 'Fort Ludios': [-1, 1], "Vlad's Tower": [-1, 1] };
 const PLANES = ['Astral Plane', 'Plane of Water', 'Plane of Fire', 'Plane of Air', 'Plane of Earth'];
