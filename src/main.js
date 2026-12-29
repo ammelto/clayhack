@@ -14,7 +14,8 @@ import { Bag } from './ui/bag.js';
 import { Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
-import { gameKey } from './ui/input.js';
+import { gameKey, useDigits, walk } from './ui/input.js';
+import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
@@ -24,7 +25,7 @@ const $ = (id) => document.getElementById(id), show = (screen) => { document.bod
 let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], lastKey = 0, moves = 0, checked = 0;
 const hud = new Hud(director.state);
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag);
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag); dialogs.picture = picture;
 
 try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
@@ -47,15 +48,16 @@ const CHOICES = { disclose: 'ni na nv ng nc no', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], options: playing, about: aboutNow(), said: director.state.messages.slice(-8), ...extra });
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
-function check(now) { if (session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
+function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
 
 function begin(options, { files = {}, places = [], said = [] } = {}) {
-  playing = options; moves = 0;
+  playing = options; moves = 0; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
+      for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on);
       const { steps, messages } = director.take(m.events);
       if (said.length) { hud.recall(said); said = []; }
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
@@ -68,10 +70,11 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
     },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
     async onOver(m) {
-      storage.saveKeep(keep = { ...(m.keep || {}) });
+      const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
+      if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
-      if (m.how === 'saved') { const ok = await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
-      await storage.clearGame(); theEnd(m.text); sound.play('clay_end', 70); setTimeout(() => show('over'), 900);
+      if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
+      if (real) await storage.clearGame(); theEnd(m.text); sound.play('clay_end', 70); setTimeout(() => show('over'), 900);
     },
     onCrash(m) { session = null; fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
@@ -109,12 +112,21 @@ const click = (e, look) => {
   if (dialogs.open) { dialogs.open.click?.(at); return; }
   if (at.x > 0 && at.x < 80 && at.y >= 0 && at.y < 21) session.answer(look ? { ...at, look } : at);
 };
-$('view').addEventListener('click', (e) => click(e, false));
-$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); click(e, true); });
+// Touch: tap to walk, hold to look, two fingers to come closer or step back.
+const fingers = new Map(); let spread = 0, held = 0, ignore = false; const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+$('view').addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') { ignore = false; return; } if (!fingers.size) ignore = false; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(held);
+  if (fingers.size === 2) { spread = gap(); ignore = true; } else held = setTimeout(() => { if (fingers.size === 1) { ignore = true; click(e, true); } }, 550);
+});
+$('view').addEventListener('pointermove', (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) clearTimeout(held); if (fingers.size < 2) return; f.x = e.clientX; f.y = e.clientY; const now = gap(); if (spread) stage.zoomBy(spread / now); spread = now; });
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('view').addEventListener(t, (e) => { fingers.delete(e.pointerId); spread = 0; clearTimeout(held); });
+$('view').addEventListener('click', (e) => { if (!ignore) click(e, false); ignore = false; });
+$('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') click(e, true); });
 $('view').addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.dataset.key); $('view').focus({ preventScroll: true }); };
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? walk(b.dataset.key) : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question first, then save.']); };
-$('play').onclick = () => { if (!saved || confirm('Start a new game? The one you have going will be lost.')) choose(); };
+$('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
+$('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
 $('resume').onclick = () => begin(saved.options || {}, saved);
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });

@@ -210,6 +210,7 @@ export class Host {
   shim_curs(id, x, y) { if (this.windows.get(id)?.type === WINDOW.map) this.cursor = { x, y }; }
   shim_cliparound() {}
   shim_delay_output() { this.emit('beat'); }
+  shim_number_pad(state) { this.emit('numberpad', { on: state > 0 }); }
   shim_nhbell() { this.emit('bell'); }
 
   // ---- status ----
@@ -231,7 +232,7 @@ export class Host {
   shim_start_menu(id) { const w = this.windows.get(id); if (w) { w.items = []; w.title = ''; } }
   shim_add_menu(id, glyphInfo, identifier, ch, group, attr, color, text, flags) {
     const w = this.windows.get(id); if (!w) return;
-    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
+    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1), alone: !!(flags & 2), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
   }
   shim_end_menu(id, prompt) { const w = this.windows.get(id); if (w) w.title = prompt || ''; }
   async shim_select_menu(id, how, listPtr) {
@@ -241,7 +242,7 @@ export class Host {
     const items = w.items.map((it, index) => {
       let key = it.key;
       if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
-      return { index, key: it.identifier ? key : '', text: it.text, heading: it.heading, selected: it.selected, thing: it.thing };
+      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing };
     });
     // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
     const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));

@@ -21,9 +21,10 @@
 //   conditions { list: [string] }
 //   level    { name }                        the hero arrived on this level
 //   clear    {}                              forget every square; new ones follow
-//   cursor   { x, y }
+//   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //   beat     {}                              a moment to let the picture so far be seen (arrows, zaps, running)
 //   bell     {}
+//   numberpad { on }                         the player changed NetHack's number_pad option: digits walk, not letters
 //   sound    { name, volume }                one of NetHack's sound effects, such as 'door_open'
 //   tune     { instrument, notes, volume }   the hero plays an instrument; its number is a MIDI one
 //   achievement { id, moment, again }        id is from NetHack's enum achivements; if 0, moment 4 is a level gained and 5 lost
@@ -32,13 +33,14 @@
 //
 // Ask:
 //   { n, kind: 'command' }                   the normal prompt: answer { key }, { x, y } or { x, y, look: true }
-//   { n, kind: 'key', query?, choices?, initial? }   one key, choices limits which
+//   { n, kind: 'key', query?, choices?, initial? }   one key, choices limits which. With '#', add count: so many of them
 //   { n, kind: 'position' }                  the cursor is being moved: answer { key } or { x, y }
 //   { n, kind: 'line', query }               answer { text }, or { text: null } to cancel
 //   { n, kind: 'extended', commands: [{ name, about }] }   answer { name } or { name: null }
 //   { n, kind: 'menu', title, how: 'none' | 'one' | 'any', bag, items: [MenuItem] }  answer { picks: [{ index, count }] } or { picks: null }
 //       bag is true when these are things the hero is carrying
-//       MenuItem { index, key, text, heading, selected, thing }   thing is null or { kind, name, cls, color } as for a cell.
+//       MenuItem { index, key, pick, alone, group, text, heading, selected, thing }   pick: it can be chosen, even if the letters
+//       ran out and key is ''. alone: leave it out when choosing everything. group: a key that chooses every item of its kind. thing is null or { kind, name, cls, color } as for a cell.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
 //   { n, kind: 'text', lines, title? }               answer {}
 //   { n, kind: 'pause' }                     answer {}

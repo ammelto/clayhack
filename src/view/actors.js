@@ -100,7 +100,8 @@ export class Actors {
   }
   put(a, x, y) { a.from.set(x, y); a.to.set(x, y); a.seen.set(x, y); a.acts = a.acts.filter((k) => k.kind !== 'move'); }
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
-  mark(at) { this.marker.visible = !!at; if (at) this.marker.position.set(at.x, 0.12, at.y); this.stage.dirty = true; }
+  // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
+  mark(at) { const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12, at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // Twelve times a second, put everyone in their next pose.
   pose(now) {

@@ -29,7 +29,8 @@
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
   <section class="screen" id="overScreen"><h1 class="sr">The end</h1><div id="stone"></div><pre id="endText"></pre><div class="choices"><button class="btn main" id="again">Play again</button><button class="btn home">Title</button></div></section>
   <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
-  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><p>NetHack's own options are in the game: press O. To keep them for later games, use More, then saveoptions.</p><div class="foot"><button class="btn main close" type="button">Done</button></div></dialog>
+  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions.</p><div class="foot"><button class="btn main close" type="button">Done</button></div></dialog>
+  <dialog id="sure" class="card" aria-labelledby="sureTitle"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><form method="dialog" class="foot"><button class="btn main" value="yes">Start again</button><button class="btn" value="no">Keep it</button></form></dialog>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
