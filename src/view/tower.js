@@ -66,15 +66,19 @@ class Slab {
 }
 
 export class TowerView {
-  constructor() {
-    this.canvas = document.createElement('canvas'); this.canvas.className = 'towerview'; this.canvas.setAttribute('aria-hidden', 'true');
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true }); r.setClearColor(0, 0);
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400); const set = this.set = claySet(this.scene, { light: LIGHT, size: 8, shadowSize: 6 }); set.backdrop.visible = false; setupRenderer(r, set);
-    set.key.shadow.camera.far = 60; set.key.shadow.camera.updateProjectionMatrix(); this.sun = set.key.position.clone().multiplyScalar(1.6); this.back = set.rim.position.clone();
+  // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show (hall.js).
+  constructor({ picture = true } = {}) {
+    this.scene = new THREE.Scene(); if (picture) this.frameUp();
     this.clay = clay(0xffffff, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.35, boil: 0.003 }); this.dull = clay(0xcfc6cc, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.2, boil: 0.003 });      // for the floors nobody is looking at, close to
     this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.faces = new Map(); this.ways = []; this.crumbs = clay(0xffffff, { scale: 3 }); this.journey = null; this.corked = null; this.uncork = Infinity; this.seat = null; this.water = clay(0x4f9fe0, { scale: 3, shine: 1 }); this.shade = new THREE.MeshBasicMaterial({ color: 0x4a2c10, transparent: true, opacity: 0.3 }); this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
+  }
+  frameUp() {
+    this.canvas = document.createElement('canvas'); this.canvas.className = 'towerview'; this.canvas.setAttribute('aria-hidden', 'true');
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true }); r.setClearColor(0, 0);
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 400); const set = this.set = claySet(this.scene, { light: LIGHT, size: 8, shadowSize: 6 }); set.backdrop.visible = false; setupRenderer(r, set);
+    set.key.shadow.camera.far = 60; set.key.shadow.camera.updateProjectionMatrix(); this.sun = set.key.position.clone().multiplyScalar(1.6); this.back = set.rim.position.clone();
   }
 
   // How big the canvas is, and where in it the middle of the picture goes.
@@ -118,13 +122,14 @@ export class TowerView {
     return (col, row) => { const key = `${col},${row}`; if (!own.has(key)) { const f = floors.find((o) => o.col === col && o.row === row) || main.filter((o) => o.row <= row).at(-1) || main[0]; own.set(key, f ? dough(this.themeAt(f)).wall.lerp(EARTH, 0.38) : EARTH); } return own.get(key); };
   }
   add(geo, material = this.clay, row, into = this.frameworks) { const m = new THREE.Mesh(geo, material); m.castShadow = m.receiveShadow = true; if (row !== undefined) m.userData.row = row; into.add(m); return m; }
-  build(tower, atlas, chosen, quick) {
+  // top: whether it goes up to the grass, or is a piece from further down, cut off flat.
+  build(tower, atlas, chosen, quick, top = true) {
     this.open = true; this.plan = tower; this.atlas = atlas; this.corner.visible = false; this.tower.visible = true; this.born = this.time - (quick || calm.matches ? 9 : 0); this.raze();
     const under = tower.floors.filter((f) => !AIRY(f)), b = this.block = blockOf(under), tint = this.tint = strata(b, this.layers()); this.hollows = tower.floors.map((f) => (AIRY(f) ? null : hollowOf(this.mapOf(f)))); this.poses = tower.floors.map((f) => this.poseOf(f)); this.taken = new Map(under.map((f) => [`${f.col},${f.row}`, tower.floors.indexOf(f)]));
-    for (const s of [-1, 1]) this.add(side(b, s, tint)); const land = this.land = meadow(atlas.seed, b, [b.col0, b.col1], WING); this.plant(land);
+    for (const s of [-1, 1]) this.add(side(b, s, tint)); const land = this.land = meadow(atlas.seed, b, [b.col0, b.col1], WING); if (top) this.plant(land); else this.lid(b);
     // Down from the meadow, and from each floor to the next. A broad stairway where the hero knows the stairs at both ends, a scratch otherwise.
     // hi and lo: the floors it joins. above and below: their rows.
-    const cut = (from, to, o, hi, lo) => { const below = tower.floors[lo].row, above = hi < 0 ? below : tower.floors[hi].row; this.ways.push({ mesh: this.add(way(b, from, to, { tint, ...o }), this.clay, above), hi, lo, above, below }); }, first = this.taken.get(`0,${b.row0}`); if (first !== undefined) cut({ x: land.door.x, y: b.y1 - 0.2 }, this.gate(first, false, 'up'), { lane: 0.42 }, -1, first);
+    const cut = (from, to, o, hi, lo) => { const below = tower.floors[lo].row, above = hi < 0 ? below : tower.floors[hi].row; this.ways.push({ mesh: this.add(way(b, from, to, { tint, ...o }), this.clay, above), hi, lo, above, below }); }, first = this.taken.get(`0,${b.row0}`); if (top && first !== undefined) cut({ x: land.door.x, y: b.y1 - 0.2 }, this.gate(first, false, 'up'), { lane: 0.42 }, -1, first);
     under.forEach((f) => {
       const i = tower.floors.indexOf(f), next = this.taken.get(`${f.col},${f.row + 1}`), below = tower.floors[next]; if (!below || (below.dungeon !== f.dungeon && !/Gehennom/.test(below.dungeon))) return; const from = this.gate(i, true, 'down'), to = this.gate(next, false, 'up');
       cut(from, to, from.known && to.known ? { lane: 0.15 } : { lane: 0.15, wide: 0.036, dark: 0.55 }, i, next);
@@ -151,6 +156,7 @@ export class TowerView {
     const s = new THREE.Shape(), over = land.flow * 1.5; s.moveTo(b.x0 + 0.1, -b.z1 + 0.05); s.lineTo(b.x1 - 0.1, -b.z1 + 0.05); s.lineTo(b.x1 + Math.max(0, over), -b.z1 + 1.1); s.lineTo(b.x1 + Math.max(0, over), -b.z0 + 0.6); s.lineTo(b.x0 + Math.min(0, over), -b.z0 + 0.6); s.lineTo(b.x0 + Math.min(0, over), -b.z1 + 1.1); s.closePath();
     const g = this.add(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), this.shade, undefined, into); g.castShadow = g.receiveShadow = false; g.position.y = b.y0 + 0.01;
   }
+  lid(b) { const m = this.add(new THREE.BoxGeometry(b.x1 - b.x0 - 0.1, 0.3, b.z1 - b.z0 - 0.1, 1, 1, 1), clay(this.layers()(0, b.row0), { scale: 3.2 })); m.position.set((b.x0 + b.x1) / 2, b.y1 - 0.17, (b.z0 + b.z1) / 2); }
   grow(land, b, into) {
     const d = land.door, sets = new Map(), prop = (name) => ({ kind: 'prop', name }), put = (spec, t, color, rise = 0) => { const key = shelf.keyOf(spec); if (!sets.has(key)) sets.set(key, [spec, []]); sets.get(key)[1].push([t.x, b.y1 + t.y + rise, t.z, t.scale, color, t.turn]); };
     this.add(turf(b, land), this.clay, undefined, into);
@@ -234,7 +240,7 @@ export class TowerView {
 
   // ---- drawing ----
   // It runs only while something moves: always when the tower is open, for a moment when the corner changes.
-  wake() { if (this.on) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; const dt = Math.min(1, (now - this.last) / 1000); this.time += dt; this.last = now; if (this.tick(dt)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
+  wake() { if (this.on || !this.renderer) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; const dt = Math.min(1, (now - this.last) / 1000); this.time += dt; this.last = now; if (this.tick(dt)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
   look(tilt, yaw = 0) {
     // `span` is how much is seen across the free part of the picture, which is not always in the middle of it.
     const free = 2 * Math.min(this.cx, this.w - this.cx), dist = (this.span * this.h) / free / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)); this.camera.aspect = this.w / this.h; const reach = this.open ? 30 + (this.block.y1 - this.block.y0) + (this.block.x1 - this.block.x0) : 20; this.camera.near = Math.max(0.5, dist - reach); this.camera.far = dist + reach;

@@ -20,7 +20,7 @@ export class Stage {
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1;
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (hall.js), with step(dt) and place(camera)
     this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1);
@@ -63,7 +63,7 @@ export class Stage {
 
   tick(dt) {
     this.time += dt;
-    const frame = Math.floor(this.time * FPS), pose = frame !== this.frame;
+    const frame = Math.floor(this.time * FPS), pose = frame !== this.frame; if (this.shot?.step(dt)) this.dirty = true;
     const away = this.at.distanceTo(this.goal), moving = away > 0.002;
     if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * this.rig.glide)); }
     const swing = this.yawGoal - this.yaw, step = this.floorGoal - this.floor, stirring = this.first && (Math.abs(swing) > 0.001 || Math.abs(step) > 0.002 || this.lunge > 0.002 || this.jabIn > 0);
@@ -81,7 +81,7 @@ export class Stage {
     const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
     if (!pose && !moving && !sliding && !stirring && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
-    this.rig.place(this); const c = this.renderer.domElement;
+    this.rig.place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.heat.ready(this.time); const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }

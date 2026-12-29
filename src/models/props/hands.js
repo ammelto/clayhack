@@ -1,4 +1,4 @@
-// The hands that build the dungeon (src/view/journey.js), in gloves and striped sleeves. Each is a left hand whose arm comes in
+// The hands that build the dungeon (src/view/journey.js, and hall.js when it is all over), in gloves and striped sleeves. Each is a left hand whose arm comes in
 // from the left, or from the front; the right one is the same, mirrored. Sizes are the map's: a level is 8 wide.
 import { bench } from '../bodies/tools.js';
 const GLOVE = 0xfff1da, SLEEVE = 0xd8604c, STRIPE = 0xf3cd4b, SEAM = 0xe6cfae;
@@ -21,5 +21,10 @@ export default [
   // One finger, whose tip is at the middle of everything, touching the front of the block. The arm comes from below.
   one('hand-point', (F) => {
     F.put(GLOVE, [F.coil([[0.02, 0, 0.09], [0.12, -0.06, 0.5], [0.3, -0.22, 0.9]], 0.12, 0.17), F.ball(0.46, -0.42, 1.12, 0.36, 0.38, 0.34), ...F.many(3, (i) => F.coil([[0.42 + i * 0.17, -0.2 - i * 0.12, 0.92], [0.36 + i * 0.17, -0.36 - i * 0.13, 0.7], [0.34 + i * 0.16, -0.56 - i * 0.1, 0.86]], 0.145, 0.13)), F.coil([[0.2, -0.5, 1.15], [0.06, -0.42, 0.9], [0.14, -0.3, 0.72]], 0.15, 0.13)], { k: 0.04, d: 26, lumps: 1.3 }); arm(F, [0.62, -0.68, 1.3], [3.4, -5.6, 3.6], 0.3);
+  }),
+  // A fist, thumb and knuckles to the front, that comes down on whatever is at the middle of everything. The arm goes up and away.
+  one('hand-fist', (F) => {
+    F.put(GLOVE, [F.ball(0, 0.62, -0.06, 0.6, 0.6, 0.52), F.box(0, 0.16, -0.02, 0.44, 0.14, 0.38, 0.12), ...F.many(4, (i) => F.coil([[-0.5, 0.2 + i * 0.27, 0.08], [-0.26, 0.2 + i * 0.27, 0.47], [0.24, 0.2 + i * 0.27, 0.5], [0.5, 0.21 + i * 0.27, 0.12]], 0.15, 0.155)), F.coil([[-0.46, 1.06, 0.02], [-0.3, 1.2, 0.36], [0.02, 1.1, 0.6], [0.24, 0.9, 0.66]], 0.17, 0.15)], { k: 0.05, d: 24, lumps: 1.4 });
+    F.put(SEAM, F.many(3, (i) => F.rod([-0.2 + i * 0.2, 1.16, -0.34], [-0.17 + i * 0.17, 0.8, -0.56], 0.035)), { d: 34 }); arm(F, [0.04, 1.26, -0.1], [2.6, 8.4, -2.4], 0.4);
   }),
 ];

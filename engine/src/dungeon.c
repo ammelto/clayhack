@@ -3614,7 +3614,7 @@ print_mapseen(
                     : "were");
 
     any = cg.zeroany;
-    if (final == -1)
+    if (final != 0) /* ClayHack: when it is over too, to know them by */
         any.a_int = ledger_no(&(mptr->lev)) + 1;
     add_menu(win, &nul_glyphinfo, &any, 0, 0, ATR_NONE, NO_COLOR,
              buf, MENU_ITEMFLAGS_NONE);

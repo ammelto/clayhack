@@ -16,7 +16,7 @@ const DEFAULTS = {
   color: true, mouse_support: true, number_pad: 0, news: false, hilite_pet: true, sounds: true,
 };
 // The player's own to change with O, and to keep with #saveoptions. These start out in .nethackrc.
-const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '-i -a -v -g -c -o', bones: false };
+const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '+i +a +v +g +c +o', bones: false };
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
@@ -33,6 +33,7 @@ const EXTCMD_SIZE = 24;          // struct ext_func_tab
 const COMMAND_INPUT = 1;         // enum of program_state.input_state: commandInp
 const ESC = 27;
 const FLOOR = /^(Level -?\d+|Plane of \w+|Astral Plane|unknown plane #-?\d+):/;      // how a line of #overview that stands for a level begins
+const LAST_QUESTION = /^Do you want (your possessions identified|to see (what you had|your|the dungeon)|an account of|a list of)/;      // what NetHack offers to show when a game is over
 const LEVEL = /^\/\d+\D.*\.\d+$/;      // a level of a game in progress: /0Clay.0
 
 export class Host {
@@ -40,7 +41,7 @@ export class Host {
     this.create = createModule; this.post = post;
     this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
     this.creatures = new Map(); this.place = null; this.saving = false; this.over = false;
-    this.lastWords = []; this.said = [];
+    this.lastWords = []; this.said = []; this.pages = [];
   }
 
   receive(msg) {
@@ -134,6 +135,10 @@ export class Host {
     return new Promise((resolve) => { this.pending = { ask, resolve }; this.post({ type: 'turn', events: this.takeEvents(), ask }); });
   }
 
+  // Once a game is over nobody is asked anything more. All that NetHack has to show goes along with 'over', for the trophy room.
+  get ended() { return !!globalThis.nethackGlobal?.globals?.program_state?.gameover; }
+  page(lines) { this.pages.push({ lines, ...(/^(Vanquished creatures|(Genocided|Extinct)( or extinct)? species):/.test(lines[0]) && { who: lines.map(glyphs.creatureIn) }) }); }
+
   // ---- windows ----
   shim_init_nhwindows() {}
   shim_player_selection_or_tty() { return false; }
@@ -170,10 +175,10 @@ export class Host {
   shim_display_nhwindow(id, blocking) {
     const w = this.windows.get(id); if (!w) return;
     if ((w.type === WINDOW.menu || w.type === WINDOW.text) && w.lines.length) {
-      const lines = w.lines; w.lines = []; this.lastText = lines;
+      const lines = w.lines; w.lines = []; this.lastText = lines; if (this.ended) { this.page(lines); return; }
       return this.ask('text', { lines }).then(() => {});
     }
-    if (w.type === WINDOW.map && blocking) return this.ask('pause').then(() => {});
+    if (w.type === WINDOW.map && blocking && !this.ended) return this.ask('pause').then(() => {});
   }
 
   async shim_exit_nhwindows(text) {
@@ -184,7 +189,7 @@ export class Host {
       try { for (const f of FS.readdir('/save')) if (!f.startsWith('.')) files[`/save/${f}`] = FS.readFile(`/save/${f}`); } catch { /* none */ }
       const saved = Object.keys(files).length > 0;
       this.over = true;
-      this.post({ type: 'over', how: saved ? 'saved' : 'ended', files, keep: this.keepsakes(), events: this.takeEvents(), text: this.lastText || [], lastWords: this.lastWords });
+      this.post({ type: 'over', how: saved ? 'saved' : 'ended', files, keep: this.keepsakes(), events: this.takeEvents(), text: this.lastText || [], pages: this.pages, lastWords: this.lastWords });
     }, 0);
   }
 
@@ -265,6 +270,7 @@ export class Host {
     return this.choose(w, how, listPtr);
   }
   async choose(w, how, listPtr) {
+    if (this.ended) { this.pages.push({ items: w.items.map(({ key, text, heading, thing, identifier }) => ({ key, text, heading, thing, ...(identifier && FLOOR.test(text.trim()) && { pick: true, level: identifier - 1 }) })) }); return how === 0 ? 0 : -1; }
     const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', used = new Set(w.items.map((i) => i.key));
     let next = 0;
     const items = w.items.map((it, index) => {
@@ -293,6 +299,7 @@ export class Host {
   // A list of just one thing. It is still worth showing, and picking it answers the question that led here.
   async shim_message_menu(letter, how, text) {
     const key = typeof letter === 'string' ? letter : String.fromCharCode(letter);
+    if (this.ended) { this.pages.push({ items: [{ key, text: text.replace(/^. - /, ''), heading: false, thing: null }] }); return 0; }
     if (how === 0) { this.message(text); return 0; }
     const a = await this.ask('menu', { title: '', how: 'one', bag: false, items: [{ index: 0, key, pick: true, alone: false, group: '', text: text.replace(/^. - /, ''), heading: false, selected: false, thing: null }] });
     return a.picks?.length ? key.charCodeAt(0) : 0;
@@ -315,7 +322,7 @@ export class Host {
     return this.keyCode(a);
   }
   async shim_yn_function(query, choices, initial) {
-    if (this.saving) return 'y'.charCodeAt(0);
+    if (this.saving || (this.ended && LAST_QUESTION.test(query))) return 'y'.charCodeAt(0);
     if (this.recover && /^Old game in progress/.test(query)) { this.recover = false; return 'r'.charCodeAt(0); }
     const visible = choices ? choices.split('\x1b')[0] : '';
     const a = await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' });

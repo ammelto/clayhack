@@ -74,6 +74,15 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, clay hands lift
   the block, slide the new layer in and drop the rest on top. After that it is a quick look along the block. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
+- `src/view/hall.js` is the end of a game. NetHack asks nothing any more: a fist squashes the hero from head to toe, the hands push a new floor in
+  and pull up a wall, and what its last windows would have said is on show: the strengths as columns, the pack on shelves, the
+  vanquished on mounts, cups and rosettes, and the dungeon in clay on pedestals. Whoever gets out alive is not hit. The arrows, a
+  swipe or the wheel go along the hall, a click goes up to a panel, and any key skips the acting. `host.js` collects those
+  windows once the game is over, and `src/game/trophies.js` sorts them, leaving nothing out. A part the player has turned off with
+  NetHack's `disclose` option (`-v`, say) is not there.
+- `src/models/bodies/squashed.js` is how clay gives way under a fist: thin parts first, bulging in the middle, folding and splitting,
+  with no clay lost. It works on any creature, so on whatever the hero was at the time. It also has the blinks and twitches of a
+  hero who stands still.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
@@ -124,6 +133,7 @@ checks this too.
 - `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 
@@ -147,8 +157,9 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.
-- `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
+- `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state, and whether the game is over; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).
+- `src/dungeon.c`: the list of levels shown at the end says which level each line is about, as the `#overview` menu does.
 - `src/mail.c`: a browser has no mailbox, so the mail daemon brings NetHack's own joke letters now and then, as it does
   under MS-DOS. The `mail` option turns it off.
 - `sys/unix/hints/include/cross-pre2.501`: memory sizes, web worker support, the mail daemon and the `showscore` option.

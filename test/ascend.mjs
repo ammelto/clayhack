@@ -43,6 +43,7 @@ export async function win({ seed } = {}) {
     if (ask.kind === 'command') return n++ ? null : { key: '#' }; if (ask.kind === 'extended') return { name: 'offer' }; if (ask.kind === 'menu') return { picks: null };
     if (/want to (offer|sacrifice)/i.test(q)) return { key: amulet }; return { key: ask.choices ? (/sacrifice|offer/i.test(q) ? 'y' : 'n') : ' ' };
   }, { options: { name: 'wizard', role: 'Valkyrie', race: 'human', align: 'neutral' }, files, seed });
+  for (const e of log.over?.events || []) if (e.t === 'message') said.push(e.text);      // nobody is asked anything after it, so it comes with the last word
   return { log, said, files, amulet };
 }
 if (process.argv[1]?.endsWith('ascend.mjs')) { const { log, said } = await ascend({ seed: +process.argv[2] || undefined }); console.log(said.slice(-25).join('\n')); console.log(log.crash, log.over && { ...log.over, keep: Object.keys(log.over.keep) }); process.exit(0); }

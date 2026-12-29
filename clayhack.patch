@@ -63,6 +63,17 @@
                  print_glyph(WIN_MAP, x, y,
                              Glyphinfo_at(x, y, gptr->glyphinfo.glyph),
                              &bkglyphinfo);
+--- a/src/dungeon.c
++++ b/src/dungeon.c
+@@ -3614,7 +3614,7 @@
+                     : "were");
+ 
+     any = cg.zeroany;
+-    if (final == -1)
++    if (final != 0) /* ClayHack: when it is over too, to know them by */
+         any.a_int = ledger_no(&(mptr->lev)) + 1;
+     add_menu(win, &nul_glyphinfo, &any, 0, 0, ATR_NONE, NO_COLOR,
+              buf, MENU_ITEMFLAGS_NONE);
 --- a/src/mail.c
 +++ b/src/mail.c
 @@ -48,11 +48,27 @@
@@ -286,10 +297,11 @@
      init_sound_disp_gamewindows();
  
      /*
-@@ -741,12 +753,27 @@
+@@ -740,6 +752,16 @@
+ 
      return buf;
  }
- 
++
 +#ifdef __EMSCRIPTEN__
 +/* ClayHack: the clock alone gives every game begun in the same second the
 +   same dungeon.  Ask the browser for real randomness; a test may set
@@ -299,10 +311,10 @@
 +    return globalThis.crypto.getRandomValues(new Int32Array(1))[0];
 +});
 +#endif
-+
+ 
  unsigned long
  sys_random_seed(void)
- {
+@@ -747,6 +769,11 @@
      unsigned long seed = 0L;
      unsigned long pid = (unsigned long) getpid();
      boolean no_seed = TRUE;
@@ -325,12 +337,15 @@
      SET_CONSTANT("STATUS_FIELD", MAXBLSTATS)
  
      // text attributes
-@@ -1279,6 +1310,8 @@
+@@ -1279,6 +1310,11 @@
  
      /* instance flags */
      CREATE_GLOBAL(iflags.window_inited, "b");
 +    /* ClayHack: tells a command prompt from aiming the cursor */
 +    CREATE_GLOBAL(program_state.input_state, "i");
++    /* ClayHack: tells what is said of a game that is over from what is asked in
++       one that is not */
++    CREATE_GLOBAL(program_state.gameover, "i");
      CREATE_GLOBAL(iflags.wc2_hitpointbar, "b");
      CREATE_GLOBAL(iflags.wc_hilite_pet, "b");
      CREATE_GLOBAL(iflags.hilite_pile, "b");
