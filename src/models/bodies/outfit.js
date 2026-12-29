@@ -74,8 +74,8 @@ export function dressed(o, worn) {
   return p;
 }
 
-// The rest of it, on the finished body. `at` is what biped.js worked out: { H, R, r, top, mid, W, hands, joints }.
-export function drape(F, o, { H, R, r, top, mid, W, hands, joints }) {
+// The rest of it, on the finished body. `at` is what biped.js worked out: { H, R, r, top, mid, W, hands, joints, shins }.
+export function drape(F, o, { H, R, r, top, mid, W, hands, joints, shins }) {
   const { ball, box, rod, cone, coil, ring, sheet, cut, keep, put, both } = F, v = o.over, thick = Math.min(W, 1.25), robed = !!o.robe, cloth = { paint: o.cloth?.paint, shine: o.cloth?.shine };
   const wide = (y) => (robed ? (0.27 - 0.15 * Math.min(1, y / (top + 0.03))) * W + (v.vest ? 0.016 : 0) : (0.205 - 0.075 * Math.min(1, Math.max(0, (y - 0.15) / (top - 0.11)))) * W);      // how far the front of the body is
   const belly = (y) => (!o.fat ? 0 : robed ? 0.05 + 0.18 * (1 + o.fat * 0.2) * Math.sqrt(Math.max(0, 1 - ((y - mid) / 0.17) ** 2)) : 0.05 * o.fat + 0.17 * (1 + o.fat * 0.25) * Math.sqrt(Math.max(0, 1 - ((y - mid + 0.02) / (0.16 * (1 + o.fat * 0.12))) ** 2))), front = (y) => Math.max(wide(y), belly(y));
@@ -96,7 +96,7 @@ export function drape(F, o, { H, R, r, top, mid, W, hands, joints }) {
   if (v.cuffs) for (const s of [-1, 1]) { const [x, y, z] = hands[s]; put(v.cuffs, [ball(x - s * 0.045, y + 0.045, z - 0.055, 0.058 * thick)], { into: joints[s] }); }
   if (v.shafts) {
     if (robed) put(v.shafts, both((s) => ball(s * 0.1 * W, 0.05, 0.25 * W, 0.075 * thick, 0.05, 0.1)));      // the toes, under the hem
-    else { put(v.shafts, both((s) => rod([s * 0.1 * W, 0.05, 0.015], [s * 0.095 * W, 0.12, 0.005], 0.079 * thick, 0.082 * thick))); put(CUFF, both((s) => ring(s * 0.095 * W, 0.145, 0.005, 0.068 * thick, 0.022))); }
+    else for (const s of [-1, 1]) { const into = shins[s]; put(v.shafts, [rod([s * 0.1 * W, 0.05, 0.015], [s * 0.095 * W, 0.12, 0.005], 0.079 * thick, 0.082 * thick)], { into }); put(CUFF, [ring(s * 0.095 * W, 0.145, 0.005, 0.068 * thick, 0.022)], { into }); }
   }
   if (v.gem) { put(GOLD, [ring(0, top - 0.005, 0.01, 0.135 * W + (v.mantle ? 0.02 : 0), 0.017)], { shine: 1 }); put(v.gem, [ball(0, top - 0.085, front(top - 0.085) + (o.armor ? 0.035 : 0.015), 0.042, 0.042, 0.026)], { shine: 1 }); }
   for (const [s, c] of v.rings) { const [x, y, z] = hands[s]; put(GOLD, [ring(x - s * 0.008, y - 0.012, z - 0.012, 0.056 * thick, 0.012)], { shine: 1, into: joints[s] }); put(c, [ball(x - s * 0.008, y - 0.005, z + 0.052 * thick, 0.02)], { shine: 1, into: joints[s] }); }

@@ -3,25 +3,38 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { COLS, ROWS } from '../src/protocol.js';
+import tables from '../src/data/tables.json';
+import { monsters } from '../src/engine/glyphs.js';
 import { build, creatures, decorNamed } from '../src/models/registry.js';
 import { pressed } from '../src/models/bodies/pressed.js';
-import { KINDS, LIFE, MOST, Memory, damp, gaitOf } from '../src/view/memory.js';
+import { KINDS, LIFE, MOST, Memory, damp, gaitOf, pitOf } from '../src/view/memory.js';
 import { roomTrims } from '../src/view/rooms.js';
 import { BURIED, STIRS, delay, opening, rise, stir } from '../src/view/stir.js';
 import { THEME_NAMES, decorFor, themeFor } from '../src/view/themes.js';
 import { TOOLS } from '../src/view/worked.js';
 
-const dog = { letter: 'd', name: 'jackal', size: 1 }, man = { letter: '@', name: 'human', size: 2 };
+const dog = { letter: 'd', name: 'jackal', size: 1, moves: 'feet' }, man = { letter: '@', name: 'human', size: 2, moves: 'feet' }, foot = { kind: 'boot', w: 0.07, l: 0.12 };
 describe('the clay remembers', () => {
   it('footprints, and smooths them out again as the hero walks on', () => {
-    const m = new Memory(); m.step(man, { x: 3, y: 3 }, { x: 4, y: 3 }); expect(m.marks.length).toBeGreaterThan(0); expect(m.marks.every((k) => k.kind === 'boot' && k.x > 2.4 && k.x < 4.6 && Math.abs(k.z - 3) < 0.5)).toBe(true);
+    const m = new Memory(); m.tread(man, foot, 4.1, 3, 1); expect(m.marks).toMatchObject([{ kind: 'boot', x: 4.1, z: 3, turn: 1, w: 0.07, l: 0.12 }]);
     const one = m.marks[0], before = m.left(one); for (let i = 0; i < 30; i++) m.tick(); expect(m.left(one)).toBeLessThan(before); for (let i = 0; i < LIFE.boot; i++) m.tick(); expect(m.marks).toEqual([]);
   });
   it('nothing of whoever does not walk, or is only sensed', () => {
-    const m = new Memory(); for (const who of [{ letter: 'e', name: 'floating eye', size: 1 }, { ...man, detected: true }]) { expect(gaitOf(who)).toBeNull(); m.step(who, { x: 1, y: 1 }, { x: 2, y: 1 }); } expect(m.marks).toEqual([]);
+    const how = (name) => gaitOf(monsters.find((m) => m.name === name)); expect(gaitOf({ ...man, detected: true })).toBeNull(); expect(gaitOf({ ...man, steed: { moves: 'air' } })).toBeNull();
+    for (const name of ['floating eye', 'bat', 'killer bee', 'ghost', 'red dragon', 'yellow light', 'fog cloud']) expect(how(name), name).toBeNull();
+    for (const name of ['kobold', 'soldier ant', 'cave spider', 'cockatrice', 'grid bug', 'iron golem', 'newt', 'human']) expect(how(name), name).toBe('feet'); for (const name of ['garter snake', 'long worm', 'acid blob', 'gray ooze']) expect(how(name), name).toBe('belly');
+  });
+  it('one furrow behind whoever goes on their belly, as far as they have got', () => {
+    const m = new Memory(); let f = null; for (const x of [3, 3.3, 3.7, 4]) f = m.drag(f, 0.1, { x: 3, z: 5 }, { x, z: 5 }); expect(m.marks.length).toBe(1); expect(m.marks[0]).toMatchObject({ kind: 'drag', x: 3.5, z: 5 }); expect(m.marks[0].l).toBeCloseTo(0.56);
+    m.enter(7); f = m.drag(f, 0.1, { x: 1, z: 1 }, { x: 2, z: 1 }); expect(m.marks.length).toBe(1);
+  });
+  it('where something heavy came down, but not what it really is', () => {
+    const heft = (name) => tables.objects.find((o) => o[0] === name)[2]; for (const name of ['rock', 'mace', 'boulder', 'heavy iron ball']) expect(pitOf(heft(name)), name).toBeGreaterThan(0); for (const name of ['arrow', 'dart', 'apple', 'leather gloves', 'scroll', 'gold piece']) expect(pitOf(tables.objects.find((o) => o[0] === name)?.[2]), name).toBe(0);
+    expect(pitOf(heft('boulder'))).toBeGreaterThan(pitOf(heft('rock'))); for (const alike of [['luckstone', 'loadstone', 'touchstone', 'flint'], ['kicking boots', 'speed boots', 'levitation boots'], ['gauntlets of power', 'leather gloves'], ['helmet', 'helm of telepathy'], ['oil lamp', 'magic lamp']]) expect(new Set(alike.map((n) => heft(n))).size, alike[0]).toBe(1);
+    const m = new Memory(); m.pit(5, 5, 0, 0.1, 0.1, 1); expect(m.marks).toEqual([]); m.pit(5, 5, 0, 0.1, 0.1, 10); expect(m.marks.length).toBe(1);
   });
   it('each level by itself, until a new game', () => {
-    const m = new Memory(); m.enter(1); m.step(dog, { x: 3, y: 3 }, { x: 4, y: 3 }); const n = m.marks.length; m.enter(2); expect(m.marks).toEqual([]); m.enter(1); expect(m.marks.length).toBe(n); m.forget(); m.enter(2); m.enter(1); expect(m.marks).toEqual([]);
+    const m = new Memory(); m.enter(1); m.tread(dog, foot, 4, 3, 0); const n = m.marks.length; m.enter(2); expect(m.marks).toEqual([]); m.enter(1); expect(m.marks.length).toBe(n); m.forget(); m.enter(2); m.enter(1); expect(m.marks).toEqual([]);
   });
   it('blows, blasts, boulders and the dead, but never too much', () => {
     const m = new Memory(); m.blow(5, 5, 1, 0, dog); m.blast(6, 5, 0x222222); m.roll({ x: 7, y: 5 }, { x: 8, y: 5 }); m.smear(9, 5, 0x55aa55, dog); expect(m.marks.map((k) => k.kind)).toEqual(['gouge', 'crater', 'groove', 'smear']); expect(m.marks.every((k) => KINDS.includes(k.kind))).toBe(true);

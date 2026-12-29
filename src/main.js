@@ -147,7 +147,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 
 // The end: the hand comes down on the hero, and makes a hall of trophies out of what was around them.
 async function farewell(m) {
-  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.bend(null); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
+  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   inWords(room);
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; const gone = actors.all.get(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });

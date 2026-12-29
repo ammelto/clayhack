@@ -18,8 +18,9 @@
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)
+//                      heft: how hard an object comes down if it is thrown, the same for all that look alike
 //                      where who is not null it is what lies under them, as far as the hero knows
-//              who     null or { id, name, letter, color, size, pet, hero, detected, steed }   id is 0 when it is unknown
+//              who     null or { id, name, letter, color, size, pet, hero, detected, steed, moves }   moves: 'air', 'feet' or 'belly'. id is 0 when it is unknown
 //   attack   { attacker, target, hit }       creature ids; the hero is 1, an unseen creature is 0
 //   death    { id }
 //   message  { text }

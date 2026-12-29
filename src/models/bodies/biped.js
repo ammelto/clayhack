@@ -112,14 +112,17 @@ export function biped(K, o) {
   if (K.wears) o = dressed(o, K.wears);
   const F = bench(K), { ball, box, rod, cone, coil, ring, disc, sheet, at, put, both, group } = F;
   const { head: H = 0.66, big: R = 0.19, wide: W = 1, skin = 0xf2bf94, robe, fat = 0, float, arms = 2, paint = null, shine } = o;
-  const coat = o.bare ? skin : o.coat ?? 0x8a6a50, legs = o.legs ?? (o.bare ? skin : 0x6a4c3c), boots = o.boots ?? legs, top = H - R * 0.85, r = R / 0.19, mid = (0.16 + top) / 2, face = o.face || {}, look = { paint, shine }, cloth = o.cloth || look;
+  const coat = o.bare ? skin : o.coat ?? 0x8a6a50, legs = o.legs ?? (o.bare ? skin : 0x6a4c3c), boots = o.boots ?? legs, top = H - R * 0.85, r = R / 0.19, mid = (0.16 + top) / 2, face = o.face || {}, look = { paint, shine }, cloth = o.cloth || look, shins = {};
 
   if (float) put(coat, [cone(0, 0.24, 0, 0.2 * W, 0.13 * W, top - 0.2, 0.05), coil([[0, 0.3, 0], [0.03, 0.17, -0.02], [-0.06, 0.09, -0.04], [0.04, 0.05, -0.08]], 0.15 * W, 0.03)], { k: 0.08, ...look });
   else if (robe) put(robe === true ? coat : robe, [cone(0, 0, 0, 0.27 * W, 0.12 * W, top + 0.03, 0.05), fat && ball(0, mid, 0.05, 0.19 * W * (1 + fat * 0.2), 0.17, 0.18 * (1 + fat * 0.2))], { k: 0.06, ...(!o.over?.vest && cloth) });
   else {
-    const leg = (s) => [rod([s * 0.1 * W, 0.05, 0.02], [s * 0.09 * W, 0.21, 0], 0.068 * Math.min(W, 1.25), 0.075 * Math.min(W, 1.25))];
-    if (o.hoof) put(o.hoof, both((s) => cone(s * 0.1 * W, 0, 0.02, 0.075, 0.055, 0.09, 0.02))); else put(boots, both((s) => ball(s * 0.1 * W, 0.045, 0.06, 0.08 * Math.min(W, 1.2), 0.05, 0.115)), { k: 0.02, ...(boots === skin && look) });
-    put(legs, both(leg), { k: 0.03, ...(o.wrapped ? cloth : legs === skin && look) });
+    // Each leg hangs from the hip and each foot from its ankle, so that a step can put it down where it belongs (view/feet.js).
+    const name = (s) => (s > 0 ? 'right' : 'left'), leg = (s) => [rod([s * 0.1 * W, 0.05, 0.02], [s * 0.09 * W, 0.21, 0], 0.068 * Math.min(W, 1.25), 0.075 * Math.min(W, 1.25))];
+    for (const s of [-1, 1]) {
+      F.part(`foot-${name(s)}`, [s * 0.1 * W, 0.05, 0.02], () => { if (o.hoof) put(o.hoof, [cone(s * 0.1 * W, 0, 0.02, 0.075, 0.055, 0.09, 0.02)]); else put(boots, [ball(s * 0.1 * W, 0.045, 0.06, 0.08 * Math.min(W, 1.2), 0.05, 0.115)], boots === skin ? look : {}); });
+      shins[s] = F.part(`leg-${name(s)}`, [s * 0.09 * W, 0.21, 0], () => put(legs, leg(s), { k: 0.03, ...(o.wrapped ? cloth : legs === skin && look) }));
+    }
     put(coat, [cone(0, 0.15, 0, 0.205 * W, 0.13 * W, top - 0.11, 0.06), fat && ball(0, mid - 0.02, 0.05 * fat, 0.18 * W * (1 + fat * 0.2), 0.16 * (1 + fat * 0.12), 0.17 * (1 + fat * 0.25))], { k: 0.06, ...cloth });
   }
   // Arms, and hands where something can be held.
@@ -175,7 +178,7 @@ export function biped(K, o) {
   if (o.hold) give(o.hold, 1, 'weapon'); if (o.off) give(o.off, -1, ['shield', 'kite'].includes(o.off[0]) ? 'shield' : 'off');
   // A hero without a weapon still has hands, for the sack to put things in.
   if (o.hero) for (const [s, name] of [[1, 'weapon'], [-1, 'shield']]) if (!F.g.getObjectByName(name)) { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else { h.position.x -= 0.03; h.rotation.y = -0.45; } }
-  if (o.over) drape(F, o, { H, R, r, top, mid, W, hands, joints });
+  if (o.over) drape(F, o, { H, R, r, top, mid, W, hands, joints, shins });
   if (o.more && !o.over?.covered) o.more(F, { H, R, r, top, mid, W, hands });
   return F.g;
 }

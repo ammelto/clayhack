@@ -39,6 +39,8 @@ float far(vec2 p){
   if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) return abs(p.x + 0.16 * wNoise(vec2(p.y * 1.7, seed))) - 1.0;
   if (kind < 3.5) return length(vec2(p.x * (1.35 + 0.35 * p.y), p.y)) - 1.0;
   float a = atan(p.y, p.x), r = length(p); vec2 way = vec2(cos(a), sin(a));
+  if (kind > 8.5) return max(abs(p.y + 0.95 * abs(p.x) - 0.45) / 0.3, abs(p.x)) - 1.0;      // an arrow, pointing along y
+  if (kind > 6.5) return r / (kind < 7.5 ? 0.95 + 0.07 * wNoise(way * 1.8 + seed) : 0.94 + 0.12 * wNoise(way * 2.6 + seed)) - 1.0;
   if (kind < 5.5) return r / (0.78 + 0.2 * wNoise(way * 2.2 + seed) + 0.08 * wNoise(way * 6.0 + seed)) - 1.0;
   float blot = r / (0.62 + 0.3 * wNoise(way * 1.6 + seed) + 0.12 * wNoise(way * 4.0 - seed)) - 1.0;
   for (int i = 0; i < 4; i++) { float t = float(i) * 1.7 + seed; blot = min(blot, length(p - vec2(cos(t), sin(t)) * (0.95 + 0.25 * wHash(vec2(t, 1.0)))) / (0.09 + 0.1 * wHash(vec2(t, 2.0))) - 1.0); }
@@ -46,16 +48,16 @@ float far(vec2 p){
 }`;
 const DENT = /* glsl */`${FAR}
 void main(){
-  float d = far(vP), kind = vLook.y, ends = (kind > 1.5 && kind < 2.5) || (kind > 3.5 && kind < 4.5) ? smoothstep(1.25, 0.9, abs(vP.y)) : 1.0;
-  float in_ = 1.0 - smoothstep(kind > 4.5 ? -0.9 : -0.55, 0.05, d), rim = exp(-pow((d - 0.2) / 0.17, 2.0));
+  float d = far(vP), kind = vLook.y, blot = step(5.5, kind) * step(kind, 6.5), ends = (kind > 1.5 && kind < 2.5) || (kind > 3.5 && kind < 4.5) ? smoothstep(1.25, 0.9, abs(vP.y)) : 1.0;
+  float in_ = 1.0 - smoothstep(kind > 8.5 ? -0.7 : kind > 4.5 ? -0.9 : -0.55, 0.05, d), rim = exp(-pow((d - 0.2) / 0.17, 2.0));
   if (kind > 2.5 && kind < 3.5) rim *= 0.6 + 1.1 * smoothstep(-0.2, 0.9, vP.y);      // a heel piles the clay up in front of it
-  float h = (-in_ + (kind > 5.5 ? 0.15 : 0.42) * rim) * vLook.z, cover = (1.0 - smoothstep(0.25, 0.5, d)) * ends;
-  if (kind > 5.5) cover *= 0.75;
+  float h = (-in_ + (blot > 0.5 ? 0.15 : kind > 8.5 ? 0.2 : 0.42) * rim) * vLook.z, cover = (1.0 - smoothstep(0.25, 0.5, d)) * ends;
+  if (blot > 0.5) cover *= 0.75;
   gl_FragColor = vec4(h * cover, 0.0, 0.0, cover);
 }`;
 const STAIN = /* glsl */`${FAR}
 void main(){
-  float d = far(vP), kind = vLook.y, much = kind > 5.5 ? 1.0 - smoothstep(-0.12, 0.1, d) : (1.0 - smoothstep(-0.75, 0.3, d + 0.25 * wNoise(vP * 5.0 + vLook.w)));
+  float d = far(vP), kind = vLook.y, much = kind > 8.5 ? 1.0 - smoothstep(-0.35, 0.05, d) : kind > 5.5 ? 1.0 - smoothstep(-0.12, 0.1, d) : (1.0 - smoothstep(-0.75, 0.3, d + 0.25 * wNoise(vP * 5.0 + vLook.w)));
   much *= vColor.a * (0.8 + 0.2 * wNoise(vP * 4.0 + vLook.w * 3.0)); gl_FragColor = vec4(vColor.rgb * much, much);
 }`;
 
@@ -72,9 +74,9 @@ export class Pictures {
   }
   // Draws them again if anything has changed. Says whether it had to.
   draw(memory) {
-    if (memory.version === this.seen) return false; this.seen = memory.version; const { aPlace, aLook, aColor } = this.shape.attributes, c = new THREE.Color(), r = this.renderer, was = { target: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() }; let stained = false;
-    memory.marks.forEach((m, i) => { const k = memory.left(m); aPlace.setXYZW(i, m.x, m.z, m.w, m.l); aLook.setXYZW(i, m.turn, KINDS.indexOf(m.kind), m.deep * k, m.seed % 61); if (m.color != null) { c.set(m.color); stained = true; } aColor.setXYZW(i, c.r, c.g, c.b, m.color != null ? m.mix * Math.min(1, k * 1.6) : 0); });
-    this.shape.instanceCount = memory.marks.length; for (const a of [aPlace, aLook, aColor]) a.needsUpdate = true; this.mesh.visible = memory.marks.length > 0;
+    if (memory.version === this.seen) return false; this.seen = memory.version; const { aPlace, aLook, aColor } = this.shape.attributes, marks = memory.marks.concat(memory.passing), c = new THREE.Color(), r = this.renderer, was = { target: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() }; let stained = false;
+    marks.forEach((m, i) => { const k = memory.left(m); aPlace.setXYZW(i, m.x, m.z, m.w, m.l); aLook.setXYZW(i, m.turn, KINDS.indexOf(m.kind), m.deep * k, m.seed % 61); if (m.color != null) { c.set(m.color); stained = true; } aColor.setXYZW(i, c.r, c.g, c.b, m.color != null ? m.mix * Math.min(1, k * 1.6) : 0); });
+    this.shape.instanceCount = marks.length; for (const a of [aPlace, aLook, aColor]) a.needsUpdate = true; this.mesh.visible = marks.length > 0;
     r.setClearColor(0, 0); for (const [target, material] of [[this.dents, this.dent], [this.stains, this.stain]]) { if (target === this.stains && !stained && !this.stained) continue; this.mesh.material = material; r.setRenderTarget(target); r.clear(true, false, false); r.render(this.scene, this.camera); }
     this.stained = stained; r.setRenderTarget(was.target); r.setClearColor(was.color, was.alpha); return true;
   }
