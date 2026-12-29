@@ -12,6 +12,7 @@ npm install
 npm run dev        # play at the address it prints
 npm test           # plays real NetHack games, so it needs the built engine in src/engine/wasm
 npm run build      # dist/ is a static site that works from any folder of any host
+npm start          # serves dist/, with a picture for every shared trophy room (see below)
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
@@ -30,6 +31,7 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
+- Trophy rooms to share: at the end of a game, `Share` makes a link that holds the whole run. Whoever opens it walks round that hall, and in a chat the link shows a card of how far the hero got.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -45,8 +47,10 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
-In first person the mouse looks around (click to capture it), ← and → turn, and steps and directions count from where the
-hero looks. Choosing a spot on the map is done from above.
+In first person the mouse looks around, ← and → turn, and steps and directions count from where the hero looks. The game captures
+the mouse by itself, as soon as the browser allows it (on a click or a key press), and lets it go for menus. Every button says which
+key does the same, and under the middle of the screen is what can be done with what the hero looks at and what is at their feet.
+`;` looks at what is in the middle. Choosing any other spot on the map is done from above.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms.
@@ -83,12 +87,22 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   the block, slide the new layer in and drop the rest on top. The first level of a side branch (the Mines, Sokoban) makes the dungeon wider, so there
   the hands shove a whole new stack of clay against the side of the old one and rub the join flat. After that it is a quick look along the block. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
-- `src/view/hall.js` is the end of a game. NetHack asks nothing any more: a fist squashes the hero from head to toe, the hands push a new floor in
-  and pull up a wall, and what its last windows would have said is on show: the strengths as columns, the pack on shelves, the
-  vanquished on mounts, cups and rosettes, and the dungeon in clay on a pedestal. Whoever gets out alive is not hit. The arrows, a
-  swipe or the wheel go along the hall, a click goes up to a panel or a level of the dungeon, and any key skips the acting. `host.js` collects those
-  windows once the game is over, and `src/game/trophies.js` sorts them, leaving nothing out. A part the player has turned off with
-  NetHack's `disclose` option (`-v`, say) is not there.
+- `src/view/hall.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: a fist squashes the hero, and nothing but
+  the hero, and then the palms rub the dungeon out into a floor, pull up a wall, squeeze a plinth up under the hero and write on it. What NetHack's
+  last windows would have said is on show: the strengths as columns, the pack on shelves, the vanquished on mounts, cups and rosettes, and the
+  dungeon in clay on a pedestal. Whoever gets out alive is not hit. The arrows, a swipe or the wheel go along the hall, a click goes up to a panel
+  or a level of the dungeon, and any key skips the acting. `host.js` collects those windows once the game is over, and `src/game/trophies.js` sorts
+  them, leaving nothing out. A part the player has turned off with NetHack's `disclose` option (`-v`, say) is not there.
+- `src/view/sculpt.js` is what the hands do to the clay there: what becomes of each tile and creature as the palms get to it, and how a piece of
+  the hall is shaped while it is still soft. The dungeon gets its own shape back afterwards, for the next game.
+- `src/view/plaque.js` cuts the words into the clay of the hall, as grooves that catch the light. `src/view/strokes.js` is the alphabet: the way
+  the tool goes for each letter, not a font. A letter it does not have is cut as an empty box.
+- `src/game/run.js` packs a finished game into the link itself (`/trophies?run=...`), so nothing is stored anywhere. `src/game/squeeze.js` does the
+  squeezing, starting from what NetHack usually says (`src/data/phrases.json`). A link stays under 2000 characters, the most Discord takes: when
+  a run is too long for that, maps of levels are left out first, the hero's own level last, and the page says what is missing. The names in the high scores are never in a link.
+  Links must go on working, so **never change `squeeze.js` or `phrases.json`**: give a new way of packing a new first letter. A test keeps an old link to check.
+  `src/visit.js` is the page that opens one, with the hall and no game.
+- `server/` makes the cards, see [below](#shared-trophy-rooms). `src/game/facts.js` picks what goes on one.
 - `src/view/finds.js` stands what was found on each level in the mouth of that level, on the clay dungeon in the hall: fountains, shops with
   their wares, graves with who lies there, and a flag where the hero was. `src/game/finds.js` reads them from NetHack's own words
   in `#overview`. A line it does not know is written on a signpost, so nothing NetHack says is lost.
@@ -98,7 +112,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
-- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them.
+- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
+  roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
+- `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and
+  `src/ui/hot.js` writes keys on buttons. Which key it is comes from `hotkey` in `schemes.js`, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
@@ -137,6 +154,19 @@ and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with 
 Things that look alike until they are identified must share one model, or the clay would give the secret away. A test
 checks this too.
 
+## Shared trophy rooms
+
+Chats do not run a page, they only read its head, so the words and the picture of a card have to come from a server. `server/share.js` is that
+part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and draws the card in plain JavaScript from the
+pictures in `server/art`.
+
+- `npm start` runs it with the built site on plain Node. `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
+- `npm run dev` and `npm run preview` answer the same links.
+- Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
+- On a host that only serves files, a shared room still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
+
+After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait.
+
 ## Checking a change
 
 `npm test` plays real games in Node. More tools go further:
@@ -150,7 +180,8 @@ checks this too.
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
-- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left.
+- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left, and
+  `await h.sheet([1.1, 2.6, 4])` shows moments of the acting side by side. The hands by themselves are in `gallery.html?show=hands`.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 

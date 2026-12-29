@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "node server/serve.js",
     "test": "vitest run",
     "engine": "./engine-build.sh",
     "release": "node scripts/check-release.mjs && vite build"

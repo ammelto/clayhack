@@ -95,7 +95,7 @@ export class Stage {
   // The first square along the line of sight that `stops(x, y, height)` it, or where that line meets the ground.
   sight(clientX, clientY, stops) {
     const r = this.rayAt(clientX, clientY).ray, p = new THREE.Vector3(), hx = Math.round(this.goal.x), hz = Math.round(this.goal.z);
-    for (let t = 0.1; t < 16; t += 0.05) { r.at(t, p); const x = Math.round(p.x), y = Math.round(p.z); if (p.y <= 0.02 || ((x !== hx || y !== hz) && stops(x, y, p.y))) return { x, y }; } return null;
+    for (let t = 0.1; t < 16; t += 0.05) { r.at(t, p); const x = Math.round(p.x), y = Math.round(p.z); if (p.y > 1.5) return null; if (p.y <= 0.02 || ((x !== hx || y !== hz) && stops(x, y, p.y))) return { x, y }; } return null;
   }
   rayAt(clientX, clientY) { const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); this.camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), this.camera); return ray; }
   // Where a map square is in the window.

@@ -7,7 +7,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
-import { readOut, trophies } from './game/trophies.js';
+import { trophies } from './game/trophies.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
@@ -22,7 +22,9 @@ import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { SettingsCard } from './ui/settings-card.js';
+import { inWords, tour } from './ui/hall.js';
 import { useDigits, walk } from './ui/input.js';
+import { share } from './ui/share.js';
 import { Keyboard } from './ui/controls/keyboard.js';
 import { Pointer } from './ui/controls/pointer.js';
 import { Gamepad } from './ui/controls/gamepad.js';
@@ -30,6 +32,8 @@ import { move, reachable } from './ui/focus.js';
 import { Wheel } from './ui/wheel.js';
 import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/controls/schemes.js';
 import { TowerMap } from './ui/tower.js';
+import { prompts } from './ui/prompts.js';
+import { cap } from './ui/hot.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Hall } from './view/hall.js';
@@ -39,7 +43,7 @@ import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
-let stage, terrain, actors, titleSet, hall, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null;
+let stage, terrain, actors, titleSet, hall, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
 const hero = () => director.state.hero && { ...director.state.hero, wears: director.state.gear?.worn };
@@ -131,12 +135,12 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 async function farewell(m) {
   const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), room = trophies(m, readScores((m.keep || keep)['/record'])); it?.bend(null); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
-  $('hallText').replaceChildren(...readOut(room).flatMap(({ title, lines }) => [title, ...lines].map((t, i) => { const e = document.createElement(i ? 'p' : 'h2'); e.textContent = t; return e; })));
-  actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); const gone = actors.all.get(HERO); if (gone) { actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
-  hall.open({ room, atlas, who, at, hero: me, flatten: dungeon(at), sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
+  inWords(room);
+  actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; const gone = actors.all.get(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
+  hall.open({ room, atlas, who, at, hero: me, stood, clay, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
 }
-// What there is to flatten, and how far off it is. Terrain comes in crowds, which go down as one.
-const dungeon = (at) => [...terrain.scene.children].filter((o) => o.isInstancedMesh || (o.isGroup && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o))).map((o) => [o, o.isInstancedMesh ? 1.2 : Math.hypot(o.position.x - at.x, o.position.z - at.y)]);
+// What there is of the dungeon for the hands to work on. The bed is what lies far below.
+const clay = () => { const beds = [...terrain.beds.values()], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o)) }; };
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
 async function title(note = '') { trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
@@ -152,7 +156,7 @@ function press(k) {
 function act(a) {
   if (map.away) { map.skip(); return; }
   switch (a.do) {
-    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -168,11 +172,21 @@ const keyboard = new Keyboard({
   act, arrow: (k) => dialogs.open?.arrow?.(k),
 });
 const pointer = new Pointer($('view'), {
-  act: (e, right) => at(squareAt(e.clientX, e.clientY), right), zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
-  escaped: () => { if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
+  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
+  escaped: () => { if (document.body.dataset.screen !== 'play') return; if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
 });
 // What a point of the window shows. From inside, whoever stands in the way is what you see.
 function squareAt(x, y) { return stage.first ? stage.sight(x, y, (cx, cy, h) => (h < 1.1 && director.state.creatureAt(cx, cy)) || terrain.stops(cx, cy, h)) : stage.squareAt(x, y); }
+const middle = () => { const b = $('view').getBoundingClientRect(); return squareAt(b.left + b.width / 2, b.top + b.height / 2); };
+// NetHack's ; asks where to look. From inside, the hero is looking there already.
+function lookAhead() { if (!stage.first || dialogs.open || session?.ask?.kind !== 'command') return false; const sq = middle(); if (!sq || !director.state.cell(sq.x, sq.y)) return false; half = false; session.answer({ ...sq, look: true }); return true; }
+// What can be done with what is in the middle of the screen, and at the hero's feet. It follows the hero's head.
+let prompted = '';
+function prompt() {
+  if (!stage.first || dialogs.open) return; const p = prompts(director.state, middle(), settings.get('controls')), sig = JSON.stringify(p); if (sig === prompted) return; prompted = sig;
+  $('prompts').replaceChildren(...[p.there, p.here].filter((l) => l.length).map((list) => { const row = document.createElement('div'); if (list === p.here) row.className = 'feet'; row.append(...list.map(([k, what]) => { const s = document.createElement('span'); s.append(cap(k), what); return s; })); return row; }));
+}
+stage?.onPose.push(prompt);
 // "In what direction?" From inside, the way the hero looks. From above, towards the square that was clicked.
 function wayTo(sq) {
   if (stage.first) return stepKey(0, false, stage.facing); const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
@@ -180,7 +194,8 @@ function wayTo(sq) {
 }
 // Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
 function view() {
-  if (!stage || !session) { stage?.see(false); pointer?.want(false); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
+  // The click that starts a game is what lets the page capture the mouse, so that is when to ask.
+  if (!stage || !session) { stage?.see(false); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
   stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
 }
 dialogs.facing = () => stage.facing;
@@ -210,21 +225,8 @@ $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
-// Round the hall of trophies: arrows or a swipe along it, up to a panel and back. Until it is built, any key or click builds it at once.
-if (hall) {
-  const o = $('overScreen'); let down = null, rolled = 0, turned = 0; hall.onMove = ({ name, first, last }) => { $('hallName').textContent = name; $('hallBack').disabled = first; $('hallNext').disabled = last; };
-  $('hallBack').onclick = () => hall.go(-1); $('hallNext').onclick = () => hall.go(1);
-  addEventListener('keydown', (e) => {
-    if (document.body.dataset.screen !== 'over' || !hall.on || e.ctrlKey || e.metaKey || e.altKey) return; const pad = document.body.dataset.pad && !e.isTrusted, done = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    if (!hall.over) { done(); if (!e.repeat) hall.skip(); return; } if (pad && e.key !== 'Escape') return;
-    const way = { ArrowLeft: () => hall.go(-1), ArrowRight: () => hall.go(1), ArrowUp: () => hall.closer(), ArrowDown: () => hall.back(), Escape: () => hall.back() }[e.key]; if (way) { done(); way(); }
-  }, { capture: true });
-  o.addEventListener('pointerdown', (e) => { down = e.target === o ? { x: e.clientX, y: e.clientY } : null; });
-  o.addEventListener('pointerup', (e) => { if (!down) return; const dx = e.clientX - down.x, far = Math.hypot(dx, e.clientY - down.y); down = null; if (far < 12) hall.pick(e.clientX, e.clientY); else if (Math.abs(dx) > 40) hall.go(dx < 0 ? 1 : -1); });
-  o.addEventListener('pointermove', (e) => { o.style.cursor = e.target === o && hall.over && hall.under(e.clientX, e.clientY)?.panel ? 'pointer' : ''; });
-  o.addEventListener('wheel', (e) => { const by = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (e.timeStamp - turned > 200) rolled = 0; turned = e.timeStamp; rolled += by; if (Math.abs(rolled) > 60 && e.timeStamp - (hall.rolled || 0) > 380) { hall.rolled = e.timeStamp; hall.go(Math.sign(rolled)); rolled = 0; } }, { passive: true });
-  addEventListener('resize', () => { if (hall.on) hall.moved(); });
-}
+if (hall) tour(hall);
+$('share').onclick = () => { if (ended) share(ended); };
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
