@@ -14,7 +14,17 @@ npm test           # plays real NetHack games, so it needs the built engine in s
 npm run build      # dist/ is a static site that works from any folder of any host
 ```
 
-`gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`).
+`gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
+`effects`).
+
+## What is here
+
+- Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
+- A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
+- Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
+- All of NetHack's commands, menus and options, by keyboard, mouse or touch. `More` finds any command by name.
+- The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
+- High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## How it fits together
 
@@ -30,7 +40,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
-- `src/models/` holds the clay. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+- `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
+- `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
+  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
 
 ## Adding a model
 
@@ -46,9 +58,23 @@ export default { name: 'cockatrice', make: ({ THREE, sd, op, piece, eye }) => {
 ```
 
 It faces +z, stands on y = 0 and fits one square. `name` can be a list, and must match NetHack's name (`npm test` checks).
-Until a monster has a model it is its NetHack letter with googly eyes. `objects/` match by `name` or by class (`cls`),
+Every monster has one now; a monster
+new to NetHack would be its letter with googly eyes until someone sculpts it. `objects/` match by `name` or by class (`cls`),
 and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with its point at +z says `flat: true`, and
 `yaw` if it is turned, so the sack can hang it straight. `props/` holds the sack itself.
+
+Things that look alike until they are identified must share one model, or the clay would give the secret away. A test
+checks this too.
+
+## Checking a change
+
+`npm test` plays real games in Node. Two more tools go further:
+
+- `node scripts/play-every-role.mjs [turns]` has a simple explorer play every role, race and gender.
+- `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
+  `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+
+After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 
 ## Updating NetHack
 
@@ -65,7 +91,9 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
-- `win/shim/winshim.c`: send those events, let callbacks answer at once, and report crashes.
+- `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
+- `win/shim/winshim.c`: send those events and what the hero wears and wields, let callbacks answer at once, take a
+  count for part of a stack, copy the game as it goes so it can be recovered, and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).
 - `sys/unix/hints/include/cross-pre2.501`: memory sizes and web worker support.

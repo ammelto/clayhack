@@ -134,7 +134,10 @@ addEventListener('visibilitychange', () => { if (document.hidden) check(true); }
 
 // Who to be, then in.
 const beside = () => (innerWidth >= 900 ? Math.min(560, innerWidth * 0.5) : 0);
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { titleSet.choose(model); stage.aside(beside()); if (!beside()) stage.look(stage.goal.x, 1.9, true); } });
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { titleSet.choose(model); frame(); } });
+// Keep the hero clear of the form, beside it or above it, also when a phone is turned.
+const frame = () => { stage.aside(beside()); stage.look(stage.goal.x, beside() ? 0.1 : 1.9, true); };
+addEventListener('resize', () => { if (document.body.dataset.screen === 'hero') frame(); });
 function choose() { show('hero'); chooser.open(); }
 function scores() {
   const list = readScores(keep['/record']), t = $('scoreList'); show('scores');
