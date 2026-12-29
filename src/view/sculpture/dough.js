@@ -32,12 +32,12 @@ export class Dough {
     const a = g.attributes, n = a.position.count, pos = new Float32Array(a.position.array), col = a.color ? new Float32Array(a.color.array) : new Float32Array(n * 3), index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
     for (let i = 0; i < n; i++) { pos[i * 3] += x; pos[i * 3 + 1] += y; pos[i * 3 + 2] += z; if (color) { col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; } } this.take(pos, col, index, new Float32Array(a.normal.array));
   }
-  // All of it in one piece, moved over to where its tower stands. lamps: [{ x, y, z, power, far }], whose light is worked out here once and for all, as no page could have three lamps to a floor.
-  done(lamps = [], over = 0) {
+  // All of it in one piece, as it lies in its own section. lamps: [{ x, y, z, power, far }], whose light is worked out here once and for all, as no page could have three lamps to a floor.
+  done(lamps = []) {
     const n = this.points, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), color = new Float32Array(n * 3), lamp = new Float32Array(n), index = n < 65536 ? new Uint16Array(this.corners) : new Uint32Array(this.corners); let v = 0, k = 0;
     for (const p of this.parts) { position.set(p.pos, v * 3); normal.set(p.normal, v * 3); color.set(p.col, v * 3); for (let i = 0; i < p.index.length; i++) index[k++] = p.index[i] + v; v += p.pos.length / 3; }
     for (const { x, y, z, power, far } of lamps) for (let i = 0, j = 0; i < n; i++, j += 3) { const dx = x - position[j], dy = y - position[j + 1], dz = z - position[j + 2], dd = dx * dx + dy * dy + dz * dz; if (dd > far * far) continue; const d = Math.sqrt(dd) || 1e-3, on = (dx * normal[j] + dy * normal[j + 1] + dz * normal[j + 2]) / d; if (on <= 0) continue; const edge = 1 - (dd / (far * far)) ** 2; lamp[i] += power * on * Math.max(d, 0.25) ** -1.6 * edge * edge; }
-    if (over) for (let j = 0; j < n * 3; j += 3) position[j] += over; return { position, normal, color, lamp, index };
+    return { position, normal, color, lamp, index };
   }
 }
 function facing(pos, index) {

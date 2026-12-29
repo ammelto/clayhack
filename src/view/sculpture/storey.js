@@ -15,24 +15,25 @@ export const FINE = [
   { ds: 0.045, rows: 34, wall: 240, up: 40, slab: 2, post: [16, 26], brow: 200, step: 0.04 },
   { ds: 0.0155, rows: 96, wall: 640, up: 130, slab: 4, post: [44, 90], brow: 640, step: 0.014 },
 ];
-const GILD = new Color(0xe0a020), GREEN = new Color(0x6f9a4a), HOT = new Color(0xff8a2c), PALE = new Color(0xf0dcc4), CREAM = new Color(0xf6e6cc), RAW = { corner: 'none', top: 'none', w: (s, y, i) => ({ d: 0.1 + 0.1 * n3(s * 0.9, y * 1.6, i, 3) + 0.05 * n3(s * 3, y * 4, i, 5) + 0.02 * Math.sin(y * 22 + 3 * n3(s, y, i, 1)), dark: 0.1 * Math.max(0, n3(s * 2, y * 3, 4, i)), light: 0.05 }) };
+export const GREEN = new Color(0x6f9a4a), PALE = new Color(0xf0dcc4);
+const GILD = new Color(0xe0a020), HOT = new Color(0xff8a2c), CREAM = new Color(0xf6e6cc), RAW = { corner: 'none', top: 'none', w: (s, y, i) => ({ d: 0.1 + 0.1 * n3(s * 0.9, y * 1.6, i, 3) + 0.05 * n3(s * 3, y * 4, i, 5) + 0.02 * Math.sin(y * 22 + 3 * n3(s, y, i, 1)), dark: 0.1 * Math.max(0, n3(s * 2, y * 3, 4, i)), light: 0.05 }) };
 const lay = (v) => (fr(v / 0.21) > 0.07 ? 1 : 0), rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 // Planes of air and water have no clay of their own to take a colour from.
-const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8fb4 : 0xb9cfe8) : th.wall);
+export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8fb4 : 0xb9cfe8) : th.wall);
 
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
-export function jobOf(layout, s, under = null) {
+export function jobOf(layout, s) {
   const { storeys } = s.part, up = storeys[s.i - 1], down = storeys[s.i + 1], side = (o) => o && { raw: o.raw, kind: o.theme?.kind, outside: o.outside }, near = up && !up.raw ? up : down && !down.raw ? down : null, theme = s.theme || near?.theme || storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, raw: s.raw, i: s.i, x: s.part.x, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down && !under };
+  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down };
 }
 const shellFor = (o) => (!o ? null : o.raw ? RAW : SHELLS[o.kind][o.outside]);
 
 export function cutStorey(job, q = 0) {
   const fine = FINE[q], clay = new Dough(), slab = new Dough(), look = { th: job.theme, i: job.i, F: job.F, high: job.high, out: job.out, step: job.step, E: shellFor({ ...job, kind: job.theme.kind }), up: shellFor(job.up), down: shellFor(job.down), last: job.last };
-  shell(clay, look, fine); if (job.raw) { closed(clay, look, fine); return { clay: clay.done([], job.x) }; }
+  shell(clay, look, fine); if (job.raw) { closed(clay, look, fine); return { clay: clay.done([]) }; }
   const s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); brow(clay, s, job.up ? look.up : look.E, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); if (s.stairs) stairs(clay, s, fine, q);
   const F = job.F, lamps = [...[-2.7, 0, 2.7].map((x) => ({ x, y: F + HIGH - 0.4, z: FRONT - 0.3, power: 1.5, far: 4.4 })), ...[-1.9, 1.9].map((x) => ({ x, y: F + HIGH - 0.45, z: BACK + 1.15, power: 1.5, far: 3.6 }))];
-  return { slab: slab.done(lamps, job.x), clay: clay.done(lamps, job.x) };
+  return { slab: slab.done(lamps), clay: clay.done(lamps) };
 }
 
 function floor(out, s, { slab: n }) {
@@ -185,52 +186,5 @@ function flight(out, { s, path, y0, y1, wall, color, step, q }) {
   out.loose(soup, color);
 }
 
-// ---- what carries the towers ----
-// What there is besides the floors: the legs a side tower stands on, the roofs, the clouds under the Planes, and the foot of it all.
-export function restOf(layout) {
-  const out = [], tone = (p) => p.storeys.findLast((s) => s.theme)?.theme || p.storeys.find((s) => s.theme)?.theme, id = (n) => layout.storeys.length + n;
-  for (const p of layout.parts) {
-    const th = tone(p), s = p.storeys.findLast((o) => !o.raw), theme = th && { kind: th.kind, wall: wallOf(th), accents: th.accents }, wide = around(p.storeys.at(-1).out).A, high = p.y0 - p.on; if (!th) continue;
-    if (p.sky) out.push({ what: 'clouds', x: p.x, y0: p.on, y1: p.y0 }); else if (high > 0.01) { const many = Math.max(1, Math.round(high / 4.6)), h = high / many; for (let k = 0; k < many; k++) out.push({ what: 'leg', x: p.x, y0: p.on + k * h, y1: p.on + (k + 1) * h, wide, theme, outside: s.outside, seed: p.col * 7 + k, side: Math.sign(p.col), low: [k / many, (k + 1) / many] }); }
-    if (p.col || p.sky) { const top = p.storeys.find((o) => o.theme) || s; out.push({ what: 'roof', x: p.x, y1: p.y1, y0: p.y1 - 0.1, wide: around(p.storeys[0].out).A, theme: { kind: top.theme.kind, wall: wallOf(top.theme) }, seed: p.col * 3 + 1, sky: !!p.sky }); }
-  }
-  if (layout.parts.length) out.push({ what: 'foot', x: (layout.x0 + layout.x1) / 2, wide: (layout.x1 - layout.x0) / 2 + layout.most, y1: layout.ground, y0: layout.ground - 0.6, theme: { wall: wallOf(tone(layout.parts.find((p) => !p.col && !p.sky) || layout.parts[0])) } });
-  return out.map((o, n) => ({ ...o, id: id(n) }));
-}
-const DEEP = [BACK - 0.15, FRONT + 0.15], CLOUD = new Color(0xeef2fa), DUSK = new Color(0xaebfe0);
-export function cutRest(job, q = 0) { const out = new Dough(); ({ leg, roof, clouds, foot })[job.what](out, job, FINE[q]); return { clay: out.done() }; }
-export const cut = (job, q) => (job.what ? cutRest(job, q) : cutStorey(job, q));
-
-// One tier of the legs: two piers with a pointed arch between them, as under an aqueduct, so that the weight goes down at the sides. The pier away from the main tower gets thicker towards the ground.
-function leg(out, { x: X, y0, y1, wide: A, theme, outside, seed, side, low }, { ds }) {
-  const h = y1 - y0, E = SHELLS[theme.kind][outside], base = new Color(theme.wall).offsetHSL(0, -0.02, -0.02), pier = Math.min(1.5, A * 0.34), a0 = A - pier, tall = h - 0.75, rise = Math.min(tall * 0.62, a0 * 1.05), leg = tall - rise, more = (y) => 0.55 * (1 - low[0] - (low[1] - low[0]) * (y / h)), wideAt = (x, y) => X + x + (Math.sign(x) === side ? side * more(y) * sm(a0 * 0.6, A, Math.abs(x)) : 0);
-  // Along the opening, from one foot over the top to the other: where its edge is, and the edge of the tier straight out from there.
-  const legs = Math.max(2, Math.round(leg / ds / 1.6)), over = Math.max(8, Math.round((a0 * 2.6) / ds / 1.6)), N = 2 * legs + over, edge = (k) => {
-    if (k <= legs) { const y = (leg * k) / legs; return [-a0, y, -A, y]; } if (k >= N - legs) { const y = (leg * (N - k)) / legs; return [a0, y, A, y]; }
-    const u = -1 + (2 * (k - legs)) / over, x = a0 * u, y = leg + rise * Math.pow(1 - Math.pow(Math.abs(u), 1.7), 0.72), up = (h - leg) / Math.max(1e-6, y - leg), t = Math.atan2(y - leg, x), ox = Math.cos(t), oy = Math.sin(t), m = Math.min(A / Math.max(1e-6, Math.abs(ox)), (h - leg) / Math.max(1e-6, oy)); return [x, y, up ? ox * m : x, leg + oy * m];
-  };
-  const E1 = Array.from({ length: N + 1 }, (_, k) => edge(k)), M = Math.max(5, Math.round(pier / ds / 1.3)), paint = (c, w, more = 0) => { c.copy(base).lerp(PALE, 0.08 + (w.light || 0) + more); if (w.moss) c.lerp(GREEN, 0.6 * w.moss); c.multiplyScalar(1 - (w.dark || 0)); }, course = (s, y) => { const w = E.w(s, 0.01 + (y % (HIGH - 0.24)), seed & 15, 9); return { ...w, d: Math.min(0.16, w.d) }; };
-  for (const f of [1, -1]) out.grid(N, M, (a, b, p, c) => { const [ix, iy, ox, oy] = E1[f > 0 ? a : N - a], t = b / M, x = ix + (ox - ix) * t, y = iy + (oy - iy) * t, w = course(x + 40, y), from = Math.hypot(x - ix, y - iy), ring = sm(0.3, 0.26, from) * (0.8 + 0.2 * (fr(a / 5) < 0.86)), band = sm(h - 0.3, h - 0.26, y), d = Math.max(w.d * (1 - Math.max(ring, band)), 0.11 * ring, 0.15 * band) * sm(-0.02, 0.05, from + 0.02); p.set(wideAt(x, y), y0 + y, f * ((DEEP[1] - DEEP[0]) / 2 - 0.06 + d) + (DEEP[0] + DEEP[1]) / 2); paint(c, ring > 0.5 || band > 0.5 ? {} : w, 0.16 * Math.max(ring, band)); });
-  const zs = Math.max(3, Math.round((DEEP[1] - DEEP[0]) / ds / 2)); out.grid(N, zs, (a, b, p, c) => { const [x, y] = E1[a]; p.set(wideAt(x, y), y0 + y, DEEP[0] + 0.06 + ((DEEP[1] - DEEP[0] - 0.12) * b) / zs); c.copy(base).lerp(PALE, 0.1 + 0.05 * n3(x * 2, y * 2, b * 0.4, 3)).multiplyScalar(0.86); });
-  const up = Math.max(4, Math.round(h / ds / 1.3)); for (const s of [1, -1]) out.grid(zs * 2, up, (a, b, p, c) => { const y = (h * b) / up, z = (DEEP[0] + DEEP[1]) / 2 - s * (0.5 - a / (zs * 2)) * -1 * (DEEP[1] - DEEP[0] - 0.12), w = course(z + 70, y), band = sm(h - 0.3, h - 0.26, y), e = sm(0, 0.08, (DEEP[1] - DEEP[0]) / 2 - 0.06 - Math.abs(z - (DEEP[0] + DEEP[1]) / 2)); p.set(wideAt(s * A, y) + s * e * Math.max(w.d * (1 - band), 0.15 * band), y0 + y, z); paint(c, band > 0.5 ? {} : w, 0.16 * band); });
-}
-function roof(out, { x: X, y1, wide: A, theme, seed, sky }, { ds }) {
-  const base = sky ? CLOUD : new Color(theme.wall), zm = (DEEP[0] + DEEP[1]) / 2, D = (DEEP[1] - DEEP[0]) / 2 + 0.05, N = Math.round((2 * A) / ds / 1.4), M = Math.round((2 * D) / ds / 1.4);
-  out.grid(N, M, (a, b, p, c) => { const x = (a / N - 0.5) * 2 * A, z = (0.5 - b / M) * 2 * D, e = cl(Math.min(A - Math.abs(x), D - Math.abs(z)) / 0.5), n = n3(x * 0.6, z * 0.8, seed, 2), y = -0.12 + (0.3 + 0.16 * n + 0.45 * Math.max(0, -z / D) * (0.6 + 0.4 * n3(x * 0.8, 1, seed, 1)) + 0.05 * n3(x * 3, z * 3, seed, 7)) * Math.sqrt(e); p.set(X + x, y1 + y, zm + z); c.copy(base).lerp(PALE, 0.1 + 0.25 * Math.max(0, y) + 0.06 * n); });
-}
-// Clouds are clay too, so they are piled up from the grass to what they carry.
-function clouds(out, { x: X, y0, y1 }, { post: [round, up], ds }) {
-  const H = y1 - y0 + 0.5, color = new Color(); for (const [k, x] of [-3.6, -1.8, 0, 1.8, 3.6].entries()) for (const z of [-0.55, 0.6]) { const s = k * 3 + (z > 0 ? 1 : 0), R = 0.62 + 0.12 * hashed(s); out.grid(round * 2, up, (i, b, p, c) => { const t = b / up, a = -(i / (round * 2)) * 2 * PI, X1 = Math.cos(a), Z1 = Math.sin(a), puff = 0.5 + 0.5 * Math.abs(n3(X1 * 1.6 + s, t * 3.2, Z1 * 1.6, 4)) + 0.3 * n3(X1 * 3 + s, t * 6, Z1 * 3, 6), r = R * (0.78 + 0.5 * Math.pow(Math.abs(t - 0.5) * 2, 2)) * (0.75 + 0.5 * puff); p.set(X + x + X1 * r, y0 - 0.25 + t * H, z + Z1 * r * 0.85); color.copy(CLOUD).lerp(DUSK, 0.4 * (1 - puff)); c.copy(color); }); }
-}
-const hashed = (v) => fr(Math.sin(v * 127.1) * 43758.5453);
-// The board it all stands on, of clay as well: a rounded rectangle, with its edge turned.
-function foot(out, { x: X, wide, y1, theme }, { ds }) {
-  const zm = (DEEP[0] + DEEP[1]) / 2, D = (DEEP[1] - DEEP[0]) / 2 + 0.45, base = new Color(theme.wall).offsetHSL(0, -0.04, -0.08), rows = [[0.42, -0.62], [0.5, -0.56], [0.52, -0.46], [0.46, -0.36], [0.3, -0.33], [0.24, -0.28], [0.26, -0.16], [0.22, -0.05], [0.12, 0], [-0.4, 0.004], [-D, 0.004]], rc = 0.5, W = wide + 0.1, long = [2 * (W - rc), (rc * PI) / 2, 2 * (D - rc), (rc * PI) / 2], all = 2 * (long[0] + long[1] + long[2] + long[3]), N = Math.round(all / Math.max(0.05, ds * 1.6)), sub = ds < 0.03 ? 4 : ds < 0.1 ? 2 : 1;
-  // Round it, seen from outside going to the right: front, right side, back, left side.
-  const at = (s) => { s = ((s % all) + all) % all; let k = 0; const l = [long[0], long[1], long[2], long[3], long[0], long[1], long[2], long[3]]; while (k < 7 && s > l[k]) s -= l[k++]; const f = s / l[k];
-    if (k === 0) return [-(W - rc) + s, D, 0, 1]; if (k === 1) { const a = PI / 2 - f * (PI / 2); return [W - rc + rc * Math.cos(a), D - rc + rc * Math.sin(a), Math.cos(a), Math.sin(a)]; } if (k === 2) return [W, D - rc - s, 1, 0]; if (k === 3) { const a = -f * (PI / 2); return [W - rc + rc * Math.cos(a), -(D - rc) + rc * Math.sin(a), Math.cos(a), Math.sin(a)]; }
-    if (k === 4) return [W - rc - s, -D, 0, -1]; if (k === 5) { const a = -PI / 2 - f * (PI / 2); return [-(W - rc) + rc * Math.cos(a), -(D - rc) + rc * Math.sin(a), Math.cos(a), Math.sin(a)]; } if (k === 6) return [-W, -(D - rc) + s, -1, 0]; const a = PI - f * (PI / 2); return [-(W - rc) + rc * Math.cos(a), D - rc + rc * Math.sin(a), Math.cos(a), Math.sin(a)]; };
-  const n = (rows.length - 1) * sub; out.grid(N, n, (a, b, p, c) => { const [x, z, nx, nz] = at((a / N) * all), i = Math.min(rows.length - 2, Math.floor(b / sub)), f = b / sub - i, o = rows[i][0] + (rows[i + 1][0] - rows[i][0]) * f, y = rows[i][1] + (rows[i + 1][1] - rows[i][1]) * f, w = 0.012 * n3(x * 1.6, y * 4, z * 1.6, 3); p.set(X + x + nx * (o + w), y1 + y, zm + z + nz * (o + w)); c.copy(base).lerp(PALE, 0.08 + 3 * w); });
-}
 // For tests and the gallery: a finished piece as three.js has it.
 export function geometryOf({ position, normal, color, lamp, index }) { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(position, 3)); g.setAttribute('normal', new Float32BufferAttribute(normal, 3)); g.setAttribute('color', new Float32BufferAttribute(color, 3)); g.setAttribute('lamp', new Float32BufferAttribute(lamp, 1)); g.setIndex(Array.from(index)); return g; }
