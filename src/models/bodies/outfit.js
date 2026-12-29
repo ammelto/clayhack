@@ -56,11 +56,11 @@ export function dressed(o, worn) {
     p.armor = s.plates === true ? c : s.plates; p.belt = s.belt ?? BELT; p.buckle = s.gem; p.sash = p.badge = p.chain = p.collar = undefined; if (p.robe) over.vest = true; Object.assign(over, { spikes: s.spikes, zip: s.zip, long: s.long && c });
   }
   if (cloak) {
-    const c = color(cloak, CLOAKS[cloak.name]?.[0]); p.cape = p.collar = p.quiver = undefined;
+    const c = color(cloak, CLOAKS[cloak.name]?.[0]); p.cape = p.collar = p.quiver = p.badge = undefined;
     if (cloak.name === 'robe') { Object.assign(p, { robe: c, coat: c, bare: false, cloth: {}, belt: GOLD, buckle: undefined, armor: undefined, sash: undefined, badge: undefined }); over.trim = GOLD; }
     else if (cloak.name === 'mummy wrapping') { const w = color(cloak, 0xf0e6cc); Object.assign(p, { robe: undefined, coat: w, legs: w, bare: false, cloth: { paint: wraps(w) }, wrapped: true, belt: undefined, armor: undefined, sash: undefined, badge: undefined }); }
-    else if (cloak.name === 'alchemy smock') over.apron = color(cloak, 0xf6f4f0);
-    else { over.mantle = [c, CLOAKS[cloak.name]?.[1] ?? GOLD]; if (cloak.name === 'dwarvish cloak' && !helmet) p.hat = ['hood', c]; }
+    else if (cloak.name === 'alchemy smock') { over.apron = color(cloak, 0xf6f4f0); p.buckle = p.sash = p.badge = over.zip = undefined; }      // what is under it can't be seen
+    else { over.mantle = [c, CLOAKS[cloak.name]?.[1] ?? GOLD]; if (cloak.name === 'dwarvish cloak' && !helmet) { p.hat = ['hood', c]; if (p.hair) p.hair = ['short', p.hair[1]]; } }
   }
   if (gloves) { p.gloves = color(gloves); p.hand = (p.hand ?? 0.056) * 1.12; over.cuffs = dark(p.gloves); }
   if (boots) { p.boots = over.shafts = color(boots); }
@@ -68,37 +68,58 @@ export function dressed(o, worn) {
     const c = color(helmet), own = HATS[helmet.name]?.(); p.hat = own ? [own[0], helmet.tint ?? own[1], own[2]] : ['helm', c, c]; p.hat2 = undefined;
     if (p.hair && !/^(long|braids|short|fringe)$/.test(p.hair[0])) p.hair = ['short', p.hair[1]];      // or it would stick out through the top
   }
-  if (eyes) { if (eyes.name === 'lenses') p.face = { ...p.face, glasses: eyes.tint ?? GOLD }; else over.band = color(eyes, eyes.name === 'towel' ? 0xf4b04a : INK); }
+  if (eyes) { if (eyes.name === 'lenses') p.face = { ...p.face, glasses: eyes.tint ?? GOLD }; else { over.band = color(eyes, eyes.name === 'towel' ? 0xf4b04a : INK); p.face = { ...p.face, glasses: undefined }; } }
   if (amulet) { p.chain = undefined; over.gem = color(amulet); }
   over.rings = [[-1, worn.ring1], [1, worn.ring2]].filter(([, t]) => t).map(([s, t]) => [s, color(t)]);
   return p;
 }
 
-// The rest of it, on the finished body. `at` is what biped.js worked out: { H, R, r, top, mid, W, hands, joints, shins }.
-export function drape(F, o, { H, R, r, top, mid, W, hands, joints, shins }) {
+// Folds down a cloak, below `y`.
+export const folds = (c, y) => (px, py, pz) => (Math.sin(Math.atan2(px, -pz) * 13) > 0.8 && py < y ? dark(c, 0.82) : c);
+
+// How far the middle of a belt is from the middle of the body: at the sides, in front and behind.
+export function girth(o, { top, mid, W }) {
+  const f = o.fat || 0, plain = 0.185 * W, vest = o.over.vest ? 0.27 * W + 0.018 - 0.15 * W * (0.29 / (top + 0.045)) : 0, round = Math.max(plain, vest); if (!f) return { side: round, front: round, back: round };
+  return o.robe ? { side: Math.max(round, 0.187 * W * (1 + f * 0.2)), front: Math.max(round, 0.05 + 0.176 * (1 + f * 0.2)), back: Math.max(round, 0.19 * W) } : { side: Math.max(round, 0.18 * W * (1 + f * 0.2)), front: Math.max(round, 0.05 * f + 0.17 * (1 + f * 0.25)), back: round };
+}
+
+// The rest of it, on the finished body. `at` is what biped.js worked out: { H, R, r, top, mid, W, hands, joints, shins, waist }.
+export function drape(F, o, { H, R, r, top, mid, W, hands, joints, shins, waist }) {
   const { ball, box, rod, cone, coil, ring, sheet, cut, keep, put, both } = F, v = o.over, thick = Math.min(W, 1.25), robed = !!o.robe, cloth = { paint: o.cloth?.paint, shine: o.cloth?.shine };
   const wide = (y) => (robed ? (0.27 - 0.15 * Math.min(1, y / (top + 0.03))) * W + (v.vest ? 0.016 : 0) : (0.205 - 0.075 * Math.min(1, Math.max(0, (y - 0.15) / (top - 0.11)))) * W);      // how far the front of the body is
   const belly = (y) => (!o.fat ? 0 : robed ? 0.05 + 0.18 * (1 + o.fat * 0.2) * Math.sqrt(Math.max(0, 1 - ((y - mid) / 0.17) ** 2)) : 0.05 * o.fat + 0.17 * (1 + o.fat * 0.25) * Math.sqrt(Math.max(0, 1 - ((y - mid + 0.02) / (0.16 * (1 + o.fat * 0.12))) ** 2))), front = (y) => Math.max(wide(y), belly(y));
 
   if (v.vest) put(o.coat, [keep(cone(0, 0, 0, 0.27 * W + 0.018, 0.12 * W + 0.018, top + 0.045, 0.05), box(0, 0.2 + top / 2, 0, 0.5, top / 2, 0.5, 0.02)), o.fat && ball(0, mid, 0.055, 0.19 * W * (1 + o.fat * 0.2) + 0.012, 0.17, 0.18 * (1 + o.fat * 0.2) + 0.012)], cloth);
   if (v.long && !robed) put(v.long, [cone(0, 0.1, 0, 0.225 * W, 0.17 * W, 0.17, 0.03)], cloth);
-  if (v.spikes) put(BONE, both((s) => [0, 1].map((i) => rod([s * (0.13 + i * 0.05) * W, top - i * 0.03, -0.02], [s * (0.18 + i * 0.09) * W, top + 0.12 - i * 0.07, -0.05], 0.032, 0.008))), { k: 0.004 });
+  if (v.spikes) {      // out to the sides, clear of hair, a hood and the flaps of a kabuto
+    const flaps = o.hat?.[0] === 'kabuto', z = flaps ? 0.04 : o.hair?.[0] === 'braids' ? -0.08 : -0.035;
+    put(BONE, both((s) => [0, 1].map((i) => rod([s * (0.205 + i * 0.04) * W, top - 0.025 - i * 0.03, z], [s * (0.295 + i * 0.04) * W, top + (flaps ? 0.045 : 0.07) - i * 0.05, z - 0.02], 0.032, 0.008))), { k: 0.004 });
+  }
   if (v.zip) { put(STEEL, [coil([0.2, 0.3, 0.4, top - 0.02].map((y) => [0, y, front(y)]), 0.014)], { shine: 1 }); put(v.zip, both((s) => rod([s * 0.035, top - 0.12, front(top - 0.12)], [s * 0.09 * W, top - 0.01, front(top) - 0.03], 0.03, 0.022))); }
-  if (v.trim) put(v.trim, [coil([0.06, 0.13, 0.2, 0.27, 0.34, 0.41, top - 0.03].map((y) => [0, y, front(y)]), 0.018)], { k: 0.01 });
+  if (v.trim) put(v.trim, [coil([0.05, 0.09, 0.13, 0.2, 0.27, 0.34, 0.41, top - 0.03].map((y) => [0, y, front(y) + 0.008]), 0.02)], { k: 0.01 });
+  // A smock hangs flat, just clear of everything under it. `flat(y)` is its front.
+  const tilt = Math.tan(robed ? 0.28 : 0.19), chest = (y) => Math.max(front(y), o.armor ? 0.03 + 0.15 * W * Math.sqrt(Math.max(0, 1 - ((y - mid - 0.03) / 0.15) ** 2)) : 0, o.belt && Math.abs(y - 0.29) < 0.03 ? waist.front + 0.03 : 0, v.long && y < 0.27 ? 0.225 * W : 0);
+  const hang = v.apron ? Math.max(...F.many(12, (i) => { const y = 0.13 + (i / 11) * (top - 0.19); return chest(y) + (y - 0.3) * tilt; })) + 0.03 : 0, flat = (y) => hang + 0.024 - (y - 0.3) * tilt;
   if (v.apron) {
-    const tilt = robed ? 0.28 : 0.19, z = front(0.3) + 0.012; put(v.apron, [F.at(sheet([[-0.15 * W, -0.17], [0.15 * W, -0.17], [0.13 * W, 0.02], [0.08 * W, top - 0.36], [-0.08 * W, top - 0.36], [-0.13 * W, 0.02]], 0.012), [0, 0.3, z], { x: -tilt }), ...both((s) => rod([s * 0.07 * W, top - 0.07, front(top - 0.07)], [s * 0.09 * W, top + 0.02, 0.02], 0.018))], { k: 0.015 });
-    put(0x9ccb4f, [ball(-0.05, 0.36, front(0.36) + 0.022, 0.034, 0.034, 0.014), ball(0.07, 0.2, front(0.2) + 0.026, 0.028, 0.028, 0.014)], { k: 0.004 });
+    const z = flat(top - 0.075) - 0.022; put(v.apron, [F.at(sheet([[-0.15 * W, -0.17], [0.15 * W, -0.17], [0.13 * W, 0.02], [0.08 * W, top - 0.36], [-0.08 * W, top - 0.36], [-0.13 * W, 0.02]], 0.012), [0, 0.3, hang], { x: -Math.atan(tilt) }),
+      coil([[-0.07 * W, top - 0.08, z], [-0.11 * W, top - 0.005, 0.1 * W], [-0.135 * W, top + 0.02, 0], [-0.09 * W, top + 0.02, -0.11 * W], [0, top + 0.015, -0.145 * W], [0.09 * W, top + 0.02, -0.11 * W], [0.135 * W, top + 0.02, 0], [0.11 * W, top - 0.005, 0.1 * W], [0.07 * W, top - 0.08, z]], 0.018)], { k: 0.015 });      // and a loop round the neck
+    put(0x9ccb4f, [ball(-0.05, 0.36, flat(0.36) + 0.002, 0.034, 0.034, 0.014), ball(0.07, 0.2, flat(0.2) + 0.002, 0.028, 0.028, 0.014)], { k: 0.004 });
   }
   if (v.mantle) {      // round the shoulders and down the back, open in front
-    const [c, pin] = v.mantle, low = robed ? 0.33 : 0.29; put(c, [cut(cone(0, 0.04, -0.03, low * W, 0.15 * W, top + 0.0, 0.05), F.at(cone(0, 0, 0, 0.19 * W, 0.06 * W, top + 0.02, 0.03), [0, 0, 0.2 * W]), 0.03), ring(0, top - 0.005, 0, 0.125 * W, 0.034)], { k: 0.03, paint: (x, y, z) => (Math.sin(Math.atan2(x, -z) * 13) > 0.8 && y < top - 0.1 ? dark(c, 0.82) : c) });
-    put(pin, [ball(0, top - 0.02, 0.15 * W, 0.036)], { shine: 1 });
+    const [c, pin] = v.mantle, low = (robed ? 0.35 : 0.335) + (o.fat ? 0.015 : 0), foot = robed ? 0 : 0.04, side = o.beard ? 1 : 0;      // wide enough for a belt under it, and down to the hem of a robe
+    put(c, [cut(cone(0, foot, -0.015, low * W, (v.vest ? 0.175 : 0.155) * W, top + 0.04 - foot, 0.05), F.at(cone(0, 0, 0, (o.fat ? 0.24 : 0.19) * W, (o.fat ? 0.13 : 0.06) * W, top + 0.02, 0.03), [0, 0, 0.2 * W]), 0.03), ring(0, top - 0.005, 0, 0.125 * W, 0.034)], { k: 0.03, paint: folds(c, top - 0.1) });
+    put(pin, [side ? ball(0.135 * W, top - 0.055, 0.125 * W, 0.036) : ball(0, top - 0.02, 0.15 * W, 0.036)], { shine: 1 });      // at the shoulder, for those with a beard
   }
-  if (v.cuffs) for (const s of [-1, 1]) { const [x, y, z] = hands[s]; put(v.cuffs, [ball(x - s * 0.045, y + 0.045, z - 0.055, 0.058 * thick)], { into: joints[s] }); }
+  if (v.cuffs) for (const s of [-1, 1]) { const [x, y, z] = hands[s]; put(v.cuffs, [ball(x - s * 0.045, y + 0.045, z - 0.055, Math.max(0.058 * thick, (o.arm ?? 0.056) * Math.min(1.25, W) * 1.14))], { into: joints[s] }); }
   if (v.shafts) {
     if (robed) put(v.shafts, both((s) => ball(s * 0.1 * W, 0.05, 0.25 * W, 0.075 * thick, 0.05, 0.1)));      // the toes, under the hem
     else for (const s of [-1, 1]) { const into = shins[s]; put(v.shafts, [rod([s * 0.1 * W, 0.05, 0.015], [s * 0.095 * W, 0.12, 0.005], 0.079 * thick, 0.082 * thick)], { into }); put(CUFF, [ring(s * 0.095 * W, 0.145, 0.005, 0.068 * thick, 0.022)], { into }); }
   }
-  if (v.gem) { put(GOLD, [ring(0, top - 0.005, 0.01, 0.135 * W + (v.mantle ? 0.02 : 0), 0.017)], { shine: 1 }); put(v.gem, [ball(0, top - 0.085, front(top - 0.085) + (o.armor ? 0.035 : 0.015), 0.042, 0.042, 0.026)], { shine: 1 }); }
+  if (v.gem) {
+    const R0 = 0.135 * W + (v.mantle || v.apron ? 0.02 : 0), y = top - (o.beard ? 0.11 : 0.085), L = o.beard?.[0], t = L && Math.min(1, Math.max(0, (H - 0.15 * r - y) / ((0.02 + L * 0.14) * r)));
+    const z = Math.max(v.apron ? flat(y) + 0.008 : front(y) + (o.armor ? 0.035 : 0.015), L ? (0.14 + 0.03 * t + 0.095 - 0.065 * t) * r + 0.012 : 0);      // over a smock, and over a beard
+    put(GOLD, [ring(0, top - 0.005, 0.01, R0, 0.017), ...(L ? both((s) => coil([[s * R0, top - 0.005, 0.02], [s * 0.115 * W, top - 0.05, v.apron ? Math.max(0.16, flat(top - 0.05)) : 0.16], [s * 0.03, y + 0.03, z]], 0.014)) : [])], { shine: 1 }); put(v.gem, [ball(0, y, z, 0.042, 0.042, 0.026)], { shine: 1 });
+  }
   for (const [s, c] of v.rings) { const [x, y, z] = hands[s]; put(GOLD, [ring(x - s * 0.008, y - 0.012, z - 0.012, 0.056 * thick, 0.012)], { shine: 1, into: joints[s] }); put(c, [ball(x - s * 0.008, y - 0.005, z + 0.052 * thick, 0.02)], { shine: 1, into: joints[s] }); }
   if (v.band) { const y = H + 0.035 * r; put(v.band, [keep(ball(0, H, 0, R * 1.13, R * 1.08, R * 1.24), box(0, y, 0, 0.6, 0.052 * r, 0.6, 0.02)), rod([0.02, y, -R * 1.15], [0.1 * r, y - 0.12 * r, -R * 1.35], 0.03, 0.02), rod([-0.02, y, -R * 1.15], [-0.05 * r, y - 0.14 * r, -R * 1.35], 0.03, 0.02)], { k: 0.02 }); }
 }
