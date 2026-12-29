@@ -21,35 +21,49 @@ const BASICS = /* glsl */`
 float sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
 float sNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), f.x), mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0; }
 float sSoft(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-// Where a point is on the thumbprint of square c, o from its middle: 1 from the middle of the print is its edge.
-vec2 onThumb(vec2 o, vec2 c){ o -= 0.22 * (vec2(sHash(c + 1.7), sHash(c + 8.3)) - 0.5); float t = 1.5 * (sHash(c + 3.1) - 0.5), big = 0.88 + 0.24 * sHash(c + 5.9); return vec2(o.x * cos(t) + o.y * sin(t), o.y * cos(t) - o.x * sin(t)) / (vec2(0.17, 0.25) * big); }
 float toEdge(vec2 p){ return min(min(p.x - ${f(x0)}, ${f(x1)} - p.x), min(p.y - ${f(z0)}, ${f(z1)} - p.y)); }
 `;
 // r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it. a: how raw it is, where nobody has looked yet.
 const SHAPE = /* glsl */`${BASICS}
 uniform sampler2D uCells; uniform float uMost; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
 vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, and whether it is a floor, with how raw it is, in eighths, times two on top
-// Smoothed by hand: slow lumps, a stroke of the thumb here, a comb drawn across it there.
-float handled(vec2 p){
-  float h = 0.08 * sNoise(p * 0.45 + 5.0) + 0.03 * sNoise(p * 1.3 + 60.0); vec2 at = floor(p / 1.9);
+// Smoothed by hand: slow lumps, a stroke of the thumb here, a comb drawn across it there. tools is how much is left of the strokes.
+float handled(vec2 p, float tools){
+  float lumps = 0.08 * sNoise(p * 0.45 + 5.0) + 0.03 * sNoise(p * 1.3 + 60.0), h = 0.0; vec2 at = floor(p / 1.9);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     vec2 g = at + vec2(float(i), float(j)); if (sHash(g + 5.3) < 0.5) continue; vec2 o = p - (g + 0.15 + 0.7 * vec2(sHash(g + 1.1), sHash(g + 2.7))) * 1.9; float t = -0.5 + 1.1 * sHash(g + 3.9), u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t);
     if (sHash(g + 4.4) < 0.3) h -= 0.04 * sSoft(1.2 - length(vec2(max(0.0, abs(u) - 0.35 - 0.5 * sHash(g + 6.1)) / 0.22, v / 0.2)));
     else h -= 0.025 * sSoft((1.05 - abs(u)) / 0.5) * sSoft((0.36 - abs(v)) / 0.08) * (0.8 + 0.7 * sin(v * 36.0));
   }
-  return h;
+  return lumps + h * tools;
 }
-// The print of a thumb, in the clay of a square that nobody has looked at: how far down it goes, and a little up around it.
-float thumb(vec2 q){ float r = length(q), in_ = max(0.0, 1.0 - r * r), rim = (r - 1.15) / 0.22; return in_ * sqrt(in_) - 0.14 * exp(-rim * rim); }
+// Where nobody has looked the rim is still being pinched open, as a pot is: a thumb goes along it, pressing beside where it pressed last and pulling the
+// clay in. x: how far down that is, y: how far up the clay stands past the end of the thumb. a is how far out from the rim, b how far along from the middle of the press.
+// The near side is seen almost edge on, so the presses there are longer.
+vec2 pinch(float a, float b, vec2 s, float near){
+  if (a < -0.3) return vec2(0.0); float far = 0.44 + 0.17 * sHash(s + 1.7) + 0.3 * near; b = (b + 0.07 * (sHash(s + 8.3) - 0.5) + 0.22 * (sHash(s + 3.1) - 0.5) * a) / (0.18 + 0.035 * sHash(s + 4.7)); float t = max(0.0, a - far + 0.19) / 0.19, r = b * b + t * t, end = (sqrt(r) - 1.12) / 0.2;
+  return vec2(max(0.0, 1.0 - r) * mix(0.55, 1.0, sSoft(a / far)) * (0.75 + 0.35 * sHash(s + 5.9)), t > 0.0 ? exp(-end * end) : 0.0);
+}
+float isFloor(ivec2 c){ vec4 q = cell(c); return mod(q.a, 2.0) > 0.5 ? q.r : 0.0; }
+// All the presses in raw square c, o from its middle: three to a side that has a floor, and two that turn the corner of one.
+vec2 pinched(vec2 o, ivec2 c){
+  vec2 most = vec2(0.0); for (int n = 0; n < 4; n++) {
+    ivec2 to = n == 0 ? ivec2(1, 0) : n == 1 ? ivec2(0, 1) : n == 2 ? ivec2(-1, 0) : ivec2(0, -1), on = ivec2(-to.y, to.x); vec2 out_ = -vec2(to), along = vec2(on); float open = isFloor(c + to);
+    if (open > 0.0) for (int k = -1; k <= 1; k++) most = max(most, open * pinch(dot(o, out_) + 0.5, dot(o, along) - float(k) / 3.0, vec2(c * 3 + on * k + to), n == 3 ? 1.0 : 0.0));
+    float turn = open > 0.0 || isFloor(c + on) > 0.0 ? 0.0 : isFloor(c + to + on);
+    if (turn > 0.0) for (int k = 0; k < 2; k++) { float t = 0.3927 + 0.7854 * float(k); vec2 way = out_ * cos(t) - along * sin(t), v = o - 0.5 * (along - out_); float a = dot(v, way); if (a > 0.0) most = max(most, turn * pinch(a, dot(v, vec2(-way.y, way.x)), vec2(c * 3 + to + on * k), 0.0)); }
+  }
+  return most;
+}
 void main(){
-  vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0, raw = 0.0, pressed = 0.0; bool shoved = uHeap.z > 0.0;
+  vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0, raw = 0.0; vec2 thumbs = vec2(0.0); bool shoved = uHeap.z > 0.0;
   for (int j = -3; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-    ivec2 c = C + ivec2(i, j); vec4 q = cell(c); vec2 o = p - vec2(c); float own = floor(q.a * 0.5); q.a -= 2.0 * own; if (own > 0.0) { raw = max(raw, own / 8.0 * sSoft(1.0 - length(max(abs(o) - 0.5, 0.0)) / 0.14)); pressed += own / 8.0 * thumb(onThumb(o, vec2(c))); }
+    ivec2 c = C + ivec2(i, j); vec4 q = cell(c); vec2 o = p - vec2(c); float own = floor(q.a * 0.5); q.a -= 2.0 * own; if (own > 0.0) { raw = max(raw, own / 8.0 * sSoft(1.0 - length(max(abs(o) - 0.5, 0.0)) / 0.14)); if (abs(i) < 2 && abs(j) < 2) thumbs = max(thumbs, own / 8.0 * pinched(o, c)); }
     float u = max(0.0, abs(o.x) - 0.5), down = shoved && c == ivec2(uHeap.xy) ? max(q.r, uHeap.z) : q.r; if (down <= 0.0) continue;
     if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 14.0) * u, down));
     if (q.r > 0.0 && q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
-  k = mix(k, min(k, sSoft((d + 0.02) / 0.46)), raw); float w = handled(p) - 0.06 * pressed * k, h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k;
+  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x)), h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked; w -= worked;
   float rim = (d - 0.3) / 0.085; h += 0.055 * exp(-rim * rim) * (1.0 - raw);      // a finished edge is rolled
   if (shoved) {
     vec2 way = uPush.zw - uPush.xy, o = p - uPush.zw; float l = length(way), far = max(0.0, length(p - uPush.xy - way * (l > 0.0 ? clamp(dot(p - uPush.xy, way) / (l * l), 0.0, 1.0) : 0.0)) - 0.38) - 0.12 + rough, r = length(o), front = sSoft(0.7 + dot(o, l > 0.0 ? way / l : vec2(0.0)) / max(r, 0.01)), lie = (r - 0.74) / 0.2;
@@ -132,13 +146,11 @@ export class Slab {
       swap(s, 'fragmentShader', 'void main() {', `${LOOKUP}\nuniform vec3 uBase; uniform vec3 uCut; uniform vec3 uPale; uniform vec3 uCream;\nvoid main() {`);
       swap(s, 'fragmentShader', '#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nvec3 lean = leanAt(vMap.xz, ${f(this.step)});
         if (wall > 0.0) { float u = side > 0.5 ? vMap.z : vMap.x, e = 0.012, c = coursed(u, vMap.y); vec2 to = 0.02 / e * wall * vec2(coursed(u + e, vMap.y) - c, coursed(u, vMap.y + e) - c); lean = normalize(lean + vec3(side > 0.5 ? 0.0 : to.x, to.y, side > 0.5 ? to.x : 0.0)); }
-        if (ridge.z > 0.0) lean = normalize(lean + vec3(ridge.x, 0.0, ridge.y) * ridge.z);
         normal = nonPerturbedNormal = normalize((viewMatrix * vec4(lean, 0.0)).xyz);`);
       // Dug clay is paler than the skin of the slab, and shows how it was laid. Where it is finished it is in courses, and has a light lip where it goes over the edge.
-      swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `float wall = 0.0, side = 0.0; vec3 ridge = vec3(0.0); { vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
+      swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `float wall = 0.0, side = 0.0; { vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
         vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); c = mix(c, uCut * (0.92 + 0.05 * sin(y * 17.0)), dug * (1.0 - 0.7 * t.a)); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09) * (1.0 - t.a));
         vec3 n = abs(leanAt(p, 0.06)); side = step(n.z, n.x); wall = dug * sSoft((max(n.x, n.z) - 0.55) / 0.3) * sSoft((vMap.y - 0.02) / 0.1) * (1.0 - sSoft((t.g - 0.09) / 0.07)) * (1.0 - t.a); c *= 1.0 - 0.26 * wall * coursed(side > 0.5 ? p.y : p.x, vMap.y);
-        if (t.a > 0.0) { vec2 q = onThumb(p - floor(p + 0.5), floor(p + 0.5)), w = q + vec2(0.0, 0.25); float r = length(w), on = t.a * sSoft((1.0 - length(q)) / 0.35), a = r * 26.0 + 1.6 * sNoise(q * 2.2 + floor(p + 0.5)); ridge = vec3(w / max(r, 0.05), 0.2 * on * cos(a)); c *= 1.0 - 0.07 * on * (0.5 - 0.5 * sin(a)); }      // the lines of the skin
         c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>`);
     };
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
