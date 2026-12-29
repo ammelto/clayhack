@@ -22,7 +22,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
-- What lies under the hero still shows, beside them. Stand on it for a moment and they look it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
+- What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
@@ -201,7 +201,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero and what lies there, which level
+- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero, what lies under them and every other creature, which level
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.

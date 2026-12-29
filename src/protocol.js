@@ -18,7 +18,7 @@
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)
-//                      on the hero's own square it is what lies under them
+//                      where who is not null it is what lies under them, as far as the hero knows
 //              who     null or { id, name, letter, color, size, pet, hero, detected, steed }   id is 0 when it is unknown
 //   attack   { attacker, target, hit }       creature ids; the hero is 1, an unseen creature is 0
 //   death    { id }
@@ -28,7 +28,7 @@
 //                      look: how the player's hilite_status rules want it shown, { color, bold, dim, italic, underline, blink, inverse }, or null
 //   level    { name }                        the hero arrived on this level
 //   underfoot { x, y, terrain }             a trap that has been found, or a doorway, furniture, water, lava, ice, air or cloud, under the hero; terrain null: a trap is gone
-//   atfeet   { x, y, thing }                 what lies under the hero has changed while they stood there: dropped, picked up or eaten
+//   atfeet   { x, y, thing }                 what lies under the hero or another creature has changed while they stood there: dropped, picked up or eaten
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban

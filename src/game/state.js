@@ -7,7 +7,7 @@ export const TRAP = /trap|pit|hole|land_mine|web|board|portal|vibrating|teleport
 
 export class State {
   constructor() {
-    this.cells = new Map();        // square -> { x, y, terrain, thing, hero }   hero: they stand here, and thing lies under them
+    this.cells = new Map();        // square -> { x, y, terrain, thing, stood }   stood: someone stands here, and thing lies under them
     this.creatures = new Map();    // creature key -> { key, id, name, x, y, ... }
     this.at = new Map();           // square -> creature key
     this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.here = null; this.spare = 0;
@@ -25,7 +25,7 @@ export class State {
         c.terrain = e.terrain || this.guess(e.x, e.y); return { cell: c };
       }
       case 'atfeet': {      // a new cell, not the old one changed: that may still have to be shown first
-        const c = this.cell(e.x, e.y); if (!c || c.thing?.kind === 'effect' || this.creatureAt(e.x, e.y) !== this.hero || JSON.stringify(c.thing) === JSON.stringify(e.thing)) return {};
+        const c = this.cell(e.x, e.y); if (!c || c.thing?.kind === 'effect' || !this.creatureAt(e.x, e.y) || JSON.stringify(c.thing) === JSON.stringify(e.thing)) return {};
         const cell = { ...c, thing: e.thing }; this.cells.set(key(e.x, e.y), cell); return { cell };
       }
       case 'clear': { const gone = [...this.creatures.keys()]; this.cells.clear(); this.creatures.clear(); this.at.clear(); return { cleared: gone }; }
@@ -46,7 +46,7 @@ export class State {
     const kept = old && !old.terrain.guess && (!old.terrain.unknown || thing?.kind === 'effect') ? old.terrain : null;
     const cell = { x, y, terrain: terrain || kept || this.guess(x, y), thing: thing || null };
     if (thing?.kind === 'effect' && old) cell.under = old.thing?.kind === 'effect' ? old.under : old.thing;
-    if (who ? who.hero : thing?.kind === 'effect' && old?.hero) cell.hero = true; if (aim) cell.aim = true; cell.text = text || old?.text;
+    if (who || (thing?.kind === 'effect' && old?.stood)) cell.stood = true; if (aim) cell.aim = true; cell.text = text || old?.text;
     this.cells.set(k, cell); out.cell = cell;
 
     const before = this.at.get(k);
