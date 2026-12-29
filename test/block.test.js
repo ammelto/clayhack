@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Atlas, KINDS } from '../src/game/atlas.js';
 import { DOORS, LANDS, meadow } from '../src/game/meadow.js';
-import { FRONT, HIGH, LOW, STOREY, WING, blockOf, carved, cellOf, face, falls, hollowOf, hollowed, lid, plug, side, strata, turf, way } from '../src/models/bodies/block.js';
+import { FRONT, HIGH, LOW, STOREY, WING, blockOf, carved, cellOf, face, falls, hollowOf, hollowed, lid, plug, ridge, side, strata, turf, way } from '../src/models/bodies/block.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { themeFor } from '../src/view/themes.js';
 
@@ -32,6 +32,10 @@ describe('the block', () => {
     // As view/journey.js cuts it to put a level in.
     const piece = (row0, row1) => ({ ...b, row0, row1, y0: row1 === b.row1 ? b.y0 : -row1 * STOREY - LOW, y1: row0 === b.row0 ? b.y1 : (1 - row0) * STOREY - LOW }), all = [piece(1, 1), piece(2, 2), piece(3, b.row1)], land = meadow(3, b, [0, 1], WING), up = new THREE.Vector3(0, 1, 0); expect(all[0].y0).toBeCloseTo(all[1].y1); expect(all[1].y0).toBeCloseTo(all[2].y1); expect(all[1].y1 - all[1].y0).toBeCloseTo(STOREY);
     for (const c of all) { const g = box(face(c, 0, c.row0, tint)); expect(g.max.y).toBeLessThan(c.y1 + 0.06); expect(g.min.y).toBeGreaterThan(c.y0 - 0.06); expect(sound(side(c, 1, tint)) && sound(falls(c, land, false))).toBe(true); const top = lid(c, tint); expect(sound(top)).toBe(true); expect(facing(top, () => up)).toBeGreaterThan(0.97); expect(box(top).max.y).toBeCloseTo(c.y1, 0); }
+  });
+  it('squeezes clay out where two stacks are pressed together, and it can be rubbed flat', () => {
+    const z = new THREE.Vector3(0, 0, 1), x = WING / 2, full = ridge(b, x, b.y0 + 0.1, b.y1 - 0.12, tint, () => 1), flat = ridge(b, x, b.y0 + 0.1, b.y1 - 0.12, tint, () => 0), most = box(full); expect(sound(full) && sound(flat)).toBe(true); expect(facing(full, () => z)).toBeGreaterThan(0.97);
+    expect(most.max.z).toBeGreaterThan(FRONT + 0.15); expect(box(flat).max.z).toBeLessThan(FRONT + 0.04); expect(Math.max(most.max.x - x, x - most.min.x)).toBeLessThan(0.45);      // it stays out of the hollows on either side
   });
   it('has a whole back wall, however little has been dug', () => {
     for (const l of [level(2, 8, 9, 12), level(38, 9, 41, 11), level(20, 4, 60, 16)]) { const h = hollowOf(l), g = hollowed(b, 0, 1, tint, h), p = g.attributes.position, i = g.index.array, v = (k) => new THREE.Vector3().fromBufferAttribute(p, k); let wrong = 0; for (let t = 0; t < i.length; t += 3) { const [a, c, d] = [v(i[t]), v(i[t + 1]), v(i[t + 2])], n = c.clone().sub(a).cross(d.clone().sub(a)); if (Math.max(a.z, c.z, d.z) < h.back + 0.07 && n.z < 0) wrong += n.length() / 2; } expect(wrong).toBeLessThan(0.002); }
