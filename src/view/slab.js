@@ -144,7 +144,7 @@ export class Slab {
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
     const { g, look } = rim(); this.look = look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
-    this.table = table(() => { this.terrain.stage.dirty = true; }); this.root.add(this.side, this.table);
+    this.table = table(() => { this.terrain.stage.dirty = true; }, { floor: true }); this.root.add(this.side, this.table);
   }
 
   // Twelve times a second, after the squares have moved.

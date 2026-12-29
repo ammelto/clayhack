@@ -27,7 +27,7 @@ describe('the tower', () => {
   it('makes room for the grass under the Planes', () => { const sky = [0, 1].map((n) => ({ ...floor(SKY, n, 0), row: n - 1 })), p = plan(3, 3), r = rackOf([...p.floors, ...sky]), ys = [...p.floors, ...sky].map((f) => placeOf(f).y); expect(ys).not.toContain(-r.lawn * STOREY); expect(new Set(ys).size).toBe(5); });
   it('leaves the place of the level being played empty, unless the game is over', () => {
     const v = new TowerView({ picture: false }), p = plan(4, 2); v.fit = () => {}; Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); while (v.stock());
-    expect(v.slab(1).g.position.z).toBeGreaterThan(FRONT - SIZE.z0); expect(v.slab(1).g.position.y + SIZE.y0).toBeCloseTo(v.rack.y0); expect(v.slab(0).g.position.z).toBe(0); expect(v.hero.parent).toBe(v.slab(1).g);
+    expect(v.slab(1).g.position.z).toBeGreaterThan(FRONT - SIZE.z0); expect(v.slab(1).g.position.y + SIZE.y0).toBeCloseTo(v.rack.desk); expect(v.slab(0).g.position.z).toBe(0); expect(v.hero.parent).toBe(v.slab(1).g);
     v.build(p, atlas, 1, { quick: true, out: false }); while (v.stock()); expect(v.slab(1).g.position).toEqual(placeOf(p.floors[1]));
   });
   it('knows which slab a line meets', () => {
@@ -63,14 +63,14 @@ const WAYS = { 'a new level': [plan(4, 4), 3, 4, true], 'back up': [plan(4, 3), 
 describe('taking some stairs', () => {
   for (const [name, args] of Object.entries(WAYS)) it(`${name}: puts one slab on the table and the other away`, () => {
     const { v, j, poses, over } = film(...args), end = poses.at(-1), start = poses[0]; expect(over).toBe(1); expect(start.a).toEqual(new THREE.Box3(new THREE.Vector3(SIZE.x0, SIZE.y0, SIZE.z0), new THREE.Vector3(SIZE.x1, SIZE.y1, SIZE.z1)).translate(v.work));
-    expect(j.a.g.position.distanceTo(placeOf(j.from))).toBeLessThan(1e-6); expect(j.b.g.position.y + SIZE.y0).toBeCloseTo(v.rack.y0); expect(j.b.g.position.z).toBeGreaterThan(v.work.z + 2); expect(end.hero.distanceTo(j.came)).toBeLessThan(1e-6); expect(start.hero.distanceTo(j.left)).toBeLessThan(1e-6); expect(end.hands).toEqual([]);
+    expect(j.a.g.position.distanceTo(placeOf(j.from))).toBeLessThan(1e-6); expect(j.b.g.position.y + SIZE.y0).toBeCloseTo(v.rack.desk); expect(j.b.g.position.z).toBeGreaterThan(v.work.z + 2); expect(end.hero.distanceTo(j.came)).toBeLessThan(1e-6); expect(start.hero.distanceTo(j.left)).toBeLessThan(1e-6); expect(end.hands).toEqual([]);
     if (args[3]) expect(start.b).toBeNull(); else expect(start.b.min.z).toBeCloseTo(SIZE.z0);      // a new one was nowhere before; an old one comes from its place
   });
   for (const [name, args] of Object.entries(WAYS)) it(`${name}: nothing goes through anything else`, () => {
     const { v, poses } = film(...args), slack = 0.02; const hits = (p, q) => p.clone().expandByScalar(-slack).intersectsBox(q);
     for (const { t, a, b, others, hero } of poses) {
-      const at = `at ${t.toFixed(2)}`; for (const m of [a, b].filter(Boolean)) { for (const o of others) expect(hits(m, o), `slab ${at}`).toBe(false); expect(m.min.y, at).toBeGreaterThan(v.rack.y0 - 1e-6); } if (b) expect(hits(a, b), `the two slabs ${at}`).toBe(false);
-      const body = new THREE.Box3(hero.clone().add(new THREE.Vector3(-0.1, 0.02, -0.1)), hero.clone().add(new THREE.Vector3(0.1, 0.3, 0.1))); for (const m of [a, b, ...others].filter(Boolean)) if (hero.y - v.rack.y0 > 0.35) expect(m.intersectsBox(body), `the hero ${at}`).toBe(false);
+      const at = `at ${t.toFixed(2)}`; for (const m of [a, b].filter(Boolean)) { for (const o of others) expect(hits(m, o), `slab ${at}`).toBe(false); expect(m.min.y, at).toBeGreaterThan(v.rack.desk - 1e-6); } if (b) expect(hits(a, b), `the two slabs ${at}`).toBe(false);
+      const body = new THREE.Box3(hero.clone().add(new THREE.Vector3(-0.1, 0.02, -0.1)), hero.clone().add(new THREE.Vector3(0.1, 0.3, 0.1))); for (const m of [a, b, ...others].filter(Boolean)) if (hero.y - v.rack.desk > 0.35) expect(m.intersectsBox(body), `the hero ${at}`).toBe(false);
     }
   });
   for (const [name, args] of Object.entries(WAYS)) it(`${name}: no sleeve goes through a slab`, () => {

@@ -14,7 +14,7 @@ export class Stage {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(NIGHT); this.scene.fog = new THREE.Fog(NIGHT, 17, 32);
-    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 80);
+    this.camera = new THREE.PerspectiveCamera(30, 1, RIGS.third.near, RIGS.third.far);
     this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
     setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);

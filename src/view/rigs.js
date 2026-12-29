@@ -5,7 +5,7 @@ export const facingOf = (yaw) => ((Math.round(yaw / EIGHTH) % 8) + 8) % 8;      
 
 export const RIGS = {
   third: {
-    fov: () => 30, near: 0.5, far: 80, glide: 7, lens: { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 },
+    fov: () => 30, near: 0.5, far: 180, glide: 7, lens: { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 },
     place(s) {
       // A tall, narrow window has to stand further back to see the same width.
       const c = s.camera, back = s.back = s.zoom * Math.max(1, s.wide / c.aspect);
