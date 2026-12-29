@@ -1,4 +1,4 @@
-// Draws the clay map: the level the hero is on, in a corner of the window, or all of them in one block. It only draws:
+// Draws the clay map: the level the hero is on, as one layer cut out of the block, in a corner of the window, or all of them in the whole block. It only draws:
 // ui/tower.js decides when, and hears the clicks. One canvas does both jobs and moves between them.
 // The block is a giant lump of clay cut open at the front (models/bodies/block.js). Each level is a hollow dug as far as the
 // hero has seen, stairways are scored into the cut between them, and on top is a meadow with the way in (game/meadow.js).
@@ -9,7 +9,7 @@ import { ITEMS, KINDS, extent, find, roomAt } from '../game/atlas.js';
 import { meadow } from '../game/meadow.js';
 import { SKY } from '../game/tower.js';
 import { COLS, ROWS } from '../protocol.js';
-import { EARTH, FRONT, HIGH, SILL, STOREY, WING, blockOf, carved, cellOf, cutOf, face, falls, hollowOf, hollowed, plug, side, spot, strata, turf, way } from '../models/bodies/block.js';
+import { EARTH, FRONT, HIGH, SILL, STOREY, WING, blockOf, brim, carved, cellOf, cutOf, face, falls, hollowOf, hollowed, plug, segmentOf, side, spot, strata, turf, way } from '../models/bodies/block.js';
 import { DEEP, SQUARE, WIDE, dough, heightOf, place, relief } from '../models/bodies/relief.js';
 import * as shelf from '../models/shelf.js';
 import { Journey } from './journey.js';
@@ -18,7 +18,7 @@ import { themeFor } from './themes.js';
 
 // The lamp is low and in front, so that it shines into the hollows.
 const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9a8, 0.6, 1.08];
-const MAX_PIXELS = 3e6, FOV = 14, TILT = 0.45, TURN = 0.42, MOST_TURN = 1.2, AIR = 2.3, CORNER_TILT = 1.02;      // TILT: how far the camera looks down. TURN: how far round the block stands, and MOST_TURN the furthest it goes: its back is not made. AIR: from one Plane to the next
+const MAX_PIXELS = 3e6, FOV = 14, TILT = 0.45, TURN = 0.42, MOST_TURN = 1.2, AIR = 2.3, CORNER = [0.8, -0.18];      // TILT: how far the camera looks down. TURN: how far round the block stands, and MOST_TURN the furthest it goes: its back is not made. AIR: from one Plane to the next. CORNER: the tilt and the turn of the piece in the corner
 const AIRY = (f) => f.dungeon === SKY;
 // Which model stands for each kind of place, drawn larger than life so that it can be found.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
@@ -31,6 +31,9 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3
 const STYLE = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', Gehennom: 'gehennom', "Vlad's Tower": 'gehennom', 'Fort Ludios': 'ludios' };
 // A floor nobody has drawn yet still has the clay of its part of the dungeon.
 const themeOf = (floor, level) => (level ? themeFor(level.style, level.name) : themeFor(STYLE[floor?.dungeon] || 'main', floor?.dungeon === 'The Quest' ? `Home ${floor.n}` : floor?.dungeon === 'The Elemental Planes' ? floor.title.replace('Plane of ', '') : `Dlvl:${floor?.n || 1}`));
+
+// The clay of a layer of the block: the colour of the floor in it, with some earth.
+const layerOf = (theme) => dough(theme).wall.lerp(EARTH, 0.38);
 
 // Many copies of a model, drawn in one go: `spots` are [x, y, z, scale, colour, turn].
 function copies(model, spots) {
@@ -59,7 +62,7 @@ class Slab {
     const doors = []; level.squares.forEach((k, i) => { const kind = KINDS[k]; if (DOORS[kind]) { const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)); doors.push([x, this.high(kind) + sag - 0.01, z, 0.75, DOORS[kind]]); } if (!MARKS[kind]) return; const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)); if (!at.has(kind)) at.set(kind, []); at.get(kind).push([x, this.high(kind) + sag - 0.005, z, SQUARE * (/up|down|portal/.test(kind) ? 2.6 : 2.1)]); });
     level.items.forEach((k, i) => { if (!k) return; const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)), kind = ITEMS[k], big = kind === 'boulder' ? 1.15 : 0.95; pips.push([x, this.high(KINDS[level.squares[i]]) + sag + 0.005, z, big, PIPS[kind] ?? 0xb4733a]); });
     const put = (group, spec, spots) => { const add = (m) => { if (this.now !== now) return; group.add(copies(m, spots)); this.view.dirty = true; }, m = shelf.get(spec, add); if (m) add(m); };
-    if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); if (this.hollow && at.has('up')) put(this.marks, { kind: 'prop', name: 'ladder' }, [...at.get('up'), ...(at.get('branch up') || [])].map(([x, , z]) => [x, 0, z - 0.13, 1]));
+    if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); if (this.hollow && !this.hollow.open && at.has('up')) put(this.marks, { kind: 'prop', name: 'ladder' }, [...at.get('up'), ...(at.get('branch up') || [])].map(([x, , z]) => [x, 0, z - 0.13, 1]));
     for (const [kind, spots] of at) put(this.marks, { kind: 'terrain', sym: MARKS[kind], color: 7 }, spots); if (pips.length) put(this.pips, { kind: 'prop', name: 'pip' }, pips);
   }
   empty(group) { for (const c of [...group.children]) { c.traverse((m) => m.dispose?.()); group.remove(c); } }
@@ -72,7 +75,7 @@ export class TowerView {
   constructor({ picture = true, room = () => 0 } = {}) {
     this.least = room; this.scene = new THREE.Scene(); if (picture) this.frameUp();
     this.clay = clay(0xffffff, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.35, boil: 0.003 }); this.dull = clay(0xcfc6cc, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.2, boil: 0.003 });      // for the floors nobody is looking at, close to
-    this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
+    this.here = new Slab(this, { hollow: { open: true } }); this.piece = new THREE.Group(); this.corner = new THREE.Group(); this.corner.add(this.here.g, this.piece); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.faces = new Map(); this.ways = []; this.crumbs = clay(0xffffff, { scale: 3 }); this.journey = null; this.corked = null; this.uncork = Infinity; this.seat = null; this.water = clay(0x4f9fe0, { scale: 3, shine: 1 }); this.shade = new THREE.MeshBasicMaterial({ color: 0x4a2c10, transparent: true, opacity: 0.3 }); this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
   }
@@ -92,17 +95,19 @@ export class TowerView {
   // ---- the corner ----
   // Who the hero is, and where. They stand on whichever floor is theirs.
   stand(who, x, y, kind) {
-    if (!who) { this.hero.visible = false; return; } this.hero.visible = true; const [px, pz, sag] = place(x, y), [, , low] = spot(x, y); this.spot = { x, y, px, pz, y0: heightOf(kind) + sag, cut: cutOf(kind) + low }; this.hero.position.set(px, this.spot.y0, pz); this.dirty = true;
+    if (!who) { this.hero.visible = false; return; } this.hero.visible = true; const [px, pz, sag] = place(x, y), [, , low] = spot(x, y); this.spot = { x, y, px, pz, y0: heightOf(kind) + sag, cut: cutOf(kind) + low }; this.hero.position.set(px, this.spot.cut, pz); this.dirty = true;
     const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
     const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(); o.scale.setScalar(SQUARE * 3); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }
   // The level the hero is on, as the atlas has it.
   level(level) { this.now = level; if (!this.open) this.showCorner(); }
   showCorner() {
-    const l = this.now; this.corner.visible = true; this.tower.visible = false; if (!l) return; this.here.show(l, themeOf(null, l), false, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.y = this.spot.y0;
-    // Come close enough to fill the picture with what has been seen, a few squares at a time so that it does not creep.
-    const b = extent(l) || { x0: 30, x1: 50, y0: 5, y1: 15 }, step = (v, up) => (up ? Math.ceil(v / 4) : Math.floor(v / 4)) * 4, x0 = step(b.x0 - 1), x1 = step(b.x1 + 1, true), y0 = step(b.y0 - 1), y1 = step(b.y1 + 1, true), px = ((x0 + x1 - COLS + 1) / 2) * SQUARE, pz = ((y0 + y1 - ROWS + 1) / 2) * SQUARE;
-    this.goal.set(px, 0, pz); this.spanGoal = Math.max((x1 - x0 + 2) * SQUARE, ((y1 - y0 + 4) * SQUARE * Math.sin(CORNER_TILT) * this.w) / Math.max(1, this.h), 2.6); this.dirty = true; this.wake();
+    const l = this.now; this.corner.visible = true; this.tower.visible = false; if (!l) return; const theme = themeOf(null, l), { b, hollow, tint } = segmentOf(l, layerOf(theme)), key = [theme.wall, ...Object.values(b), ...Object.values(hollow)].join();
+    if (key !== this.cutAs) { this.cutAs = key; for (const m of [...this.piece.children]) { m.geometry.dispose(); m.removeFromParent(); } for (const g of [face(b, 0, 0, tint, { hollow }), brim(b, tint, hollow), side(b, -1, tint), side(b, 1, tint)]) this.add(g, this.clay, undefined, this.piece); }
+    this.here.hollow = hollow; this.here.show(l, theme, false, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.set(this.spot.px, this.spot.cut, this.spot.pz);
+    // Fill the picture with it. The camera is there at once, as the piece is.
+    const [tilt, yaw] = CORNER, [r, u] = this.axes(yaw, tilt), wide = Math.abs(r.x) * (b.x1 - b.x0) + Math.abs(r.z) * (b.z1 - b.z0), tall = Math.abs(u.x) * (b.x1 - b.x0) + u.y * (b.y1 - b.y0) + Math.abs(u.z) * (b.z1 - b.z0);
+    this.goal.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); this.spanGoal = 1.07 * Math.max(wide, (tall * this.w) / Math.max(1, this.h)); this.span = 0; this.dirty = true; this.wake();
   }
 
   // ---- the block ----
@@ -121,7 +126,7 @@ export class TowerView {
   // Every layer of the block has the colour of the floor in it, with some earth. Where there is none it is as the main dungeon is there, or was last known to be.
   layers() {
     const own = new Map(), floors = this.plan.floors.filter((f) => !AIRY(f)), main = floors.filter((f) => f.col === 0).sort((a, b) => a.row - b.row);
-    return (col, row) => { const key = `${col},${row}`; if (!own.has(key)) { const f = floors.find((o) => o.col === col && o.row === row) || main.filter((o) => o.row <= row).at(-1) || main[0]; own.set(key, f ? dough(this.themeAt(f)).wall.lerp(EARTH, 0.38) : EARTH); } return own.get(key); };
+    return (col, row) => { const key = `${col},${row}`; if (!own.has(key)) { const f = floors.find((o) => o.col === col && o.row === row) || main.filter((o) => o.row <= row).at(-1) || main[0]; own.set(key, f ? layerOf(this.themeAt(f)) : EARTH); } return own.get(key); };
   }
   add(geo, material = this.clay, row, into = this.frameworks) { const m = new THREE.Mesh(geo, material); m.castShadow = m.receiveShadow = true; if (row !== undefined) m.userData.row = row; into.add(m); return m; }
   // top: whether it goes up to the grass, or is a piece from further down, cut off flat.
@@ -175,7 +180,7 @@ export class TowerView {
   // The free part of the picture, in pixels, and the edges of the block.
   get room() { return [2 * Math.min(this.cx, this.w - this.cx), 2 * Math.min(this.cy, this.h - this.cy)]; }
   // The directions across and up the picture.
-  axes(yaw = this.yaw) { const s = Math.sin(this.tilt), c = Math.cos(this.tilt); return [new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), new THREE.Vector3(-Math.sin(yaw) * s, c, -Math.cos(yaw) * s)]; }
+  axes(yaw = this.yaw, tilt = this.tilt) { const s = Math.sin(tilt), c = Math.cos(tilt); return [new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), new THREE.Vector3(-Math.sin(yaw) * s, c, -Math.cos(yaw) * s)]; }
   edges(yaw) {
     const [r, u] = this.axes(yaw), b = this.block, e = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }, box = (x0, x1, y0, y1, z0, z1) => { for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { P.set(x, y, z); const h = P.dot(r), v = P.dot(u); e.x0 = Math.min(e.x0, h); e.x1 = Math.max(e.x1, h); e.y0 = Math.min(e.y0, v); e.y1 = Math.max(e.y1, v); } };
     box(b.x0 - 1.1, b.x1 + 0.5, b.y0 - 0.4, b.y1 + 0.9, b.z0, b.z1); for (const f of this.plan.floors) if (AIRY(f)) { const p = this.spotOf(f); box(p.x - WIDE / 2, p.x + WIDE / 2, p.y - 0.3, p.y + 0.4, p.z - DEEP / 2, p.z + DEEP / 2); } return e;
@@ -246,11 +251,11 @@ export class TowerView {
   // ---- drawing ----
   // It runs only while something moves: always when the tower is open, for a moment when the corner changes.
   wake() { if (this.on || !this.renderer) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; const dt = Math.min(1, (now - this.last) / 1000); this.time += dt; this.last = now; if (this.tick(dt)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
-  look(tilt, yaw = 0) {
+  look(tilt, yaw) {
     // `span` is how much is seen across the free part of the picture, which is not always in the middle of it.
     const free = 2 * Math.min(this.cx, this.w - this.cx), dist = (this.span * this.h) / free / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)); this.camera.aspect = this.w / this.h; const reach = this.open ? 30 + (this.block.y1 - this.block.y0) + (this.block.x1 - this.block.x0) : 20; this.camera.near = Math.max(0.5, dist - reach); this.camera.far = dist + reach;
     this.camera.position.set(this.at.x + Math.sin(yaw) * Math.cos(tilt) * dist, this.at.y + Math.sin(tilt) * dist, this.at.z + Math.cos(yaw) * Math.cos(tilt) * dist); this.camera.lookAt(this.at); this.camera.setViewOffset(this.w, this.h, this.w / 2 - this.cx, this.h / 2 - this.cy, this.w, this.h); this.camera.updateMatrixWorld();
-    const key = this.set.key, wide = Math.min(16, Math.max(4.4, this.span * 0.62)); key.target.position.copy(this.at); P.copy(this.sun); if (this.open) P.x *= -Math.max(-1, Math.min(1, yaw / 0.3)); P.applyAxisAngle(UP, this.open ? yaw * 0.35 : yaw);      // always in front of the block, on the side that can be seen
+    const key = this.set.key, wide = Math.min(16, Math.max(4.4, this.span * 0.62)); key.target.position.copy(this.at); P.copy(this.sun); P.x *= -Math.max(-1, Math.min(1, yaw / 0.3)); P.applyAxisAngle(UP, yaw * 0.35);      // always in front of the block, on the side that can be seen
     key.position.copy(this.at).add(P); this.set.rim.position.copy(this.back).applyAxisAngle(UP, yaw); if (Math.abs(key.shadow.camera.right - wide) > 0.4) { Object.assign(key.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); key.shadow.camera.updateProjectionMatrix(); }
   }
   // Every floor in its place, and the clay out of the hollows whose time has come. wait(row) is how long ago that was.
@@ -275,6 +280,6 @@ export class TowerView {
       if (this.spot && !still) { const h = hop(t % 1.6, 0.6, 0.12); this.hero.position.y = this.lift + (t % 1.6 < 0.6 ? h.y : 0); }
       this.look(this.tilt, this.yaw); this.renderer.render(this.scene, this.camera); this.onDraw?.(); return true;
     }
-    if (!moving && !this.dirty) return false; this.dirty = false; this.look(CORNER_TILT); this.renderer.render(this.scene, this.camera); return true;
+    if (!moving && !this.dirty) return false; this.dirty = false; this.look(...CORNER); this.renderer.render(this.scene, this.camera); return true;
   }
 }

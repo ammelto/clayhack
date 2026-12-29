@@ -74,12 +74,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
   and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
   necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
-- `src/ui/tower.js` is the map: this level in the corner, and every level so far carved into one giant block of clay that
+- `src/ui/tower.js` is the map: this level in the corner, as one layer cut out of the block, and every level so far carved into one giant block of clay that
   you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is in the block is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name. `src/view/tower.js` draws it. `src/models/bodies/block.js` cuts the block open and digs each
-  level only as far as it has been seen: what nobody has seen is solid clay. The corner's map is `relief.js`, in dough.
+  level only as far as it has been seen: what nobody has seen is solid clay. `segmentOf`
+  in the same file is the layer in the corner, sliced open just above the level so that it can be read from above. The Elemental Planes, which hang over the block, are `relief.js`, in dough.
 - `src/game/meadow.js` makes up the land on top of the block, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it.
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, clay hands lift
