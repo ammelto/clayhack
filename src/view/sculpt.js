@@ -37,12 +37,12 @@ export class Clay {
     this.at = at; this.beds = beds; this.crowds = tiles.filter((m) => m.count).map((m) => ({ m, n: m.count, was: m.instanceMatrix.array.slice(0, m.count * 16) }));
     this.things = things.map((o) => ({ o, at: o.position.clone(), size: o.scale.clone() }));
   }
-  // far, at: as for spread(). room: as for worked(). sink: how far the slab has gone down into the dark. palms: as for under().
+  // far, at: as for spread(). room: as for worked(). sink: how far the slab has gone down into the dark, and what stands on it (`rides`) with it. palms: as for under().
   work(far, at, room, sink = 0, palms = []) {
     const { x: X, y: Z } = this.at, to = (x, z) => worked(x, z, spread(far, at, clamp(z, room.back, room.front)), room);
     for (const { m, n, was } of this.crowds) {
-      const a = m.instanceMatrix.array; for (let i = 0; i < Math.min(n, m.count) * 16; i += 16) {
-        for (let j = 0; j < 16; j++) a[i + j] = was[i + j]; const x = was[i + 12] - X, z = was[i + 14] - Z, w = to(x, z), low = palms.length ? clamp(under(palms, x, z) / WALL, 0.05) : 1; if (low < 1) { a[i + 1] *= low; a[i + 5] *= low; a[i + 9] *= low; a[i + 13] *= low; } if (!w) continue;
+      const a = m.instanceMatrix.array, down = m.userData?.rides ? sink : 0; for (let i = 0; i < Math.min(n, m.count) * 16; i += 16) {
+        for (let j = 0; j < 16; j++) a[i + j] = was[i + j]; const x = was[i + 12] - X, z = was[i + 14] - Z, w = to(x, z), low = palms.length ? clamp(under(palms, x, z) / WALL, 0.05) : 1; if (low < 1) { a[i + 1] *= low; a[i + 5] *= low; a[i + 9] *= low; a[i + 13] *= low; } a[i + 13] -= down; if (!w) continue;
         for (const c of [0, 4, 8]) { a[i + c] *= w.wide; a[i + c + 1] *= w.tall; a[i + c + 2] *= w.wide; } a[i + 12] += w.x; a[i + 13] = a[i + 13] * w.tall + w.y; a[i + 14] += w.z;
       }
       m.instanceMatrix.needsUpdate = true;
