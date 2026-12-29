@@ -93,6 +93,8 @@ export class SackView {
   // The item follows the pointer, a little above the sack.
   carry(key, px, py) { this.drag = key ? { key, x: (px - this.cx) / this.unit, y: (this.top - py) / this.unit } : null; }
   cheer() { this.glad = this.time; }
+  // How far what is pointed at is turned just then.
+  wag(t) { return Math.sin(t * 8) * 0.09; }
   // Something that has just come in lands with a bounce.
   pop(key) { const it = this.items.get(key); if (it && !calm.matches) it.born = this.time; }
 
@@ -102,8 +104,8 @@ export class SackView {
     for (const it of [...this.items.values(), ...this.fixed]) {
       const age = t - it.born, held = this.drag?.key === it.key && it.key, hot = this.hover === it.key && it.key, still = calm.matches;
       let z = 0.1, s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, r = 0;
-      if (held) { z = 1.7; s = 1.15; r = still ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : Math.sin(t * 8) * 0.09; } if (it.up) { z += 0.35; s *= 1.08; }
-      it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r; it.g.scale.setScalar(s);
+      if (held) { z = 1.7; s = 1.15; r = still ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : this.wag(t); } if (it.up) { z += 0.35; s *= 1.08; }
+      it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r + (it.lean || 0); it.g.scale.setScalar(s);
       if (it.hero && !still) { const j = t - (this.glad ?? -9), h = j >= 0 && j < 0.7 ? hop(j, 0.7, 0.5) : { y: 0, s: 1 + 0.02 * Math.sin(t * 3) }; it.g.position.y += h.y; squash(it.b, h.s); it.b.rotation.y = Math.sin(t * 0.8) * 0.22; }
     }
     this.renderer.render(this.scene, this.camera);

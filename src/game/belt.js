@@ -4,12 +4,18 @@
 //
 //   step(ask)         null: nothing to do with the belt, or the player is to choose. { answer }: say this
 //   fire(shot)        the answer that begins it, for when NetHack waits for a command. step() does the rest, up to "In what direction?"
-//   other()           the same, for NetHack's own question what to throw: everything else can be thrown too
-const WHICH = { quiver: /^What do you want to ready\?/, throw: /^What do you want to throw\?/ }, ASKS = /^What do you want to fire\?/;
+//   other()           the same, for everything else, which can be thrown too. NetHack is asked to list all of it, and `wants` is then that list, for the pouch
+//                     (ui/pouch.js) to show and answer
+import { slotOf } from './pack.js';
+const WHICH = { quiver: /^What do you want to ready\?/, throw: /^What do you want to throw\?/ }, ASKS = /^What do you want to fire\?/, ALL = '*';      // ALL: NetHack's key for a list of everything, not only of what it thinks best
 
 // "24 +0 arrows (in quiver pouch)" -> "24 +0 arrows". What is said of its price stays.
 export const plain = (text) => text.replace(/ \((?:in quiver(?: pouch)?|at the ready|(?:alternate )?weapon[^)]*|wielded[^)]*|tethered[^)]*)\)/g, '');
 export const isChoice = (ask) => ask.kind === 'key' && ASKS.test(ask.query || '');
+// What is in the pouch at the end of the belt: all that NetHack lists, but for what hangs on the belt already, and what the hero wears, which has to come off first.
+export const inPouch = (items, list) => items.filter((i) => i.pick && i.key !== ALL && !list.some((s) => s.key === i.key) && [null, 'weapon', 'alt', 'quiver'].includes(slotOf(i)));
+// How wide: on a phone narrow, or wide if it is held sideways.
+export const pouchCols = (squares, small, sideways) => (small ? (sideways ? 10 : 6) : squares <= 24 ? 6 : squares <= 40 ? 8 : 10);
 const launcherOf = ({ thing }) => (/bolt/.test(thing.name) ? 'crossbow' : thing.cls === 'gem' || thing.cls === 'rock' ? 'sling' : 'bow');
 // Nothing the hero has shoots it. It can still be thrown by hand, badly, so a click still asks NetHack.
 export const useless = (s) => s.ammo && !s.launcher && (!s.fetches || s.waits);
@@ -21,7 +27,7 @@ export function about(s) {
 
 export class Belt {
   constructor() { this.stop(); }
-  stop() { this.open = false; this.list = []; this.job = null; }
+  stop() { this.open = false; this.list = []; this.job = this.wants = null; }
   get readied() { return this.list.find((s) => s.readied) || null; }
   get rest() { return this.list.filter((s) => !s.readied); }
 
@@ -29,12 +35,15 @@ export class Belt {
   // What is in hand is thrown from there: readying it would mean putting it away first, and NetHack asks about that. So it is with the other weapon.
   // And with something in hand that comes back, #fire throws that and leaves ammunition alone, but a click is for what was clicked.
   fire(s) { return s.wielded || s.other || s.waits ? this.begin('throw', s.key) : this.begin(s.readied ? 'fire' : 'quiver', s.key); }
-  other() { return this.begin('throw', null); }
+  other() { const a = this.begin('throw', null); this.job.all = true; return a; }
 
   // list: what there is to fire now.
   step(ask, list = this.list) {
     this.list = list; const j = this.job; if (!j) return null;
     if (ask.kind === 'extended' && !j.asked) { j.asked = true; return { answer: { name: j.name } }; }
+    if (j.all && ask.kind === 'key' && WHICH.throw.test(ask.query || '')) { if (j.listed) { this.job = null; return null; } j.listed = true; return { answer: { key: ALL } }; }
+    // With menus for everything it lists the best of them first, and the rest is behind one more choice.
+    if (j.all && ask.kind === 'menu' && ask.bag) { const more = !j.more && ask.items.find((i) => i.pick && i.key === ALL); if (more) { j.more = true; return { answer: { picks: [{ index: more.index, count: -1 }] } }; } this.job = null; this.wants = ask; return null; }
     if (j.key && ask.kind === 'key' && WHICH[j.name]?.test(ask.query || '')) { const { key } = j; if (j.name === 'throw') this.job = null; else j.key = null, j.wanted = key; return { answer: { key } }; }
     // With menus for everything it lists them instead, and the letters are the same.
     if (j.key && ask.kind === 'menu' && ask.bag) { const { key } = j, it = ask.items.find((i) => i.pick && i.key === key); if (j.name === 'throw' || !it) this.job = null; else j.key = null, j.wanted = key; return { answer: { picks: it ? [{ index: it.index, count: -1 }] : null } }; }

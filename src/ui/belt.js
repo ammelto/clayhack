@@ -1,6 +1,6 @@
 // The belt: what is readied, in its quiver, and everything else the hero could shoot or throw, at the side of the dungeon. The Fire button opens it, and
 // so does #fire (f) when nothing is readied: then a letter or a click answers NetHack. After that it stays while the hero goes about, and a click fires,
-// until it is shut. game/belt.js does the asking; view/belt.js draws it. Everything is a plain button on top of the picture.
+// until it is shut. The pouch at the end holds everything else (ui/pouch.js). game/belt.js does the asking; view/belt.js draws it. Everything is a plain button on top of the picture.
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
 import { asksWay } from './controls/schemes.js';
@@ -45,7 +45,7 @@ export class BeltPanel {
       b.onpointerenter = b.onfocus = () => this.point(id); b.onpointerleave = b.onblur = () => { v.push(null); this.point(null); }; b.onpointerdown = (e) => { if (!e.button) v.push(id); }; b.onpointerup = b.onpointercancel = () => v.push(null); b.onclick = () => this.pick(id); this.buttons.set(id, b);
       if (this.rail && id !== QUIVER) { b.style.left = `${parseFloat(b.style.left) - this.rail.offsetLeft}px`; b.style.top = `${parseFloat(b.style.top) - this.rail.offsetTop}px`; this.rail.append(b); } else this.ui.append(b);
     };
-    if (readied) add(QUIVER, v.quiver(), `${plain(readied.text)}. ${about(readied)}`, readied.key); rest.forEach((x, i) => add(x.key, v.cell(i), `${plain(x.text)}. ${about(x)}`, x.key)); add(ELSE, v.cell(rest.length), 'Something else. Choose from everything you carry');
+    if (readied) add(QUIVER, v.quiver(), `${plain(readied.text)}. ${about(readied)}`, readied.key); rest.forEach((x, i) => add(x.key, v.cell(i), `${plain(x.text)}. ${about(x)}`, x.key)); add(ELSE, v.cell(rest.length), 'Everything else. Open the pouch');
     if (this.rail) this.rail.scrollLeft = from; v.slide(this.rail ? this.rail.scrollLeft / s.unit : 0);
     const r = v.rect(v.shut()), more = Math.max(0, TAP - r.width) / 2, shut = place(el('button', 'shut'), { left: r.left - more, top: r.top - more, width: r.width + more * 2, height: r.height + more * 2 }); shut.type = 'button'; shut.title = 'Put the belt away'; shut.setAttribute('aria-label', 'Put the belt away'); shut.onclick = () => this.close(); this.ui.append(shut);
     if (this.on && !this.buttons.has(this.on)) this.on = null; this.letters(); if (was) (this.buttons.get(was) || this.dock).focus({ preventScroll: true });
@@ -64,7 +64,7 @@ export class BeltPanel {
   point(id) { this.on = id; this.view?.point(id); if (this.belt.open) this.tell(); }
   tell() {
     const say = (head, ...more) => this.view.say([...fold(head, 34).slice(0, 2).map((l) => ({ ...l, head: true })), ...more.map((text) => ({ text }))]); if (this.waits) { if (this.way) say('Which way?'); else this.view.say([]); return; }
-    if (this.on === ELSE) { say('Something else', 'From everything you carry'); return; } const s = this.shot(this.on) || (!this.choice && this.belt.readied); if (s) say(plain(s.text), about(s)); else if (this.choice) say('Fire which one?'); else if (this.belt.list.length) say('Nothing readied', 'Click one to fire it'); else say('Nothing to fire');
+    if (this.on === ELSE) { say('Everything else', 'Open the pouch'); return; } const s = this.shot(this.on) || (!this.choice && this.belt.readied); if (s) say(plain(s.text), about(s)); else if (this.choice) say('Fire which one?'); else if (this.belt.list.length) say('Nothing readied', 'Click one to fire it'); else say('Nothing to fire');
   }
 
   pick(id) {
