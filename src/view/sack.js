@@ -16,6 +16,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class SackView {
   constructor() {
+    this.slots = SLOTS; this.late = 0.12;      // where things are worn, and how soon the first thing pops in
     this.canvas = document.createElement('canvas'); this.canvas.className = 'sackview'; this.canvas.setAttribute('aria-hidden', 'true');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true }); r.setClearColor(0, 0);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 200);
@@ -26,16 +27,17 @@ export class SackView {
     for (const rows of [4, 5]) shelf.get({ kind: 'prop', name: 'sack', cols: rows === 4 ? 10 : 7, rows }); shelf.get({ kind: 'prop', name: 'pocket' });
   }
 
-  // Fit the sack in the window. `right` stands it at the right-hand side, so the dungeon still shows.
-  fit(w, h, cols, rows, right) {
-    const s = this.shape = shape(cols, rows), tall = s.height + s.neck + 0.7, unit = this.unit = Math.min((h - 8) / tall, (w - 12) / (s.width + 0.9), 54);
+  // Fit the sack in the window. `right` stands it at the right-hand side, so the dungeon still shows. Or stand it just so: { unit, cx, top }.
+  fit(w, h, cols, rows, right, at) {
+    const s = this.shape = this.shapeOf(cols, rows), tall = s.height + s.neck + 0.7, unit = this.unit = at?.unit ?? Math.min((h - 8) / tall, (w - 12) / (s.width + 0.9), 54);
     this.cols = cols; this.rows = rows; this.w = w; this.h = h;
-    this.cx = right ? w - ((s.width + 0.9) / 2) * unit - 10 : w / 2; this.top = (h - tall * unit) / 2 + (s.neck + 0.2) * unit;      // where x = 0 and y = 0 fall in the window
+    this.cx = at?.cx ?? (right ? w - ((s.width + 0.9) / 2) * unit - 10 : w / 2); this.top = at?.top ?? (h - tall * unit) / 2 + (s.neck + 0.2) * unit;      // where x = 0 and y = 0 fall in the window
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
     const dist = h / unit / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)), mid = (h / 2 - this.top) / unit;
     this.camera.aspect = w / h; this.camera.position.set(0, -mid, dist); this.camera.lookAt(0, -mid, 0); this.camera.setViewOffset(w, h, w / 2 - this.cx, 0, w, h); this.camera.updateMatrixWorld();
     this.dirty = true;
   }
+  shapeOf(cols, rows) { return shape(cols, rows); }
   // A box in squares from the top left of the 'hero' or 'grid' opening, as a box in the window. And back again.
   rect(area, { x, y, w, h }) { const u = this.unit; return { left: this.cx + (this.shape.left + x) * u, top: this.top + (this.shape[area] + y) * u, width: w * u, height: h * u }; }
   square(area, px, py) { return { x: (px - this.cx) / this.unit - this.shape.left, y: (py - this.top) / this.unit - this.shape[area] }; }
@@ -45,14 +47,14 @@ export class SackView {
     const quick = still || calm.matches; this.lay(); this.items.clear(); this.stuff.clear(); this.hover = this.drag = null; let n = 0;
     const add = (key, thing, area, box, extra = {}) => {
       const g = new THREE.Group(), b = new THREE.Group(); g.add(b); this.stuff.add(g);
-      const it = { key, g, b, box, area, born: this.time + (quick ? -9 : 0.12 + n++ * 0.035), phase: n * 1.7, ...extra };
+      const it = { key, g, b, box, area, born: this.time + (quick ? -9 : this.late + n++ * 0.035), phase: n * 1.7, ...extra };
       this.home(it); if (key) this.items.set(key, it); else (this.fixed ||= []).push(it);
       const dress = (m) => { if (g.parent !== this.stuff) return; this.wear(it, m, thing); this.dirty = true; }, m = shelf.get(thing, dress);
       if (m) dress(m); else if (it.hero && this.stood?.name === thing.name) this.wear(it, this.stood.model, thing);      // in the old clothes, until the new are ready
       return it;
     };
     this.fixed = [];
-    for (const id of Object.keys(SLOTS)) if (HINT[id] && !packed.worn.has(id)) { const [name, cls] = HINT[id].split(':'); add(null, { kind: 'object', name, cls, color: 7 }, 'hero', slotBox(id, this.cols), { hint: true }); }
+    for (const id of Object.keys(this.slots)) if (HINT[id] && !packed.worn.has(id)) { const [name, cls] = HINT[id].split(':'); add(null, { kind: 'object', name, cls, color: 7 }, 'hero', slotBox(id, this.cols), { hint: true }); }
     for (const [id, item] of packed.worn) add(item.key, item.thing, 'hero', slotBox(id, this.cols));
     for (const l of packed.loose) add(l.item.key, l.item.thing, 'grid', l);
     // A question lists only some of what is worn, so then the engine's word is taken for the rest.
@@ -91,10 +93,12 @@ export class SackView {
   // The item follows the pointer, a little above the sack.
   carry(key, px, py) { this.drag = key ? { key, x: (px - this.cx) / this.unit, y: (this.top - py) / this.unit } : null; }
   cheer() { this.glad = this.time; }
+  // Something that has just come in lands with a bounce.
+  pop(key) { const it = this.items.get(key); if (it && !calm.matches) it.born = this.time; }
 
   tick() {
     const frame = Math.floor(this.time * FPS); if (frame === this.frame && !this.dirty) return; this.frame = frame; this.dirty = false; const t = frame / FPS;
-    const open = t - (this.opened ?? -9); squash(this.root, open < 0.09 ? 0.86 : open < 0.17 ? 1.07 : open < 0.26 ? 0.97 : 1);
+    const open = t - (this.opened ?? -9); squash(this.root, open < 0.09 ? 0.86 : open < 0.17 ? 1.07 : open < 0.26 ? 0.97 : 1); this.swing?.(open);
     for (const it of [...this.items.values(), ...this.fixed]) {
       const age = t - it.born, held = this.drag?.key === it.key && it.key, hot = this.hover === it.key && it.key, still = calm.matches;
       let z = 0.1, s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, r = 0;

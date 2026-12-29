@@ -16,3 +16,11 @@ export function move(root, way) {
   const i = nearest(now.getBoundingClientRect(), all.map((e) => e.getBoundingClientRect()), way); if (i >= 0) { all[i].focus({ preventScroll: true }); all[i].scrollIntoView({ block: 'nearest' }); return; }
   root.querySelector('.scroll, .list, pre')?.scrollBy(0, way[1] * 60);
 }
+// In the bag and in boxes the arrow keys go to the nearest thing that way, however far off to the side.
+export function arrows(root, name) {
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[name] || []; if (dx === undefined) return false;
+  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, all = [...root.querySelectorAll('button:not(:disabled)')], now = all.includes(document.activeElement) ? document.activeElement : null;
+  if (!now) { all[0]?.focus(); return true; } const [x, y] = mid(now); let best = null, least = Infinity;
+  for (const e of all) { const [a, b] = mid(e), along = (a - x) * dx + (b - y) * dy, across = Math.abs((a - x) * dy) + Math.abs((b - y) * dx); if (e !== now && along > 6 && along + across * 2 < least) { least = along + across * 2; best = e; } }
+  best?.focus(); return true;
+}
