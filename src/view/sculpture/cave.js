@@ -28,7 +28,8 @@ export function fired(options = {}) {
 }
 // Clay that has been dipped in glaze: it shines like glass.
 export function glazed(options = {}) { const m = fired({ prints: 0.1, detail: 0.25, shine: 1, ...options }); m.roughness = 0.2; m.clearcoat = 1; m.clearcoatRoughness = 0.07; return m; }
-function geometry({ position, normal, color, index }) {
+// What a worker cut, for the graphics card.
+export function geometry({ position, normal, color, index }) {
   const g = new THREE.BufferGeometry(), tint = new THREE.InterleavedBuffer(color, 4); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(tint, 3, 0, true)); g.setAttribute('lamp', new THREE.InterleavedBufferAttribute(tint, 1, 3, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
 }
 

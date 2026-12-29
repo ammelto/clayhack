@@ -7,6 +7,7 @@ import { BACK, FRONT, HALF, HIGH, UNDER, rockOf } from './layout.js';
 import { cutOpen, walled } from './open.js';
 import { highOf, mark } from './marks.js';
 import { PI, cl, fr, hs, n3, sm, vor } from './relief.js';
+import { cutRoom } from './room/cut.js';
 import { groundAt } from './scenes.js';
 import { SHELLS } from './shells.js';
 import { bend } from './slabs.js';
@@ -42,7 +43,7 @@ export function restOf(layout) {
 const CUTS = { hill, lake, stream, bridge, gate, flight, plaza, walls, deck, crag, clouds, turret, mark };
 export function cutRest(job, q = 0) { const out = new Dough(), wet = new Dough(), lamps = CUTS[job.what](out, job, FINE[q], q, wet); return { clay: out.done(lamps || []), glaze: wet.done() }; }
 // Everything a worker may be asked for. The place it goes to is not its business.
-export const cut = (job, q) => (job.what ? cutRest(job, q) : job.open ? cutOpen(job, q) : cutStorey(job, q));
+export const cut = (job, q) => (job.what === 'room' ? cutRoom(job, q) : job.what ? cutRest(job, q) : job.open ? cutOpen(job, q) : cutStorey(job, q));
 
 // ---- the ground ----
 function hill(out, { box: [x0, z0, x1, z1], land }, { ds }, q) {

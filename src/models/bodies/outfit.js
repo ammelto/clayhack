@@ -64,7 +64,8 @@ export function dressed(o, worn) {
   }
   if (gloves) { p.gloves = color(gloves); p.hand = (p.hand ?? 0.056) * 1.12; over.cuffs = dark(p.gloves); }
   if (boots) { p.boots = over.shafts = color(boots); }
-  if (helmet) {
+  if (helmet?.name === 'nothing') p.hat = p.hat2 = undefined;      // a head that has to be bare
+  else if (helmet) {
     const c = color(helmet), own = HATS[helmet.name]?.(); p.hat = own ? [own[0], helmet.tint ?? own[1], own[2]] : ['helm', c, c]; p.hat2 = undefined;
     if (p.hair && !/^(long|braids|short|fringe)$/.test(p.hair[0])) p.hair = ['short', p.hair[1]];      // or it would stick out through the top
   }
