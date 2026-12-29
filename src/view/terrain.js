@@ -7,11 +7,12 @@ import * as shelf from '../models/shelf.js';
 import { clayColor } from '../models/palette.js';
 import { tint } from './tint.js';
 import { flow, flowing } from './liquid.js';
-import { Below } from './below.js';
+import { blank, courseOf, heightAt, lowAt } from './dig.js';
 import { Memory, MOST, liquid as runs } from './memory.js';
 import { roomTrims } from './rooms.js';
+import { Slab } from './slab.js';
 import { BURIED, STIRS, TAKES, delay, rise, stir, takeAt } from './stir.js';
-import { LAND as BED, decorFor, hash, markFor, roofFor, themeFor } from './themes.js';
+import { decorFor, hash, markFor, roofFor, themeFor } from './themes.js';
 import { Pictures, soak, useTool, work } from './worked.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
@@ -27,7 +28,8 @@ function effect(t) {
 }
 // Each part of the dungeon has clay of its own (themes.js): what a tile's own colour is multiplied by to get the theme's.
 const base = (want, have) => { const a = new THREE.Color(want), b = new THREE.Color(have); return [a.r / b.r, a.g / b.g, a.b / b.b]; }, PLAIN = [1, 1, 1], SOOT = new THREE.Color(0x2a1c18), WHITE = new THREE.Color(0xffffff);
-const colours = (t) => ({ walls: base(t.wall, 0x8f82b0), floors: base(t.floor, 0xd6b48c), halls: base(new THREE.Color(t.wall).lerp(new THREE.Color(0x84788c), 0.45), 0x84788c) });
+// Seen from above, walls and hallways are lighter than the clay they are set in, so that they stand out from it.
+const lit = (c, by) => c.map((v, i) => v * by[i]), colours = (t, inside) => { const walls = base(t.wall, 0x8f82b0), halls = base(new THREE.Color(t.wall).lerp(new THREE.Color(0x84788c), 0.45), 0x84788c); return { walls: inside ? walls : lit(walls, [1.32, 1.28, 1.2]), floors: base(t.floor, 0xd6b48c), halls: inside ? halls : lit(halls, [1.4, 1.38, 1.42]) }; };
 // How high the top of the furniture is: whoever or whatever is on that square is on top of it, not inside it.
 const TOP = { S_altar: 0.5, S_throne: 0.41, S_sink: 0.44, S_fountain: 0.26, S_grave: 0.08, S_upstair: 0.42, S_brupstair: 0.42 };
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), V = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color();
@@ -85,15 +87,16 @@ const W = new THREE.Matrix4(), L = new THREE.Matrix4(), R = new THREE.Matrix4(),
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.beds = new Map(); this.shoved = new Map(); this.held = new Map(); this.memory = new Memory(); this.newly = new Map(); this.stirring = new Map(); this.soaked = false; this.trims = new Map(); this.seeds = new Map(); this.stood = new Set(); this.style = 'main'; this.name = '';
+    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.shoved = new Map(); this.held = new Map(); this.memory = new Memory(); this.newly = new Map(); this.stirring = new Map(); this.soaked = false; this.trims = new Map(); this.seeds = new Map(); this.stood = new Set(); this.style = 'main'; this.name = '';
+    this.cell = (x, y) => (x < 0 || x >= COLS ? undefined : this.known.get(y * COLS + x));
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
-    this.below = new Below(this); this.scene.add(this.below.root); this.tall = false; this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.layBed(); this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.below.pose(t); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
+    this.tall = false; this.perched = new Set(); this.slab = new Slab(this); this.scene.add(this.slab.root); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
   }
 
   // Go somewhere else: `style` is the kind of wall NetHack draws there, `name` what the status line calls the level.
   enter(style, name = this.name) { if (style === this.style && name === this.name) return; this.style = style; this.name = name; this.dressUp(); }
   dressUp() {
-    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.theme = t; useTool(t.tool); this.colours = colours(t); this.stage.setting(t); this.bedAt = null; this.below.reset();
+    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.theme = t; useTool(t.tool); this.colours = colours(t, this.tall); this.stage.setting(t); this.slab.reset();
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
 
@@ -126,7 +129,7 @@ export class Terrain {
   // Decor goes along with what it stands on or hangs from, and gives when it is stirred. A roof comes down to meet the walls.
   leant(d, sq, wall) {
     const r = this.rising(sq, wall), s = this.stirring.get(sq), g = s && stir(d.model, s.how, this.now - s.at, s.luck); if (!r && !g) return d.own;
-    L.copy(d.own); if (r) L.premultiply(R.makeTranslation(0, r.y === BURIED ? BURIED : d.over ? 0.6 * (1 - r.tall) - r.y : r.y + (wall ? 0.7 * (r.tall - 1) : 0), 0));
+    L.copy(d.own); if (r) L.premultiply(R.makeTranslation(0, r.y === BURIED ? BURIED : d.over ? 0.6 * (1 - r.tall) - r.y : r.y + (wall ? Math.max(0.7, d.own.elements[13]) * (r.tall - 1) : 0), 0));
     if (g) L.multiply(R.makeTranslation(0, g.at + g.up, 0)).multiply(R.makeRotationFromEuler(E.set(g.x, 0, g.z))).multiply(R.makeScale(1 / Math.sqrt(g.tall), g.tall, 1 / Math.sqrt(g.tall))).multiply(R.makeTranslation(0, -g.at, 0)); return L;
   }
   // Somebody went by, or the ground shook: decor within reach of it that can give does.
@@ -175,16 +178,15 @@ export class Terrain {
   under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
   // `place` is the level that comes next: the clay remembers each of them.
-  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.below.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const { crowd, key } of d.put) this.crowds.get(crowd)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
-  // From inside, walls are two blocks high, what stood on them stands on the upper one, and the sides of hallways close in. Where there is a
-  // roof it rests on the walls, so nothing stands there.
-  raise(list, x, y) { return this.tall ? list.filter((d) => !this.theme.roof || d.y <= 0.5).map((d) => (d.y > 0.5 ? { ...d, y: d.y + COURSE } : /^kerb/.test(d.model) ? { ...d, model: `high-${d.model}` } : d)).concat(roofFor(x, y, this.at, this.theme)) : list; }
+  // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
+  raise(list, x, y) { const up = this.course(x, y), high = list.filter((d) => d.y <= 0.5 || !this.tall || !this.theme.roof).map((d) => (d.y > 0.5 ? { ...d, y: d.y + up } : d)); return this.tall ? high.concat(roofFor(x, y, this.at, this.theme)) : high; }
   // Letters and marks are flat: from inside, they turn to whoever is looking.
   turnFlats() { if (!this.tall) return; const { x, z } = this.stage.at; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
-  // Whether something on a square is in the way of a look that passes over it at this height.
-  stops(x, y, h) { const c = this.known.get(y * COLS + x); if (!c || c.terrain.unknown) return false; const s = c.terrain.sym; return terrainFor(s).raised || /cdoor$|tree|bars|cdbridge$/.test(s) ? h < 2 : (c.thing && h < (c.thing.name === 'boulder' || c.thing.kind === 'statue' ? 0.8 : 0.3)) || h < (TOP[s] || 0); }
+  // Whether something on a square, or the clay it is in, is in the way of a look that passes over it at this height.
+  stops(x, y, h) { const c = this.known.get(y * COLS + x); if (!c || c.terrain.unknown) return false; const s = c.terrain.sym; return s === 'S_stone' || terrainFor(s).raised || /cdoor$|tree|bars|cdbridge$/.test(s) ? h < 2 : (c.thing && h < (c.thing.name === 'boulder' || c.thing.kind === 'statue' ? 0.8 : 0.3)) || h < (TOP[s] || 0); }
   // Puts up the decor themes.js asks for on this square, if that has changed.
   dress(x, y) {
     const sq = y * COLS + x, list = this.raise(decorFor(x, y, this.at, this.theme, this.trims.get(sq)), x, y), sig = list.length ? JSON.stringify(list) : ''; if ((this.decor.get(sq)?.sig || '') === sig) return;
@@ -198,37 +200,26 @@ export class Terrain {
       }, m = shelf.get({ kind: 'decor', name: d.model }, made); if (m) made(m);
     });
   }
-  // What lies far below, where nothing has been dug. It is the same everywhere, so it says nothing about what is up here.
-  layBed() {
-    const { bed, bedColor, seed } = this.theme, show = this.known.size > 0; for (const [k, b] of this.beds) b.visible = show && k === bed; if (!show) { this.bedAt = null; return; }
-    let b = this.beds.get(bed); if (!b) { const put = (m) => { if (this.beds.has(bed)) return; let one; m.traverse((o) => { if (o.isMesh) one = o; }); work(one.material); b = new THREE.InstancedMesh(one.geometry, one.material, 700); b.frustumCulled = false; b.receiveShadow = true; this.beds.set(bed, b); this.scene.add(b); this.bedAt = null; this.stage.dirty = true; }, m = shelf.get({ kind: 'decor', name: bed }, put); if (m) put(m); if (!b) return; }
-    const cx = Math.round(this.stage.at.x / BED), cz = Math.round(this.stage.at.z / BED), far = Math.min(1.7, this.stage.back || 1), w = Math.ceil((this.stage.reach || 14) / BED) + 1, h = Math.ceil(5.5 * far), now = `${cx},${cz},${w},${this.wearing},${this.below.version}`; if (now === this.bedAt) return; this.bedAt = now;
-    let n = 0; const tone = new THREE.Color(bedColor);
-    for (let i = -w; i <= w; i++) for (let j = -h - 2; j <= h - 1; j++) {
-      if (n >= 700) break; const x = cx + i, z = cz + j, at = this.below.hill(x, z);
-      b.setMatrixAt(n, M.compose(P.set(at.x, at.y, at.z), Q.setFromEuler(E.set(0, at.turn, 0)), V.set(at.wide, at.tall, at.wide))); b.setColorAt(n++, C.copy(tone).multiplyScalar((bed === 'cubes' ? 0.5 : 0.72) * (0.8 + 0.4 * hash(x, z, seed + 6))));
-    }
-    b.count = n; b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true;
-  }
   clear(sq) {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
     for (const o of have.props) this.scene.remove(o);
     const m = this.movers.get(sq); if (m && m.at !== null) this.due.set(sq, { at: m.at, sym: m.sym });      // drawn again half way through: carry on
-    this.squares.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
+    this.squares.delete(sq); this.perched.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
 
   // A pale frame round each square that will do, while the player aims. Drawn like the cursor, not like clay: it is not a thing.
   frame() {
     if (!this.frames) { if (!this.aims.size) return; this.frames = new THREE.InstancedMesh(new THREE.RingGeometry(0.56, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.85, depthWrite: false }), COLS * ROWS); this.frames.frustumCulled = false; this.scene.add(this.frames); }
-    let n = 0; for (const { x, y } of this.aims.values()) this.frames.setMatrixAt(n++, M.makeTranslation(x, 0.05, y)); this.frames.count = n; this.frames.visible = n > 0; this.frames.instanceMatrix.needsUpdate = true; this.stage.dirty = true;
+    let n = 0; for (const { x, y } of this.aims.values()) this.frames.setMatrixAt(n++, M.makeTranslation(x, 0.05 + this.clay(x, y), y)); this.frames.count = n; this.frames.visible = n > 0; this.frames.instanceMatrix.needsUpdate = true; this.stage.dirty = true;
   }
 
   // `fly` is { dx, dy } while an object is in the air.
   set(cell, fly = null) {
-    const sq = cell.y * COLS + cell.x, old = this.known.get(sq), was = old?.terrain, blank = (t) => !t || t.unknown || t.sym === 'S_stone'; this.known.set(sq, { ...cell }); this.happened(cell, old);
+    const sq = cell.y * COLS + cell.x, old = this.known.get(sq), was = old?.terrain; this.known.set(sq, { ...cell }); this.happened(cell, old);
     if (blank(was) && !blank(cell.terrain) && !this.stage.calm) this.newly.set(sq, null); if (cell.stood) this.stood.add(sq); else this.stood.delete(sq); if (cell.aim ? !this.aims.has(sq) : this.aims.delete(sq)) { if (cell.aim) this.aims.set(sq, cell); this.frame(); } if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.unknown && was.sym !== cell.terrain.sym) this.spring(cell.x, cell.y, 0.1);
-    const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
+    for (const j of [1, -1]) { const next = this.known.get((cell.y + j) * COLS + cell.x); if (next && this.raised((cell.y + j) * COLS + cell.x)) this.draw(next); }      // a wall may need to duck, or stand up again
+    this.slab.touch(); for (const sq of this.perched) this.perch(sq);
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.known.has((cell.y + j) * COLS + cell.x + i)) this.dress(cell.x + i, cell.y + j);
   }
   // What a change of one square says has happened there, for the clay to remember.
@@ -240,19 +231,25 @@ export class Terrain {
     if (thing?.kind === 'effect' && thing.sym === 'S_expl_mc' && !(this.blew?.x === x && this.blew.y === y && now - this.blew.at < 1)) { this.blew = { x, y, at: now }; C.set(clayColor(thing.color ?? 1)); const fire = [1, 9, 11].includes(thing.color); this.memory.blast(x, y, C.lerp(SOOT, fire ? 0.9 : 0.35).getHex()); this.brush(x, y, 'shake', 3.5); }
   }
   // Where a creature's feet go. Things that swim sit down in the water.
-  height(x, y, swims) { const s = this.known.get(y * COLS + x)?.terrain.sym; return TOP[s] ?? (swims && /pool|water|lava$/.test(s) ? -0.18 : 0); }
+  height(x, y, swims) { const s = this.known.get(y * COLS + x)?.terrain.sym; return TOP[s] ?? (swims && /pool|water|lava$/.test(s) ? -0.18 : this.clay(x, y)); }
+  // How high the clay is where nothing has been dug, for whatever shows up on top of it. 0 where something has.
+  clay(x, y) { return blank(this.cell(x, y)?.terrain) ? Math.max(0, heightAt(x, y, this.cell, this.tall)) : 0; }
+  // What lies on top of the clay goes down with it when something is dug close by.
+  perch(sq) { const up = this.clay(sq % COLS, Math.floor(sq / COLS)); for (const o of this.squares.get(sq)?.props || []) { o.userData.rest += up - o.userData.perch; o.position.y += up - o.userData.perch; o.userData.perch = up; } }
   // A wall between the camera and a floor is cut low, so nobody hides behind it.
-  low(x, y) { if (this.tall) return false; const n = this.known.get((y - 1) * COLS + x); return !!n && n.terrain.sym !== 'S_stone' && !terrainFor(n.terrain.sym).raised; }
+  low(x, y) { return !this.tall && lowAt(x, y, this.cell); }
+  // How far up a wall has a second block on it: from inside so that nobody sees over it, and from above so that it stands clear of the clay.
+  course(x, y) { return this.tall ? COURSE : courseOf(x, y, this.cell); }
 
   draw(cell, fly) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? this.low(x, y) : ''}`;
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}` : ''}`;
     const same = this.squares.get(sq); if (same?.sig === sig) { if (cell.stood) same.stood = true; return; }
     this.clear(sq); this.stage.dirty = true;
-    if (terrain.unknown || terrain.sym === 'S_stone') { if (!thing) return; }
+    if (blank(terrain)) { if (!thing) return; this.perched.add(sq); }
     const have = { sig, stood: !!cell.stood, tiles: [], laid: [], props: [], lying: [], loose: [] }; this.squares.set(sq, have);      // stood: someone has been next to what lies here
     const def = terrainFor(terrain.sym);
     if (terrain.sym !== 'S_stone') {
-      if (def.tile) { this.lay(sq, x, y, terrain, def, have); if (this.tall && def.forms === 'walls') this.lay(sq, x, y, terrain, def, have, { up: COURSE }); }
+      if (def.tile) { this.lay(sq, x, y, terrain, def, have); const up = def.forms === 'walls' && this.course(x, y); if (up) this.lay(sq, x, y, terrain, def, have, { up }); }
       else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have, { own: terrain.tint }); if (this.tall && /door$/.test(terrain.sym)) this.lay(sq, x, y, { sym: 'S_vwall', color: 7 }, terrainFor('S_vwall'), have, { up: 1.12, high: 0.5 }); }
     }
     if (/engr/.test(terrain.sym)) this.stand(sq, sig, { kind: 'effect', name: 'writing', color: 0 }, x, y, have, { turn: (hash(x, y, 9) - 0.5) * 0.6 });
@@ -282,7 +279,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
@@ -293,7 +290,7 @@ export class Terrain {
 
   thing(sq, sig, t, x, y, have, fly) {
     const turn = (hash(x, y, 8) - 0.5) * 1.2, own = t.tint, to = tall(t) ? TALL : ASIDE, pick = { turn, scale: 0.95, own, to };
-    if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45; this.stand(sq, sig, spec, x, y, have, { ...how, own }); return; }
+    if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45 + (this.tall ? 0 : this.course(x, y)); this.stand(sq, sig, spec, x, y, have, { ...how, own }); return; }
     if (t.kind === 'object' && fly) { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: t.name === 'boulder' ? 0 : 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95, own }); return; }
     if (t.kind === 'object') {
       this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { turn: turn * 4, own, to } : pick);

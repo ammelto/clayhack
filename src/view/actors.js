@@ -169,7 +169,7 @@ export class Actors {
   put(a, x, y) { a.from.set(x, y); a.to.set(x, y); a.seen.set(x, y); a.acts = a.acts.filter((k) => k.kind !== 'move'); }
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
   // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
-  mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12, at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
+  mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
   // A gamepad's stick may point elsewhere, and then the ring shows from above too.

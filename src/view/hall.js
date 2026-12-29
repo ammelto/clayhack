@@ -37,10 +37,11 @@ export class Hall {
 
   // room: from game/trophies.js. at: the hero's square. hero: a model of them, and stood: where on it they were, and which way they were turned.
   // clay(): what there is of the dungeon for the hands to work on, as Clay wants it.
+  // dent(x, z, much): the fist presses a hollow into the slab there.
   // clear() is called when the dungeon is out of sight, and done() when the acting is over.
   // atlas: what the hero remembers of every level (game/atlas.js). who: the hero, and the square they were on.
-  open({ room, atlas = null, who = null, at, hero, stood = { x: 0, y: 0, z: 0, turn: 0 }, clay = () => ({}), quick = false, clear = () => {}, done = () => {}, sound = () => {} }) {
-    this.close(); const s = this.stage, r = this.root; Object.assign(this, { on: true, room, atlas, who, worlds: [], clear, done, sound, stood, clay, soft: null, doughs: [], smash: room.how === 'died' || room.how === 'quit', heard: new Set(), last: -1, swept: false, over: false, bits: [], pops: [] });
+  open({ room, atlas = null, who = null, at, hero, stood = { x: 0, y: 0, z: 0, turn: 0 }, clay = () => ({}), dent = () => {}, quick = false, clear = () => {}, done = () => {}, sound = () => {} }) {
+    this.close(); const s = this.stage, r = this.root; Object.assign(this, { on: true, room, atlas, who, worlds: [], clear, done, sound, stood, clay, dent, soft: null, doughs: [], smash: room.how === 'died' || room.how === 'quit', heard: new Set(), last: -1, swept: false, over: false, bits: [], pops: [] });
     r.position.set(at.x, 0, at.y); r.visible = true; this.t = this.smash ? 0 : LAND - 0.45; this.key = s.set.key.intensity; this.from = s.camera.position.clone().sub(r.position); this.look = s.at.clone().sub(r.position); this.near = null;
     this.plan(); this.build(hero); s.zoom = 1; s.aside(0); s.shot = this; s.lens.set({ focus: 0.5, band: 0.45, blur: 0.5, vignette: 0.36 }); this.cam = null; this.act(this.t); if (quick || s.calm) this.skip(); this.moved();
   }
@@ -212,11 +213,13 @@ export class Hall {
     // The fist, and what is left under it. Nothing else feels it.
     if (this.smash) {
       const { x, z } = this.stood, come = ease(part(t, COME)), slam = part(t, SLAM) ** 2, low = this.stood.y + (this.lump?.high ?? 0.07) * (flat ? [0.72, 0.9, 0.8][beat] ?? 0.82 : 1), up = ease(part(t, RISE)), wait = t > COME[1] && t < SLAM[0], y = mix(mix(9, 3.4, come) + (wait ? 0.5 * part(t, [COME[1], SLAM[0]]) : 0) * (1 - slam), low, slam) + up * 9; hand(R.fist, up < 1, x + up * 1.2, y, z, 0, landed > 0.15 && up === 0 ? 0.14 * Math.sin(t * 26) : 0, wait ? 0.05 * Math.sin(t * 30) : 0); const give = flat ? [0.8, 1.07, 0.97][beat] ?? 1 : 1 + 0.12 * slam; R.fist.scale.set(1.35 * (2 - give), 1.35 * give, 1.35 * (2 - give));
+      if (!this.swept) this.dent(this.root.position.x + x, this.root.position.z + z, flat ? 1 : slam);
       for (const { m, vx, vy, vz } of this.bits) { m.visible = landed >= 0 && landed < 0.8; m.position.set(x + vx * landed, this.stood.y + Math.max(0.05, 0.1 + vy * landed - 6 * landed * landed), z + vz * landed); }
     }
     // The dungeon is rubbed out into a floor, from the hero outwards.
-    const lift = part(t, WALL), off = part(t, OFF), reach = ease(part(t, REACH)); if (t >= RUB[0] && !this.swept) { this.soft ||= new Clay(this.clay(), { x: this.root.position.x, y: this.root.position.z }); this.soft.work(far, sway, { back: BACK, front: FRONT_EDGE, lift }, 9 * part(t, [RUB[0], OFF[1]]) ** 2); }
-    for (const [i, h] of R.rub.entries()) { const s = i ? 1 : -1, x = Math.max(0.95, far + 0.55); hand(h, reach > 0 && off < 1, s * (mix(3.4, x, reach) + off * 4), mix(5, 0.03, reach) + off * 3, mix(5, sway, reach), 0, -s * 0.12 + 0.1 * Math.sin(rub * Math.PI * 5) * s); }
+    const lift = part(t, WALL), off = part(t, OFF), reach = ease(part(t, REACH)); const palms = [-1, 1].map((s) => ({ x: s * (mix(3.4, Math.max(0.95, far + 0.55), reach) + off * 4), y: mix(5, 0.03, reach) + off * 3, z: mix(5, sway, reach) }));
+    if (t >= REACH[0] && !this.swept) { this.soft ||= new Clay(this.clay(), { x: this.root.position.x, y: this.root.position.z }); this.soft.work(far, sway, { back: BACK, front: FRONT_EDGE, lift }, 9 * part(t, [RUB[0], OFF[1]]) ** 2, palms); }
+    for (const [i, h] of R.rub.entries()) { const s = i ? 1 : -1, { x, y, z } = palms[i]; hand(h, reach > 0 && off < 1, x, y, z, 0, -s * 0.12 + 0.1 * Math.sin(rub * Math.PI * 5) * s); }
     // The wall, drawn up by both ends out of what was gathered at the back.
     const grip = ease(part(t, GRIP)), go = ease(part(t, LET_GO)), end = this.narrow ? 1.9 : MID / 2, high = HIGH * over(part(lift, this.lag(1))); this.wall.visible = far > 0;
     for (const [i, h] of R.grab.entries()) { const s = i ? 1 : -1; hand(h, grip > 0 && go < 1, s * (end + 8 * (1 - grip + go)), Math.max(0.5, high - 1.1) - go, BACK + 0.12); } if (t >= UP && !this.swept) this.sweep();

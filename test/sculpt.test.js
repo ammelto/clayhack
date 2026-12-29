@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { Clay, Dough, START, spread, worked } from '../src/view/sculpt.js';
+import { Clay, Dough, START, spread, under, worked } from '../src/view/sculpt.js';
 
 const ROOM = { back: -2.75, front: 2.85 }, grid = (f) => { for (let x = -9; x <= 9; x++) for (let z = -8; z <= 8; z++) f(x, z); };
 const dungeon = () => {
@@ -23,6 +23,12 @@ describe('the end of the dungeon', () => {
     const d = dungeon(), clay = new Clay(d, { x: 40, y: 10 }), was = [...d.tiles[0].instanceMatrix.array], pet = d.things[0]; clay.work(START, 0, ROOM); expect([...d.tiles[0].instanceMatrix.array]).toEqual(was); expect(pet.scale.y).toBe(0.9);
     clay.work(4, 0, ROOM, 3); expect([...d.tiles[0].instanceMatrix.array]).not.toEqual(was); expect(pet.scale.y).toBeLessThan(0.1); expect(d.beds[0].position.y).toBe(-3);
     clay.work(START, 0, ROOM); expect([...d.tiles[0].instanceMatrix.array]).toEqual(was); clay.restore(); expect(pet.scale.y).toBe(0.9); expect(pet.position.x).toBe(41); expect(Math.abs(d.beds[0].position.y)).toBe(0);
+  });
+  it('gives way under the palms and the whole length of their sleeves, and nowhere else', () => {
+    const palms = [{ x: -1, y: 0.03, z: 1 }, { x: 1, y: 0.03, z: 1 }];
+    for (const [i, s] of [[0, -1], [1, 1]]) for (let k = 0; k <= 1; k += 0.05) { const x = palms[i].x + s * (0.06 + 2.84 * k), z = 1 + 0.72 + 6.68 * k, mid = 0.03 + 0.36 + 1.54 * k; expect(under(palms, x, z), `${s} ${k}`).toBeLessThan(mid - 0.2); }
+    expect(under(palms, 1, 1)).toBeLessThan(0.1); expect(under(palms, 6, 1)).toBeGreaterThan(2); expect(under(palms, 0, -3)).toBeGreaterThan(2); expect(under([{ x: 0, y: 5, z: 5 }], 0, 5)).toBeGreaterThan(4);
+    const d = dungeon(), clay = new Clay(d, { x: 40, y: 10 }), a = d.tiles[0].instanceMatrix.array, was = [...a]; clay.work(START, 0, ROOM, 0, palms); let low = 0; for (let i = 0; i < 289 * 16; i += 16) { if (a[i + 5] < was[i + 5]) low++; expect(a[i + 5]).toBeGreaterThan(0); } expect(low).toBeGreaterThan(5); expect(low).toBeLessThan(80); clay.work(START, 0, ROOM); expect([...a]).toEqual(was);
   });
   it('shapes a piece of the hall without touching the model it was copied from', () => {
     const whole = new THREE.BoxGeometry(2, 2, 2), g = new THREE.Group(), m = new THREE.Mesh(whole, new THREE.MeshBasicMaterial()), was = [...whole.attributes.position.array]; g.add(m); m.position.x = 5; const d = new Dough(m);

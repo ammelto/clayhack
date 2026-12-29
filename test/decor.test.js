@@ -14,19 +14,9 @@ const all = (at, theme) => { const out = []; for (let y = 0; y < MAP.length; y++
 const each = (f) => { for (const [style, name] of LEVELS) f(themeFor(style, name), `${style} ${name}`); };
 
 describe('decor', () => {
-  it('makes no difference on walls between solid rock and a place nobody has been', () => each((t, n) => { const walls = (rock) => all(look(rock), t).filter((d) => d.on !== 'S_corr'); expect(walls(ROCK), n).toEqual(walls(null)); }));
-  it('puts no side to a hallway where nobody has looked, since there may be a way on', () => each((t, n) => {
-    expect(all(look(null), t).filter((d) => d.on === 'S_corr'), n).toEqual([]);
-    // The end of a hallway that has only been seen from the square before it: sides along it, and nothing across the way on.
-    const at = (x, y) => (x > 5 ? null : y === 3 ? { sym: 'S_corr', thing: null } : ROCK), end = all(at, t).filter((d) => d.sx === 5 && /^(kerb|gutter)/.test(d.model));
-    expect(end.length, n).toBe(4); for (const d of end) expect(Math.abs(d.z - 3), n).toBeCloseTo(0.62);
-  }));
-  it('stands only beside a hallway or on a wall, never on a floor', () => each((t, n) => {
-    for (const d of all(look(), t)) {
-      const wall = /wall|corn/.test(d.on), hall = d.on === 'S_corr'; expect(wall || hall, `${n}: ${d.model} on ${d.on}`).toBe(true);
-      if (hall && !/-(in|out)$/.test(d.model)) expect(Math.max(Math.abs(d.x - d.sx), Math.abs(d.z - d.sy)), d.model).toBeGreaterThan(0.5);
-    }
-  }));
+  it('makes no difference on walls between solid rock and a place nobody has been', () => each((t, n) => { expect(all(look(ROCK), t), n).toEqual(all(look(null), t)); }));
+  it('puts nothing beside a hallway, whose sides are the clay it is dug into', () => each((t, n) => { for (const at of [look(null), look()]) expect(all(at, t).filter((d) => d.on === 'S_corr'), n).toEqual([]); }));
+  it('stands only on a wall, never on a floor', () => each((t, n) => { for (const d of all(look(), t)) expect(/wall|corn/.test(d.on), `${n}: ${d.model} on ${d.on}`).toBe(true); }));
   it('works patterns into the floor tile itself, no higher than a plain one', () => {
     const tile = (form) => new THREE.Box3().setFromObject(build({ kind: 'terrain', sym: 'S_room', variant: 0, form })), plain = tile('slab');
     for (const m of Object.keys(MARKS)) { const b = tile(`slab/${m}/c8503c`); expect(b.max.y, m).toBeLessThan(plain.max.y + 0.02); expect(b.max.x, m).toBeLessThan(0.55); }
@@ -52,46 +42,15 @@ describe('decor', () => {
   });
   it('gives way to anything that is really there', () => each((t, n) => {
     const things = {}; for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) things[`${x},${y}`] = { kind: 'object', name: 'dagger' };
-    expect(all(look(ROCK, things), t).filter((d) => d.on !== 'S_corr'), n).toEqual([]);
+    expect(all(look(ROCK, things), t), n).toEqual([]);
   }));
-  it('never makes a dark room look lit', () => each((t, n) => { for (const d of all(look(), t)) if (d.sx >= 21 && d.on !== 'S_corr') { expect(d.light, n).toBe(0); expect(d.model).not.toMatch(/^(torch|lantern)$/); } }));
-  // Hallways that turn every way there is, fork, cross, step diagonally and go round a single square of rock.
-  const HALLS = ['               ', '   #  #   #    ', '  # # # # #    ', ' #   #  ##     ', '  ####  #   #  ', '  #  #  ### #  ', '  ####    ##   ', '     #    #    ', '      ###   #  ', '      # #  # # ', '      ###   #  ', '               '];
-  const halls = (x, y) => ({ sym: HALLS[y]?.[x] === '#' ? 'S_corr' : 'S_stone', thing: null }), isHall = (x, y) => halls(x, y).sym === 'S_corr';
-  const sidesOf = (name) => { const t = themeFor('main', name), out = []; for (let y = 0; y < HALLS.length; y++) for (let x = 0; x < 15; x++) if (isHall(x, y)) out.push(...decorFor(x, y, halls, t).filter((d) => d.model !== 'stake')); return out; };
-  const tile = (x, z) => { const a = x - 0.35, b = z - 0.35; return Math.min(Math.max(a, b), 0) + Math.hypot(Math.max(a, 0), Math.max(b, 0)) - 0.1; };      // how far from a hallway's tile, whose corners are round
-  it('leaves room for every step along a hallway, straight or diagonal, and keeps off its floor', () => {
-    for (const name of ['Dlvl:1', 'Dlvl:2']) {
-      const clay = new Map(), steps = []; for (let y = 0; y < HALLS.length; y++) for (let x = 0; x < 15; x++) if (isHall(x, y)) for (const [i, j] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (isHall(x + i, y + j)) steps.push([x, y, i, j]);
-      expect(steps.length).toBeGreaterThan(40); const v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let near = Infinity, on = Infinity;
-      for (const d of sidesOf(name)) {
-        if (!clay.has(d.model)) { const pts = [], o = build({ kind: 'decor', name: d.model }); o.updateMatrixWorld(true); o.traverse((m) => { if (m.isMesh) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone()); } }); clay.set(d.model, pts); }
-        const close = steps.filter(([x, y]) => Math.hypot(x - d.x, y - d.z) < 3);
-        for (const p of clay.get(d.model)) {
-          v.copy(p).applyAxisAngle(up, d.turn); const px = v.x + d.x, pz = v.z + d.z, hx = Math.round(px), hz = Math.round(pz); if (isHall(hx, hz)) on = Math.min(on, tile(Math.abs(px - hx), Math.abs(pz - hz)));
-          for (const [x, y, i, j] of close) { const k = Math.max(0, Math.min(1, ((px - x) * i + (pz - y) * j) / (i * i + j * j))); near = Math.min(near, Math.hypot(px - x - i * k, pz - y - j * k)); }
-        }
-      }
-      expect(near, name).toBeGreaterThan(0.12); expect(on, name).toBeGreaterThan(-0.01);
-    }
-  });
-  it('joins the sides of a hallway into one wall, with a bend at every corner and no loose ends', () => {
-    const ENDS = { '': [[-0.25, 0], [0.25, 0]], '-out': [[0, -0.62], [0.62, 0]], '-in': [[0, -0.38], [0.38, 0]] };
-    for (const name of ['Dlvl:1', 'Dlvl:2']) {
-      const ends = new Map(), used = new Set();
-      for (const d of sidesOf(name)) {
-        const part = d.model.replace(/^(kerb|gutter)/, ''); used.add(part); expect(ENDS[part], d.model).toBeTruthy();
-        for (const [x, z] of ENDS[part]) { const c = Math.cos(d.turn), s = Math.sin(d.turn), k = `${(d.x + x * c + z * s + 0).toFixed(2)},${(d.z - x * s + z * c + 0).toFixed(2)}`; ends.set(k, (ends.get(k) || 0) + 1); }
-      }
-      expect([...used].sort()).toEqual(['', '-in', '-out']); expect([...ends].filter(([, n]) => n !== 2), name).toEqual([]);
-    }
-  });
-  it('makes neighbouring levels differ, and has torches and both kinds of hallway', () => {
-    for (let n = 1; n < 25; n++) { const pick = (t) => [t.kind, t.accent, t.motif, t.edge].join(); expect(pick(themeFor('main', `Dlvl:${n}`))).not.toBe(pick(themeFor('main', `Dlvl:${n + 1}`))); }
-    const seen = new Set(); each((t) => { for (const d of all(look(), t)) seen.add(d.model); }); for (const m of ['torch', 'kerb', 'gutter']) expect([...seen]).toContain(m);
+  it('never makes a dark room look lit', () => each((t, n) => { for (const d of all(look(), t)) if (d.sx >= 21) { expect(d.light, n).toBe(0); expect(d.model).not.toMatch(/^(torch|lantern)$/); } }));
+  it('makes neighbouring levels differ, and has torches', () => {
+    for (let n = 1; n < 25; n++) { const pick = (t) => [t.kind, t.accent, t.motif].join(); expect(pick(themeFor('main', `Dlvl:${n}`))).not.toBe(pick(themeFor('main', `Dlvl:${n + 1}`))); }
+    const seen = new Set(); each((t) => { for (const d of all(look(), t)) seen.add(d.model); }); expect([...seen]).toContain('torch');
   });
   it('has a model for everything the themes ask for, none of them named like a real thing', () => {
-    const asked = new Set([...['kerb', 'high-kerb', 'gutter'].flatMap((k) => [k, `${k}-end`, `${k}-out`, `${k}-in`]), 'stake', 'torch-out', 'lantern-out', 'trim-shop', 'trim-temple', 'trim-throne']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner, t.bed]) if (m) asked.add(m); if (t.roof) asked.add(`roof-${t.roof}`); if (t.beams) asked.add('roof-beam'); }
+    const asked = new Set(['puffs', 'torch-out', 'lantern-out', 'trim-shop', 'trim-temple', 'trim-throne']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner]) if (m) asked.add(m); if (t.roof) asked.add(`roof-${t.roof}`); if (t.beams) asked.add('roof-beam'); }
     expect([...asked].filter((m) => !decorNamed(m))).toEqual([]); expect([...new Set(THEME_NAMES.flatMap((n) => themeFor(n, n).marks))].filter((m) => !MARKS[m])).toEqual([]); expect(decor.map((d) => d.name).filter((m) => !asked.has(m))).toEqual([]);
     const real = new Set(tables.objects.map((o) => o[0])); expect([...asked].filter((m) => real.has(m))).toEqual([]);
   });
