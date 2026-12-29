@@ -19,7 +19,7 @@ import { themeFor } from './themes.js';
 
 // The lamp is low and in front, so that it shines into the hollows.
 const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9a8, 0.6, 1.08];
-const MAX_PIXELS = 3e6, FOV = 14, TILT = 0.45, TURN = 0.42, MOST_TURN = 1.2, AIR = 2.3, CORNER = [0.8, -0.18];      // TILT: how far the camera looks down. TURN: how far round the block stands, and MOST_TURN the furthest it goes: its back is not made. AIR: from one Plane to the next. CORNER: the tilt and the turn of the piece in the corner
+const MAX_PIXELS = 3e6, FOV = 14, TILT = 0.45, TURN = 0.42, MOST_TURN = 1.2, AIR = 2.3, CORNER = [0.98, -0.07];      // TILT: how far the camera looks down. TURN: how far round the block stands, and MOST_TURN the furthest it goes: its back is not made. AIR: from one Plane to the next. CORNER: the tilt and the turn of the piece in the corner
 const AIRY = (f) => f.dungeon === SKY;
 // Which model stands for each kind of place, drawn larger than life so that it can be found.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };

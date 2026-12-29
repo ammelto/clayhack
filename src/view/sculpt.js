@@ -9,6 +9,15 @@ export const START = -2.6;      // how far the palms have come before anything h
 // The palms are `far` out from the hero, and at `at` from front to back: there the clay is ahead of the rest. Returns how far out it is spread at z.
 export const spread = (far, at, z) => far + 0.42 * bell((z - at) / 0.9) - 0.16 + 0.07 * Math.sin(z * 4.1) + 0.04 * Math.sin(z * 9.7 + 1);
 
+// How high clay may stand at x, z where a palm or its sleeve (hand-rub, props/hands.js) lies over it: it gives way under them, or they would go through it.
+// palms: where the left one and the right one are, from the hero. slab.js has the same in its shader.
+export const SLEEVE = { from: 0.72, out: 0.425, up: 0.2, palm: 0.75, arm: 0.5, tip: 1.2, side: 3 };
+export function under(palms, x, z) {
+  const { from, out, up, palm, arm, tip, side } = SLEEVE; let high = Infinity;
+  palms.forEach((p, i) => { const dz = z - p.z, along = Math.max(0, dz - from), off = Math.max(0, Math.abs((i ? 1 : -1) * (x - p.x) - out * along) - mix(palm, arm, clamp(along))) + Math.max(0, -tip - dz); high = Math.min(high, p.y + 0.02 + up * along + side * off); }); return high;
+}
+const WALL = 1.45;      // no wall is higher
+
 // What becomes of a thing at x, z (from the hero) once the clay is spread out to `edge` there. back, front: where the new floor is. lift: 0 to 1, how much
 // of the ridge has gone up into the wall. Returns null for what has not been touched, or { x, y, z: how far it is moved, tall, wide: how it is stretched }.
 export function worked(x, z, edge, { back, front, lift = 0 }) {
@@ -28,18 +37,18 @@ export class Clay {
     this.at = at; this.beds = beds; this.crowds = tiles.filter((m) => m.count).map((m) => ({ m, n: m.count, was: m.instanceMatrix.array.slice(0, m.count * 16) }));
     this.things = things.map((o) => ({ o, at: o.position.clone(), size: o.scale.clone() }));
   }
-  // far, at: as for spread(). room: as for worked(). sink: how far the slab has gone down into the dark.
-  work(far, at, room, sink = 0) {
+  // far, at: as for spread(). room: as for worked(). sink: how far the slab has gone down into the dark. palms: as for under().
+  work(far, at, room, sink = 0, palms = []) {
     const { x: X, y: Z } = this.at, to = (x, z) => worked(x, z, spread(far, at, clamp(z, room.back, room.front)), room);
     for (const { m, n, was } of this.crowds) {
       const a = m.instanceMatrix.array; for (let i = 0; i < Math.min(n, m.count) * 16; i += 16) {
-        for (let j = 0; j < 16; j++) a[i + j] = was[i + j]; const w = to(was[i + 12] - X, was[i + 14] - Z); if (!w) continue;
+        for (let j = 0; j < 16; j++) a[i + j] = was[i + j]; const x = was[i + 12] - X, z = was[i + 14] - Z, w = to(x, z), low = palms.length ? clamp(under(palms, x, z) / WALL, 0.05) : 1; if (low < 1) { a[i + 1] *= low; a[i + 5] *= low; a[i + 9] *= low; a[i + 13] *= low; } if (!w) continue;
         for (const c of [0, 4, 8]) { a[i + c] *= w.wide; a[i + c + 1] *= w.tall; a[i + c + 2] *= w.wide; } a[i + 12] += w.x; a[i + 13] = a[i + 13] * w.tall + w.y; a[i + 14] += w.z;
       }
       m.instanceMatrix.needsUpdate = true;
     }
     for (const { o, at: p, size } of this.things) { const w = to(p.x - X, p.z - Z); if (!w) continue; const wide = w.wide && Math.max(w.wide, Math.min(1.5, 1 / Math.sqrt(Math.max(0.1, w.tall)))); o.position.set(p.x + w.x, p.y * w.tall + w.y, p.z + w.z); o.scale.set(size.x * wide || 1e-3, size.y * w.tall || 1e-3, size.z * wide || 1e-3); }
-    for (const b of this.beds) { b.position.y = -sink; b.userData.rub?.(far, at, room, this.at); }
+    for (const b of this.beds) { b.position.y = -sink; b.userData.rub?.(far, at, room, this.at, palms); }
   }
   // As it was. The next game is played on the same clay.
   restore() { for (const { o, at, size } of this.things) { o.position.copy(at); o.scale.copy(size); } for (const b of this.beds) { b.position.y = 0; b.userData.rub?.(null); } }

@@ -9,7 +9,7 @@ import { BOTTOM, EDGE, TOP, courseOf, cutOf, heightFrom, lowAt } from './dig.js'
 
 const CREAM = new THREE.Color(0xf3dfc0), DUSK = new THREE.Color(0x8a78c0), PALE = new THREE.Color(0xfff3dc), GOLD = { wall: new THREE.Color(0xffe68a), floor: new THREE.Color(0xffce3a) }, BLOCK = 0.72, DUCKED = 0.27, WET = -0.13;
 // The clay of a slab: its skin, where it has been cut, and its edges. Big or small, it is the same.
-export function tones(theme) { const base = new THREE.Color(theme.wall).lerp(DUSK, 0.35); return { base, cut: base.clone().lerp(CREAM, 0.1), pale: base.clone().lerp(CREAM, 0.22), cream: CREAM }; }
+export function tones(theme) { const base = new THREE.Color(theme.wall).lerp(DUSK, theme.dusk ?? 0.1); return { base, cut: base.clone().lerp(CREAM, 0.1), pale: base.clone().lerp(CREAM, 0.22), cream: CREAM }; }
 
 const soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAID = KINDS.map((k) => (k === 'none' ? null : { terrain: { sym: k === 'wall' ? 'S_hwall' : k === 'water' ? 'S_pool' : k === 'lava' ? 'S_lava' : 'S_room' } })), LIQUID = KINDS.map((k) => k === 'water' || k === 'lava');

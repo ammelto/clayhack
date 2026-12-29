@@ -217,8 +217,9 @@ export class Hall {
       for (const { m, vx, vy, vz } of this.bits) { m.visible = landed >= 0 && landed < 0.8; m.position.set(x + vx * landed, this.stood.y + Math.max(0.05, 0.1 + vy * landed - 6 * landed * landed), z + vz * landed); }
     }
     // The dungeon is rubbed out into a floor, from the hero outwards.
-    const lift = part(t, WALL), off = part(t, OFF), reach = ease(part(t, REACH)); if (t >= RUB[0] && !this.swept) { this.soft ||= new Clay(this.clay(), { x: this.root.position.x, y: this.root.position.z }); this.soft.work(far, sway, { back: BACK, front: FRONT_EDGE, lift }, 9 * part(t, [RUB[0], OFF[1]]) ** 2); }
-    for (const [i, h] of R.rub.entries()) { const s = i ? 1 : -1, x = Math.max(0.95, far + 0.55); hand(h, reach > 0 && off < 1, s * (mix(3.4, x, reach) + off * 4), mix(5, 0.03, reach) + off * 3, mix(5, sway, reach), 0, -s * 0.12 + 0.1 * Math.sin(rub * Math.PI * 5) * s); }
+    const lift = part(t, WALL), off = part(t, OFF), reach = ease(part(t, REACH)); const palms = [-1, 1].map((s) => ({ x: s * (mix(3.4, Math.max(0.95, far + 0.55), reach) + off * 4), y: mix(5, 0.03, reach) + off * 3, z: mix(5, sway, reach) }));
+    if (t >= REACH[0] && !this.swept) { this.soft ||= new Clay(this.clay(), { x: this.root.position.x, y: this.root.position.z }); this.soft.work(far, sway, { back: BACK, front: FRONT_EDGE, lift }, 9 * part(t, [RUB[0], OFF[1]]) ** 2, palms); }
+    for (const [i, h] of R.rub.entries()) { const s = i ? 1 : -1, { x, y, z } = palms[i]; hand(h, reach > 0 && off < 1, x, y, z, 0, -s * 0.12 + 0.1 * Math.sin(rub * Math.PI * 5) * s); }
     // The wall, drawn up by both ends out of what was gathered at the back.
     const grip = ease(part(t, GRIP)), go = ease(part(t, LET_GO)), end = this.narrow ? 1.9 : MID / 2, high = HIGH * over(part(lift, this.lag(1))); this.wall.visible = far > 0;
     for (const [i, h] of R.grab.entries()) { const s = i ? 1 : -1; hand(h, grip > 0 && go < 1, s * (end + 8 * (1 - grip + go)), Math.max(0.5, high - 1.1) - go, BACK + 0.12); } if (t >= UP && !this.swept) this.sweep();

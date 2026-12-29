@@ -9,6 +9,7 @@ import * as shelf from '../models/shelf.js';
 import { BOTTOM, CLIMB, EDGE, INSIDE, SEAM, TOP, cutOf } from './dig.js';
 import { opening } from './stir.js';
 import { tones } from './tablet.js';
+import { SLEEVE } from './sculpt.js';
 import { hash } from './themes.js';
 import { work } from './worked.js';
 
@@ -48,7 +49,7 @@ void main(){
 }`;
 // Where the clay is at a place on the slab. At the end of a game the hands go over it (sculpt.js): a fist leaves a hollow, and the palms rub it flat.
 const LOOKUP = /* glsl */`${BASICS}
-uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; varying vec3 vMap;
+uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; uniform vec3 uPalms[2]; varying vec3 vMap;
 vec2 onShape(vec2 p){ return (p + ${f(OUT + 0.5)}) / vec2(${f(W)}, ${f(D)}); }
 vec2 inSlab(vec2 p){ vec2 c = clamp(p, vec2(${f(x0 + R)}, ${f(z0 + R)}), vec2(${f(x1 - R)}, ${f(z1 - R)})), o = p - c; float l = length(o); return l > ${f(R - B)} ? c + o / l * ${f(R - B)} : p; }
 float upAt(vec2 p){
@@ -56,6 +57,10 @@ float upAt(vec2 p){
   if (uRoom.z > 0.0) {
     float z = clamp(p.y - uRub.y, uRoom.x, uRoom.y), b = (z - uRub.w) / 0.9, a = abs(p.x - uRub.x) - (uRub.z + 0.42 * exp(-b * b) - 0.16 + 0.07 * sin(z * 4.1) + 0.04 * sin(z * 9.7 + 1.0)) - 0.9, q = max(0.0, 1.0 - a / 1.2);
     if (a < 0.0) h = mix(h * 1.3, min(h, -0.5), sSoft(-a / 0.9)); else h *= 1.0 + 0.3 * q * q;
+    for (int i = 0; i < 2; i++) {      // under() in sculpt.js
+      vec2 o = p - uPalms[i].xz; float along = max(0.0, o.y - ${f(SLEEVE.from)}), off = max(0.0, abs((i == 0 ? -o.x : o.x) - ${f(SLEEVE.out)} * along) - mix(${f(SLEEVE.palm)}, ${f(SLEEVE.arm)}, min(1.0, along))) + max(0.0, -${f(SLEEVE.tip)} - o.y);
+      h = min(h, uPalms[i].y + 0.02 + ${f(SLEEVE.up)} * along + ${f(SLEEVE.side)} * off);
+    }
   }
   return h;
 }
@@ -98,18 +103,20 @@ export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
     this.open = new Float32Array(n); this.to = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
-    this.u = { uShape: { value: null }, uMost: { value: TOP }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.u = { uShape: { value: null }, uMost: { value: TOP }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
+  // All of it is to be drawn again, or the last level would still be there where this one is not dug.
+  anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
   // Something about the map has changed.
   touch() { this.touched = true; }
   // Another level, or another place to look from: what is known of it is there at once, but for what terrain.js has still to show.
-  reset() { this.open.fill(0); this.fresh = this.touched = true; this.hit(0, 0, 0); this.rub(null); }
+  reset() { this.open.fill(0); this.fresh = this.touched = true; this.anew(); this.hit(0, 0, 0); this.rub(null); }
   get inside() { return this.terrain.tall; }
   // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
   get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
   color(theme) {
-    const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(cream);
-    if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme;
+    const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(this.inside ? pale : cream);      // a cut fills the view from inside, and is not to look like skin
+    if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme; this.wornInside = this.inside;
   }
   make() {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
@@ -134,12 +141,12 @@ export class Slab {
   // Twelve times a second, after the squares have moved.
   pose() {
     const { terrain: T } = this, { stage, theme } = T; if (this.touched) this.recut(); this.settle(); const on = this.on; this.cloudy(T.known.size > 0 && theme.clouds !== undefined && !stage.wet && !this.asleep); if (this.root.visible !== (on || !!this.sky?.visible)) { this.root.visible = !this.root.visible; stage.dirty = true; } if (!stage.renderer) return;
-    if (on && !this.shape) { this.make(); this.dirty = [0, 0, COLS - 1, ROWS - 1]; this.whole = true; } if (!this.shape) return; if (this.worn !== theme) this.color(theme);
+    if (on && !this.shape) { this.make(); this.anew(); } if (!this.shape) return; if (this.worn !== theme || this.wornInside !== this.inside) this.color(theme);
     this.fine.visible = this.plain.visible = on; this.side.visible = on && !this.inside; this.table.visible = this.side.visible && theme.clouds === undefined; if (!on) return; if (this.dirty) this.draw(); this.list();
   }
   // What every square is to become.
   recut() {
-    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
+    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.anew(); }
     this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
     for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
       const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; if (c) { const o = i * 4, lip = c.lip ?? 9, floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] = floor; this.spoil(x, y); } }
@@ -180,7 +187,7 @@ export class Slab {
     this.sky.count = n; this.sky.instanceMatrix.needsUpdate = this.sky.instanceColor.needsUpdate = true;
   }
 
-  // The end of a game: a fist comes down at x, z, as far as `much`, and the palms rub everything flat. far, at and room are as for sculpt.js.
+  // The end of a game: a fist comes down at x, z, as far as `much`, and the palms rub everything flat. far, at, room and palms are as for sculpt.js.
   hit(x, z, much) { this.u.uHit.value.set(x, z, much); }
-  rub(far, at, room, from) { if (far === null) this.u.uRoom.value.set(0, 0, 0); else { this.u.uRub.value.set(from.x, from.y, far, at); this.u.uRoom.value.set(room.back, room.front, 1); } }
+  rub(far, at, room, from, palms = []) { this.u.uPalms.value.forEach((v, i) => (palms[i] ? v.set(from.x + palms[i].x, palms[i].y, from.y + palms[i].z) : v.set(0, 99, 0))); if (far === null) this.u.uRoom.value.set(0, 0, 0); else { this.u.uRub.value.set(from.x, from.y, far, at); this.u.uRoom.value.set(room.back, room.front, 1); } }
 }

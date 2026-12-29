@@ -5,6 +5,7 @@ import { KINDS } from '../src/game/atlas.js';
 import { propNamed } from '../src/models/registry.js';
 import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, lowAt } from '../src/view/dig.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
+import { Slab } from '../src/view/slab.js';
 import { SIZE, flat, tablet } from '../src/view/tablet.js';
 import { TOOLS } from '../src/view/worked.js';
 
@@ -32,6 +33,13 @@ describe('the slab', () => {
     const at = (x, y) => (y === 4 && x > 2 && x < 6 ? { terrain: { sym: 'S_corr' } } : Math.abs(y - 4) < 2 && x < 6 ? { terrain: { sym: 'S_stone' } } : undefined); expect(heightAt(4, 3, at, true)).toBeCloseTo(INSIDE); expect(heightAt(4, 5, at, true)).toBeCloseTo(INSIDE); expect(heightAt(7, 4, at, true)).toBeLessThan(0); expect(heightAt(6, 4, at, true)).toBeLessThan(0);
   });
   it('reaches past every square of the map', () => { expect(EDGE.x0 + EDGE.round).toBeLessThan(-0.5); expect(EDGE.z0 + EDGE.bevel).toBeLessThan(-0.5); expect(EDGE.x1 - EDGE.round).toBeGreaterThan(COLS - 0.5); expect(EDGE.z1 - EDGE.round).toBeGreaterThan(ROWS - 0.5); });
+});
+
+describe('a new level', () => {
+  it('shows nothing of the last one', () => {
+    const known = new Map([[5 * COLS + 5, { terrain: { sym: 'S_room' } }]]), t = { known, theme: themeFor('main', 'Dlvl:3'), stage: { calm: true }, tall: false, newly: new Map(), cell: (x, y) => known.get(y * COLS + x) }, s = new Slab(t); s.pose(); expect(s.open[5 * COLS + 5]).toBe(1); s.dirty = null; s.whole = false;
+    known.clear(); s.reset(); s.pose(); expect(s.open.every((v) => v === 0)).toBe(true); expect(s.whole).toBe(true); expect(s.dirty).toEqual([0, 0, COLS - 1, ROWS - 1]); for (let i = 0; i < s.open.length; i++) if (s.cells.image.data[i * 4]) throw new Error(`${i}`);
+  });
 });
 
 describe('walls in the slab', () => {
