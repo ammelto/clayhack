@@ -53,3 +53,15 @@ export function find(level, ...kinds) {
 export function extent(level) {
   let b = null; level?.squares.forEach((k, i) => { if (!k && !level.items[i]) return; const x = i % COLS, y = Math.floor(i / COLS); b = b ? { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) } : { x0: x, y0: y, x1: x, y1: y }; }); return b;
 }
+
+// The room round a square, with its walls, as places in `squares`. null in a hallway, or where there is no such thing as a
+// room: a cave can be most of the level.
+const SHUT = new Set(['none', 'wall', 'hall', 'door', 'doorway', 'bars'].map((k) => KINDS.indexOf(k)));
+export function roomAt(level, x, y) {
+  const start = y * COLS + x, room = new Set(), todo = [start]; if (!level || SHUT.has(level.squares[start])) return null;
+  while (todo.length) {
+    const i = todo.pop(), cx = i % COLS, cy = (i - cx) / COLS; if (room.has(i)) continue; room.add(i); if (SHUT.has(level.squares[i])) continue; if (room.size > 420) return null;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const nx = cx + a, ny = cy + b, n = ny * COLS + nx; if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS && KINDS[level.squares[n]] !== 'none' && KINDS[level.squares[n]] !== 'hall') todo.push(n); }
+  }
+  return room;
+}

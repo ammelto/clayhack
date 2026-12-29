@@ -40,6 +40,12 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
+- `src/ui/tower.js` is the map: this level in the corner, and every level so far as a tower of dough that you can turn
+  (`Ctrl+O`, the Map button, or a click on the corner). The tower is NetHack's own `#overview` menu, read by
+  `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
+  `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
+  lies where, never its name. `src/view/tower.js` draws it: rooms, hallways and the snakes that join the floors are sculpted
+  from those maps by `src/models/bodies/relief.js`, and where nobody has been there is no dough.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
@@ -65,7 +71,7 @@ It faces +z, stands on y = 0 and fits one square. `name` can be a list, and must
 Every monster has one now; a monster
 new to NetHack would be its letter with googly eyes until someone sculpts it. `objects/` match by `name` or by class (`cls`),
 and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with its point at +z says `flat: true`, and
-`yaw` if it is turned, so the sack can hang it straight. `props/` holds the sack itself.
+`yaw` if it is turned, so the sack can hang it straight. `props/` holds the sack itself and the loose parts of the tower.
 
 Things that look alike until they are identified must share one model, or the clay would give the secret away. A test
 checks this too.
@@ -100,7 +106,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events and what the hero wears and wields, let callbacks answer at once, take a
+- `win/shim/winshim.c`: send those events, what the hero wears and wields and which level they are on, let callbacks answer at once, take a
   count for part of a stack, copy the game as it goes so it can be recovered, and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).

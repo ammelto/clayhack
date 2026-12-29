@@ -9,6 +9,7 @@
   <main id="game"><canvas id="view" tabindex="0" aria-label="The dungeon. Use the arrow keys to walk."></canvas>
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
+    <button id="map" title="The dungeon so far (Ctrl+O)" aria-label="Map. Open the whole dungeon"></button>
     <div id="pack" tabindex="-1" role="region" aria-label="What you carry" hidden></div>
     <div id="hud">
       <div class="top"><strong id="who"></strong><span id="place"></span></div>
@@ -17,7 +18,7 @@
     </div>
     <nav id="tools" aria-label="Actions">
       <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Fire what is in your quiver (f)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
-      <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Sound and controls">Settings</button><button id="save" title="Save and stop">Save</button>
+      <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" title="The dungeon so far (Ctrl+O)">Map</button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Sound and controls">Settings</button><button id="save" title="Save and stop">Save</button>
     </nav>
     <div id="pad" role="group" aria-label="Walk"><button data-key="y" aria-label="Up left">↖</button><button data-key="k" aria-label="Up">↑</button><button data-key="u" aria-label="Up right">↗</button><button data-key="h" aria-label="Left">←</button><button data-key="s" aria-label="Wait and search">•</button><button data-key="l" aria-label="Right">→</button><button data-key="b" aria-label="Down left">↙</button><button data-key="j" aria-label="Down">↓</button><button data-key="n" aria-label="Down right">↘</button></div>
     <div id="dialog"></div>
@@ -30,7 +31,7 @@
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
   <section class="screen" id="overScreen"><h1 class="sr">The end</h1><div id="stone"></div><pre id="endText"></pre><div class="choices"><button class="btn main" id="again">Play again</button><button class="btn home">Title</button></div></section>
   <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
-  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions.</p><div class="foot"><button class="btn main close" type="button">Done</button></div></dialog>
+  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><label class="field"><span>Map in the corner</span><input type="checkbox" id="showMap"></label><p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions.</p><div class="foot"><button class="btn main close" type="button">Done</button></div></dialog>
   <dialog id="sure" class="card" aria-labelledby="sureTitle"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><form method="dialog" class="foot"><button class="btn main" value="yes">Start again</button><button class="btn" value="no">Keep it</button></form></dialog>
   <script type="module" src="./src/main.js"></script>
 </body>

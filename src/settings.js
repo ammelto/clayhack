@@ -1,5 +1,5 @@
 // The few things that belong to this browser rather than to NetHack. NetHack's own options are under O.
-const KEY = 'clayhack', START = { volume: 0.6, arrows: null, name: 'Clay', hero: null };
+const KEY = 'clayhack', START = { volume: 0.6, arrows: null, map: true, name: 'Clay', hero: null };
 let now; try { now = { ...START, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { now = { ...START }; }
 const heard = [];
 export const settings = {
