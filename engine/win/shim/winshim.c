@@ -300,6 +300,27 @@ clay_death(struct monst *mon)
         clay_emit('d', id, 0, 0);
 }
 
+/*
+ * Called just before the hero takes this off the floor by hand: 'p' its glyph,
+ * then its colour and square and the player's own colour for it, as in
+ * clay_feet().  While hallucinating it is whatever was seen to lie there, so
+ * that nothing is made up here.
+ */
+void
+clay_pickup(struct obj *obj)
+{
+    coordxy x = obj->ox, y = obj->oy;
+    int glyph = Hallucination ? levl[x][y].glyph
+                              : obj_to_glyph(obj, newsym_rn2);
+
+    flush_screen(1); /* show the hero there, and it with them, first */
+    if (glyph < 0 || glyph >= MAX_GLYPH)
+        return;
+    clay_emit('p', glyph,
+              glyphmap[glyph].sym.color | (x << 5) | (y << 12),
+              (int) glyphmap[glyph].customcolor);
+}
+
 /* how the characters of the symbol set in use are to be read: enum symset_handling_types */
 EMSCRIPTEN_KEEPALIVE int
 clay_handling(void)

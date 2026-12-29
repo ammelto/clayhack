@@ -8,6 +8,7 @@
  */
 
 #include "hack.h"
+#include "clayevent.h"
 
 #define CONTAINED_SYM '>' /* from invent.c */
 
@@ -1899,6 +1900,8 @@ pickup_object(
     if (obj->quan != count && obj->otyp != LOADSTONE)
         obj = splitobj(obj, count);
 
+    if (obj->where == OBJ_FLOOR && !telekinesis)
+        clay_pickup(obj);
     obj = pick_obj(obj);
 
     if (uwep && uwep == obj)

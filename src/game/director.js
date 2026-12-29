@@ -2,6 +2,7 @@
 //
 // Cue kinds: { do: 'cell', cell }  { do: 'enter', who }  { do: 'move', key, from, to, far, who }  { do: 'exit', key }
 //   { do: 'gear', gear }  { do: 'sound', name, volume }  { do: 'tune', ... }  { do: 'bell' }  { do: 'achievement', id, moment, again }
+//   { do: 'pickup', key, x, y, thing }
 //   { do: 'die', key }  { do: 'attack', key, target, hit }  { do: 'hurt', key }  { do: 'beat' }  { do: 'reset', place }
 // A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked, and landed: { dx, dy } where it comes down after that.
 // Cues come in steps: everything inside one step happens together, and steps follow one another.
@@ -44,6 +45,7 @@ export class Director {
           missing.delete(HERO); step.push({ do: 'cell', cell: seen.cell }); const m = seen.moved;
           step.push(m ? { do: 'move', key: HERO, from: m.from, to: { x: e.x, y: e.y }, far: Math.max(Math.abs(m.from.x - e.x), Math.abs(m.from.y - e.y)) > 2, who: m.who } : { do: 'enter', who: seen.came || seen.changed }); break;
         }
+        case 'pickup': step.push({ do: 'pickup', key: HERO, x: e.x, y: e.y, thing: e.thing }); break;
         case 'attack': close(); steps.push([{ do: 'attack', key: e.attacker, target: e.target, hit: e.hit }]); break;
         case 'death': this.dying.add(e.id); break;
         case 'gear': case 'level': case 'sound': case 'tune': case 'bell': case 'achievement': { const { t, ...rest } = e; step.push({ do: t, ...rest }); break; }

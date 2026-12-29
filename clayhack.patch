@@ -1,11 +1,12 @@
 --- a/include/clayevent.h
 +++ b/include/clayevent.h
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,26 @@
 +/* clayevent.h -- ClayHack addition (2026-12-28), not part of NetHack 5.0.1.  */
 +/* NetHack may be freely redistributed.  See license for details. */
 +
 +/*
-+ * Tells the 3D view which creature is which, and who attacked or killed whom.
++ * Tells the 3D view which creature is which, who attacked or killed whom,
++ * and what the hero takes off the floor.
 + * It only ever reports creatures the hero can already perceive, and it makes
 + * no difference to the rules or to the game's random numbers.
 + * In any build other than WebAssembly these macros do nothing.
@@ -17,10 +18,12 @@
 +extern void clay_cell(coordxy, coordxy, int);
 +extern void clay_attack(struct monst *, struct monst *, boolean);
 +extern void clay_death(struct monst *);
++extern void clay_pickup(struct obj *);
 +#else
 +#define clay_cell(x, y, glyph)
 +#define clay_attack(magr, mdef, hit)
 +#define clay_death(mon)
++#define clay_pickup(obj)
 +#endif
 +
 +#endif /* CLAYEVENT_H */
@@ -206,6 +209,25 @@
      if (mtmp->mleashed)
          m_unleash(mtmp, FALSE);
  
+--- a/src/pickup.c
++++ b/src/pickup.c
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ #define CONTAINED_SYM '>' /* from invent.c */
+ 
+@@ -1899,6 +1900,8 @@
+     if (obj->quan != count && obj->otyp != LOADSTONE)
+         obj = splitobj(obj, count);
+ 
++    if (obj->where == OBJ_FLOOR && !telekinesis)
++        clay_pickup(obj);
+     obj = pick_obj(obj);
+ 
+     if (uwep && uwep == obj)
 --- a/src/sounds.c
 +++ b/src/sounds.c
 @@ -1737,6 +1737,9 @@
@@ -400,7 +422,7 @@
  }
  
  void shim_player_selection() {
-@@ -202,13 +207,308 @@
+@@ -202,13 +207,329 @@
      "viip",
      A2P window, A2P request, P2V wri)
  #endif
@@ -481,7 +503,7 @@
 +clay_attack(struct monst *magr, struct monst *mdef, boolean hit)
 +{
 +    int aid = clay_id(magr), did = clay_id(mdef);
- 
++
 +    if (aid <= 1 && did <= 1 && aid == did)
 +        return;
 +    flush_screen(1); /* show both where they stand before they fight */
@@ -495,6 +517,27 @@
 +
 +    if (id)
 +        clay_emit('d', id, 0, 0);
++}
++
++/*
++ * Called just before the hero takes this off the floor by hand: 'p' its glyph,
++ * then its colour and square and the player's own colour for it, as in
++ * clay_feet().  While hallucinating it is whatever was seen to lie there, so
++ * that nothing is made up here.
++ */
++void
++clay_pickup(struct obj *obj)
++{
++    coordxy x = obj->ox, y = obj->oy;
++    int glyph = Hallucination ? levl[x][y].glyph
++                              : obj_to_glyph(obj, newsym_rn2);
++
++    flush_screen(1); /* show the hero there, and it with them, first */
++    if (glyph < 0 || glyph >= MAX_GLYPH)
++        return;
++    clay_emit('p', glyph,
++              glyphmap[glyph].sym.color | (x << 5) | (y << 12),
++              (int) glyphmap[glyph].customcolor);
 +}
 +
 +/* how the characters of the symbol set in use are to be read: enum symset_handling_types */
@@ -561,7 +604,7 @@
 +    clay_emit('g', 23, (int) ledger_no(&u.uz),
 +              (u.uswallow || (Underwater && !Is_waterlevel(&u.uz))) ? 1 : 0);
 +}
-+
+ 
 +/*
 + * What the hero could fire or throw, for the belt: its letter, what it is, its
 + * colour (as in clay_gear()), how it stands, and its name as the inventory has
@@ -710,7 +753,7 @@
       | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
      (0
  #if defined(SELECTSAVED)
-@@ -218,7 +518,8 @@
+@@ -218,7 +539,8 @@
       | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
       | WC2_RESET_STATUS
  #endif
@@ -720,7 +763,7 @@
      {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
      shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
      shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
-@@ -248,7 +549,7 @@
+@@ -248,7 +570,7 @@
      shim_preference_update,
      shim_getmsghistory, shim_putmsghistory,
      shim_status_init,
@@ -729,7 +772,7 @@
  #ifdef STATUS_HILITES
      shim_status_update,
  #else
-@@ -262,6 +563,8 @@
+@@ -262,6 +584,8 @@
  #ifdef __EMSCRIPTEN__
  /* convert the C callback to a JavaScript callback */
  EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
@@ -738,7 +781,7 @@
      // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
      // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
      // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break
-@@ -292,16 +595,24 @@
+@@ -292,16 +616,24 @@
  
          // do the callback
          let userCallback = globalThis[cbName];

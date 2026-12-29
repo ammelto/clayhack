@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import { TRAP } from '../game/state.js';
-import { dent, heal, recast } from '../models/bodies/dented.js';
+import { heal, worn } from '../models/bodies/dented.js';
 import { LAIN } from '../models/bodies/laid.js';
 import * as shelf from '../models/shelf.js';
 import { clayColor } from '../models/palette.js';
@@ -211,6 +211,9 @@ export class Terrain {
   // What lies under whoever stands here, and which way it was nudged, if it is something to look at.
   under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
+  // How what lies there is lying: how high, which way it is turned, how big it is, and how far it has been nudged aside so far (0 to 1). `body`: whose corpse it is, if they fell here.
+  rest(x, y, t) { const body = this.bodyOf(y * COLS + x, t); return { body, floor: this.height(x, y), turn: body?.turn ?? (hash(x, y, 8) - 0.5) * 1.2, size: t?.kind === 'corpse' ? LAIN[t.size] ?? 1 : 0.95, by: this.shoved.get(y * COLS + x) || 0, to: t && tall(t) ? TALL : ASIDE }; }
+
   // `place` is the level that comes next: the clay remembers each of them.
   reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
@@ -325,7 +328,7 @@ export class Terrain {
   stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own, to, loose = !!to, body = null } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = tint(model.clone(), own), lying = body?.blows.length && o.getObjectByName('lying')?.children[0]; if (lying) { if (!recast(lying, body.cast)) for (const b of body.blows) dent(lying, b); o.userData.dented = true; } o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
+      const o = tint(model.clone(), own); if (worn(o, body)) o.userData.dented = true; o.userData.fixed = spec.kind === 'terrain'; o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); if (o.userData.boulder = spec.name === 'boulder') { const by = seat(o, this.lies.get(sq) || seat.yaw(this.yawOf(x, y))); dx += by.x; dz += by.z; o.position.add(by); o.userData.seated = by.y; } if (this.perched.has(sq)) o.position.y += o.userData.perch = this.clay(x, y); o.userData.rest = o.position.y; o.position.y += this.rising(sq, false)?.y || 0; o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true; if (loose) { have.loose.push(o); o.visible = !this.hidden(sq); } if (to) { have.lying.push({ o, x: x + dx, z: y + dz, to }); this.shove(sq); }
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
@@ -335,7 +338,7 @@ export class Terrain {
   ready({ thing: t }) { return !t || !!shelf.get(t.kind === 'effect' ? effect(t).spec : t.kind === 'object' ? { kind: 'object', name: t.name, cls: t.cls, color: t.color } : { kind: 'mark', letter: '*', color: 7 }); }
 
   thing(sq, sig, t, x, y, have, fly) {
-    const turn = (hash(x, y, 8) - 0.5) * 1.2, own = t.tint, to = tall(t) ? TALL : ASIDE, pick = { turn, scale: 0.95, own, to };
+    const turn = this.rest(x, y).turn, own = t.tint, to = tall(t) ? TALL : ASIDE, pick = { turn, scale: 0.95, own, to };
     if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45 + (this.tall ? 0 : this.course(x, y)); this.stand(sq, sig, spec, x, y, have, { ...how, own }); return; }
     if (t.kind === 'object' && fly && t.name !== 'boulder') { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95, own }); return; }
     if (t.kind === 'object') {

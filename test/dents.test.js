@@ -63,3 +63,12 @@ describe('dying of it', () => {
   it('leaves a mark in the floor only when it leaves no body', () => { for (const left of [true, false]) { const { actors, terrain, run, cell, die } = scene(); actors.play([left ? die : [cell(5), { do: 'die', key: 9 }]]); run(13); expect(actors.leaving.size).toBe(0); expect(terrain.memory.marks.some((m) => m.kind === 'smear')).toBe(!left); } });
   it('does not dent the hero', () => { const { actors, run } = scene(); actors.play([[{ do: 'attack', key: 9, target: 1, hit: true }]]); run(8); expect(actors.all.get(1).blows).toEqual([]); });
 });
+
+describe('a corpse that is picked up', () => {
+  it('leaves the floor the way it lay there, with its dents', () => {
+    const { actors, run, cell, corpse, hit, die, lying, terrain } = scene(); actors.play([[hit]]); run(10); actors.play([die]); run(20); const was = lying(), shaped = shape(was.getObjectByName('lying')), { y } = was.rotation, size = was.scale.x; expect(terrain.memory.body(4 * 80 + 5, corpse.name).blows.length).toBeGreaterThan(0);
+    actors.play([[{ do: 'move', key: 1, who: actors.all.get(1).who, from: { x: 4, y: 4 }, to: { x: 5, y: 4 } }]]); run(12);
+    actors.play([[{ do: 'pickup', key: 1, x: 5, y: 4, thing: corpse }, cell(5, null, true)]]); const [p] = actors.pockets, [it] = p.items; expect(it.o.rotation.y).toBeCloseTo(y); expect(it.o.scale.x).toBeCloseTo(size); const now = shape(it.o.getObjectByName('lying')); expect(now.length).toBe(shaped.length); expect(Math.max(...now.map((v, i) => Math.abs(v - shaped[i])))).toBeLessThan(1e-5);
+    expect(now.length).toBeGreaterThan(shape(get(corpse).getObjectByName('lying')).length); run(30); expect(actors.pockets.size).toBe(0); expect(it.o.parent).toBeNull();
+  });
+});

@@ -94,4 +94,6 @@ export function recast(root, cast) {
   parts.forEach(({ o }, i) => { if (mine.has(cast.now[i])) o.geometry = cast.now[i]; }); parts.eyes.forEach(({ o }, i) => o.position.copy(cast.eyes[i])); return true;
 }
 // Lets go of the shapes that dent() made for a body. One that is still in use somewhere is sent to the graphics card again.
+// Puts what a body went through on a model of its corpse, which is a copy nobody else uses. Whether there was anything to put.
+export function worn(o, body) { const lying = body?.blows.length && o.getObjectByName('lying')?.children[0]; if (!lying) return false; if (!recast(lying, body.cast)) for (const b of body.blows) dent(lying, b); return true; }
 export function heal(root) { root.traverse((o) => { if (o.geometry && mine.has(o.geometry)) o.geometry.dispose(); }); }
