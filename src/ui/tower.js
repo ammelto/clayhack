@@ -1,5 +1,5 @@
-// The map: a clay model of this level in the corner, which opens into a block of clay with every level the hero has
-// been to carved into it. What is in it is NetHack's own #overview menu. Which floors there are and what is said of them comes from there, and writing a
+// The map: a small slab of this level in the corner, which opens into the tower: the slabs of every level the hero has been to, on a rack, and
+// this one on the table in front of it. What is in it is NetHack's own #overview menu. Which floors there are and what is said of them comes from there, and writing a
 // note on one picks it from that menu. The maps on the floors come from game/atlas.js.
 import { ITEMS, KINDS, find } from '../game/atlas.js';
 import { build, nameOf } from '../game/tower.js';
@@ -14,7 +14,7 @@ const MANY = { armor: 'armour', food: 'food', coin: 'gold', weapon: 'weapons', b
 export class TowerMap {
   // dock is the corner; hero() is who to stand on the map; walk(x, y) sends them somewhere on this level.
   constructor({ dock, hero, walk }) { Object.assign(this, { dock, hero, walk }); this.box = null; this.atlas = null; this.focus = null; addEventListener('resize', () => { if (this.trip) this.view.fit(innerWidth, innerHeight); else if (this.box) this.lay(); else this.settle(); }); }
-  // Without WebGL to spare there is no picture, and the block is a plain list.
+  // Without WebGL to spare there is no picture, and the tower is a plain list.
   warm() { if (this.view === undefined) try { this.view = new TowerView(); this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
   // A new game, or one taken up again.
   start(atlas) { this.clear(); this.atlas = atlas; this.focus = null; this.view?.level(null); }
@@ -27,15 +27,16 @@ export class TowerMap {
   // ---- on the stairs ----
   // Shows the hero's way from one level to another over everything else (view/journey.js). It asks nothing: the game goes on when
   // it ends, or as soon as skip() is called. `ask` is NetHack's list of levels, as for the whole map.
-  travel(ask, trip, into, sound) {
+  // back: how far off the camera of the game is.
+  travel(ask, trip, into, sound, back) {
     this.clear(); const plan = this.atlas.tower = build(ask.items, this.atlas.tower), box = this.trip = el('div', 'towerbox trip'); box.setAttribute('aria-hidden', 'true'); box.append(this.view.canvas); this.view.fit(innerWidth, innerHeight);
-    if (!this.view.travel(plan, this.atlas, trip, { sound, done: () => this.skip() })) { this.clear(); return; } into.append(box); box.onpointerdown = (e) => { e.preventDefault(); this.skip(); };
+    if (!this.view.travel(plan, this.atlas, trip, { sound, back, done: () => this.skip() })) { this.clear(); return; } into.append(box); box.onpointerdown = (e) => { e.preventDefault(); this.skip(); };
   }
   get away() { return !!this.trip && !this.ending; }
   skip() { if (!this.away) return; this.trip.classList.add('gone'); this.ending = setTimeout(() => this.clear(), 180); }
   clear() { if (!this.trip) return; clearTimeout(this.ending); this.ending = null; this.trip.remove(); this.trip = null; this.view.close(); this.settle(); }
 
-  // ---- the block ----
+  // ---- the tower ----
   show(ask, answer) {
     this.clear(); this.ask = ask; this.answer = answer; this.plan = this.atlas.tower = build(ask.items, this.atlas.tower);
     this.box = el('div', 'towerbox'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', 'The dungeon so far');
@@ -47,7 +48,7 @@ export class TowerMap {
     return this.box;
   }
   // Once it is in the page, and has a size.
-  begin() { this.lay(); this.view.build(this.plan, this.atlas, this.first, this.quick); this.choose(this.first); this.zoom(this.quick ? this.usual() : this.view.whole(MOST)); this.box.focus({ preventScroll: true }); }
+  begin() { this.lay(); this.view.build(this.plan, this.atlas, this.first, { quick: this.quick }); this.choose(this.first); this.zoom(this.quick ? this.usual() : this.view.whole(MOST)); this.box.focus({ preventScroll: true }); }
   close() { this.box.remove(); this.box = null; this.view.close(); this.settle(); }
   get near() { return this.view.spanGoal < Math.min(this.usual() * 1.3, this.view.whole() * 0.98); }
   zoom(span) { const was = this.near; this.view.zoom(span); if (was !== this.near) this.choose(this.chosen); }
@@ -55,9 +56,9 @@ export class TowerMap {
   lay() { const w = innerWidth, h = innerHeight, beside = w >= WIDE; this.box.classList.toggle('beside', beside); this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3); }
   // Keep the buttons over their floors.
   follow() {
-    (this.trip || this.box)?.style.setProperty('--horizon', `${Math.round(this.view.horizon)}px`); if (!this.box) return; const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
+    if (!this.box) return; const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
     this.buttons.forEach((b, i) => { const r = this.view.rect(i); b.hidden = !r; if (r) { b.style.left = `${r.x}px`; b.style.top = `${r.y}px`; } });
-    for (const [e, top] of this.names) { const r = this.view.rect(top); e.hidden = !r; if (r) { e.style.left = `${(r.left + r.right) / 2}px`; e.style.top = `${r.top}px`; } }
+    for (const [e, top] of this.names) { const r = this.view.rect(top, true); e.hidden = !r; if (r) { e.style.left = `${(r.left + r.right) / 2}px`; e.style.top = `${r.top}px`; } }
   }
   // Pick a floor and come closer to it.
   visit(i) { this.choose(i); if (!this.near) this.zoom(this.usual()); }
@@ -72,7 +73,7 @@ export class TowerMap {
     }
     const foot = add('div', 'foot'), button = (text, go, key, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(hot(b, key)); return b; }, ways = new Set();
     if (f.here) for (const s of this.stairs()) { button(s.text, () => this.go(s), ways.has(s.way) ? '' : s.way === 'up' ? '<' : '>'); ways.add(s.way); }
-    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.plan.floors.length > 1) button(this.near ? 'Whole block' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); button('Close', () => this.cancel(), '\x1b', 'btn main'); this.card.replaceChildren(...say);
+    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.plan.floors.length > 1) button(this.near ? 'Whole tower' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); button('Close', () => this.cancel(), '\x1b', 'btn main'); this.card.replaceChildren(...say);
   }
   // The stairs on this level that the hero could walk to.
   stairs() {

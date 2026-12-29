@@ -3,12 +3,12 @@
 import { bench } from '../bodies/tools.js';
 const one = (name, make) => ({ name, make(K) { const F = bench(K); make(F); return F.g; } });
 const WOOD = 0xb4733a, DARK = 0x6b4026, STONE = 0xc4bcc6, GOLD = 0xf0b83a, CREAM = 0xf6ecd8, RED = 0xd23f34;
-export const FLAG = { x: 0.92, y: 1.36, w: 1.45, h: 0.36 }, BOARD = { y: 0.68, w: 1.42, h: 0.5, z: 0.075 };      // where there is room for words: the middle of the cloth, and of the board
+export const FLAG = { x: 0.92, y: 0.7, w: 1.45, h: 0.36 }, BOARD = { y: 0.68, w: 1.42, h: 0.5, z: 0.075 };      // where there is room for words: the middle of the cloth, and of the board
 export default [
-  // Where the hero was. The pole is at x = 0 and the cloth flies to the right of it, over the mouth of the level.
+  // Where the hero was. The pole is at x = 0 and the cloth flies to the right of it, over the slab.
   one('find-flag', (F) => {
-    F.put(WOOD, [F.rod([0, -0.22, 0], [0, 1.66, 0], 0.045, 0.036)], { d: 34 }); F.put(GOLD, [F.ball(0, 1.71, 0, 0.075)], { d: 48, shine: 0.9 });
-    F.put(RED, [F.sheet([[0, 1.61], [1.95, 1.59], [1.74, 1.36], [1.95, 1.12], [0, 1.12]], 0.022, 0.02)], { d: 34, lumps: 0.6 }); F.put(DARK, [F.ring(0, 1.55, 0, 0.045, 0.018), F.ring(0, 1.18, 0, 0.045, 0.018)], { k: 0.005, d: 54 });
+    F.put(WOOD, [F.rod([0, -0.02, 0], [0, 1, 0], 0.045, 0.036)], { d: 34 }); F.put(GOLD, [F.ball(0, 1.05, 0, 0.075)], { d: 48, shine: 0.9 });
+    F.put(RED, [F.sheet([[0, 0.95], [1.95, 0.93], [1.74, 0.7], [1.95, 0.46], [0, 0.46]], 0.022, 0.02)], { d: 34, lumps: 0.6 }); F.put(DARK, [F.ring(0, 0.89, 0, 0.045, 0.018), F.ring(0, 0.52, 0, 0.045, 0.018)], { k: 0.005, d: 54 });
   }),
   // A shop: a counter for its wares, at y = 0.36, under a striped awning.
   one('find-stall', (F) => {

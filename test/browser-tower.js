@@ -31,18 +31,15 @@ export async function branch(tries = 12) {
   }
   return { log, joins: m.plan.joins };
 }
-// Goes down the first stairs to the Gnomish Mines, and holds what is seen on the way still: then shot(t) draws it as it is after t seconds.
-export async function widen() {
-  await climb(['2', '3', '4'], { open: false }); const m = g().map, ways = []; m.warm(); const v = m.view, travel = v.travel;
-  for (const [level, l] of g().atlas.levels) { const all = find(l, 'down', 'branch down'); if (level < 5 && all.length > 1) for (const s of all) ways.push([level, s]); }
-  v.travel = (...a) => { const ok = travel.apply(v, a); if (v.journey?.wide) v.on = false; return ok; };
-  try {
-    for (const [level, s] of ways) {
-      await climb([`${level}`], { open: false, seen: false });
-      for (let n = 0; n < 4 && (g().state.cursor.x !== s.x || g().state.cursor.y !== s.y); n++) { let k = await answer({ key: '\x14' }); for (let i = 0; i < 6 && k.kind !== 'command'; i++) k = await answer(k.kind === 'position' ? { x: s.x, y: s.y } : k.kind === 'menu' ? { picks: null } : { key: 'y' }); }
-      await answer({ key: '>' }); for (let i = 0; i < 60 && !v.journey; i++) await nap(25); if (v.journey?.wide) return { from: level, wide: v.journey.wide, flow: v.land.flow }; m.skip(); await nap(300);
-    }
-  } finally { delete v.travel; }
-  return { ways };
+// Shows the way from one level to another, both of which this game has been to, and holds it still: then shot(t) draws it as it is after t seconds, and
+// sheet([times]) lays some of them side by side over the page. first: as if it were the first time. free() puts an end to it.
+export async function trip(from, to, first = false) {
+  await calm(); g().dialogs.close(); const c = g(), m = c.map; m.warm(); let ask = await answer({ key: 'm' }); if (!ask.tower) { c.session.answer({ key: '\x0f' }); ask = await settle(); } const all = find(c.atlas.get(from), 'down', 'up', 'branch down'), s = all[0] || { x: 40, y: 10, kind: 'floor' };
+  for (const n of ['hand-hold', 'hand-pinch']) await c.shelf.want({ kind: 'prop', name: n }); const { items } = ask; ask = { items: items.map((i) => ({ ...i })) }; await answer({ picks: null }); await calm(); if (m.box) m.close(); if (ask.items) for (const i of ask.items) i.text = i.text.replace(/ <- You are here\./, ''); const it = ask.items.find((i) => i.level === to); it.text += ' <- You are here.'; m.travel(ask, { from, to, was: { level: from, ...s }, first }, document.getElementById('game'), () => {}, c.stage.back); const v = m.view; v.on = false; v.wake = () => {}; for (let i = 0; i < 40 && v.stock(v.journey.fine); i++) await nap(10); return { end: v.journey.end, floors: v.plan.floors.length };
 }
-export function shot(t) { const v = g().map.view, j = v.journey; v.on = false; j.pose = -1; v.time = t; j.frame(t); v.sit(); v.pull(() => 9); v.look(v.tilt, v.yaw); v.renderer.render(v.scene, v.camera); v.onDraw?.(); return { t, pose: j.pose }; }
+export function shot(t) { const v = g().map.view, j = v.journey; v.on = false; j.pose = -1; v.time = t; j.frame(t); v.look(v.tilt, v.yaw); v.renderer.render(v.scene, v.camera); return { t, calls: v.renderer.info.render.calls, tris: v.renderer.info.render.triangles }; }
+export function sheet(times = [], wide = 640, cols = 3) {
+  document.getElementById('sheet')?.remove(); if (!times.length) return; const from = g().map.view.canvas, c = document.createElement('canvas'), x = c.getContext('2d'), high = Math.round((wide * from.height) / from.width); c.width = wide * cols; c.height = high * Math.ceil(times.length / cols); x.font = '22px sans-serif'; x.fillStyle = '#fff';
+  times.forEach((t, i) => { shot(t); const at = [(i % cols) * wide, Math.floor(i / cols) * high]; x.drawImage(from, ...at, wide, high); x.fillText(t.toFixed(2), at[0] + 8, at[1] + 24); }); c.id = 'sheet'; c.style = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99;background:#000'; document.body.append(c);
+}
+export function free() { sheet(); delete g().map.view.wake; g().map.clear(); }

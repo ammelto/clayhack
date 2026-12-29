@@ -1,15 +1,23 @@
-// The map in the corner: the slab the level is dug into (slab.js), made again small enough to hold. It is cut by the same rules (dig.js), from what the
-// hero has seen of the level, so it says no more than the slab does. Squares are SQUARE wide, floors are at y = 0, and its middle is at x = 0, z = 0.
+// The slab a level is dug into (slab.js), made again small enough to hold: for the corner, for the tower (tower.js), and for the sculptor's hands to carry
+// (journey.js). It is cut by the same rules (dig.js), from what the hero has seen of the level, so it says no more than the big one does. Squares are
+// SQUARE wide, floors are at y = 0, and its middle is at x = 0, z = 0.
 import * as THREE from 'three';
 import { KINDS } from '../game/atlas.js';
-import { sheet } from '../models/bodies/block.js';
-import { COLOR, SQUARE, dough } from '../models/bodies/relief.js';
+import { sheet } from '../models/bodies/sheet.js';
 import { COLS, ROWS } from '../protocol.js';
 import { BOTTOM, EDGE, TOP, courseOf, cutOf, heightFrom, lowAt } from './dig.js';
 
+export const SQUARE = 0.1;
+export const COLOR = { door: 0xb4733a, doorway: 0xb4733a, water: 0x4f97d6, lava: 0xf0702a, ice: 0xbfe6ee, tree: 0x5c9c4c, bars: 0xb8bccb, bridge: 0xb4733a, air: 0x9cc6ee, cloud: 0xeef2fa, trap: 0xc8503c };
 const CREAM = new THREE.Color(0xf3dfc0), DUSK = new THREE.Color(0x8a78c0), PALE = new THREE.Color(0xfff3dc), GOLD = { wall: new THREE.Color(0xffe68a), floor: new THREE.Color(0xffce3a) }, BLOCK = 0.72, DUCKED = 0.27, WET = -0.13;
 // The clay of a slab: its skin, where it has been cut, and its edges. Big or small, it is the same.
 export function tones(theme) { const base = new THREE.Color(theme.wall).lerp(DUSK, theme.dusk ?? 0.1); return { base, cut: base.clone().lerp(CREAM, 0.1), pale: base.clone().lerp(CREAM, 0.22), cream: CREAM }; }
+
+// The dough of a theme: brighter than the level itself, as it comes out of the tub.
+export function dough(theme) {
+  const bright = (c, s, l) => { const o = new THREE.Color(c), h = {}; o.getHSL(h); return o.setHSL(h.h, Math.min(0.8, h.s * 1.25 + s), Math.min(0.78, h.l + l)); };
+  return { wall: bright(theme.wall, 0.1, 0.06), floor: bright(theme.floor, 0.06, 0.02), hall: bright(theme.floor, 0.1, -0.05).lerp(bright(theme.wall, 0.1, 0.1), 0.45) };
+}
 
 const soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAID = KINDS.map((k) => (k === 'none' ? null : { terrain: { sym: k === 'wall' ? 'S_hwall' : k === 'water' ? 'S_pool' : k === 'lava' ? 'S_lava' : 'S_room' } })), LIQUID = KINDS.map((k) => k === 'water' || k === 'lava');
@@ -30,7 +38,8 @@ export function tablet(squares, theme, { room = null, n = 3 } = {}) {
     const a = clamp(i - Q, 0, W), b = clamp(j - Q, 0, D), q = Math.min(Q, Math.max(Math.abs(i - Q - a), Math.abs(j - Q - b))), x = x0 + ((x1 - x0) * a) / W, z = z1 - ((z1 - z0) * b) / D, cx = clamp(x, x0 - B + R, x1 + B - R), cz = clamp(z, z0 - B + R, z1 + B - R), dx = x - cx, dz = z - cz, l = Math.hypot(dx, dz), most = R - SIDE[q][0], out = q ? most : Math.min(l, most); return { x, z, q, px: l ? cx + (dx / l) * out : x, pz: l ? cz + (dz / l) * out : z };
   };
   const over = W + 2 * Q, deep = D + 2 * Q, cell = (x, z) => { const X = Math.round(x), Z = Math.round(z); return X < 0 || Z < 0 || X >= COLS || Z >= ROWS ? -1 : Z * COLS + X; };
-  return sheet(over, deep, (i, j) => { const s = spotOf(clamp(i, 0, over), clamp(j, 0, deep)), c = cell(s.x, s.z), y = s.q ? SIDE[s.q][1] : cells[c] ? highs[c] : heightFrom(s.x, s.z, cut, TOP); return [(s.px - (COLS - 1) / 2) * SQUARE, y * SQUARE, (s.pz - (ROWS - 1) / 2) * SQUARE]; }, (_, y, __, color, i, j) => {
+  // One more row goes back to the near side underneath, which is seen when a slab is above the camera.
+  return sheet(over, deep + 1, (i, j) => { const s = spotOf(clamp(i, 0, over), j > deep ? 0 : clamp(j, 0, deep)), c = cell(s.x, s.z), y = s.q ? SIDE[s.q][1] : cells[c] ? highs[c] : heightFrom(s.x, s.z, cut, TOP); return [(s.px - (COLS - 1) / 2) * SQUARE, y * SQUARE, (s.pz - (ROWS - 1) / 2) * SQUARE]; }, (_, y, __, color, i, j) => {
     const { x, z, q } = spotOf(clamp(i, 0, over), clamp(j, 0, deep)), c = cell(x, z), k = c < 0 ? 0 : squares[c]; if (!q && k) { color.copy(room?.has(c) ? GOLD[KINDS[k]] || (KINDS[k] === 'doorway' ? GOLD.floor : kinds[k]) : kinds[k]); return; }
     const down = q ? 0 : soft((TOP - y / SQUARE - 0.05) / 0.3), rim = soft((B + 0.5 - Math.min(x - EDGE.x0, EDGE.x1 - x, z - EDGE.z0, EDGE.z1 - z)) / 0.4); color.copy(clay.base).multiplyScalar(0.82).lerp(clay.cut, down).lerp(clay.pale, q < 5 ? 0.75 * rim : 0);
   });

@@ -8,6 +8,7 @@ import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
 import { BOTTOM, CLIMB, EDGE, INSIDE, LEDGE, RISE, SCRAPED, SEAM, TOP, cutOf, looseAt } from './dig.js';
 import { opening } from './stir.js';
+import { table } from './table.js';
 import { tones } from './tablet.js';
 import { SLEEVE } from './sculpt.js';
 import { hash } from './themes.js';
@@ -15,7 +16,6 @@ import { work } from './worked.js';
 
 const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20;      // points of the picture to a square, how far it goes past the map, and how many pieces a side of a patch is in
 const { x0, x1, z0, z1, round: R, bevel: B } = EDGE, f = (n) => n.toFixed(4);
-const TOOLS = [['table-loop-tool', 25, 27.2, 0.12, 3], ['table-water-bowl', 86.5, 4, 0.6, 2.2]];      // what lies on the table: which, where, how it is turned and how big
 
 const BASICS = /* glsl */`
 float sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
@@ -94,17 +94,6 @@ function rim() {
   }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(index); g.computeVertexNormals(); return { g, look };
 }
-// Planks, with a dark joint between them. They are drawn on: one big sheet is enough.
-function planks() {
-  const m = clay(0x9a6a42, { scale: 1.6, prints: 0.6, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile; m.color.multiplyScalar(0.75);
-  m.onBeforeCompile = (s, r) => {
-    compile(s, r); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap;\nvoid main() {\nvMap = position;'); swap(s, 'fragmentShader', 'void main() {', `varying vec3 vMap;${BASICS}\nvoid main() {\nfloat joint = 0.0;`);
-    swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ float z = vMap.z + 260.0, n = floor(z / 2.6); joint = smoothstep(1.19, 1.27, abs(mod(z, 2.6) - 1.3)); diffuseColor.rgb *= (0.9 + 0.2 * abs(sin(n * 12.9)) + 0.07 * sin(z * 11.0 + 3.0 * sNoise(vec2(vMap.x * 0.15 + n * 7.0, z * 0.4)))) * (1.0 - 0.62 * joint); }\n#include <roughnessmap_fragment>`);
-    swap(s, 'fragmentShader', 'normal, clayH);', 'normal, clayH - 0.05 * joint);');
-  };
-  m.customProgramCacheKey = () => 'planks'; return m;
-}
-
 export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
@@ -141,8 +130,7 @@ export class Slab {
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
     const { g, look } = rim(); this.look = look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
-    this.table = new THREE.Group(); const top = new THREE.Mesh(new THREE.PlaneGeometry(300, 200).rotateX(-Math.PI / 2).translate(40, BOTTOM, 10), planks()); top.receiveShadow = true; this.table.add(top); this.root.add(this.side, this.table);
-    for (const [name, x, z, turn, big] of TOOLS) { const put = (o) => { const t = o.clone(); t.position.set(x, BOTTOM, z); t.rotation.y = turn; t.scale.setScalar(big); t.traverse((q) => { q.castShadow = q.receiveShadow = true; }); this.table.add(t); this.terrain.stage.dirty = true; }, o = shelf.get({ kind: 'prop', name }, put); if (o) put(o); }
+    this.table = table(() => { this.terrain.stage.dirty = true; }); this.root.add(this.side, this.table);
   }
 
   // Twelve times a second, after the squares have moved.
