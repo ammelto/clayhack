@@ -123,7 +123,7 @@ for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('view').addEve
 $('view').addEventListener('click', (e) => { if (!ignore) click(e, false); ignore = false; });
 $('view').addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') click(e, true); });
 $('view').addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? walk(b.dataset.key) : b.dataset.key); $('view').focus({ preventScroll: true }); };
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? walk(b.dataset.key) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = () => { if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
