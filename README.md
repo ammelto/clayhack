@@ -21,6 +21,7 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
+- What lies under the hero still shows, beside them. Stand on it for a moment and they look it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
@@ -63,6 +64,11 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
+- `src/ui/box.js` is an open chest, box, ice box or bag, beside the hero's sack. Things are dragged (or clicked) from one to the other,
+  or dropped on the floor; a number typed first moves that many. `src/game/loot.js` does it all by answering NetHack's own container
+  menus, so everything takes the time NetHack says: a turn for each thing moved, one more to throw it out, one for `Take everything`,
+  and none to look. `More ways` hands over to those menus. It closes when something hurts the hero. `src/view/box.js` draws it, with the lids and
+  necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
 - `src/ui/tower.js` is the map: this level in the corner, and every level so far carved into one giant block of clay that
   you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is in the block is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
@@ -94,6 +100,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
+- NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
+  `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
+  what a thing really is, and quite still between one gesture and the next.
 - `src/view/moves.js` holds the attack poses, picked by how NetHack says a creature fights (bite, claw, sting, engulf...).
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
@@ -136,6 +145,8 @@ checks this too.
 - `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+- `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
+- `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
 - `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
@@ -156,7 +167,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero, which level
+- `win/shim/winshim.c`: send those events, what the hero wears and wields, the trap, furniture or water under the hero and what lies there, which level
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.

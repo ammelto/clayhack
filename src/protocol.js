@@ -18,6 +18,7 @@
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)
+//                      on the hero's own square it is what lies under them
 //              who     null or { id, name, letter, color, size, pet, hero, detected, steed }   id is 0 when it is unknown
 //   attack   { attacker, target, hit }       creature ids; the hero is 1, an unseen creature is 0
 //   death    { id }
@@ -27,6 +28,7 @@
 //                      look: how the player's hilite_status rules want it shown, { color, bold, dim, italic, underline, blink, inverse }, or null
 //   level    { name }                        the hero arrived on this level
 //   underfoot { x, y, terrain }             a trap that has been found, or a doorway, furniture, water, lava, ice, air or cloud, under the hero; terrain null: a trap is gone
+//   atfeet   { x, y, thing }                 what lies under the hero has changed while they stood there: dropped, picked up or eaten
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban
@@ -54,6 +56,7 @@
 //       bag is true when these are things the hero is carrying
 //       MenuItem { index, key, pick, alone, group, text, heading, selected, thing, look }   pick: it can be chosen, even if the letters
 //       ran out and key is ''. alone: leave it out when choosing everything. group: a key that chooses every item of its kind. thing is null or { kind, name, cls, color } as for a cell.
+//       given: NetHack has no letter for it, so key is only its place in this list.
 //       tower is true when this is a list of the levels the hero has been to (#overview after m). Then items that can be picked
 //       have a level, as in 'here'; the lines after each say what is there. Picking one is how a note is written on it.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.

@@ -85,6 +85,7 @@ export class Host {
       else if (kind === 'd') this.emit('death', { id: a });
       else if (kind === 'g') this.gearIs(a, b, c);
       else if (kind === 'u') { const sym = c < 0 ? null : glyphs.symbolName(c & 255); if (sym || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: sym && { sym, color: c >> 8 } }); this.trodden = !!sym && TRAP.test(sym); }
+      else if (kind === 'o') this.feet = a < 0 ? null : this.lying(a, b, c);
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
@@ -205,6 +206,10 @@ export class Host {
     if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, ...own(g) };
     return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index), ...own(g) } : null;
   }
+  // What lies on the hero's own square, under them, or null.
+  lying(glyph, color, tint) { const t = this.item({ glyph, color: color & 15, tint: customColor(tint) }); return t && { ...t, pile: !!(color & 16) }; }
+  // Something may have been dropped or picked up without the hero being drawn again.
+  feetAre() { const thing = this.feet || null, now = JSON.stringify(thing); if (now === this.feetWas || !this.cursor) return; this.feetWas = now; this.emit('atfeet', { ...this.cursor, thing }); }
   shim_print_glyph(win, x, y, infoPtr, backPtr) {
     const id = this.cellId || 0; this.cellId = 0;
     const g = this.glyphInfo(infoPtr), d = glyphs.decode(g.glyph), pile = !!(g.flags & 128);
@@ -216,6 +221,7 @@ export class Host {
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
       who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
+      if (id === 1) { thing = this.feet || null; this.feetWas = JSON.stringify(thing); }
     } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
@@ -276,7 +282,7 @@ export class Host {
     const items = w.items.map((it, index) => {
       let key = it.key;
       if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
-      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing, look: it.look };
+      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing, look: it.look, ...(it.identifier && !it.key && { given: true }) };
     });
     // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
     const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));
@@ -312,7 +318,7 @@ export class Host {
   async shim_nh_poskey(xPtr, yPtr, modPtr) {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
-    if (command) this.M._clay_gear?.();
+    if (command) { this.M._clay_gear?.(); this.feetAre(); }
     if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {

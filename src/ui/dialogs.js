@@ -9,7 +9,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 export class Dialogs {
   constructor(root, answer, bag = null, map = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
-  close() { if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
+  close() { this.open?.gone?.(); if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { this.close(); this.send(a); }
 
   // Returns true if this ask needs a dialog.
@@ -36,6 +36,12 @@ export class Dialogs {
     const title = ask.title || (before?.kind === 'key' && before.query ? before.query.replace(/\s*\[[^\]]*\]\s*$/, '') : '');
     this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole: before?.kind === 'command' && this.bag.asked === 'i' })); this.bag.box.focus({ preventScroll: true });
     this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
+  }
+  // An open chest or sack, which stays up from one thing done with it to the next.
+  container(box, now) {
+    if (this.open?.box) { box.show(now); return true; }
+    this.close(); const e = box.show(now); this.root.className = 'open'; this.root.append(e); e.focus({ preventScroll: true });
+    this.open = { bag: true, box: true, key: (k) => box.key(k), arrow: (n) => box.arrow(n), click: () => box.key('\x1b'), gone: () => box.stop() }; return true;
   }
   // Every level the hero has been to, as a tower.
   tower(ask) {

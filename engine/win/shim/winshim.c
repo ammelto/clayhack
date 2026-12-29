@@ -231,6 +231,27 @@ clay_id(struct monst *mon)
     return (int) mon->m_id;
 }
 
+extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
+
+/*
+ * The hero hides what lies on their own square, but NetHack notes it down
+ * there all the same: 'o' the glyph the hero remembers, its colour (and 16 for
+ * a pile), the player's own colour for it.  The glyph is -1 inside a monster.
+ */
+static void
+clay_feet(void)
+{
+    int glyph = u.uswallow ? -1 : levl[u.ux][u.uy].glyph;
+
+    if (glyph < 0 || glyph >= MAX_GLYPH)
+        clay_emit('o', -1, 0, 0);
+    else
+        clay_emit('o', glyph,
+                  glyphmap[glyph].sym.color
+                      | ((glyphmap[glyph].glyphflags & MG_OBJPILE) ? 16 : 0),
+                  (int) glyphmap[glyph].customcolor);
+}
+
 /* called just before a map square is drawn */
 void
 clay_cell(coordxy x, coordxy y, int glyph)
@@ -249,6 +270,8 @@ clay_cell(coordxy x, coordxy y, int glyph)
                && mon->mx == x && mon->my == y) {
         id = clay_id(mon);
     }
+    if (id == 1)
+        clay_feet();
     clay_emit('c', x, y, id);
 }
 
@@ -278,8 +301,6 @@ clay_handling(void)
 {
     return (int) gs.symset[gc.currentgraphics].handling;
 }
-
-extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
 
 /*
  * What the hero is wearing and looks like: 'g' slot, value, colour (and above
@@ -314,6 +335,7 @@ clay_gear(void)
     } else {
         clay_emit('u', u.ux, u.uy, -1);
     }
+    clay_feet();
     for (i = 0; i < (int) SIZE(worn); i++)
         clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
                   worn[i] ? (int) (objects[worn[i]->otyp].oc_color
