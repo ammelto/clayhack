@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import * as kit from 'claymation/kit';
 import { textShape } from 'claymation/text';
 import { letterMonster, letterShape } from './letters.js';
+import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
 
 const load = (files) => Object.entries(files).flatMap(([path, d]) => [].concat(d).map((x) => ({ file: path.replace(/^.*\/|\.js$/g, ''), ...x })));
@@ -42,8 +43,12 @@ const K = {
 // A were creature has one name and two shapes, told apart by letter: 'werewolf' is the wolf, 'werewolf@' the person.
 const creatureKey = (s) => (creatureNames.has(s.name + s.letter) ? s.name + s.letter : creatureNames.has(s.name) ? s.name : null);
 
+// What of the hero's things can be seen, each called what its model is called: things that look alike in the sack look alike worn.
+const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(worn).filter(([, t]) => t).map(([slot, t]) => [slot, { name: [].concat(objectNames.get(t.name)?.name ?? t.cls)[0], color: t.color, tint: t.tint }]))));
+
 // What a model depends on. Two things with the same key look the same, so they share one sculpt.
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
+//   { kind: 'creature', ..., wears: { helmet: object, ... } }         the hero, in what is really worn (game/pack.js has the slots)
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
@@ -51,7 +56,7 @@ const creatureKey = (s) => (creatureNames.has(s.name + s.letter) ? s.name + s.le
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
 export function modelKey(s) {
   switch (s.kind) {
-    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}`;
+    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': return `decor:${s.name}`;
@@ -68,7 +73,7 @@ export function build(s) {
   let o;
   switch (s.kind) {
     case 'creature': case 'corpse': case 'statue': {
-      const d = creatureNames.get(creatureKey(s)); o = d ? d.make(K, spec) : letterMonster(K, spec);
+      const d = creatureNames.get(creatureKey(s)); o = d ? d.make(s.wears ? { ...K, wears: Object.fromEntries(outfit(s.wears)) } : K, spec) : letterMonster(K, spec);
       if (s.kind === 'corpse') o = corpse(o); else if (s.kind === 'statue') o = statue(o);
       break;
     }

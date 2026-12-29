@@ -35,8 +35,9 @@ const $ = (id) => document.getElementById(id), show = (screen) => { document.bod
 let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null;
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
-const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
-const map = new TowerMap({ dock: $('map'), hero: () => director.state.hero, walk: (x, y) => { going = { x, y }; } });
+const hero = () => director.state.hero && { ...director.state.hero, wears: director.state.gear?.worn };
+const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
+const map = new TowerMap({ dock: $('map'), hero, walk: (x, y) => { going = { x, y }; } });
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag, map); dialogs.picture = picture;
 
 try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }

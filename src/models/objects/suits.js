@@ -1,19 +1,17 @@
 // Body armor, standing up like a little headless guard, and the hats that have their own shape.
 // Cornuthaums and dunce caps are both 'conical hats' until they are on your head, so they share a model.
+import { BELT, HIDE, SUITS, dark, scales } from '../bodies/outfit.js';
 import { bench, paint } from '../bodies/tools.js';
 const one = (name, make, o) => ({ name, ...o, make(K, spec) { const F = bench(K); make(F, spec); return F.g; } });
-const BELT = 0x6b4a34, GOLD = 0xf2c23c;
+const GOLD = 0xf2c23c;
 
-const suit = (name, mark, { shine, plates, trim, long } = {}) => one(name, (F, { color: c }) => {
-  const color = trim?.coat ?? c, body = [F.box(0, 0.25, 0, 0.165, 0.2, 0.09, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.39, 0], [s * 0.27, 0.29, 0.03], 0.077)), long && F.cone(0, 0, 0, 0.24, 0.14, 0.24, 0.04)];
+const suit = (name, { mark, shine, plates, coat, belt, gem, long }) => one(name, (F, { color: c }) => {
+  const color = coat ?? c, body = [F.box(0, 0.25, 0, 0.165, 0.2, 0.09, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.39, 0], [s * 0.27, 0.29, 0.03], 0.077)), long && F.cone(0, 0, 0, 0.24, 0.14, 0.24, 0.04)];
   F.put(color, [F.cut(F.melt(0.05, ...body.filter(Boolean)), F.ball(0, 0.48, 0, 0.09))], { shine, paint: mark && mark(color), d: 44 });
   if (plates) F.put(plates === true ? color : plates, [F.ball(-0.075, 0.34, 0.07, 0.085, 0.085, 0.05), F.ball(0.075, 0.34, 0.07, 0.085, 0.085, 0.05), ...F.both((s) => F.ball(s * 0.2, 0.39, 0, 0.1, 0.07, 0.095))], { shine, k: 0.015 });
-  F.put(trim?.belt ?? BELT, [F.ring(0, 0.14, 0, 0.145, 0.034)]); if (trim?.gem) F.put(trim.gem, [F.ball(0, 0.14, 0.17, 0.04)], { shine: 1 });
+  F.put(belt ?? BELT, [F.ring(0, 0.14, 0, 0.145, 0.034)]); if (gem) F.put(gem, [F.ball(0, 0.14, 0.17, 0.04)], { shine: 1 });
 });
-const dark = (c, k = 0.72) => ((((c >> 16) & 255) * k) << 16) | ((((c >> 8) & 255) * k) << 8) | ((c & 255) * k);
-const links = (c) => (x, y, z) => (Math.sin(x * 66) * Math.sin(y * 66 + Math.floor(x * 21) * 3) > 0.2 && z > -0.05 ? dark(c) : c), scales = (c) => (x, y) => { const row = Math.floor(y * 16), u = ((x * 13 + (row % 2) * 0.5 + 40) % 1) - 0.5, v = (y * 16) % 1; return u * u * 3.2 + v * v > 0.62 && v > 0.25 ? c : dark(c, 0.76); }, bands = (c) => (x, y) => (Math.sin(y * 58) > 0.55 ? dark(c) : c), strips = (c) => (x, y) => (Math.sin(x * 58) > 0.6 ? dark(c) : c), studs = (c) => (x, y, z) => (z > 0 && Math.sin(x * 42 + 1.5) > 0.72 && Math.sin(y * 42) > 0.72 ? 0xd9dde4 : c), rings = (c) => (x, y, z) => (z > 0 && Math.abs(Math.hypot((((x + 1) * 11) % 1) - 0.5, (((y + 1) * 11) % 1) - 0.5) - 0.3) < 0.12 ? 0xb8bcc8 : c);
 
-const HIDE = { gray: 0x9a9aa8, gold: 0xf2c23c, silver: 0xc8d0dc, red: 0xd1402f, white: 0xf6f4f0, orange: 0xf0822c, black: 0x3a3446, blue: 0x3f74d8, green: 0x4fa84a, yellow: 0xf2e04a };
 const dragons = Object.entries(HIDE).flatMap(([c, hide]) => [
   one(`${c} dragon scale mail`, (F) => { const p = scales(hide); F.put(hide, [F.cut(F.melt(0.05, F.box(0, 0.25, 0, 0.17, 0.21, 0.095, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.4, 0], [s * 0.27, 0.3, 0.03], 0.08))), F.ball(0, 0.49, 0, 0.09))], { paint: p, shine: 0.9, d: 46 }); F.put(0xf6ecd6, F.both((s) => [0, 1].map((i) => F.rod([s * (0.17 + i * 0.075), 0.44 - i * 0.05, 0], [s * (0.21 + i * 0.11), 0.57 - i * 0.08, -0.02], 0.034, 0.008))), { k: 0.004 }); F.put(GOLD, [F.ring(0, 0.13, 0, 0.15, 0.03), F.ball(0, 0.13, 0.175, 0.042)], { shine: 1, k: 0.01 }); }),
   one(`${c} dragon scales`, (F) => F.put(hide, F.many(7, (i) => { const a = i * 2.4, r = i ? 0.15 + (i % 2) * 0.06 : 0; return F.at(F.ball(0, 0, 0, 0.12, 0.026, 0.145), [Math.cos(a) * r, 0.035 + (i % 3) * 0.035, Math.sin(a) * r], { y: a, x: 0.12 }); }), { k: 0.004, shine: 0.9, paint: (x, y, z) => (Math.sin(Math.hypot(x, z) * 48) > 0.62 ? dark(hide, 0.8) : hide) }), { flat: true }),
@@ -21,8 +19,7 @@ const dragons = Object.entries(HIDE).flatMap(([c, hide]) => [
 
 export default [
   ...dragons,
-  suit('plate mail', null, { shine: 0.9, plates: true, trim: { coat: 0xb8c0cc, gem: GOLD } }), suit('crystal plate mail', null, { shine: 1, plates: 0xf0fcff, trim: { coat: 0xbfeaf6, gem: 0x8ad4f0 } }), suit('bronze plate mail', null, { shine: 0.9, plates: true, trim: { coat: 0xc88a44 } }), suit('splint mail', strips, { shine: 0.8 }), suit('banded mail', bands, { shine: 0.8 }),
-  suit('elven mithril-coat', links, { shine: 1, trim: { coat: 0xd8e8ec, belt: 0x5fae7a, gem: 0x9af0c0 }, long: true }), suit('dwarvish mithril-coat', links, { shine: 1, trim: { coat: 0xe4ecfa, belt: 0x4a72c4, gem: 0xf2c23c }, long: true }), suit('chain mail', links, { shine: 0.8 }), suit('orcish chain mail', links, { trim: { coat: 0x6a6870 } }), suit('scale mail', scales, { shine: 0.8 }), suit('studded leather armor', studs, { trim: { coat: 0x9a6238 } }), suit('ring mail', rings), suit('orcish ring mail', rings, { trim: { coat: 0x6a5a50 } }), suit('leather armor', null, { trim: { coat: 0xa8703f }, plates: 0x8f5a30 }),
+  ...Object.entries(SUITS).map(([name, o]) => suit(name, o)),
   one('leather jacket', (F) => { F.put(0x3a3038, [F.cut(F.melt(0.05, F.box(0, 0.23, 0, 0.16, 0.18, 0.09, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.36, 0], [s * 0.28, 0.17, 0.03], 0.072))), F.ball(0, 0.45, 0, 0.09))], { shine: 0.8 }); F.put(0xd9dde4, [F.rod([0, 0.08, 0.1], [0, 0.34, 0.095], 0.016)], { shine: 1 }); F.put(0x4a3f48, F.both((s) => F.rod([s * 0.04, 0.3, 0.09], [s * 0.11, 0.39, 0.06], 0.036, 0.024))); }),
   one('Hawaiian shirt', (F) => { F.put(0x3aa0d0, [F.cut(F.melt(0.05, F.box(0, 0.21, 0, 0.165, 0.17, 0.085, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.33, 0], [s * 0.25, 0.26, 0.03], 0.078))), F.ball(0, 0.42, 0, 0.09))]); for (const [c, x, y] of [[0xffe04a, -0.09, 0.27], [0xf06a9a, 0.08, 0.31], [0xffffff, 0.09, 0.14], [0xf0822c, -0.07, 0.12], [0x7fdc6a, 0.0, 0.21]]) F.put(c, F.round(5, (cs, s) => F.ball(x + cs * 0.026, y + s * 0.026, 0.09, 0.02, 0.02, 0.013)), { k: 0.004, d: 66 }); }),
   one('T-shirt', (F) => { F.put(0xf6f4f0, [F.cut(F.melt(0.05, F.box(0, 0.21, 0, 0.165, 0.17, 0.085, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.33, 0], [s * 0.25, 0.26, 0.03], 0.078))), F.ball(0, 0.42, 0, 0.09))]); F.put(0xd1483f, F.both((s) => F.ball(s * 0.03, 0.24, 0.09, 0.042, 0.042, 0.018)).concat(F.rod([0, 0.17, 0.09], [0, 0.23, 0.09], 0.018, 0.045)), { k: 0.015, d: 60 }); }),

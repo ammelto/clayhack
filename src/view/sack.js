@@ -47,13 +47,17 @@ export class SackView {
       const g = new THREE.Group(), b = new THREE.Group(); g.add(b); this.stuff.add(g);
       const it = { key, g, b, box, area, born: this.time + (quick ? -9 : 0.12 + n++ * 0.035), phase: n * 1.7, ...extra };
       this.home(it); if (key) this.items.set(key, it); else (this.fixed ||= []).push(it);
-      const dress = (m) => { if (g.parent !== this.stuff) return; this.wear(it, m, thing); this.dirty = true; }, m = shelf.get(thing, dress); if (m) dress(m); return it;
+      const dress = (m) => { if (g.parent !== this.stuff) return; this.wear(it, m, thing); this.dirty = true; }, m = shelf.get(thing, dress);
+      if (m) dress(m); else if (it.hero && this.stood?.name === thing.name) this.wear(it, this.stood.model, thing);      // in the old clothes, until the new are ready
+      return it;
     };
     this.fixed = [];
     for (const id of Object.keys(SLOTS)) if (HINT[id] && !packed.worn.has(id)) { const [name, cls] = HINT[id].split(':'); add(null, { kind: 'object', name, cls, color: 7 }, 'hero', slotBox(id, this.cols), { hint: true }); }
     for (const [id, item] of packed.worn) add(item.key, item.thing, 'hero', slotBox(id, this.cols));
     for (const l of packed.loose) add(l.item.key, l.item.thing, 'grid', l);
-    this.me = hero && add(null, { kind: 'creature', name: hero.name, letter: hero.letter, color: hero.color, tint: hero.tint }, 'hero', { x: 2, y: 0, w: this.cols - 4, h: HERO_ROWS }, { hero: true, holds: packed.worn, whole });
+    // A question lists only some of what is worn, so then the engine's word is taken for the rest.
+    const wears = hero && (whole ? Object.fromEntries([...packed.worn].map(([id, item]) => [id, item.thing])) : hero.wears);
+    this.me = hero && add(null, { kind: 'creature', name: hero.name, letter: hero.letter, color: hero.color, tint: hero.tint, ...(wears && { wears }) }, 'hero', { x: 2, y: 0, w: this.cols - 4, h: HERO_ROWS }, { hero: true, holds: packed.worn, whole });
     if (!quick) this.opened = this.time; this.start();
   }
   // The cloth and its pockets, for this size of sack.
@@ -71,7 +75,7 @@ export class SackView {
   home(it) { it.x = this.shape.left + it.box.x + it.box.w / 2; it.y = -this.shape[it.area] - it.box.y - it.box.h / 2; }
   // Hang a model in its pocket: turned to be seen, and as big as its pocket allows.
   wear(it, model, thing) {
-    const o = tint(model.clone(), thing.tint), turn = new THREE.Group(), { flat, yaw = 0 } = model.userData, up = it.box.h >= it.box.w;
+    if (it.hero) this.stood = { name: thing.name, model }; const o = tint(model.clone(), thing.tint), turn = new THREE.Group(), { flat, yaw = 0 } = model.userData, up = it.box.h >= it.box.w;
     if (thing.kind === 'object') { o.rotation.y = flat ? Math.PI - yaw : 0; turn.rotation.x = flat ? Math.PI / 2 - 0.12 : 0.5; if (flat && !yaw) o.rotation.y = 0; if (flat && !up) turn.rotation.order = 'ZXY', turn.rotation.z = -Math.PI / 2; }
     else if (it.hero) turn.rotation.x = 0.1; else turn.rotation.x = 0.75;
     turn.add(o); turn.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(turn, true), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
