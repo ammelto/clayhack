@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
+import { EIGHTH, RIGS, facingOf } from './rigs.js';
 
 export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
@@ -19,6 +20,7 @@ export class Stage {
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1;
+    this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
@@ -29,7 +31,7 @@ export class Stage {
   resize() {
     const p = this.renderer.domElement.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
+    this.camera.aspect = w / h; this.camera.fov = this.rig.fov(w / h); this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
   }
   // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
   mood(flags) {
@@ -42,13 +44,25 @@ export class Stage {
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
   // Keep the hero in the middle of what is left when something covers this many pixels on the right.
   aside(px) { this.roomGoal = px; this.dirty = true; }
-  zoomBy(f) { this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
+  get first() { return this.rig === RIGS.first; }
+  // See through the hero's eyes, or from above.
+  see(first) {
+    if (first === this.first) return; const c = this.camera, r = this.rig = first ? RIGS.first : RIGS.third; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.dirty = true; for (const f of this.onView) f(first);
+  }
+  // Which of the eight ways the hero looks, or null from above, where up is always up.
+  get facing() { return this.first ? facingOf(this.yawGoal) : null; }
+  turn(by) { this.yawGoal = (Math.round(this.yawGoal / EIGHTH) + by) * EIGHTH; this.dirty = true; }
+  // Radians to the right and up.
+  gaze(dx, dy) { this.yawGoal += dx; this.yaw += dx; this.pitch = Math.max(-1.35, Math.min(1.1, this.pitch + dy)); this.dirty = true; }
+  zoomBy(f) { if (this.first) return; this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
 
   tick(dt) {
     this.time += dt;
     const frame = Math.floor(this.time * FPS), pose = frame !== this.frame;
     const away = this.at.distanceTo(this.goal), moving = away > 0.002;
-    if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * 7)); }
+    if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * this.rig.glide)); }
+    const swing = this.yawGoal - this.yaw, step = this.floorGoal - this.floor, stirring = this.first && (Math.abs(swing) > 0.001 || Math.abs(step) > 0.002 || this.lunge > 0.002);
+    if (stirring) { this.yaw += swing * (1 - Math.exp(-dt * 16)); this.floor += step * (1 - Math.exp(-dt * 11)); this.lunge *= Math.exp(-dt * 9); }
     if (pose) {
       this.frame = frame; boil(frame);
       for (const f of this.onPose) f(frame / FPS, frame);
@@ -59,14 +73,10 @@ export class Stage {
       this.renderer.shadowMap.needsUpdate = true;
     }
     const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
-    if (!pose && !moving && !sliding && !this.dirty) return;       // nothing new to see: let the laptop rest
+    if (!pose && !moving && !sliding && !stirring && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
-    // A tall, narrow window has to stand further back to see the same width.
-    const back = this.back = this.zoom * Math.max(1, this.wide / this.camera.aspect);
-    this.camera.position.set(this.at.x, 10.2 * back, this.at.z + 8.6 * back); this.camera.lookAt(this.at.x, 0.2, this.at.z);
-    const c = this.renderer.domElement; this.reach = 5.4 * back * this.camera.aspect * (1 + this.room / Math.max(1, c.clientWidth)) + 3;      // how many squares can be seen to either side
+    this.rig.place(this); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
-    this.scene.fog.near = 13 * back + 3; this.scene.fog.far = 13 * back + 15;
     const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }
 
@@ -76,12 +86,16 @@ export class Stage {
     this.lamps.forEach((l, i) => { const n = near[i]; if (!n) { l.intensity = 0; return; } l.position.set(n.f.x, n.f.y, n.f.z); l.intensity = n.f.power * 3.2 * this.dark * Math.max(0, Math.min(1, (edge - n.d) / 1.5)) * (1 + 0.12 * Math.sin(frame * 1.9 + n.f.x * 5) + 0.08 * Math.sin(frame * 0.8 + n.f.z * 3)); });
   }
 
+  // The first square along the line of sight that `stops(x, y, height)` it, or where that line meets the ground.
+  sight(clientX, clientY, stops) {
+    const r = this.rayAt(clientX, clientY).ray, p = new THREE.Vector3(), hx = Math.round(this.goal.x), hz = Math.round(this.goal.z);
+    for (let t = 0.1; t < 16; t += 0.05) { r.at(t, p); const x = Math.round(p.x), y = Math.round(p.z); if (p.y <= 0.02 || ((x !== hx || y !== hz) && stops(x, y, p.y))) return { x, y }; } return null;
+  }
+  rayAt(clientX, clientY) { const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); this.camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), this.camera); return ray; }
   // Where a map square is in the window.
   pointOf(x, y) { const b = this.renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3(x, 0.3, y).project(this.camera); return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height }; }
   // The map square under a point of the window.
   squareAt(clientX, clientY) {
-    const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(), hit = new THREE.Vector3();
-    ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), this.camera);
-    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15), hit) ? { x: Math.round(hit.x), y: Math.round(hit.z) } : null;
+    const hit = new THREE.Vector3(); return this.rayAt(clientX, clientY).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15), hit) ? { x: Math.round(hit.x), y: Math.round(hit.z) } : null;
   }
 }

@@ -18,14 +18,14 @@ import { SettingsCard } from './ui/settings-card.js';
 import { useDigits, walk } from './ui/input.js';
 import { Keyboard } from './ui/controls/keyboard.js';
 import { Pointer } from './ui/controls/pointer.js';
-import { asksWay, begins, stepKey } from './ui/controls/schemes.js';
+import { RING, asksWay, begins, stepKey } from './ui/controls/schemes.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
-const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; };
+const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
 let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0;
 const hud = new Hud(director.state);
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
@@ -66,8 +66,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
       actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
       if (m.ask.kind === 'command') check(false);
-      actors.mark(m.ask.kind === 'position' ? director.state.cursor : null);
-      const open = dialogs.show(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
+      const open = dialogs.show(m.ask); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
       const again = m.ask.kind === 'command' && dialogs.again;
       if (waiting.length) press(waiting.shift());
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
@@ -93,7 +92,7 @@ function theEnd(lines, won) {
   $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
 }
 
-async function title(note = '') { terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return;
@@ -105,22 +104,39 @@ function press(k) {
 // Every way of playing (keys, mouse, touch) ends in one of these. See ui/controls/schemes.js for what they are.
 function act(a) {
   switch (a.do) {
-    case 'key': press(a.key); break; case 'walk': press(stepKey(a.step, a.run, null)); break; case 'bag': press('i'); break;
-    case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': card.show(); break; default:
+    case 'key': press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
+    case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': card.show(); view(); break; default:
   }
 }
 // A square was chosen. `right` is the right mouse button, or a long touch: what can be done there, or in the classic scheme a look.
 function at(sq, right) {
-  if (!sq || !session?.ask) return; if (dialogs.open) { dialogs.open.click?.(sq); return; }
+  const ask = session?.ask; if (!ask) return; if (asksWay(ask)) { const k = right ? '\x1b' : wayTo(sq); if (k) press(k); return; }
+  if (dialogs.open?.through && ask.kind === 'pause') { dialogs.open.click(); return; } if (!sq) return; if (dialogs.open) { dialogs.open.click?.(sq); return; }
   if (!(sq.x > 0 && sq.x < 80 && sq.y >= 0 && sq.y < 21)) return; const { x, y } = sq, menu = right && settings.get('controls') === 'clayhack';
-  half = false; dialogs.near = menu ? stage.pointOf(x, y) : null; session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
+  half = false; dialogs.near = !menu ? null : stage.first ? { x: innerWidth / 2, y: innerHeight / 2 } : stage.pointOf(x, y); session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
 }
 const keyboard = new Keyboard({
-  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: session?.ask?.kind, way: asksWay(session?.ask), facing: null, open: !!dialogs.open, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
+  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
   act, arrow: (k) => dialogs.open?.arrow?.(k),
 });
-new Pointer($('view'), { act: (e, right) => at(stage.squareAt(e.clientX, e.clientY), right), zoom: (f) => stage.zoomBy(f) });
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? walk(b.dataset.key) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
+const pointer = new Pointer($('view'), {
+  act: (e, right) => at(squareAt(e.clientX, e.clientY), right), zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
+  escaped: () => { if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
+});
+// What a point of the window shows. From inside, whoever stands in the way is what you see.
+function squareAt(x, y) { return stage.first ? stage.sight(x, y, (cx, cy, h) => (h < 1.1 && director.state.creatureAt(cx, cy)) || terrain.stops(cx, cy, h)) : stage.squareAt(x, y); }
+// "In what direction?" From inside, the way the hero looks. From above, towards the square that was clicked.
+function wayTo(sq) {
+  if (stage.first) return stepKey(0, false, stage.facing); const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
+  return dx || dy ? stepKey(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)), false) : '.';
+}
+// Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
+function view() {
+  if (!stage || !session) { stage?.see(false); pointer?.want(false); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
+  stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
+}
+dialogs.facing = () => stage.facing;
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
@@ -141,7 +157,8 @@ function scores() {
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
 }
 // Settings that belong to this browser.
-const card = new SettingsCard({ onClose: () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
+const card = new SettingsCard({ onClose: () => { view(); if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
+settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 
 // For tests and tinkering.

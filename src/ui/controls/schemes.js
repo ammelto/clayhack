@@ -29,6 +29,7 @@ export function read(e, { scheme, kind = 'command', way = false, facing = null, 
   if (command || way || kind === 'position') {
     if (modern && plain && wasd(e) !== undefined) return { do: 'walk', step: wasd(e), run: e.shiftKey, pair: true };
     if (facing !== null && plain && !way && command && /^Arrow(Left|Right)$/.test(e.key)) return { do: 'turn', by: e.key === 'ArrowRight' ? 1 : -1 };
+    if (facing !== null && e.ctrlKey && !e.altKey && command && !digitsOn() && RING.includes(letter(e))) return { do: 'key', key: String.fromCharCode(RING[ahead(RING.indexOf(letter(e)), facing)].charCodeAt(0) - 96) };      // NetHack's rush
     if (facing !== null && !e.ctrlKey) {      // what is up the map from above is straight ahead from inside
       const k = gameKey(e), step = ARROWS[e.key] ?? (k ? (digitsOn() ? DIGITS.indexOf(k) : RING.indexOf(k.toLowerCase())) : -1);
       if (step >= 0) return { do: 'walk', step, run: !digitsOn() && k !== k.toLowerCase() };

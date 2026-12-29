@@ -1,21 +1,49 @@
 // Mouse and touch on the dungeon. Click or tap to act, right-click or hold for the other thing, two fingers or the wheel to come closer.
-const HOLD = 550, SLIP = 8;
+// In first person the mouse is captured and turns the hero's head; without that, and with a finger, dragging does.
+const HOLD = 550, SLIP = 8, MOUSE = 0.0024, DRAG = 0.0052;
 
 export class Pointer {
-  // act(e, right) is told where; zoom(f) comes closer or steps back.
-  constructor(view, { act, zoom }) {
+  // act(point, right) is told where; zoom(f) comes closer or steps back; look(dx, dy) turns the head; escaped() is called when the
+  // player presses Escape while the mouse is captured, which the browser keeps to itself. first() says which view it is.
+  constructor(view, { act, zoom, look, escaped, first }) {
+    this.view = view; this.wanted = false; this.had = false; this.letting = false; this.fails = 0; this.refuse(!view.requestPointerLock || matchMedia('(pointer: coarse)').matches);
     const fingers = new Map(); let spread = 0, held = 0, ignore = false; const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const middle = () => { const b = view.getBoundingClientRect(); return { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }; };
     view.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') { ignore = false; return; } if (!fingers.size) ignore = false; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(held);
-      if (fingers.size === 2) { spread = gap(); ignore = true; } else held = setTimeout(() => { if (fingers.size === 1) { ignore = true; act(e, true); } }, HOLD);
+      if (this.locked) { if (e.button === 0 || e.button === 2) act(middle(), e.button === 2); return; }
+      const touch = e.pointerType === 'touch'; if (!fingers.size) ignore = false; if (!touch && !(first() && e.button === 0)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(held);
+      if (fingers.size === 2) { spread = gap(); ignore = true; } else if (touch) held = setTimeout(() => { if (fingers.size === 1) { ignore = true; document.body.dataset.pressing = true; act(e, true); } }, HOLD);
     });
     view.addEventListener('pointermove', (e) => {
-      const f = fingers.get(e.pointerId); if (!f) return; if (Math.hypot(e.clientX - f.x, e.clientY - f.y) > SLIP) clearTimeout(held);
-      if (fingers.size < 2) return; f.x = e.clientX; f.y = e.clientY; const now = gap(); if (spread) zoom(spread / now); spread = now;
+      if (this.locked) return; const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y, far = Math.hypot(dx, dy) > SLIP; if (far) clearTimeout(held);
+      if (fingers.size < 2) { if (first() && (far || f.looking)) { f.looking = ignore = true; f.x = e.clientX; f.y = e.clientY; look(-dx * DRAG, dy * DRAG); } return; }
+      f.x = e.clientX; f.y = e.clientY; const now = gap(); if (spread) zoom(spread / now); spread = now;
     });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) view.addEventListener(t, (e) => { fingers.delete(e.pointerId); spread = 0; clearTimeout(held); });
-    view.addEventListener('click', (e) => { if (!ignore) act(e, false); ignore = false; });
-    view.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch') act(e, true); });
+    // What a long touch opens may lie under the finger. Lifting it must not press anything there.
+    for (const t of ['touchend', 'touchcancel']) document.addEventListener(t, () => setTimeout(() => { delete document.body.dataset.pressing; }, 80), { passive: true });
+    view.addEventListener('click', async (e) => {
+      if (this.locked) return; if (ignore) { ignore = false; return; }
+      if (this.wanted && !this.refused && e.pointerType !== 'touch' && await this.lock()) return; act(e, false);
+    });
+    view.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch' && !this.locked) act(e, true); });
     view.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    document.addEventListener('mousemove', (e) => { if (this.locked) look(e.movementX * MOUSE, -e.movementY * MOUSE); });
+    document.addEventListener('pointerlockchange', () => {
+      document.body.dataset.held = this.locked; if (this.locked) { this.had = true; return; }
+      const asked = this.letting; this.letting = false; if (!asked && this.wanted && document.hasFocus()) escaped();
+    });
   }
+  missed() { if (this.had) return true; if (++this.fails > 1) this.refuse(true); return false; }
+  refuse(v) { this.refused = v; document.body.dataset.look = v ? 'drag' : 'click'; }
+  get locked() { return document.pointerLockElement === this.view; }
+  // Capture the mouse. Some browsers and frames do not allow it: after two tries, dragging looks around instead. Once it has
+  // worked, a no only means it is too soon after Escape, and the next click will do.
+  async lock() {
+    const went = new Promise((ok) => { const end = (v) => { document.removeEventListener('pointerlockchange', yes); document.removeEventListener('pointerlockerror', no); ok(v); }, yes = () => end(this.locked), no = () => end(false); document.addEventListener('pointerlockchange', yes); document.addEventListener('pointerlockerror', no); setTimeout(no, 700); });
+    try { await this.view.requestPointerLock(); } catch { return this.missed(); }
+    return (await went) || this.missed();
+  }
+  // Whether the mouse should be captured now. It is let go for dialogs, and taken back afterwards.
+  want(on) { if (on === this.wanted) return; this.wanted = on; if (!on && this.locked) { this.letting = true; document.exitPointerLock(); } else if (on && this.had && !this.locked) this.lock(); }
 }

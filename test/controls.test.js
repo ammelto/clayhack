@@ -50,6 +50,7 @@ describe('either way', () => {
     }
     expect(read(ev('ArrowLeft'), { scheme: 'clayhack', facing: 3 })).toEqual({ do: 'turn', by: -1 }); expect(stepKey(read(ev('w'), { scheme: 'clayhack', facing: 2 }).step, false, 2)).toBe('l');
     expect(read(ev('L'), { scheme: 'classic', facing: 0 })).toMatchObject({ step: 2, run: true }); expect(read(ev('i'), { scheme: 'classic', facing: 0 })).toEqual({ do: 'key', key: 'i' });
+    expect(read(ev('k', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x0c' }); expect(read(ev('d', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x04' });
     useDigits(true); const a = read(ev('8', { code: 'Digit8' }), { scheme: 'classic', facing: 2 }); expect(stepKey(a.step, a.run, 2)).toBe('6'); expect(stepKey(1, true)).toBe('9');
     expect(DELTA[1]).toEqual([1, -1]); expect(asksWay({ kind: 'key', query: 'In what direction?' })).toBe(true); expect(asksWay({ kind: 'line', query: 'direction' })).toBe(false);
   });

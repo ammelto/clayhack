@@ -24,6 +24,6 @@ export class SettingsCard {
     $('volume').value = settings.get('volume'); $('lookSpeed').value = settings.get('lookSpeed'); $('lookRow').hidden = view !== 'first';
     $('keyList').replaceChildren(...keysFor(scheme, view, touch.matches).flatMap(([what, how]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = what; d.textContent = how; return [t, d]; }));
     for (const b of document.querySelectorAll('#tools [data-key]')) { b.dataset.tip ||= b.title; b.title = scheme === 'clayhack' ? b.dataset.tip.replace('(i)', '(Tab)').replace('(s)', '(Space)') : b.dataset.tip; }
-    $('walkHint').textContent = scheme === 'clayhack' ? 'W A S D or click to walk. Right-click for what you can do there.' : 'Arrow keys or click to walk.';
+    $('walkHint').textContent = touch.matches ? `Tap to walk. Touch and hold ${scheme === 'clayhack' ? 'for what you can do there' : 'to look'}.` : scheme === 'clayhack' ? 'W A S D or click to walk. Right-click for what you can do there.' : 'Arrow keys or click to walk.';
   }
 }

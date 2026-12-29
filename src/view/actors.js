@@ -5,6 +5,7 @@ import { hop, squash } from 'claymation/kit';
 import { HERO } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
 import { arm, thin } from './hands.js';
+import { DELTA } from '../ui/controls/schemes.js';
 
 const LAST = { move: 0.25, attack: 0.42, die: 0.55, beat: 0.09, enter: 0.25 };      // seconds each kind of cue takes
 const GAP = { move: 0.17, attack: 0.34, die: 0.3, beat: 0.09, enter: 0.08 };        // and how long until the next step
@@ -43,6 +44,7 @@ export class Actors {
     this.stage = stage; this.terrain = terrain; this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
+    stage.onView.push((first) => { if (!first && !this.aiming) this.marker.visible = false; this.marker.scale.set(...(first ? [0.8, 0.35, 0.8] : [1, 1, 1])); this.marker.material.opacity = first ? 0.5 : 1; this.marker.material.transparent = first; });
     this.gear = null; this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
   }
   get busy() { return this.queue.length > 0; }
@@ -86,6 +88,7 @@ export class Actors {
         }
         case 'attack': {
           const t = this.all.get(c.target); if (a && t) a.face(t.to.x - a.to.x, t.to.y - a.to.y);
+          if (!hurry && c.key === HERO) this.stage.lunge = 0.22;
           if (!hurry) { a?.act('attack', { dx: t ? t.to.x - a.to.x : Math.sin(a.facing), dy: t ? t.to.y - a.to.y : Math.cos(a.facing) }); t?.act(c.hit ? 'flinch' : 'dodge', { delay: 0.12, dx: a ? t.to.x - a.to.x : 0, dy: a ? t.to.y - a.to.y : 1 }); need('attack'); }
           break;
         }
@@ -102,7 +105,10 @@ export class Actors {
   put(a, x, y) { a.from.set(x, y); a.to.set(x, y); a.seen.set(x, y); a.acts = a.acts.filter((k) => k.kind !== 'move'); }
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
   // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
-  mark(at) { const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12, at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
+  mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12, at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
+
+  // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
+  ahead(a) { const [dx, dy] = DELTA[this.stage.facing], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
 
   // Twelve times a second, put everyone in their next pose.
   pose(now) {
@@ -122,9 +128,10 @@ export class Actors {
       if (a.gone) { this.stage.scene.remove(a.group); this.leaving.delete(a); continue; }
       a.seen.set(x, z); if (a.aloft) y += 0.32 + 0.05 * Math.sin(now * 2.4);
       const idle = !a.acts.length ? 1 + 0.025 * Math.sin(now * 3.1 + a.phase) : 1;
-      a.yaw = turnTo(a.yaw, a.flat ? Math.sin(a.facing) * 0.4 : a.facing, 0.55);
+      const first = this.stage.first, hero = a.who.key === HERO; a.group.visible = !(first && hero);
+      a.yaw = turnTo(a.yaw, !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, 0, roll); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
-      if (a.who.key === HERO) this.stage.torch.position.set(x, 2.1, z + 0.9);
+      if (hero) { this.stage.torch.position.set(x, first ? 1.5 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first) this.ahead(a); }
     }
   }
 }
