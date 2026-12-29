@@ -23,16 +23,16 @@ class Actor {
     this.dress(who);
   }
   dress(who, gear = this.gear) {
-    this.gear = gear; this.who = who; const has = (f) => !!gear?.flags.includes(f), ghostly = who.detected || has('invisible'), spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color };
-    this.aloft = has('floating') || has('flying'); const key = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.steed?.tint}:${who.pet}:${ghostly}:${who.tint}`;
-    if (key === this.wearing) { this.hold(); return; } this.wearing = key; this.me = this.mount = null;
+    this.gear = gear; this.who = who; const has = (f) => !!gear?.flags.includes(f), ghostly = who.detected || has('invisible'), wears = who.hero && gear?.worn, spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(wears && { wears }) };
+    this.aloft = has('floating') || has('flying'); const kind = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.steed?.tint}:${who.pet}:${ghostly}:${who.tint}`, key = `${kind} ${shelf.keyOf(spec)}`;
+    if (key === this.wearing) { this.hold(); return; } const same = kind === this.kind && !!this.me; this.wearing = key; this.kind = kind; this.mount = null; if (same) this.hold(); else this.me = null;      // a change of clothes: the old ones stay on until the new are ready
     const wear = (m) => {
       if (this.wearing !== key) return; this.body.clear(); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
-      if (ghostly) thin(o, 0.4); this.body.add(o); this.flat = !!m.userData.facesCamera; this.findJoints(); this.held = null; this.hold(); this.ride(); this.act('enter');
+      if (ghostly) thin(o, 0.4); this.body.add(o); this.flat = !!m.userData.facesCamera; this.findJoints(); this.held = null; this.hold(); this.ride(); if (!same) this.act('enter');
       if (who.pet) { const put = (h) => { if (this.me !== o) return; const t = h.clone(); t.position.y = new THREE.Box3().setFromObject(m).max.y * size + 0.17; this.body.add(t); }, h = shelf.get({ kind: 'effect', name: 'heart', color: 13 }, put); if (h) put(h); }
     };
     if (who.steed) { const get = (m) => { if (this.wearing !== key) return; this.mount = m; this.ride(); }, m = shelf.get({ kind: 'creature', name: who.steed.name, letter: who.steed.letter, color: who.steed.color }, get); if (m) this.mount = m; }
-    const m = shelf.get(spec, wear); if (m) wear(m); else { ball ||= shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); if (ball) this.body.add(ball.clone()); }
+    const m = shelf.get(spec, wear); if (m) wear(m); else if (!same) { ball ||= shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); if (ball) this.body.add(ball.clone()); }
   }
   // Sit on the steed: a little below its highest point, which is its head.
   ride() { if (!this.mount || !this.me) return; const s = tint(this.mount.clone(), this.who.steed.tint), size = SIZE[this.who.steed.size] ?? 1; s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.mount = null; }

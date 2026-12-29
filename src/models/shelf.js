@@ -1,6 +1,7 @@
 // Finished models, made once and copied. get() answers at once with a model, or null while it is being sculpted.
 import { sculpted } from 'claymation/kit';
 import { build, modelKey } from './registry.js';
+export { modelKey as keyOf };
 
 const done = new Map(), waiting = new Map(), hands = [];
 let next = 0;

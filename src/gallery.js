@@ -1,16 +1,22 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor, or ?name=newt
+// ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { MARKS } from './models/bodies/marks.js';
+import { wornOn } from './game/pack.js';
 import { creatures, decor, effects, objects, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 
 const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], show = q.get('show') || 'creatures';
 const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 3, tool: 3, rock: 7, chain: 6 };
+const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
+const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], ['low boots']], [['red dragon scale mail'], ['cloak of protection', 13], ['dwarvish iron helm'], ['x amulet', 6]], [['robe', 1], ['cornuthaum'], ['speed boots'], ['x ring', 1, 'ring1'], ['x ring', 4, 'ring2']], [['Hawaiian shirt'], ['alchemy smock', 15], ['fedora'], ['blindfold']]];
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
   : q.get('names') ? q.get('names').split(',').map((name) => ({ kind: q.get('kind') || 'creature', name, letter: '?', color: +q.get('color') || 7 }))
   : q.get('file') ? creatures.filter((d) => d.file === q.get('file')).map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }))
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))
+  : show === 'outfits' ? OUTFITS.flatMap((set) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, ...(set && { wears: Object.fromEntries(set.map((t) => [t[2] || wornOn(object(...t)), object(...t)])) }) })))
+  : show === 'worn' ? objects.filter((d) => d.file !== 'shields' || !/shield/.test(first(d.name))).flatMap((d) => (/^(armor|suits|shields)$/.test(d.file) && d.name && !/shield/.test(first(d.name)) ? [first(d.name)] : [])).map((n) => ({ kind: 'creature', name: q.get('hero') || 'valkyrie', letter: '@', color: 15, wears: { [wornOn(object(n))]: object(n) }, label: n }))
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
@@ -28,6 +34,6 @@ const wide = cols * 1.25 + 0.2, tall = rows * 1.5, dist = Math.max(wide / cam.as
 cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); cam.lookAt(0, 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
 specs.forEach(async (s, i) => {
   const m = (await shelf.want(s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * 1.9; m.position.set(x, 0, z); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); scene.add(m);
-  const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + 0.5).project(cam); n.textContent = s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
+  const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + 0.5).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 let f = 0; setInterval(() => { boil(f++); r.render(scene, cam); }, 1000 / 12);

@@ -80,8 +80,8 @@ export class TowerView {
   // Who the hero is, and where. They stand on whichever floor is theirs.
   stand(who, x, y, kind) {
     if (!who) { this.hero.visible = false; return; } this.hero.visible = true; const [px, pz, sag] = place(x, y); this.spot = { x, y, px, pz, y0: heightOf(kind) + sag }; this.hero.position.set(px, this.spot.y0, pz); this.dirty = true;
-    const key = `${who.name}:${who.letter}`; if (key === this.who) return; this.who = key;
-    const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(); o.scale.setScalar(SQUARE * 3); this.hero.add(o); this.dirty = true; }, m = shelf.get({ kind: 'creature', name: who.name, letter: who.letter, color: who.color }, put); if (m) put(m);
+    const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
+    const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(); o.scale.setScalar(SQUARE * 3); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }
   // The level the hero is on, as the atlas has it.
   level(level) { this.now = level; if (!this.open) this.showCorner(); }

@@ -7,6 +7,8 @@
 //   hair: [style, colour], beard: [length, colour], hat: [kind, colour, second colour]
 //   hold, off                         what is in each hand: ['sword', blade, hilt]; off is the left hand
 //   wings: [kind, colour], horns: [kind, colour], tail: [kind, colour], cape, collar, armor, sash, paint, arms
+//   real                              what of this is only on while it is really worn (outfit.js)
+import { dressed, drape } from './outfit.js';
 import { bench } from './tools.js';
 
 const STEEL = 0xc4ccd6, WOOD = 0x8a5a36, GOLD = 0xf2c23c, BONE = 0xf6ecd6;
@@ -62,6 +64,10 @@ function hat(F, [kind, a, b], H, R) {
   const dome = (up = 1, grow = 1.13) => keep(ball(0, H + 0.035 * r, 0, R * grow, R * grow * up, R * grow), box(0, H + 0.395 * r, 0, 0.6, 0.3 * r, 0.6, 0.02));
   switch (kind) {
     case 'helm': put(a ?? STEEL, [dome(), ring(0, y - 0.02 * r, 0, R * 1.05, 0.026 * r)], { ...shiny, k: 0.02 }); if (b) put(b, [ball(0, H + R * 1.17, 0, 0.034 * r)]); break;
+    case 'horned': put(a ?? STEEL, [dome(), ring(0, y - 0.02 * r, 0, R * 1.05, 0.026 * r)], { ...shiny, k: 0.02 }); put(b ?? BONE, both((s) => coil([[s * R * 1.0, y + 0.05 * r, 0], [s * R * 1.5, y + 0.08 * r, 0], [s * R * 1.7, y + 0.21 * r, 0]], 0.042 * r, 0.012))); break;
+    case 'winged': put(a ?? STEEL, [dome(), ring(0, y - 0.0 * r, 0, R * 1.04, 0.026 * r), ball(0, H + R * 1.47, 0, 0.035 * r)], { ...shiny, k: 0.02 }); put(b ?? 0xfdf6e8, both((s) => [[0.35, 0.37, -0.03, 0.042, 0.018, 0.17], [0.37, 0.28, -0.04, 0.038, 0.016, 0.16], [0.35, 0.2, -0.04, 0.034, 0.014, 0.15]].map(([x, up, z, r0, r1, from]) => rod([s * 0.21 * r, H + from * r, -0.01], [s * x * r, H + up * r, z], r0 * r, r1 * r))), { k: 0.02, d: 52 }); break;
+    case 'cone': put(a, [cone(0, y - 0.05 * r, 0, R * 1.12, 0.02, 0.44 * r, 0.02)]); put(b ?? GOLD, [ring(0, y - 0.03 * r, 0, R * 1.08, 0.03 * r), ...[[0, 0.1, 0.15], [0.09, 0.17, 0.085], [-0.08, 0.18, 0.09], [0.02, 0.27, 0.075]].map(([x, up, z]) => ball(x * r, y + up * r, z * r, 0.024 * r))], { ...shiny, k: 0.002 }); break;
+    case 'pot': put(a, [cut(cone(0, y - 0.05 * r, 0, R * 1.18, R * 1.0, 0.24 * r, 0.04), ball(0.13 * r, y + 0.19 * r, 0.17 * r, 0.09 * r))], shiny); put(b ?? 0x3a3a46, [rod([R * 1.05, y, 0], [R * 2.1, y + 0.01, 0], 0.032 * r), ring(0, y - 0.03 * r, 0, R * 1.16, 0.026 * r)]); break;
     case 'great': put(a ?? STEEL, [cut(F.melt(0.03, F.disc(0, H, 0, R * 1.12, R * 0.98, 0.06)), box(0, H + 0.04 * r, R * 1.1, R * 0.72, 0.026 * r, 0.09, 0.012)), box(0, H - 0.02 * r, R * 1.1, 0.02 * r, R * 0.75, 0.02, 0.012)], shiny); put(0x2a2230, [box(0, H + 0.04 * r, R * 0.92, R * 0.7, 0.03 * r, 0.04, 0.012)]); if (b) put(b, [coil([[0, H + R, 0.02], [0, H + R * 1.55, -0.02], [0, H + R * 1.6, -0.14], [0, H + R * 1.15, -0.25]], 0.055 * r, 0.03)]); break;
     case 'wizard': put(a ?? 0x5b4bb8, [disc(0, y, 0, R * 1.75, 0.02, 0.018), cone(0, y - 0.01, 0, R * 1.02, 0.05, 0.24 * r, 0.03), rod([0, y + 0.2 * r, 0], [0.08 * r, y + 0.37 * r, -0.05], 0.055 * r, 0.02)], { k: 0.04 }); put(b ?? GOLD, [ring(0, y + 0.03, 0, R * 0.98, 0.022)]); break;
     case 'point': put(a ?? 0xd1483f, [cone(0, H + 0.08 * r, -0.01, 0.2 * r, 0.05, 0.22 * r, 0.03), rod([0, H + 0.26 * r, -0.01], [0.09 * r, H + 0.42 * r, -0.05], 0.06 * r, 0.028)], { k: 0.03 }); break;
@@ -103,17 +109,18 @@ function hairdo(F, [style, color], H, R) {
 }
 
 export function biped(K, o) {
+  if (K.wears) o = dressed(o, K.wears);
   const F = bench(K), { ball, box, rod, cone, coil, ring, disc, sheet, at, put, both, group } = F;
   const { head: H = 0.66, big: R = 0.19, wide: W = 1, skin = 0xf2bf94, robe, fat = 0, float, arms = 2, paint = null, shine } = o;
-  const coat = o.bare ? skin : o.coat ?? 0x8a6a50, legs = o.legs ?? (o.bare ? skin : 0x6a4c3c), boots = o.boots ?? legs, top = H - R * 0.85, r = R / 0.19, mid = (0.16 + top) / 2, face = o.face || {}, look = { paint, shine };
+  const coat = o.bare ? skin : o.coat ?? 0x8a6a50, legs = o.legs ?? (o.bare ? skin : 0x6a4c3c), boots = o.boots ?? legs, top = H - R * 0.85, r = R / 0.19, mid = (0.16 + top) / 2, face = o.face || {}, look = { paint, shine }, cloth = o.cloth || look;
 
   if (float) put(coat, [cone(0, 0.24, 0, 0.2 * W, 0.13 * W, top - 0.2, 0.05), coil([[0, 0.3, 0], [0.03, 0.17, -0.02], [-0.06, 0.09, -0.04], [0.04, 0.05, -0.08]], 0.15 * W, 0.03)], { k: 0.08, ...look });
-  else if (robe) put(robe === true ? coat : robe, [cone(0, 0, 0, 0.27 * W, 0.12 * W, top + 0.03, 0.05), fat && ball(0, mid, 0.05, 0.19 * W * (1 + fat * 0.2), 0.17, 0.18 * (1 + fat * 0.2))], { k: 0.06, ...look });
+  else if (robe) put(robe === true ? coat : robe, [cone(0, 0, 0, 0.27 * W, 0.12 * W, top + 0.03, 0.05), fat && ball(0, mid, 0.05, 0.19 * W * (1 + fat * 0.2), 0.17, 0.18 * (1 + fat * 0.2))], { k: 0.06, ...(!o.over?.vest && cloth) });
   else {
     const leg = (s) => [rod([s * 0.1 * W, 0.05, 0.02], [s * 0.09 * W, 0.21, 0], 0.068 * Math.min(W, 1.25), 0.075 * Math.min(W, 1.25))];
     if (o.hoof) put(o.hoof, both((s) => cone(s * 0.1 * W, 0, 0.02, 0.075, 0.055, 0.09, 0.02))); else put(boots, both((s) => ball(s * 0.1 * W, 0.045, 0.06, 0.08 * Math.min(W, 1.2), 0.05, 0.115)), { k: 0.02, ...(boots === skin && look) });
-    put(legs, both(leg), { k: 0.03, ...(legs === skin && look) });
-    put(coat, [cone(0, 0.15, 0, 0.205 * W, 0.13 * W, top - 0.11, 0.06), fat && ball(0, mid - 0.02, 0.05 * fat, 0.18 * W * (1 + fat * 0.2), 0.16 * (1 + fat * 0.12), 0.17 * (1 + fat * 0.25))], { k: 0.06, ...look });
+    put(legs, both(leg), { k: 0.03, ...(o.wrapped ? cloth : legs === skin && look) });
+    put(coat, [cone(0, 0.15, 0, 0.205 * W, 0.13 * W, top - 0.11, 0.06), fat && ball(0, mid - 0.02, 0.05 * fat, 0.18 * W * (1 + fat * 0.2), 0.16 * (1 + fat * 0.12), 0.17 * (1 + fat * 0.25))], { k: 0.06, ...cloth });
   }
   // Arms, and hands where something can be held.
   const hands = {}, joints = {}, sleeve = robe && robe !== true ? o.coat ?? robe : coat, glove = o.gloves ?? skin;
@@ -125,7 +132,7 @@ export function biped(K, o) {
       const elbow = [(sh[0] + h[0]) / 2 + s * 0.03, (sh[1] + h[1]) / 2 - 0.02, (sh[2] + h[2]) / 2 - (pose === 'out' ? 0 : 0.02)], thick = (o.arm ?? 0.056) * Math.min(1.25, W);
       sleeves.push(coil([sh, elbow, h], thick * 1.1, thick)); fists.push(ball(h[0] + s * 0.012, h[1] - 0.02, h[2] + 0.02, (o.hand ?? 0.056) * Math.min(W, 1.3))); if (!i) hands[s] = [h[0] + s * 0.02, h[1] - 0.01, h[2] + 0.04];
     }
-    put(sleeve, sleeves, { k: 0.04, ...look }); put(glove, fists, { k: 0.02, ...(glove === skin && look) });
+    put(sleeve, sleeves, { k: 0.04, ...cloth }); put(glove, fists, { k: 0.02, ...(glove === skin && look) });
     if (o.claws) put(o.claws, [-1, 0, 1].map((i) => rod([hands[s][0] + i * 0.028, hands[s][1], hands[s][2] + 0.02], [hands[s][0] + i * 0.036, hands[s][1] - 0.03, hands[s][2] + 0.1], 0.014, 0.005)), { k: 0.004, d: 60 });
   });
   if (o.belt) put(o.belt, [ring(0, 0.29, 0, 0.185 * W + fat * 0.02, 0.03)]); if (o.belt && o.buckle) put(o.buckle, [ball(0, 0.29, 0.21 * W + fat * 0.03, 0.04)], { shine: 0.9 });
@@ -142,7 +149,7 @@ export function biped(K, o) {
   const ears = face.ears ?? 'round';
   if (ears === 'round') extra.push(...both((s) => ball(s * R * 0.99, hy, 0, 0.034 * r, 0.05 * r, 0.04 * r))); else if (ears === 'point') extra.push(...both((s) => rod([s * R * 0.85, hy + 0.02, -0.01], [s * R * 1.45, hy + 0.11 * r, -0.05], 0.05 * r, 0.012))); else if (ears === 'big') extra.push(...both((s) => rod([s * R * 0.8, hy + 0.03, -0.01], [s * R * 1.75, hy + 0.09 * r, -0.05], 0.065 * r, 0.018))); else if (ears === 'up') extra.push(...both((s) => at(cone(0, 0, 0, 0.065 * r, 0.012, 0.15 * r, 0.02), [s * 0.12 * r, H + 0.09 * r, -0.01], { z: -s * 0.2 })));
   if (face.jaw) extra.push(ball(0, H - 0.09 * r, 0.05 * r, R * 0.92, 0.095 * r, R * 0.85));
-  put(o.face?.color ?? skin, [ball(0, H, 0, R, R * 0.93, R * 0.93), ...extra, !float && !robe && rod([0, top - 0.02, 0], [0, H - 0.05, 0], 0.08 * r)], { k: 0.03, ...look });
+  put(o.face?.color ?? skin, [ball(0, H, 0, R, R * 0.93, R * 0.93), ...extra, !float && !robe && rod([0, top - 0.02, 0], [0, H - 0.05, 0], 0.08 * r)], { k: 0.03, ...look, ...(face.blush && { paint: (x, y, z) => (Math.hypot(Math.abs(x) - 0.12 * r, y - H + 0.06 * r, z - 0.17 * r) < 0.045 * r ? face.blush : skin) }) });
   if (nose === 'beak') put(face.beak ?? 0xf0a03a, [rod([0, hy + 0.01, z - 0.03], [0, hy - 0.05 * r, z + 0.13 * r], 0.06 * r, 0.016)]);
   if (nose === 'pig') put(0x5a3030, both((s) => ball(s * 0.024 * r, hy - 0.01, z + 0.095 * r, 0.013 * r)), { k: 0.002, d: 70 });
   if (nose === 'tentacles') put(face.beak ?? skin, F.many(4, (i) => { const x = (i - 1.5) * 0.055 * r; return coil([[x, hy - 0.03, z - 0.02], [x * 1.2, hy - 0.12 * r, z + 0.05], [x * 1.5, hy - 0.22 * r, z + 0.02], [x * 1.7, hy - 0.27 * r, z + 0.07]], 0.034 * r, 0.014); }), { k: 0.02 });
@@ -168,6 +175,7 @@ export function biped(K, o) {
   if (o.hold) give(o.hold, 1, 'weapon'); if (o.off) give(o.off, -1, ['shield', 'kite'].includes(o.off[0]) ? 'shield' : 'off');
   // A hero without a weapon still has hands, for the sack to put things in.
   if (o.hero) for (const [s, name] of [[1, 'weapon'], [-1, 'shield']]) if (!F.g.getObjectByName(name)) { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else { h.position.x -= 0.03; h.rotation.y = -0.45; } }
-  if (o.more) o.more(F, { H, R, r, top, mid, W, hands });
+  if (o.over) drape(F, o, { H, R, r, top, mid, W, hands, joints });
+  if (o.more && !o.over?.covered) o.more(F, { H, R, r, top, mid, W, hands });
   return F.g;
 }
