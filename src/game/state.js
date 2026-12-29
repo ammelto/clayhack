@@ -39,7 +39,8 @@ export class State {
   applyCell({ x, y, terrain, thing, who, aim, text }) {
     const k = key(x, y), old = this.cells.get(k), out = {};
     // A creature or an object hides the floor. If NetHack does not say what is under it, keep what was there.
-    const cell = { x, y, terrain: terrain || (old?.terrain.guess ? this.guess(x, y) : null) || old?.terrain || this.guess(x, y), thing: thing || null };
+    const kept = old && !old.terrain.guess && (!old.terrain.unknown || thing?.kind === 'effect') ? old.terrain : null;
+    const cell = { x, y, terrain: terrain || kept || this.guess(x, y), thing: thing || null };
     if (thing?.kind === 'effect' && old) cell.under = old.thing?.kind === 'effect' ? old.under : old.thing;
     if (aim) cell.aim = true; cell.text = text || old?.text;
     this.cells.set(k, cell); out.cell = cell;
@@ -62,19 +63,27 @@ export class State {
     return out;
   }
   // Something stands on a square never seen bare: suppose it is like its neighbours. NetHack will correct it.
+  // Floors that have been seen count first. With none about, go by what was supposed next to it: a boulder pushed along a new
+  // hallway has only the hero's own square to go by, and that was under the boulder a moment ago. `sure`: there was a floor to go by.
   guess(x, y) {
-    const n = {}, tints = {}; let best = 'S_room'; const vote = (sym, w) => { n[sym] = (n[sym] || 0) + w; if (n[sym] > (n[best] || 0)) best = sym; };
+    const seen = {}, supposed = {}, tints = {}; let walls = 0, lit = 0; const vote = (n, sym) => { n[sym] = (n[sym] || 0) + 1; };
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const c = this.cell(x + i, y + j)?.terrain, s = c?.sym || ''; if (c?.guess) continue; if (c?.tint != null) tints[s] = c.tint;
-      if (/corr$/.test(s)) vote('S_corr', 1); else if (/room|wall$|corn$/.test(s) && !/S_lavawall/.test(s)) vote('S_room', 1); else if (/^S_(air|cloud|water|pool|lava|ice)$/.test(s)) vote(s, 1);
+      const c = i || j ? this.cell(x + i, y + j)?.terrain : null, s = c?.sym || ''; if (!c || (c.guess && !c.sure)) continue; const n = c.guess ? supposed : seen; if (c.tint != null) tints[s] = c.tint;
+      if (/corr$/.test(s)) { vote(n, 'S_corr'); lit += s === 'S_litcorr' ? 1 : -1; } else if (/room$/.test(s)) vote(n, 'S_room'); else if (/^S_(air|cloud|water|pool|lava|ice)$/.test(s)) vote(n, s); else if (/wall$|corn$/.test(s) && s !== 'S_lavawall') walls++;
     }
-    const tint = tints[best]; return { sym: best, color: 7, guess: true, ...(tint != null && { tint }) };      // the player's own colour goes on under things too
+    const sure = Object.keys(seen).length ? seen : supposed, n = { ...sure };
+    if (n.S_room || !n.S_corr) n.S_room = (n.S_room || 0) + walls;      // walls speak for a room, but hallways run along the outside of them too
+    let best = 'S_room'; for (const s of Object.keys(n)) if (n[s] > (n[best] || 0)) best = s;
+    if (best === 'S_corr' && lit > 0) best = 'S_litcorr'; const tint = tints[best];
+    return { sym: best, color: 7, guess: true, ...(Object.keys(sure).length && { sure: true }), ...(tint != null && { tint }) };      // the player's own colour goes on under things too
   }
-  // Once a turn is all in, guess again with everything that is known now. Returns the squares that changed.
+  // Once a turn is all in, guess again with everything that is known now, outwards from what has been seen, so that no two
+  // guesses hold each other up. Returns the squares that changed.
   settle() {
-    const out = [];
-    for (const c of this.cells.values()) if (c.terrain.guess) { const t = this.guess(c.x, c.y); if (t.sym !== c.terrain.sym || t.tint !== c.terrain.tint) { c.terrain = t; out.push(c); } }
-    return out;
+    let left = [...this.cells.values()].filter((c) => c.terrain.guess); const was = new Map(left.map((c) => [c, c.terrain])); for (const c of left) c.terrain = { sym: 'S_room', guess: true };
+    for (;;) { const now = left.map((c) => [c, this.guess(c.x, c.y)]).filter(([, t]) => t.sure); if (!now.length) break; for (const [c, t] of now) c.terrain = t; left = left.filter((c) => !c.terrain.sure); }
+    for (const c of left) c.terrain = this.guess(c.x, c.y);
+    return [...was].filter(([c, t]) => t.sym !== c.terrain.sym || t.tint !== c.terrain.tint).map(([c]) => c);
   }
   // The square no longer shows this creature. It may turn up somewhere else later in the same turn.
   leave(id, k, out) { this.at.delete(k); const c = this.creatures.get(id); if (c && key(c.x, c.y) === k) (out.left ||= []).push(id); }
