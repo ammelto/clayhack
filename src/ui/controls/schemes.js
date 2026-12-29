@@ -48,13 +48,24 @@ export function read(e, { scheme, kind = 'command', way = false, facing = null, 
 // Keys that only begin a command: a count, or how to do the next one.
 export const begins = (key) => (digitsOn() ? /^[nmFgG5-]$/ : /^[mFgG0-9]$/).test(key);
 
+// What to press for a key of NetHack's, in words, for the labels on buttons. `answering` is for menus and questions, where every letter is
+// itself. test/controls.test.js presses each of them to see that it does what it says.
+const NAMED = { '\x1b': 'Esc', '\r': 'Enter', ' ': 'Space', '\t': 'Tab' };
+export function hotkey(key, scheme, answering = false) {
+  if (NAMED[key]) return NAMED[key]; if (key < ' ') return `Ctrl+${String.fromCharCode(key.charCodeAt(0) + 64)}`; if (answering || !/[a-z]/i.test(key)) return key;
+  const up = key.toUpperCase(), shift = key === up ? 'Shift+' : ''; if (scheme !== 'clayhack') return shift + up;
+  return key === 'i' ? 'Tab' : key === 's' ? 'Space' : key.toLowerCase() in WASD ? `Alt+${shift}${up}` : shift + up;
+}
+// The same for a step, counted from straight ahead.
+export const stepLabel = (step, scheme) => (scheme === 'clayhack' && 'WDSA'[step / 2]) || walk(RING[step]).toUpperCase();
+
 // The short list in the settings: [what, how].
 export function keysFor(scheme, view, touch) {
   const modern = scheme === 'clayhack', first = view === 'first';
   if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag']] : [['Closer, further', 'Two fingers']])];
   return [
     ['Walk', modern ? 'W A S D, two at once for a diagonal' : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
-    ...(first ? [['Look around', 'Click, then move the mouse. \u2190 and \u2192 turn too']] : []),
+    ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle']] : []),
     [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
     ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, or Map'], ['Any command', '#, or More'], ...(modern ? [['NetHack\'s own w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
   ];

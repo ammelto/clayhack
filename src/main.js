@@ -30,6 +30,8 @@ import { move, reachable } from './ui/focus.js';
 import { Wheel } from './ui/wheel.js';
 import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/controls/schemes.js';
 import { TowerMap } from './ui/tower.js';
+import { prompts } from './ui/prompts.js';
+import { cap } from './ui/hot.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Hall } from './view/hall.js';
@@ -152,7 +154,7 @@ function press(k) {
 function act(a) {
   if (map.away) { map.skip(); return; }
   switch (a.do) {
-    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -168,11 +170,21 @@ const keyboard = new Keyboard({
   act, arrow: (k) => dialogs.open?.arrow?.(k),
 });
 const pointer = new Pointer($('view'), {
-  act: (e, right) => at(squareAt(e.clientX, e.clientY), right), zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
-  escaped: () => { if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
+  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
+  escaped: () => { if (document.body.dataset.screen !== 'play') return; if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
 });
 // What a point of the window shows. From inside, whoever stands in the way is what you see.
 function squareAt(x, y) { return stage.first ? stage.sight(x, y, (cx, cy, h) => (h < 1.1 && director.state.creatureAt(cx, cy)) || terrain.stops(cx, cy, h)) : stage.squareAt(x, y); }
+const middle = () => { const b = $('view').getBoundingClientRect(); return squareAt(b.left + b.width / 2, b.top + b.height / 2); };
+// NetHack's ; asks where to look. From inside, the hero is looking there already.
+function lookAhead() { if (!stage.first || dialogs.open || session?.ask?.kind !== 'command') return false; const sq = middle(); if (!sq || !director.state.cell(sq.x, sq.y)) return false; half = false; session.answer({ ...sq, look: true }); return true; }
+// What can be done with what is in the middle of the screen, and at the hero's feet. It follows the hero's head.
+let prompted = '';
+function prompt() {
+  if (!stage.first || dialogs.open) return; const p = prompts(director.state, middle(), settings.get('controls')), sig = JSON.stringify(p); if (sig === prompted) return; prompted = sig;
+  $('prompts').replaceChildren(...[p.there, p.here].filter((l) => l.length).map((list) => { const row = document.createElement('div'); if (list === p.here) row.className = 'feet'; row.append(...list.map(([k, what]) => { const s = document.createElement('span'); s.append(cap(k), what); return s; })); return row; }));
+}
+stage?.onPose.push(prompt);
 // "In what direction?" From inside, the way the hero looks. From above, towards the square that was clicked.
 function wayTo(sq) {
   if (stage.first) return stepKey(0, false, stage.facing); const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
@@ -180,7 +192,8 @@ function wayTo(sq) {
 }
 // Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
 function view() {
-  if (!stage || !session) { stage?.see(false); pointer?.want(false); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
+  // The click that starts a game is what lets the page capture the mouse, so that is when to ask.
+  if (!stage || !session) { stage?.see(false); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position';
   stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
 }
 dialogs.facing = () => stage.facing;

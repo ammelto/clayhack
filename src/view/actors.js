@@ -174,7 +174,7 @@ export class Actors {
       const first = this.stage.first; a.group.visible = !(first && hero);
       a.yaw = turnTo(a.yaw, !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; a.body.rotation.set(lean, turn, roll); a.bend(bent); squash(a.body, s * idle); a.body.scale.multiplyScalar(scale);
-      if (hero) { this.stage.torch.position.set(x, first ? 1.5 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
+      if (hero) { this.stage.torch.position.set(x, first ? 1.15 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
     }
   }
 }
