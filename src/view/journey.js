@@ -8,7 +8,8 @@ import { STOREY, airy, placeOf } from './rack.js';
 import { SIZE } from './tablet.js';
 
 export const HANDS = ['hand-hold', 'hand-pinch'];
-const POSES = 12, ABOVE = 4, LENS = 30, GAP = 1.4, GRIP = 3.3, CLEAR = 2.85, LIFTED = 0.1, SAG = 0.13;      // ABOVE: how many storeys over the two levels are worth making. GAP: between the two slabs on the table. GRIP: how far from the middle a slab is held. CLEAR: how far in front of its place one is clear of the tower
+export const GAP = 1.4;      // between the two slabs on the table
+const POSES = 12, ABOVE = 4, LENS = 30, GRIP = 3.3, CLEAR = 2.85, LIFTED = 0.1, SAG = 0.13;      // ABOVE: how many storeys over the two levels are worth making. GRIP: how far from the middle a slab is held. CLEAR: how far in front of its place one is clear of the tower
 const START = 0.861, WIDE = 0.6, FILLS = 0.93, LIFE = 1 / 3;      // how far down the camera of the game looks (rigs.js), and this one from further off. FILLS: how much of the picture they take up. LIFE: what makes the hero, and whatever stands on a slab, as big as they are in the game: on the tower they are bigger, to be seen
 // When each thing happens, in seconds. What comes after the new slab is down is LATER when that had to be fetched from the tower, but then it all goes FASTER.
 const OUT = [0, 0.85], BRING = [0.3, 1.2], REACH = [0.3, 0.7], PULL = [0.75, 1.15], LOWER = [1.15, 1.65], DROP = 0.1, LATER = 0.45, FASTER = 1.2;

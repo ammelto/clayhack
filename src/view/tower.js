@@ -21,7 +21,7 @@ import { themeFor } from './themes.js';
 // The lamp is low and in front, so that it shines in between the slabs.
 const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9a8, 0.6, 1.08];
 const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, CORNER = [0.98, -0.07], ABOVE = 1.22, LOW = 0.3, HIGH = 1.5, ROUND = 2 * Math.PI, ROOMY = 560, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. CORNER: the tilt and the turn of the piece in the corner. ABOVE: how far down it looks at the slab on the table, by itself, to begin with, and LOW and HIGH how far that can go
-export const WORK = 3.9;      // how far in front of the tower the slab lies that is being worked on
+export const WORK = 4.9;      // how far in front of the tower the slab lies that is being worked on
 // Which model stands for each kind of place, drawn larger than life so that it can be found.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
