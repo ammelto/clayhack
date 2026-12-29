@@ -54,7 +54,8 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
 The Fire button puts your belt on the screen, and takes it away again. The quiver holds what is readied, and `f` still fires that at once. Click anything on the belt to
-ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The ring at the end is for everything else you carry. When nothing is readied, `f`
+ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The pouch at the end opens on everything else you carry: click a thing, or press its
+letter, to toss it. Gold goes all at once, unless you type how many first. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
@@ -94,6 +95,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
   `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
   only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
+- `src/ui/pouch.js` is the pouch at the end of the belt: all that can be thrown but is not on the belt or worn. It is NetHack's own list for `#throw`, which `src/game/belt.js` asks for
+  and sorts out, and `src/view/box.js` draws it like an open bag, with everything lying as it fell.
 - `src/ui/pile.js` is what lies at the hero's feet, on a copy of their tile that `src/view/pile.js` slides in at the side; the camera stays where it is. The tile is made
   the way the piece with an engraving on it is (`pieceOf` in `src/view/reading.js`). `src/game/pile.js` says where it goes, asks for the list with NetHack's own
   `#pickup` after NetHack has said "Things that are here", and picks from that menu, so looking takes no time and taking takes as long as ever. While it is open the keys still walk. It stays away when keys are waiting, or when something has just hurt the hero.
@@ -124,7 +127,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `test/shop.test.js` checks that no two things are in the same place. In the game itself the floor can be seen, far down, past the edge of the table.
 - `src/game/meadow.js` makes up the land on the slab at the very top, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it and `src/models/bodies/lawn.js` is the grass.
-- `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, the sculptor's hands put a new slab on the
+- `src/view/journey.js` is what happens when the hero takes some stairs, and `src/view/passage.js` shows it on the stage of the game itself: the slabs are the two
+  levels as they are played on, in the same light, so nothing changes its looks on the way. For that `src/view/terrain.js` keeps the level the hero leaves
+  while it makes the next one beside it, and puts it away afterwards. The first time they come to a level, the sculptor's hands put a new slab on the
   table. After that they take its slab from the tower. One hand carries the hero over, and the other two put the old slab away in its place. `test/journey.test.js`
   goes through every pose, so that no slab, hand or hero goes through anything else. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
@@ -174,7 +179,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   - `src/view/boulder.js` is how a boulder lies and turns over. Where nothing has been dug yet it shoves the clay up before it (`shoving` in `stir.js`, drawn by `slab.js`).
   - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
   - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
-  - Flames come in three takes (`flame.js`), swapped like an animator would.
+  - Flames come in three takes (`flame.js`), swapped like an animator would. So does the water of a fountain (`src/models/bodies/spout.js`), in six, shown in order so that it runs.
 - `src/view/slab.js` is the slab of clay that the level is dug into, on the sculptors' table (`src/view/table.js`). `src/view/dig.js` has the rules: where it
   is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug is as high everywhere, so nothing sinks to promise a way on
   or rises to take one back. Rock the hero has looked at beside a floor is a finished wall, with courses pressed into it and a rolled rim. Where a floor borders on squares nobody has
@@ -278,7 +283,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
 - `win/shim/winshim.c`: send those events, what the hero wears and wields, what could be fired or thrown, the trap, furniture or water under the hero, what lies under them and every other creature, which level
-  they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
+  they are on and the style of its walls, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state, and whether the game is over; seed from real randomness (the

@@ -36,7 +36,7 @@ export class Atlas {
   // Notes down the level the hero is on. Returns it if that changed anything, or null.
   note(state) {
     const { here } = state; if (!here || here.hidden) return null;
-    const squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS), was = this.levels.get(here.level); let style = was?.style || 'main';
+    const squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS), was = this.levels.get(here.level); let style = state.style || was?.style || 'main';
     const sure = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const n = state.cell(x + i, y + j)?.terrain; if (n && !n.guess && n.sym !== 'S_stone') return true; } return false; };
     for (const { x, y, terrain, thing, under } of state.cells.values()) {
       const i = y * COLS + x; if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue; if (terrain.style) style = terrain.style;

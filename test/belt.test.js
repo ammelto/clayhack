@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Belt, FINGER, FIRST, LOOP, about, beltShape, fit, fitRow, isChoice, plain, placeOf, slideOf, useless } from '../src/game/belt.js';
+import { Belt, FINGER, FIRST, LOOP, about, beltShape, fit, fitRow, inPouch, isChoice, plain, placeOf, slideOf, useless } from '../src/game/belt.js';
 import { play } from './player.mjs';
 
 // Plays with the belt open. `acts` are done one at a time when NetHack waits for a command: an answer, or a function of the belt. A string is wished for.
@@ -54,9 +54,24 @@ describe('firing from it', () => {
     expect(ways(shown)).toBe(1); expect(at(last, 'crossbow bolt').count).toBeLessThan(6); expect(at(last, 'aklys').wielded).toBe(true); expect(said.join(' ')).not.toMatch(/aklys returns/);
   });
   it('works for those who have menus for everything', async () => { const { last, shown } = await fire(['9 darts', of(/dart/), { key: '\x1b' }], { choices: { force_invmenu: true } }); expect(ways(shown)).toBe(1); expect(named(last, /dart/)).toMatchObject({ readied: true }); expect(named(last, /dart/).count).toBeLessThan(9); });
-  it('gives up when NetHack will not have it, and hands over for anything else', async () => {
+  it('gives up when NetHack will not have it', async () => {
     const b = new Belt(); expect(b.fire({ key: 'c' })).toEqual({ key: '#' }); expect(b.step({ kind: 'extended' }, [])).toEqual({ answer: { name: 'quiver' } }); expect(b.step({ kind: 'command' }, [{ key: 'c', readied: false }])).toBeNull(); expect(b.job).toBeNull();
-    const { shown } = await fire([(x) => x.other(), { key: '\x1b' }]); expect(shown.map((a) => a.query)).toEqual([expect.stringMatching(/^What do you want to throw\?/)]);
+  });
+  describe('from the pouch', () => {
+    // Opens it, picks what matches `re` (or nothing), and tells what was in it.
+    const toss = async (re, count = -1, more = {}, wishes = ['3 apples', 'potion of water', '9 darts']) => {
+      let inside = null; const out = await fire([...wishes, (b) => b.other(), { key: '\x1b' }], { role: 'Valkyrie', ...more, reply: (ask, b) => {
+        if (ask !== b.wants) return null; inside = inPouch(ask.items, b.list); const it = re && inside.find((i) => re.test(i.text)); return { picks: it ? [{ index: it.index, count }] : null };
+      } }); return { ...out, inside: inside?.map((i) => i.text) };
+    };
+    it('has everything else in it, but not what is on the belt or worn', async () => {
+      const { inside, shown, times, belt } = await toss(null); expect(inside).toEqual(expect.arrayContaining([expect.stringMatching(/food ration/), '3 apples', expect.stringMatching(/potion/)])); expect(inside.join()).not.toMatch(/dart|spear|dagger|shield/);
+      expect(shown).toEqual([]); expect(times.at(-1)).toBe(times[0]); expect(belt.job).toBeNull();      // no letters to choose from, and looking takes no time
+    });
+    it('throws what was picked, and asks only the way', async () => { const { shown, said } = await toss(/apples/); expect(shown).toHaveLength(1); expect(ways(shown)).toBe(1); expect(said.join(' ')).not.toMatch(/Never mind/); });
+    it('works for those who have menus for everything', async () => { const { inside, shown } = await toss(/apples/, -1, { choices: { force_invmenu: true } }); expect(inside).toEqual(expect.arrayContaining(['3 apples'])); expect(inside.join()).not.toMatch(/list everything/); expect(ways(shown)).toBe(1); expect(shown).toHaveLength(1); });
+    it('throws as much gold as it is told', async () => { const { inside, shown, said } = await toss(/gold/, 5, { role: 'Tourist' }); expect(inside.some((t) => /gold pieces/.test(t))).toBe(true); expect(ways(shown)).toBe(1); expect(said.join(' ')).not.toMatch(/only throw one/); });
+    it('gives way when there is nothing to throw at all', () => { const b = new Belt(); b.other(); b.step({ kind: 'extended' }, []); expect(b.step({ kind: 'command' }, [])).toBeNull(); expect(b.job).toBeNull(); });
   });
   it('knows NetHack’s question when nothing is readied', async () => {
     const { shown, belt } = await fire(['9 darts', { key: 'f' }], { role: 'Valkyrie' }); const ask = shown.find(isChoice); expect(ask.query).toContain(named(belt.list, /dart/).key); expect(isChoice({ kind: 'key', query: 'What do you want to throw? [a]' })).toBe(false);

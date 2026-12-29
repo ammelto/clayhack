@@ -79,11 +79,18 @@ export class Crew {
   hold(s = HOLD) { this.wait = Math.max(this.wait, this.now + s); }
   // Another level, or another way of looking at this one.
   reset() { for (const w of this.works.values()) this.strip(w); for (const r of this.roads.values()) this.lift(r); this.works.clear(); this.roads.clear(); for (const j of [...this.jobs]) this.leave(j); this.touched = true; this.asked = null; this.floors = null; this.view = null; this.from = null; this.counts.fill(0); this.stirred.fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = -99; this.low.clear(); this.high.fill(0); this.worn.fill(0); this.lie = null; this.uneven = this.fast = true; this.seenOf = null; this.terrain.slab.ground(this.high, this.worn); for (const p of this.pairs) p.rest = 0; this.wait = this.now + FIRST; }
+  // Nothing is still on its way: whoever is at work lets go, and all that has been built stands where it belongs. The level may be about to be carried off (Terrain.leave).
+  hurry() {
+    if (!this.on) return; for (const j of [...this.jobs]) this.leave(j); for (const w of [...this.works.values()]) this.drop(w); for (const r of this.roads.values()) this.lift(r); this.roads.clear(); this.low.clear(); this.plan(); if (!this.budget) return;
+    for (const w of this.works.values()) if (!w.lost) this.fill(w); for (const r of this.roads.values()) if (!r.lost) this.fillRoad(r); this.uneven = this.fast = true; this.grade();
+  }
+  // What stands on this slab stays on it, and goes where it goes. The next one is another piece of work.
+  forget() { this.works.clear(); this.roads.clear(); this.low.clear(); }
   get on() { const { slab, tall } = this.terrain; return slab.on && !tall; }
 
   // Twelve times a second.
   pose(t) {
-    const dt = Math.min(0.25, Math.max(0, t - this.now)); this.now = t; if (!this.stage.renderer) return; if (this.stage.shot) { this.root.visible = false; return; }
+    const dt = Math.min(0.25, Math.max(0, t - this.now)); this.now = t; if (!this.stage.renderer) return; if (this.stage.shot) { if (!this.terrain.kept) { this.root.visible = false; return; } this.hold(FIRST); }      // on the way to another level what has been built there is set out, and nobody works
     if (this.root.visible !== this.on) { this.root.visible = this.on; for (const w of this.works.values()) this.place(w); for (const r of this.roads.values()) this.pave(r); this.stage.dirty = true; } if (!this.on) return;
     if (this.touched) { const first = !this.budget; this.plan(); this.fast ||= first; } if (!this.budget) return; this.fetch(); this.duck(); this.grade();
     for (const r of this.roads.values()) if (r.sink) this.sink(r, dt); for (const j of [...this.jobs]) { j.a.hide(); j.b?.hide(); this.stage.dirty = true; for (const p of [j.a, j.b]) if (p) { this.steer(p, j); if (p.cost > TOOMUCH) this.withdraw(j); } this[j.kind === 'move' ? 'carry' : j.kind](j, dt); } for (const w of [...this.works.values()]) if (w.sunk !== undefined) this.sinkIn(w, dt); this.beat++; this.give();
