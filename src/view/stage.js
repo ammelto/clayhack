@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
 import { EIGHTH, RIGS, facingOf } from './rigs.js';
+import { Heat } from './heat.js';
 
 export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
@@ -20,8 +21,10 @@ export class Stage {
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.dark = 1;
-    this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = 0; this.onView = [];
+    this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
+    this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)'), settle = () => { this.calm = calm.matches; this.heat.strength = this.calm ? 0.25 : 1; this.mood(this.flags || []); }; calm.addEventListener('change', settle); settle();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
     let last = performance.now();
@@ -35,7 +38,7 @@ export class Stage {
   }
   // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
   mood(flags) {
-    this.flags = flags; const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater');
+    this.flags = flags; const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater'); this.heat.sway = this.calm ? 0 : this.wet ? 0.0035 : this.dizzy ? 0.005 : 0;
     const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : this.night ?? NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
     this.set.key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark * (this.day ? 1.35 : 1); this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
@@ -47,8 +50,10 @@ export class Stage {
   get first() { return this.rig === RIGS.first; }
   // See through the hero's eyes, or from above.
   see(first) {
-    if (first === this.first) return; const c = this.camera, r = this.rig = first ? RIGS.first : RIGS.third; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.dirty = true; for (const f of this.onView) f(first);
+    if (first === this.first) return; const c = this.camera, r = this.rig = first ? RIGS.first : RIGS.third; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.heat.solid = first; this.dirty = true; for (const f of this.onView) f(first);
   }
+  // A blow struck by the hero: in first person the view goes with it, as it lands.
+  jab(wait) { if (this.first && !this.calm) this.jabIn = wait; }
   // Which of the eight ways the hero looks, or null from above, where up is always up.
   get facing() { return this.first ? facingOf(this.yawGoal) : null; }
   turn(by) { this.yawGoal = (Math.round(this.yawGoal / EIGHTH) + by) * EIGHTH; this.dirty = true; }
@@ -61,7 +66,8 @@ export class Stage {
     const frame = Math.floor(this.time * FPS), pose = frame !== this.frame;
     const away = this.at.distanceTo(this.goal), moving = away > 0.002;
     if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * this.rig.glide)); }
-    const swing = this.yawGoal - this.yaw, step = this.floorGoal - this.floor, stirring = this.first && (Math.abs(swing) > 0.001 || Math.abs(step) > 0.002 || this.lunge > 0.002);
+    const swing = this.yawGoal - this.yaw, step = this.floorGoal - this.floor, stirring = this.first && (Math.abs(swing) > 0.001 || Math.abs(step) > 0.002 || this.lunge > 0.002 || this.jabIn > 0);
+    if (this.jabIn > 0 && (this.jabIn -= dt) <= 0) this.lunge = 0.22;
     if (stirring) { this.yaw += swing * (1 - Math.exp(-dt * 16)); this.floor += step * (1 - Math.exp(-dt * 11)); this.lunge *= Math.exp(-dt * 9); }
     if (pose) {
       this.frame = frame; boil(frame);
@@ -77,7 +83,7 @@ export class Stage {
     this.dirty = false;
     this.rig.place(this); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
-    const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
+    this.heat.ready(this.time); const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }
 
   light(frame) {

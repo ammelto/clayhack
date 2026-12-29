@@ -68,6 +68,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
+- `src/view/moves.js` holds the attack poses, picked by how NetHack says a creature fights (bite, claw, sting, engulf...).
+  Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
+  `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
   bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
 

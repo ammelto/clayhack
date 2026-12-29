@@ -9,9 +9,11 @@ const around = (pts, r) => [0, 1, 2].map((i) => Math.min(...pts.map((p, j) => p[
 const join = (list) => [0, 1, 2].map((i) => Math.min(...list.map((b) => b[i]))).concat([3, 4, 5].map((i) => Math.max(...list.map((b) => b[i]))));
 
 export function bench(K) {
-  const { THREE, sd, op, piece, eye } = K, S = (f, b) => ({ f, b }), g = new THREE.Group();
+  const { THREE, sd, op, piece, eye } = K, S = (f, b) => ({ f, b }), g = new THREE.Group(); let here = g;
   const F = {
     K, g,
+    // Everything put while make() runs hangs from a joint at [x, y, z], so that the view can move it (view/moves.js, or a trap's own `move`).
+    part(name, [x, y, z], make) { const o = new THREE.Group(), in_ = new THREE.Group(), was = here; o.name = name; o.position.set(x, y, z); in_.position.set(-x, -y, -z); o.add(in_); was.add(o); here = in_; make(); here = was; return in_; },
     ball: (x, y, z, rx, ry = rx, rz = rx) => S(rx === ry && ry === rz ? sd.sphere(x, y, z, rx) : sd.ellipsoid(x, y, z, rx, ry, rz), [x - rx, y - ry, z - rz, x + rx, y + ry, z + rz]),
     rod: (a, b, ra, rb = ra) => S(sd.capsule(a, b, ra, rb), around([a, b], [ra, rb])),
     coil: (pts, r0, r1 = r0) => S(sd.coil(pts, r0, r1), around(pts, [Math.max(r0, r1)])),
@@ -42,13 +44,13 @@ export function bench(K) {
     many: (n, make) => Array.from({ length: n }, (_, i) => make(i, i / n)).flat(),
     round: (n, make, from = 0) => Array.from({ length: n }, (_, i) => { const a = from + (i / n) * Math.PI * 2; return make(Math.cos(a), Math.sin(a), i); }).flat(),
     // One piece of clay, in one colour or painted: paint(x, y, z) => colour.
-    put(color, parts, { k = 0.04, d, paint = null, shine, lumps, seed = 1, into = g } = {}) {
+    put(color, parts, { k = 0.04, d, paint = null, shine, lumps, seed = 1, into = here } = {}) {
       const list = parts.flat().filter(Boolean), b = join(list.map((s) => s.b)), pad = 0.02 + k * 0.25, box = b.map((v, i) => (i < 3 ? v - pad : v + pad)), span = Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]);
       const m = piece(list.length > 1 ? op.blend(k, ...list.map((s) => s.f)) : list[0].f, box, color, { detail: d || (span < 0.2 ? 66 : span < 0.36 ? 54 : span < 0.6 ? 44 : 36), paint, seed, floor: b[1] < -0.03 ? null : 0, ...(lumps !== undefined && { lumps }), material: { ...(shine && { shine }) } });
       into.add(m); return m;
     },
-    group(x = 0, y = 0, z = 0, into = g) { const o = new THREE.Group(); o.position.set(x, y, z); into.add(o); return o; },
-    eye(x, y, z, r, { white, pupil, size = 0.6, out = 0, up = 0, into = g } = {}) { const e = eye(r, { pupilSize: size, ...(white !== undefined && { white }), ...(pupil !== undefined && { pupil }) }); e.position.set(x, y, z); e.rotation.set(-up, out, 0); into.add(e); return e; },
+    group(x = 0, y = 0, z = 0, into = here) { const o = new THREE.Group(); o.position.set(x, y, z); into.add(o); return o; },
+    eye(x, y, z, r, { white, pupil, size = 0.6, out = 0, up = 0, into = here } = {}) { const e = eye(r, { pupilSize: size, ...(white !== undefined && { white }), ...(pupil !== undefined && { pupil }) }); e.position.set(x, y, z); e.rotation.set(-up, out, 0); into.add(e); return e; },
     eyes(x, y, z, r, o = {}) { for (const s of [-1, 1]) F.eye(s * x, y, z, r, { ...o, out: s * (o.out ?? 0.12) }); },
   };
   return F;

@@ -44,14 +44,14 @@ export function tool(F, [kind, a, b], into, low = 0.3) {
   }
 }
 
-export function wings(F, [kind, color, size = 1], y, z = -0.1, into = F.g) {
+export function wings(F, [kind, color, size = 1], y, z = -0.1, into) {
   const { sheet, at, rod, put, both } = F, n = size;
   if (kind === 'bat') put(color, both((s) => at(sheet([[0, -0.03], [0.1, 0.17], [0.33, 0.3], [0.43, 0.02], [0.32, 0.09], [0.27, -0.07], [0.17, 0.05], [0.11, -0.1]].map(([a, b]) => [a * n * s, b * n]), 0.01), [s * 0.07, y, z], { y: s * 0.42 })), { k: 0.02, d: 46, into });
   else if (kind === 'bug') put(color, both((s) => [at(sheet([[0, 0], [0.1, 0.13], [0.27, 0.17], [0.36, 0.08], [0.24, 0]].map(([a, b]) => [a * n * s, b * n]), 0.007, 0.01), [s * 0.03, y, z], { x: -0.75, y: s * 0.35 })]), { k: 0.01, d: 54, shine: 1, into });
   else put(color, both((s) => F.many(5, (i) => rod([s * 0.09, y - 0.01 * i, z], [s * (0.44 - i * 0.055) * n, y + (0.27 - i * 0.115) * n, z - 0.09], 0.05, 0.028))), { k: 0.025, d: 42, into });
 }
 
-export function horns(F, [kind, color = BONE], H, R, into = F.g) {
+export function horns(F, [kind, color = BONE], H, R, into) {
   const { coil, cone, at, put, both } = F, r = R / 0.19;
   const make = { small: (s) => at(cone(0, 0, 0, 0.034 * r, 0.006, 0.11 * r, 0.012), [s * 0.1 * r, H + 0.12 * r, 0.03], { z: -s * 0.35 }), up: (s) => coil([[s * 0.13 * r, H + 0.1 * r, 0], [s * 0.21 * r, H + 0.2 * r, 0], [s * 0.18 * r, H + 0.34 * r, 0.01]], 0.044 * r, 0.01), side: (s) => coil([[s * 0.16 * r, H + 0.08 * r, 0], [s * 0.3 * r, H + 0.1 * r, 0], [s * 0.36 * r, H + 0.24 * r, 0.02]], 0.05 * r, 0.012), ram: (s) => coil([[s * 0.12 * r, H + 0.12 * r, 0], [s * 0.24 * r, H + 0.14 * r, -0.04], [s * 0.29 * r, H + 0.02 * r, -0.03], [s * 0.24 * r, H - 0.06 * r, 0.05], [s * 0.19 * r, H, 0.1]], 0.052 * r, 0.018), long: (s) => coil([[s * 0.09 * r, H + 0.13 * r, 0], [s * 0.15 * r, H + 0.27 * r, -0.05], [s * 0.13 * r, H + 0.42 * r, -0.12]], 0.036 * r, 0.008) }[kind];
   put(color, both(make), { k: 0.01, into });
@@ -116,15 +116,18 @@ export function biped(K, o) {
     put(coat, [cone(0, 0.15, 0, 0.205 * W, 0.13 * W, top - 0.11, 0.06), fat && ball(0, mid - 0.02, 0.05 * fat, 0.18 * W * (1 + fat * 0.2), 0.16 * (1 + fat * 0.12), 0.17 * (1 + fat * 0.25))], { k: 0.06, ...look });
   }
   // Arms, and hands where something can be held.
-  const hands = {}, sleeves = [], fists = [];
-  for (const s of [-1, 1]) for (let i = 0; i < arms / 2; i++) {
-    const pose = o.pose || 'down', y0 = top - 0.03 - i * 0.12, sh = [s * 0.13 * W, y0, 0];
-    const h = pose === 'out' ? [s * 0.16 * W, y0 - 0.03, 0.31] : pose === 'up' ? [s * 0.34 * W, y0 + 0.13 - i * 0.17, 0.07] : pose === 'pray' ? [s * 0.035, y0 - 0.1, 0.23] : pose === 'fists' ? [s * (s > 0 ? 0.16 : 0.24) * W, y0 - 0.02, 0.25] : pose === 'low' ? [s * 0.3 * W, 0.19, 0.12] : [s * (0.3 + i * 0.05) * W, y0 - 0.14 + i * 0.02, 0.12];
-    const elbow = [(sh[0] + h[0]) / 2 + s * 0.03, (sh[1] + h[1]) / 2 - 0.02, (sh[2] + h[2]) / 2 - (pose === 'out' ? 0 : 0.02)], thick = (o.arm ?? 0.056) * Math.min(1.25, W);
-    sleeves.push(coil([sh, elbow, h], thick * 1.1, thick)); fists.push(ball(h[0] + s * 0.012, h[1] - 0.02, h[2] + 0.02, (o.hand ?? 0.056) * Math.min(W, 1.3))); if (!i) hands[s] = [h[0] + s * 0.02, h[1] - 0.01, h[2] + 0.04];
-  }
-  put(robe && robe !== true ? o.coat ?? robe : coat, sleeves, { k: 0.04, ...look }); put(o.gloves ?? skin, fists, { k: 0.02, ...((o.gloves ?? skin) === skin && look) });
-  if (o.claws) put(o.claws, [-1, 1].flatMap((s) => [-1, 0, 1].map((i) => rod([hands[s][0] + i * 0.028, hands[s][1], hands[s][2] + 0.02], [hands[s][0] + i * 0.036, hands[s][1] - 0.03, hands[s][2] + 0.1], 0.014, 0.005))), { k: 0.004, d: 60 });
+  const hands = {}, joints = {}, sleeve = robe && robe !== true ? o.coat ?? robe : coat, glove = o.gloves ?? skin;
+  for (const s of [-1, 1]) joints[s] = F.part(s > 0 ? 'arm-right' : 'arm-left', [s * 0.13 * W, top - 0.03, 0], () => {
+    const sleeves = [], fists = [];
+    for (let i = 0; i < arms / 2; i++) {
+      const pose = o.pose || 'down', y0 = top - 0.03 - i * 0.12, sh = [s * 0.13 * W, y0, 0];
+      const h = pose === 'out' ? [s * 0.16 * W, y0 - 0.03, 0.31] : pose === 'up' ? [s * 0.34 * W, y0 + 0.13 - i * 0.17, 0.07] : pose === 'pray' ? [s * 0.035, y0 - 0.1, 0.23] : pose === 'fists' ? [s * (s > 0 ? 0.16 : 0.24) * W, y0 - 0.02, 0.25] : pose === 'low' ? [s * 0.3 * W, 0.19, 0.12] : [s * (0.3 + i * 0.05) * W, y0 - 0.14 + i * 0.02, 0.12];
+      const elbow = [(sh[0] + h[0]) / 2 + s * 0.03, (sh[1] + h[1]) / 2 - 0.02, (sh[2] + h[2]) / 2 - (pose === 'out' ? 0 : 0.02)], thick = (o.arm ?? 0.056) * Math.min(1.25, W);
+      sleeves.push(coil([sh, elbow, h], thick * 1.1, thick)); fists.push(ball(h[0] + s * 0.012, h[1] - 0.02, h[2] + 0.02, (o.hand ?? 0.056) * Math.min(W, 1.3))); if (!i) hands[s] = [h[0] + s * 0.02, h[1] - 0.01, h[2] + 0.04];
+    }
+    put(sleeve, sleeves, { k: 0.04, ...look }); put(glove, fists, { k: 0.02, ...(glove === skin && look) });
+    if (o.claws) put(o.claws, [-1, 0, 1].map((i) => rod([hands[s][0] + i * 0.028, hands[s][1], hands[s][2] + 0.02], [hands[s][0] + i * 0.036, hands[s][1] - 0.03, hands[s][2] + 0.1], 0.014, 0.005)), { k: 0.004, d: 60 });
+  });
   if (o.belt) put(o.belt, [ring(0, 0.29, 0, 0.185 * W + fat * 0.02, 0.03)]); if (o.belt && o.buckle) put(o.buckle, [ball(0, 0.29, 0.21 * W + fat * 0.03, 0.04)], { shine: 0.9 });
   if (o.sash) put(o.sash, [coil([[-0.14 * W, top, 0.07], [0, mid + 0.02, 0.18 * W], [0.17 * W, 0.22, 0.12]], 0.032)]);
   if (o.armor) { put(o.armor, [ball(0, mid + 0.03, 0.03, 0.17 * W, 0.15, 0.15 * W), ...both((s) => ball(s * 0.17 * W, top - 0.02, 0, 0.085, 0.07, 0.08))], { k: 0.02, shine: 0.9 }); }
@@ -161,10 +164,10 @@ export function biped(K, o) {
   if (o.pack) { put(o.pack, [box(0, mid + 0.04, -0.2, 0.13, 0.13, 0.07, 0.05), rod([-0.14, mid + 0.19, -0.2], [0.14, mid + 0.19, -0.2], 0.05)], { k: 0.02 }); }
   if (o.quiver) { put(o.quiver, [rod([-0.05, mid - 0.08, -0.17], [0.09, top + 0.02, -0.17], 0.055)]); put(0xf6ecd6, F.many(3, (i) => rod([0.08 + i * 0.03, top + 0.02, -0.17 - 0.02 * (i % 2)], [0.13 + i * 0.03, top + 0.14, -0.18], 0.014)), { k: 0.004 }); }
   if (o.chain) put(o.chain, [ring(0, top - 0.01, 0.01, 0.14 * W, 0.022), ball(0, top - 0.09, 0.15 * W, 0.045, 0.045, 0.025)], { shine: 0.9 });
-  const give = (what, s, name) => { const h = group(...hands[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else if (['shield', 'kite'].includes(what[0])) { h.position.x -= 0.03; h.rotation.y = -0.45; } else h.rotation.set(0.4, 0, 0.3); tool(F, what, h, Math.min(0.3, (hands[s][1] - 0.03) / 0.88)); return h; };
+  const give = (what, s, name) => { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else if (['shield', 'kite'].includes(what[0])) { h.position.x -= 0.03; h.rotation.y = -0.45; } else h.rotation.set(0.4, 0, 0.3); tool(F, what, h, Math.min(0.3, (hands[s][1] - 0.03) / 0.88)); return h; };
   if (o.hold) give(o.hold, 1, 'weapon'); if (o.off) give(o.off, -1, ['shield', 'kite'].includes(o.off[0]) ? 'shield' : 'off');
   // A hero without a weapon still has hands, for the sack to put things in.
-  if (o.hero) for (const [s, name] of [[1, 'weapon'], [-1, 'shield']]) if (!F.g.getObjectByName(name)) { const h = group(...hands[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else { h.position.x -= 0.03; h.rotation.y = -0.45; } }
+  if (o.hero) for (const [s, name] of [[1, 'weapon'], [-1, 'shield']]) if (!F.g.getObjectByName(name)) { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else { h.position.x -= 0.03; h.rotation.y = -0.45; } }
   if (o.more) o.more(F, { H, R, r, top, mid, W, hands });
   return F.g;
 }
