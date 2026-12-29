@@ -55,10 +55,4 @@ export function build(items, before = null) {
   }
   return { floors, joins: joins.map((j) => ({ ...j, from: floors.indexOf(j.from), to: floors.indexOf(j.to) })) };
 }
-// Whether coming to floor `to` for the first time makes the dungeon wider: { side, col }, which side of the rest its wing stands on and the
-// column of it that is next to them. null when there was a floor of that wing already, or a wing above or below it in the same column.
-export function widens(floors, to) {
-  const g = floors[to]; if (g.dungeon === SKY || floors.some((f) => f !== g && f.dungeon === g.dungeon && !f.blank)) return null;
-  const cols = [0, ...floors.filter((f) => f.dungeon !== g.dungeon && f.dungeon !== SKY).map((f) => f.col)], lo = Math.min(...cols), hi = Math.max(...cols); return g.col > hi ? { side: 1, col: hi + 1 } : g.col < lo ? { side: -1, col: lo - 1 } : null;
-}
 export const nameOf = (f) => (f.dungeon === MAIN || f.dungeon === BELOW || f.dungeon === SKY ? f.title : `${f.dungeon.replace(/^The /, '')}, ${f.title.toLowerCase()}`);

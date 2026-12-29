@@ -1,7 +1,6 @@
-// The land on top of the clay block (view/tower.js): grass, a stream, a path, and the way down into the dungeon. It is made
+// The land on the slab at the top of the tower (view/rack.js): grass, a stream, a path, and the way down into the dungeon. It is made
 // up for each game from the atlas's own number, so a game always has the same one, and it says nothing about the levels below.
-// It is worked out column by column, so that finding a new branch makes the land wider without moving what was there.
-// No three.js here, so it can be tested alone. y is up; `height` is measured from the top of the block.
+// No three.js here, so it can be tested alone. y is up; `height` is measured from the top of the slab.
 export const dice = (...seeds) => { let a = seeds.reduce((h, s) => Math.imul(h ^ (s + 0x9e3779b9), 0x85ebca6b) ^ (h >>> 13), 0x2545f491); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const mix = (a, b, t) => a + (b - a) * t, soft = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -14,9 +13,9 @@ export const LANDS = {
 };
 export const DOORS = ['cave', 'arch', 'stump', 'steps'];
 
-// `box` is the top of the block: { x0, x1, z0, z1 }, the front at z1. `cols` are the first and last column, each `wide` across,
-// the main dungeon being column 0 with its middle at x = 0.
-export function meadow(seed, { x0, x1, z0, z1 }, [first, last] = [0, 0], wide = x1 - x0) {
+// `box` is the top of the slab: { x0, x1, z0, z1 }, the front at z1.
+export function meadow(seed, { x0, x1, z0, z1 }) {
+  const wide = x1 - x0;
   const roll = dice(seed, 1), between = (a, b) => mix(a, b, roll()), land = Object.keys(LANDS)[Math.floor(roll() * Object.keys(LANDS).length)], look = LANDS[land];
   // The stream runs one way from its spring, the path the other way from the entrance, so that they never cross.
   const flow = roll() < 0.5 ? -1 : 1, door = { x: -flow * between(-0.4, wide * 0.27), z: z1 - between(0.95, 1.35), style: DOORS[Math.floor(roll() * DOORS.length)] };
@@ -27,23 +26,21 @@ export function meadow(seed, { x0, x1, z0, z1 }, [first, last] = [0, 0], wide = 
   const wet = (x, z) => Math.min(Math.hypot((x - spring) / 1.35, z - streamAt(spring)) - pond, (x - spring) * flow > 0 ? Math.abs(z - streamAt(x)) - 0.17 : Infinity);
   const trod = (x, z) => Math.min((door.x - x) * flow > 0 ? Math.abs(z - pathAt(x)) - 0.13 : Infinity, Math.hypot(x - door.x, z - door.z - 0.36) - 0.26);
   const edge = (x, z) => Math.min(x - x0, x1 - x, z - z0, z1 - z), hills = [], things = [];
-  for (let c = first; c <= last; c++) { const r = dice(seed, 2, c), n = 2 + Math.floor(r() * 2); for (let i = 0; i < n; i++) hills.push([(c - 0.5 + r()) * wide, mix(z0 + 0.5, z1 - 1.2, r()), mix(0.6, 1.1, r()), mix(0.22, 0.6, r())]); }
+  { const r = dice(seed, 2), n = 2 + Math.floor(r() * 2); for (let i = 0; i < n; i++) hills.push([mix(x0, x1, r()), mix(z0 + 0.3, z0 + 0.9, r()), mix(0.5, 0.8, r()), mix(0.16, 0.34, r())]); }
   const height = (x, z) => {
     let h = 0.05 + 0.045 * Math.sin(x * 1.3 + phase) * Math.cos(z * 1.7 + turn); for (const [hx, hz, r, tall] of hills) h += tall * Math.exp(-((x - hx) ** 2 + (z - hz) ** 2) / (r * r));
     const w = wet(x, z), flat = soft(0.35, 1.0, Math.hypot(x - door.x, z - door.z)) * soft(0, 0.55, w) * soft(0.1, 0.7, edge(x, z)) * soft(-0.05, 0.4, trod(x, z)); return h * flat - 0.13 * soft(0.05, -0.1, w);
   };
-  // The first column first, and each kind of thing with dice of its own: a wider block changes little of what was there.
-  for (const c of Array.from({ length: last - first + 1 }, (_, i) => first + i).sort((a, b) => Math.abs(a) - Math.abs(b))) {
-    const many = dice(seed, 3, c); let kind = 0; const put = (n, model, room, size, colors, tall = false) => {
-      const r = dice(seed, 4, c, kind++), pick = (list) => list[Math.floor(r() * list.length)]; for (let tries = 0, done = 0; done < n && tries < 60; tries++) {
-        const x = (c - 0.5 + r()) * wide, z = mix(z0, z1, r()), turn = r() * 6.28, scale = mix(size[0], size[1], r()), color = colors && pick(colors); if (edge(x, z) < 0.24 + room * 0.4 || wet(x, z) < room * 0.7 || trod(x, z) < room * 0.6) continue;
-        // Nothing stands in front of the way in, or on it.
-        if (Math.hypot(x - door.x, z - door.z) < 0.6 + room || (tall && z > door.z && Math.abs(x - door.x) < 0.9)) continue; if (things.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) continue;
-        things.push({ model, x, y: height(x, z), z, turn, scale, room, ...(color !== undefined && { color }) }); done++;
-      }
-    };
-    put(5 + Math.floor(many() * 5), 'tree', 0.36, [0.8, 1.25], look.leaves, true); put(2 + Math.floor(many() * 4), 'bush', 0.24, [0.7, 1.1], look.leaves); put(1 + Math.floor(many() * 3), 'stone', 0.2, [0.22, 0.42]);
-    put(Math.floor(many() * 3), 'sheep', 0.26, [0.85, 1.05]); put(Math.floor(many() * 4), 'toadstool', 0.13, [0.4, 0.65]); put(9 + Math.floor(many() * 9), 'flower', 0.09, [0.8, 1.3], look.flowers);
-  }
+  // Each kind of thing has dice of its own.
+  const many = dice(seed, 3); let kind = 0; const put = (n, model, room, size, colors, tall = false) => {
+    const r = dice(seed, 4, kind++), pick = (list) => list[Math.floor(r() * list.length)]; for (let tries = 0, done = 0; done < n && tries < 60; tries++) {
+      const x = mix(x0, x1, r()), z = mix(z0, z1, r()), turn = r() * 6.28, scale = mix(size[0], size[1], r()), color = colors && pick(colors); if (edge(x, z) < 0.24 + room * 0.4 || wet(x, z) < room * 0.7 || trod(x, z) < room * 0.6) continue;
+      // Nothing stands in front of the way in, or on it.
+      if (Math.hypot(x - door.x, z - door.z) < 0.6 + room || (tall && z > door.z && Math.abs(x - door.x) < 0.9)) continue; if (things.some((t) => Math.hypot(t.x - x, t.z - z) < t.room + room)) continue;
+      things.push({ model, x, y: height(x, z), z, turn, scale, room, ...(color !== undefined && { color }) }); done++;
+    }
+  };
+  put(5 + Math.floor(many() * 5), 'tree', 0.36, [0.8, 1.25], look.leaves, true); put(2 + Math.floor(many() * 4), 'bush', 0.24, [0.7, 1.1], look.leaves); put(1 + Math.floor(many() * 3), 'stone', 0.2, [0.22, 0.42]);
+  put(Math.floor(many() * 3), 'sheep', 0.26, [0.85, 1.05]); put(Math.floor(many() * 4), 'toadstool', 0.13, [0.4, 0.65]); put(9 + Math.floor(many() * 9), 'flower', 0.09, [0.8, 1.3], look.flowers);
   return { land, look, flow, door, height, wet, trod, streamAt, things };
 }

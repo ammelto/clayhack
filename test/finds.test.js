@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abreast, findsOf } from '../src/game/finds.js';
 import { modelKey } from '../src/models/registry.js';
-import { hollowOf } from '../src/models/bodies/block.js';
 
 const floor = (lines, o = {}) => ({ lines, note: '', here: false, ...o }), brief = (lines, o) => findsOf(floor(lines, o)).map((f) => [f.kind, f.many, f.words]);
 
@@ -29,6 +28,5 @@ describe('standing side by side', () => {
   const check = (things, lo, hi) => { const xs = abreast(things, lo, hi), at = things.map((t, i) => [xs[i] - t.wide / 2, xs[i] + t.wide / 2]).sort((a, b) => a[0] - b[0]); expect(at[0][0]).toBeGreaterThan(lo - 1e-9); expect(at.at(-1)[1]).toBeLessThan(hi + 1e-9); at.slice(1).forEach(([a], i) => expect(a).toBeGreaterThan(at[i][1] - 1e-9)); return xs; };
   it('leaves things where they want to be when there is room', () => { expect(check([{ want: 2, wide: 1 }, { want: -1, wide: 1 }], -3, 3)).toEqual([2, -1]); });
   it('never lets them overlap or stand outside, however tight it is', () => { check([{ want: 9, wide: 1 }, { want: 9, wide: 2 }, { want: -9, wide: 1 }], -2, 2); check(Array.from({ length: 6 }, () => ({ want: 0, wide: 1 })), -3, 3); });
-  it('has a mouth wide enough to stand in, even where nothing was seen', () => { expect(hollowOf(null)).toBeNull(); for (const least of [1, 3, 6]) { const h = hollowOf(null, least); expect(h.r - h.l).toBeGreaterThanOrEqual(Math.max(1.6, least) - 1e-9); expect(h.back).toBeLessThan(0); } });
 });
 describe('their models', () => { it('are all there', async () => { const { MODELS, WARES } = await import('../src/view/finds.js'); for (const spec of [...Object.values(MODELS), ...Object.values(WARES)]) { expect(modelKey(spec)).toBeTruthy(); expect(modelKey(spec)).not.toMatch(/symbol|undefined/); } }); });
