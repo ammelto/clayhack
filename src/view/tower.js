@@ -34,11 +34,11 @@ const STYLE = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', Gehennom: 'geh
 const themeOf = (floor, level) => (level ? themeFor(level.style, level.name) : themeFor(STYLE[floor?.dungeon] || 'main', floor?.dungeon === 'The Quest' ? `Home ${floor.n}` : floor?.dungeon === 'The Elemental Planes' ? floor.title.replace('Plane of ', '') : `Dlvl:${floor?.n || 1}`));
 const litBy = (room) => (room ? Math.min(...room) * 1000 + room.size : 0), nameOf = (f) => `${f.dungeon}|${f.n}`;
 
-// Many copies of a model, drawn in one go: `spots` are [x, y, z, scale, colour, turn].
+// Many copies of a model, drawn in one go: `spots` are [x, y, z, scale, colour, turn]. What it hides, like the other takes of a fountain, stays hidden.
 function copies(model, spots) {
   const g = new THREE.Group(); model.updateMatrixWorld(true);
   model.traverse((m) => {
-    if (!m.isMesh) return; const many = new THREE.InstancedMesh(m.geometry, m.material, spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false;
+    if (!m.isMesh || !m.visible) return; const many = new THREE.InstancedMesh(m.geometry, m.material, spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false;
     spots.forEach(([x, y, z, s, color, turn = 0], i) => { many.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s)).multiply(m.matrixWorld)); if (color !== undefined) many.setColorAt(i, C.set(color)); }); g.add(many);
   });
   return g;

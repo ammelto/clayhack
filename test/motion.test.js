@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { build, terrain, terrainFor } from '../src/models/registry.js';
 import { monsters } from '../src/engine/glyphs.js';
 import { HIT, STYLES, TRAIL, pose, styleFor } from '../src/view/moves.js';
-import { flowing } from '../src/view/liquid.js';
+import { flowing, run } from '../src/view/liquid.js';
+import { PERIOD, TAKES, takeAt } from '../src/models/bodies/spout.js';
 import tables from '../src/data/tables.json';
 
 const numbers = (p) => Object.values(p).flat(), rest = { reach: 0, y: 0, lean: 0, turn: 0, roll: 0, s: 1, grow: 1 };
@@ -38,6 +39,13 @@ describe('traps and liquids', () => {
       expect([sym, idle, sprung]).toEqual([sym, true, true]);
     }
   }, 60000);
+  it('runs a fountain by showing its takes in order, and keeps its outline where it is', () => {
+    const def = terrainFor('S_fountain'), o = build({ kind: 'terrain', sym: 'S_fountain', color: 7 }), jets = Array.from({ length: TAKES }, (_, i) => o.getObjectByName(`jet${i}`)), shown = () => jets.flatMap((j, i) => (j.visible ? [i] : []));
+    expect(shown()).toEqual([0]); const seen = []; for (let f = 0; f < TAKES * 2; f++) { def.move((n) => o.getObjectByName(n), 100 + (f / TAKES) * PERIOD, 0); expect(shown()).toHaveLength(1); seen.push(shown()[0]); } expect(seen).toEqual([0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]); expect(takeAt(0)).toBe(0);
+    const tops = jets.map((j) => new THREE.Box3().setFromObject(j)); for (const b of tops) { expect(Math.abs(b.max.y - tops[0].max.y)).toBeLessThan(0.02); expect(Math.max(b.max.x, b.max.z, -b.min.x, -b.min.z)).toBeLessThan(0.32); }
+    const basin = o.getObjectByName('basin'), copy = run(o.clone()).getObjectByName('basin'); expect(copy.material).not.toBe(basin.material); expect(copy.material.userData.flows).toBe('basin'); expect(basin.material.userData.flows).toBeUndefined();
+    const s = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; copy.material.onBeforeCompile(s); expect(s.vertexShader).toContain('flowRings(w.xz)'); expect(s.fragmentShader).toContain('flowRings(vFlow.xz)');
+  }, 30000);
   it('can set every liquid flowing', () => {
     const wet = terrain.filter((d) => d.liquid); expect(wet.map((d) => d.liquid).sort()).toEqual(['air', 'cloud', 'lava', 'lavawall', 'water', 'waterwall']);
     for (const d of wet) { let m; build({ kind: 'terrain', sym: d.sym[0], color: 1 }).traverse((o) => { if (o.isMesh) m = o.material; }); flowing(m, d.liquid); const s = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader }; m.onBeforeCompile(s); expect(s.fragmentShader).toContain('flowGlow'); expect(s.uniforms.uFlow).toBeTruthy(); }
