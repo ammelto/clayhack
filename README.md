@@ -103,7 +103,8 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
-- `win/shim/winshim.c`: send those events and what the hero wears and wields, let callbacks answer at once, take a
+- `win/shim/winshim.c`: send those events, what the hero wears and wields, a found trap under the hero, and which status
+  fields are switched on, let callbacks answer at once, take a
   count for part of a stack, copy the game as it goes so it can be recovered, and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).

@@ -91,7 +91,7 @@ export class Actors {
           const m = this.all.get(c.key) || new Actor({ ...c.who, x: c.from.x, y: c.from.y }, this.stage.scene); this.all.set(c.key, m); m.dress(c.who);
           m.face(c.to.x - c.from.x, c.to.y - c.from.y);
           if (c.far) this.put(m, c.to.x, c.to.y); else { // Carry on from where it is seen, unless it has fallen behind: then from the last square, not through walls.
-            if (m.seen.distanceTo(m.to) < 0.7) m.from.copy(m.seen); else m.from.copy(m.to); m.to.set(c.to.x, c.to.y); m.acts = m.acts.filter((x) => x.kind !== 'move'); m.act('move'); need('move'); if (!hurry && !m.aloft) this.terrain.spring(c.to.x, c.to.y, LAST.move); }
+            if (m.seen.distanceTo(m.to) < 0.7) m.from.copy(m.seen); else m.from.copy(m.to); m.to.set(c.to.x, c.to.y); m.acts = m.acts.filter((x) => x.kind !== 'move'); m.act('move'); need('move'); if (!m.aloft) this.terrain.spring(c.to.x, c.to.y, hurry ? 0 : LAST.move); }
           if (c.key === HERO) this.follow(m, c.far && m.from.distanceTo(m.to) > 14); break;
         }
         case 'attack': {

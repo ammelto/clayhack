@@ -3,12 +3,14 @@ import { COLS, HERO } from '../protocol.js';
 
 const key = (x, y) => y * COLS + x;
 
+export const TRAP = /trap|pit|hole|land_mine|web|board|portal|vibrating|teleporter/;
+
 export class State {
   constructor() {
     this.cells = new Map();        // square -> { x, y, terrain, thing }
     this.creatures = new Map();    // creature key -> { key, id, name, x, y, ... }
     this.at = new Map();           // square -> creature key
-    this.status = {}; this.conditions = []; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.spare = 0;
+    this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.spare = 0;
   }
   cell(x, y) { return this.cells.get(key(x, y)); }
   creatureAt(x, y) { return this.creatures.get(this.at.get(key(x, y))); }
@@ -18,9 +20,13 @@ export class State {
   apply(e) {
     switch (e.t) {
       case 'cell': return this.applyCell(e);
+      case 'underfoot': {
+        const c = this.cell(e.x, e.y), trap = c && TRAP.test(c.terrain.sym); if (!c || (e.terrain ? c.terrain.sym === e.terrain.sym : !trap)) return {};
+        c.terrain = e.terrain || this.guess(e.x, e.y); return { cell: c };
+      }
       case 'clear': { const gone = [...this.creatures.keys()]; this.cells.clear(); this.creatures.clear(); this.at.clear(); return { cleared: gone }; }
-      case 'status': this.status[e.field] = e.value; return {};
-      case 'conditions': this.conditions = e.list; return {};
+      case 'status': this.status[e.field] = e.value; this.looks[e.field] = e.look || null; return {};
+      case 'conditions': this.conditions = e.list; this.moods = e.looks || {}; return {};
       case 'level': this.place = e.name; return {};
       case 'message': this.messages.push(e.text); if (this.messages.length > 200) this.messages.shift(); return {};
       case 'gear': this.gear = e; return {};

@@ -20,6 +20,8 @@ const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16:
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
 // A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks.
 const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
+// How the player's own hilite_status rules want something shown. 8 is no colour; the bits are NetHack's HL_ ones.
+const look = (c, bits) => { const l = {}; if (c !== 8 && c < 16) l.color = c; ['bold', 'dim', 'italic', 'underline', 'blink', 'inverse'].forEach((k, i) => { if (bits & (2 << i)) l[k] = true; }); return Object.keys(l).length ? l : null; };
 const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
 const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, flags
 const EXTCMD_SIZE = 24;          // struct ext_func_tab
@@ -75,6 +77,7 @@ export class Host {
       else if (kind === 'a') this.emit('attack', { attacker: a, target: b, hit: !!c });
       else if (kind === 'd') this.emit('death', { id: a });
       else if (kind === 'g') this.gearIs(a, b, c);
+      else if (kind === 'u') { if (c >= 0 || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: c < 0 ? null : { sym: glyphs.symbolName(c & 255), color: c >> 8 } }); this.trodden = c >= 0; }
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
@@ -219,17 +222,22 @@ export class Host {
   shim_nhbell() { this.emit('bell'); }
 
   // ---- status ----
-  shim_status_update(field, ptr, change, percent, color) {
+  // NetHack switches fields on and off: hit dice take the place of a level while the hero is some other creature.
+  shim_status_enablefield(field, name, format, on) { const key = STATUS[globalThis.nethackGlobal.constants.STATUS_FIELD[field]]; if (key && !on) this.emit('status', { field: key, value: '', percent: 0, look: null }); }
+  shim_status_update(field, ptr, change, percent, color, masks) {
     const name = globalThis.nethackGlobal.constants.STATUS_FIELD[field];
     if (name === 'BL_CONDITION') {
       const mask = this.M.getValue(ptr, 'i32'), C = globalThis.nethackGlobal.constants.CONDITION || globalThis.nethackGlobal.constants.BL_MASK || {};
       const list = Object.entries(C).filter(([k, v]) => typeof v === 'number' && v && (mask & v) === v && /^BL_MASK_/.test(k)).map(([k]) => k.slice(8).toLowerCase());
-      this.emit('conditions', { list }); return;
+      // A list of masks: which conditions have each colour, then which have each attribute.
+      const has = (i, k) => masks && this.M.getValue(masks + 4 * i, 'i32') & C[`BL_MASK_${k.toUpperCase()}`], looks = {};
+      for (const k of list) { let c = 8, bits = 0; for (let i = 0; i < 16; i++) if (i !== 8 && has(i, k)) c = i; for (let i = 0; i < 6; i++) if (has(18 + i, k)) bits |= 2 << i; const l = look(c, bits); if (l) looks[k] = l; }
+      this.emit('conditions', { list, looks }); return;
     }
     const key = STATUS[name]; if (!key || !ptr) return;
     // Gold can start with an encoded picture of a coin: \GXXXXNNNN
     const value = this.M.UTF8ToString(ptr).replace(/\\G[0-9A-F]{8}/i, '').replace(/^[$:]+/, '').trim();
-    this.emit('status', { field: key, value, percent });
+    this.emit('status', { field: key, value, percent, look: look(color & 255, color >> 8) });
     if (key === 'place' && value !== this.place) { this.place = value; this.emit('level', { name: value }); }
   }
 
@@ -298,7 +306,11 @@ export class Host {
     const visible = choices ? choices.split('\x1b')[0] : '';
     const a = await this.ask('key', { query, choices: visible, initial: initial ? String.fromCharCode(initial) : '' });
     this.M._clay_count?.(a.key === '#' && a.count > 0 ? Math.min(a.count, 1e6) : 0);
-    return this.keyCode(a);
+    // Only what was offered may go back, or NetHack reports a program in disorder. As in its own terminal version, Escape
+    // means q, else n, else the usual answer, and so does anything else that is not a choice.
+    const code = this.keyCode(a), k = String.fromCharCode(code); if (!choices || choices.includes(k)) return code;
+    if (choices.includes(k.toLowerCase())) return k.toLowerCase().charCodeAt(0);
+    return !/[\r\n ]/.test(k) && choices.includes('q') ? 113 : !/[\r\n ]/.test(k) && choices.includes('n') ? 110 : initial || 0;
   }
   async shim_getlin(query, bufPtr) {
     const a = await this.ask('line', { query });

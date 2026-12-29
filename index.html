@@ -22,9 +22,9 @@
     <div id="pad" role="group" aria-label="Walk"><button data-key="y" aria-label="Up left">↖</button><button data-key="k" aria-label="Up">↑</button><button data-key="u" aria-label="Up right">↗</button><button data-key="h" aria-label="Left">←</button><button data-key="s" aria-label="Wait and search">•</button><button data-key="l" aria-label="Right">→</button><button data-key="b" aria-label="Down left">↙</button><button data-key="j" aria-label="Down">↓</button><button data-key="n" aria-label="Down right">↘</button></div>
     <div id="dialog"></div>
   </main>
-  <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1><p class="tag">All of NetHack, made of clay.</p>
-    <div class="choices"><button class="btn main" id="resume" hidden>Carry on</button><small id="savedAbout"></small><button class="btn main" id="play">Play</button><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
-    <p id="titleNote" role="status"></p><p class="keys">Arrow keys or click to walk. Bump into things to fight them. Press ? for help. <a href="about.html">About</a></p></section>
+  <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1>
+    <div class="choices"><div class="starts"><button class="btn main" id="resume" aria-describedby="savedAbout" hidden>Carry on</button><button class="btn main" id="play">Play</button></div><small id="savedAbout"></small><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
+    <p id="titleNote" role="status"></p><p class="tag">All of NetHack, made of clay.</p><p class="keys"><a href="about.html">About</a></p></section>
   <section class="screen" id="heroScreen"></section>
   <section class="screen" id="scoresScreen"><h1>High scores</h1><ol id="scoreList"></ol><button class="btn main home">Back</button></section>
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>

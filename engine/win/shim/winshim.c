@@ -282,8 +282,16 @@ clay_gear(void)
 {
     struct obj *worn[] = { uwep, uarms, uarmc, uarm, uarmu, uarmh, uarmg,
                            uarmf, uswapwep, ublindf };
+    struct trap *t = u.uswallow ? 0 : t_at(u.ux, u.uy);
     int i;
 
+    /* the hero covers a trap that has been found, so say what is there */
+    if (t && t->tseen && !Hallucination) {
+        i = trap_to_defsym(t->ttyp);
+        clay_emit('u', u.ux, u.uy, i | (defsyms[i].color << 8));
+    } else {
+        clay_emit('u', u.ux, u.uy, -1);
+    }
     for (i = 0; i < (int) SIZE(worn); i++)
         clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
                   worn[i] ? (int) objects[worn[i]->otyp].oc_color : 0);
@@ -407,7 +415,7 @@ struct window_procs shim_procs = {
     shim_preference_update,
     shim_getmsghistory, shim_putmsghistory,
     shim_status_init,
-    genl_status_finish, genl_status_enablefield,
+    genl_status_finish, shim_status_enablefield,
 #ifdef STATUS_HILITES
     shim_status_update,
 #else
