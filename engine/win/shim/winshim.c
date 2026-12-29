@@ -234,7 +234,11 @@ clay_cell(coordxy x, coordxy y, int glyph)
     struct monst *mon;
     int id = 0;
 
-    if (u_at(x, y) && !u.uswallow) {
+    /* swallowed: the square may show the hero, or whoever has just closed
+       over them */
+    if (u_at(x, y)
+        && !(u.uswallow && u.ustuck && glyph_is_monster(glyph)
+             && glyph_to_mon(glyph) == monsndx(u.ustuck->data))) {
         id = 1;
     } else if (glyph_is_monster(glyph) && (mon = m_at(x, y)) != 0
                /* a long worm's tail shares its head's id, so skip it */

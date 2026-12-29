@@ -74,7 +74,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
-      if (real) await storage.clearGame(); theEnd(m.text); sound.play(/\bascended\b/i.test((m.text || []).join(' ')) ? 'clay_feat' : 'clay_end', 70); setTimeout(() => show('over'), 900);
+      if (real) await storage.clearGame(); const won = /\bwhen you ascended\b/i.test((m.text || []).join(' ')); theEnd(m.text, won); sound.play(won ? 'clay_feat' : 'clay_end', 70); setTimeout(() => show('over'), won ? 2600 : 900);
     },
     onCrash(m) { session = null; fail('The dungeon fell in. You can carry on from a moment ago.', m); },
   });
@@ -82,7 +82,8 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
 }
 
 // NetHack draws its gravestone with punctuation. Lift the words off it and carve them into ours.
-function theEnd(lines) {
+function theEnd(lines, won) {
+  const h = $('overScreen').querySelector('h1'); h.className = won ? 'won' : 'sr'; h.textContent = won ? 'You ascended!' : 'The end';
   const words = lines.map((l) => /\|(.*)\|/.exec(l)?.[1].trim()).filter((t) => t && !/^[*\s]+$/.test(t)), grave = lines.findLastIndex((l) => /_\)?_*$|\/\\/.test(l));
   $('stone').hidden = !words.length; $('stone').replaceChildren(...['Rest in peace', ...words].map((t, i) => { const p = document.createElement(i ? 'p' : 'h2'); p.textContent = t; return p; }));
   $('endText').textContent = (words.length ? lines.slice(grave + 1) : lines).map((l) => l.trim()).filter(Boolean).join('\n');
