@@ -65,7 +65,7 @@
 //       tower is true when this is a list of the levels the hero has been to (#overview after m). Then items that can be picked
 //       have a level, as in 'here'; the lines after each say what is there. Picking one is how a note is written on it.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
-//   { n, kind: 'text', lines, title? }               answer {}
+//   { n, kind: 'text', lines, title?, prose? }       answer {}      prose: from a window NetHack keeps for reading (NHW_TEXT), so it may be a story
 //   { n, kind: 'pause' }                     answer {}
 //
 // VIEW -> ENGINE:

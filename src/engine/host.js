@@ -181,7 +181,7 @@ export class Host {
     const w = this.windows.get(id); if (!w) return;
     if ((w.type === WINDOW.menu || w.type === WINDOW.text) && w.lines.length) {
       const lines = w.lines; w.lines = []; this.lastText = lines; if (this.ended) { this.page(lines); return; }
-      return this.ask('text', { lines }).then(() => {});
+      return this.ask('text', { lines, ...(w.type === WINDOW.text && { prose: true }) }).then(() => {});
     }
     if (w.type === WINDOW.map && blocking && !this.ended) return this.ask('pause').then(() => {});
   }
