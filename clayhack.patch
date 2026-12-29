@@ -400,7 +400,7 @@
  }
  
  void shim_player_selection() {
-@@ -202,13 +207,209 @@
+@@ -202,13 +207,231 @@
      "viip",
      A2P window, A2P request, P2V wri)
  #endif
@@ -428,6 +428,27 @@
 +    return (int) mon->m_id;
 +}
 +
++extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
++
++/*
++ * The hero hides what lies on their own square, but NetHack notes it down
++ * there all the same: 'o' the glyph the hero remembers, its colour (and 16 for
++ * a pile), the player's own colour for it.  The glyph is -1 inside a monster.
++ */
++static void
++clay_feet(void)
++{
++    int glyph = u.uswallow ? -1 : levl[u.ux][u.uy].glyph;
++
++    if (glyph < 0 || glyph >= MAX_GLYPH)
++        clay_emit('o', -1, 0, 0);
++    else
++        clay_emit('o', glyph,
++                  glyphmap[glyph].sym.color
++                      | ((glyphmap[glyph].glyphflags & MG_OBJPILE) ? 16 : 0),
++                  (int) glyphmap[glyph].customcolor);
++}
++
 +/* called just before a map square is drawn */
 +void
 +clay_cell(coordxy x, coordxy y, int glyph)
@@ -446,6 +467,8 @@
 +               && mon->mx == x && mon->my == y) {
 +        id = clay_id(mon);
 +    }
++    if (id == 1)
++        clay_feet();
 +    clay_emit('c', x, y, id);
 +}
 +
@@ -475,8 +498,6 @@
 +{
 +    return (int) gs.symset[gc.currentgraphics].handling;
 +}
-+
-+extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
 +
 +/*
 + * What the hero is wearing and looks like: 'g' slot, value, colour (and above
@@ -511,6 +532,7 @@
 +    } else {
 +        clay_emit('u', u.ux, u.uy, -1);
 +    }
++    clay_feet();
 +    for (i = 0; i < (int) SIZE(worn); i++)
 +        clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
 +                  worn[i] ? (int) (objects[worn[i]->otyp].oc_color
@@ -611,7 +633,7 @@
       | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
      (0
  #if defined(SELECTSAVED)
-@@ -218,7 +419,8 @@
+@@ -218,7 +441,8 @@
       | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
       | WC2_RESET_STATUS
  #endif
@@ -621,7 +643,7 @@
      {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
      shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
      shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
-@@ -248,7 +450,7 @@
+@@ -248,7 +472,7 @@
      shim_preference_update,
      shim_getmsghistory, shim_putmsghistory,
      shim_status_init,
@@ -630,7 +652,7 @@
  #ifdef STATUS_HILITES
      shim_status_update,
  #else
-@@ -262,6 +464,8 @@
+@@ -262,6 +486,8 @@
  #ifdef __EMSCRIPTEN__
  /* convert the C callback to a JavaScript callback */
  EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
@@ -639,7 +661,7 @@
      // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
      // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
      // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break
-@@ -292,16 +496,24 @@
+@@ -292,16 +518,24 @@
  
          // do the callback
          let userCallback = globalThis[cbName];

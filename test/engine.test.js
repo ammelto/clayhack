@@ -41,6 +41,14 @@ describe('the engine', () => {
     expect(jumps).toEqual([]); for (const [at] of rock) expect(after.get(at), at).toBe('S_stone');
   });
 
+  it('says what lies under the hero: dropped, walked off and onto, heaped up, picked up again', async () => {
+    const s = new State(), seen = [], all = { on: 'menu', say: (a) => ({ picks: a.items.filter((i) => i.pick).map((i) => ({ index: i.index, count: -1 })) }) };
+    const here = () => { const c = s.cell(s.hero.x, s.hero.y); expect(c.hero).toBe(true); return c.thing && `${c.thing.name}${c.thing.pile ? ' and more' : ''}`; };
+    const step = script([cmd('d'), { on: 'key', say: { key: 'b' } }, cmd('l'), cmd('h'), cmd('d'), { on: 'key', say: { key: 'a' } }, cmd('l'), cmd('h'), cmd(','), all]);
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push(here()); return step(ask); }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, seed: 1 });
+    expect(log.crash).toBeNull(); expect(seen).toEqual([null, 'dagger', null, 'dagger', 'spear and more', null, 'spear and more', null]);
+  });
+
   it('shows every part of the status line, in the colours the player asked for', async () => {
     const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' };
     const rules = 'OPTIONS=showexp,time,weaponstatus,armorstatus,terrainstatus,showvers,statushilites:10\nOPTIONS=hilite_status:dexterity/>0/red&bold\nOPTIONS=hilite_status:condition/blind/yellow&inverse\n';

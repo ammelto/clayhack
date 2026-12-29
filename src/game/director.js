@@ -36,7 +36,7 @@ export class Director {
           else if (change.changed) { missing.delete(change.changed.key); step.push({ do: 'change', who: change.changed }); }
           break;
         }
-        case 'underfoot': if (change.cell) step.push({ do: 'cell', cell: change.cell }); break;
+        case 'underfoot': case 'atfeet': if (change.cell) step.push({ do: 'cell', cell: change.cell }); break;
         case 'cursor': {      // An invisible or blind hero is not drawn, but the player should still see who they are.
           const g = S.gear, me = S.hero; if (!e.hero || !g?.shape || (me && S.creatureAt(e.x, e.y) === me)) break;
           const c = S.cell(e.x, e.y); if (c?.thing?.kind === 'effect') break;
@@ -64,7 +64,7 @@ export class Director {
       if (c.do === 'beat') beats++; if (c.do !== 'cell') continue;
       const sq = `${c.cell.x},${c.cell.y}`, was = shown.get(sq), t = c.cell.thing;
       if (was && was.beats < beats && beats - was.beats < 3 && (t?.name !== was.c.cell.thing.name)) { was.c.fly = { dx: 0, dy: 1 }; }
-      if (t?.kind === 'object') shown.set(sq, { c, beats }); else shown.delete(sq);
+      if (t?.kind === 'object' && !c.cell.hero) shown.set(sq, { c, beats }); else shown.delete(sq);
     }
     // Point each one the way it is going.
     for (const step of steps) for (const c of step) if (c.fly) { if (last && last.cell.thing.name === c.cell.thing.name) { const dx = Math.sign(c.cell.x - last.cell.x), dy = Math.sign(c.cell.y - last.cell.y); if (dx || dy) { c.fly = { dx, dy }; if (!last.aimed) last.fly = c.fly; c.aimed = true; } } last = c; }
