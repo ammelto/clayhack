@@ -83,8 +83,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   something may have changed the chances: other clothes, a new level, a spell learnt or lost, or 200 turns. NetHack's `^A` then repeats that look.
   `src/view/spellbook.js` draws it, only when something in it moves. The squares are in `src/models/props/spellbook.js` and a picture for each spell, by NetHack's
   name for it, in `spells.js` next to it. A spell without one gets a star.
-- `src/ui/tower.js` is the map: this level in the corner, as the slab it is dug into, and the tower, which has the slab of every level so far and which
-  you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is on the tower is NetHack's own `#overview`
+- `src/ui/tower.js` is the map: this level in the corner, as the slab it is dug into, and the map, which opens
+  looking down on that slab (`Ctrl+O`, the Map button, or a click on the corner). From there you go out to the tower, which has the slab of every
+  level so far and which you can turn, and a click on the slab on the table goes back. What is on the tower is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name.
