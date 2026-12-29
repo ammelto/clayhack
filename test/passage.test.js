@@ -5,9 +5,12 @@ import { Terrain } from '../src/view/terrain.js';
 import { hang } from '../src/view/slab.js';
 import { Director } from '../src/game/director.js';
 import { Atlas } from '../src/game/atlas.js';
+import { COLS } from '../src/protocol.js';
 import { play } from './player.mjs';
 
-vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec) => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()), g = spec.kind === 'terrain' ? m : new THREE.Group().add(m); g.userData.spec = spec; return g; }, want: async () => {} }));
+// What is in `bench` is still being sculpted: it is asked for, and handed over later.
+const bench = vi.hoisted(() => ({ slow: null, waiting: [] }));
+vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec, ready) => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()), g = spec.kind === 'terrain' ? m : new THREE.Group().add(m); g.userData.spec = spec; if (spec.sym && spec.sym === bench.slow) { bench.waiting.push(() => ready(g)); return null; } return g; }, want: async () => {} }));
 
 const floor = { sym: 'S_room', color: 7 }, me = { id: 1, name: 'valkyrie', letter: '@', color: 15, size: 2, hero: true, key: 1 }, dog = { id: 9, name: 'little dog', letter: 'd', color: 15, size: 1, key: 9 };
 const cell = (x, y, who = null, thing = null) => ({ do: 'cell', cell: { x, y, terrain: floor, thing, who } }), room = (x0, sort) => { const out = []; for (let x = x0; x < x0 + 5; x++) for (let y = 3; y < 7; y++) out.push(cell(x, y)); return [{ do: 'reset', place: sort === 'mines' ? 52 : 3 }, { do: 'level', name: 'Dlvl:3', style: sort }, ...out]; };
@@ -30,6 +33,11 @@ describe('two levels at once', () => {
   it('keeps nothing unless it is asked to', () => { const s = scene(); s.take(room(5, 'main')); const g = s.terrain.ground; s.take(room(40, 'mines')); expect(s.terrain.kept).toBeNull(); expect(s.terrain.ground).toBe(g); });
   it('lets a slab hang by its ends, and lie flat again', () => {
     const { terrain, old } = both(), t = old.all.find((x) => x.mesh.count), y = () => t.mesh.instanceMatrix.array[13], x = t.mesh.instanceMatrix.array[12], was = y(); old.bend(1); expect(y()).toBeCloseTo(was - hang(x), 4); old.bend(0); expect(y()).toBeCloseTo(was, 4); expect(hang(-9)).toBe(0); terrain.drop();
+  });
+  it('sets down what is only finished while the slab hangs, or comes up out of it then, as low as all the rest', () => {
+    const { terrain, take } = both(), g = terrain.ground, sq = (x, y) => terrain.squares.get(y * COLS + x).props[0]; bench.slow = 'S_sink'; take([{ do: 'cell', cell: { x: 42, y: 5, terrain: { sym: 'S_sink', color: 7 }, thing: null } }]); terrain.hurry(); expect(bench.waiting).toHaveLength(1);
+    take([{ do: 'cell', cell: { x: 43, y: 5, terrain: { sym: 'S_altar', color: 7 }, thing: null } }]); terrain.hurry(); g.bend(1); bench.waiting.pop()(); bench.slow = null; const late = sq(42, 5), early = sq(43, 5); expect(late.position.y).toBeCloseTo(-hang(42), 4); expect(early.position.y).toBeCloseTo(-hang(43), 4);
+    terrain.heave(5 * COLS + 43); expect(early.position.y).toBeCloseTo(-hang(43), 4); g.bend(0.4); expect(late.position.y).toBeCloseTo(-0.4 * hang(42), 4); g.bend(0); expect(late.position.y).toBeCloseTo(0, 4); expect(early.position.y).toBeCloseTo(0, 4); terrain.drop();
   });
 });
 
