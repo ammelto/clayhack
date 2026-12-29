@@ -10,7 +10,7 @@ export async function tour({ role = 'Valkyrie', moves = 40, seed, want = () => t
   const d = new Director(), S = () => d.state, bot = new Explorer({ descend: false }), queue = [['#levelchange', '30'], ...KIT.map((w) => ['\x17', w])];
   const seen = { levels: {}, syms: new Set(), who: new Set(), things: new Set(), effects: new Set(), lost: [], refused: [] }; let now = null, list = null, at = -1, left = 0, menu = false, keys = [], here = '';
   const note = () => {
-    const l = (seen.levels[here] ||= { place: S().place, cells: 0, creatures: new Set(), moves: 0 }); l.place = S().place; l.cells = Math.max(l.cells, S().cells.size);
+    const l = (seen.levels[here] ||= { place: S().place, cells: 0, creatures: new Set(), moves: 0, id: S().here?.level, arrived: S().place }); l.place = S().place; l.cells = Math.max(l.cells, S().cells.size);
     for (const c of S().cells.values()) { seen.syms.add(c.terrain.sym); if (c.thing) (c.thing.kind === 'effect' ? seen.effects : seen.things).add(`${c.thing.kind}:${c.thing.name}`); }
     for (const [id, c] of S().creatures) { seen.who.add(c.name); l.creatures.add(c.name); if (S().creatureAt(c.x, c.y)?.key !== id) seen.lost.push(`${here}: ${c.name}`); }
   };
@@ -30,7 +30,7 @@ export async function tour({ role = 'Valkyrie', moves = 40, seed, want = () => t
     if (ask.kind === 'menu' && menu) {
       const items = ask.items.filter((i) => i.pick); list ||= items.map((i) => i.text.trim()).filter(want);
       if (at >= list.length) return { picks: null };
-      const it = items.find((i) => i.text.trim().replace(/[*\s].*/, '') === list[at].replace(/[*\s].*/, '')) || items.find((i) => i.text.trim() === list[at]);
+      const name = (t) => t.replace(/\*/g, '').replace(/:.*/, '').trim(), it = items.find((i) => name(i.text) === name(list[at]));
       here = list[at]; left = moves; keys = ['\x06']; menu = false; if (!it) { seen.refused.push(here); return { picks: null }; }
       return { picks: [{ index: it.index, count: -1 }] };
     }
@@ -38,6 +38,9 @@ export async function tour({ role = 'Valkyrie', moves = 40, seed, want = () => t
     if (ask.kind === 'position') return { key: '\x1b' };
     return { key: keys.length && !/direction/i.test(q) ? keys.shift() : bot.reply(ask) };
   }, { options: { ...settle({ role }), playmode: 'debug' }, seed, timeout });
+  // The map keeps levels apart by the number the engine gives each, so no two may share one. (NetHack will not let
+  // this hero further into the Quest than its first level, so a few names lead to the same place.)
+  seen.twins = []; const ids = new Map(); for (const [n, l] of Object.entries(seen.levels)) { if (seen.refused.includes(n)) continue; const o = ids.get(l.id); if (!l.id || (o && o.place !== l.arrived)) seen.twins.push(`${n} = ${o?.n} (${l.id})`); else ids.set(l.id, { n, place: l.arrived }); }
   return { log, seen, list };
 }
 if (process.argv[1]?.endsWith('tour.mjs')) {
@@ -46,8 +49,8 @@ if (process.argv[1]?.endsWith('tour.mjs')) {
     try {
       const { log, seen, list } = await tour({ role, moves });
       for (const k of Object.keys(all)) for (const v of seen[k]) all[k].add(v);
-      if (log.crash || log.over || seen.lost.length) bad++;
-      console.log(`${role}: ${Object.keys(seen.levels).length}/${list?.length} levels${log.crash ? ` CRASH ${log.crash}` : ''}${log.over ? ` over: ${log.over.lastWords?.slice(-2)}` : ''}${seen.lost.length ? ` LOST ${[...new Set(seen.lost)].slice(0, 4)}` : ''}${seen.refused.length ? ` refused ${seen.refused}` : ''}`);
+      if (log.crash || log.over || seen.lost.length || seen.twins.length) bad++;
+      console.log(`${role}: ${Object.keys(seen.levels).length}/${list?.length} levels${log.crash ? ` CRASH ${log.crash}` : ''}${log.over ? ` over: ${log.over.lastWords?.slice(-2)}` : ''}${seen.lost.length ? ` LOST ${[...new Set(seen.lost)].slice(0, 4)}` : ''}${seen.twins.length ? ` SAME ID ${seen.twins}` : ''}${seen.refused.length ? ` refused ${seen.refused}` : ''}`);
       if (roles.length) for (const [n, l] of Object.entries(seen.levels)) console.log(`  ${n} -> ${l.place}, ${l.cells} squares, ${l.creatures.size} kinds of creature, ${l.moves} moves`);
     } catch (e) { bad++; console.log(`${role}: ${e.message}`); }
   }));

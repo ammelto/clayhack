@@ -8,8 +8,8 @@ const COMMON = 'pray loot chat open close kick force sit offer engrave enhance r
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
-  close() { if (this.bag?.box) this.bag.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
+  constructor(root, answer, bag = null, map = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
+  close() { if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { this.close(); this.send(a); }
 
   // Returns true if this ask needs a dialog.
@@ -17,6 +17,7 @@ export class Dialogs {
     const before = this.last, hand = this.hand, near = this.near; this.near = null; this.last = ask; this.hand = null; this.close();
     if (hand && ask.kind === 'key' && ask.choices === 'rl') { this.send({ key: hand }); return true; }      // the ring was dropped on that hand
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
+    if (ask.tower && this.map?.warm()) return this.tower(ask);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
     if (!make) return false;
@@ -35,6 +36,11 @@ export class Dialogs {
     const title = ask.title || (before?.kind === 'key' && before.query ? before.query.replace(/\s*\[[^\]]*\]\s*$/, '') : '');
     this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole: before?.kind === 'command' && this.bag.asked === 'i' })); this.bag.box.focus({ preventScroll: true });
     this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
+  }
+  // Every level the hero has been to, as a tower.
+  tower(ask) {
+    this.root.className = 'open'; this.root.append(this.map.show(ask, (a) => this.answer(a))); this.map.begin();
+    this.open = { key: (k) => this.map.key(k), arrow: (n) => this.map.arrow(n) }; return true;
   }
   // NetHack's list of what can be done with a thing from the sack. A drag has already said which.
   act(ask, { keys, item, hand }) {

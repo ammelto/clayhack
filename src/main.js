@@ -1,6 +1,7 @@
 // Puts the pieces together: engine session -> state and director -> view and UI, and answers back again.
 import './style.css';
 import { HERO } from './protocol.js';
+import { Atlas } from './game/atlas.js';
 import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { State } from './game/state.js';
@@ -23,6 +24,7 @@ import { Gamepad } from './ui/controls/gamepad.js';
 import { move, reachable } from './ui/focus.js';
 import { Wheel } from './ui/wheel.js';
 import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/controls/schemes.js';
+import { TowerMap } from './ui/tower.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Stage } from './view/stage.js';
@@ -30,11 +32,12 @@ import { Terrain } from './view/terrain.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
-let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0;
+let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null;
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag); dialogs.picture = picture;
+const map = new TowerMap({ dock: $('map'), hero: () => director.state.hero, walk: (x, y) => { going = { x, y }; } });
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag, map); dialogs.picture = picture;
 
 try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
@@ -55,13 +58,23 @@ function fail(text, e) { console.error(e); $('troubleText').textContent = text; 
 // What a new player starts with. NetHack asks its own questions at the end of a game, as it should.
 const CHOICES = { disclose: 'ni na nv ng nc no', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
-const record = (files, extra) => ({ files, places: [...bag.places], options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
+const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
 function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
 
-function begin(options, { files = {}, places = [], said = [] } = {}) {
+// The whole dungeon: NetHack's #overview, asked for as a menu.
+function openMap() { if (session?.ask?.kind !== 'command' || dialogs.open) { if (!dialogs.open) hud.say(['Answer the question first, then look at the map.']); return; } press('m'); press('\x0f'); }
+// On the way to some stairs, by NetHack's own travel command. Anything else it asks puts an end to that.
+function onward(ask) {
+  if (!going) return false; const to = going;
+  if (ask.kind === 'command' && !to.asked) { to.asked = true; session.answer({ key: '_' }); return true; }
+  if (ask.kind === 'menu' && ask.how === 'none' && to.asked && /^Tip:/.test(ask.items[0]?.text)) { session.answer({ picks: null }); return true; }      // NetHack explains, once, how to point at a square
+  going = null; if (ask.kind !== 'position') return false; session.answer({ x: to.x, y: to.y }); return true;
+}
+
+function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500);
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); atlas = new Atlas(maps); going = null; map.start(atlas); map.noting = false;
   director = new Director(new State()); hud.setState(director.state); dialogs.close(); actors.gear = null; terrain.enter('main', ''); stage.mood([]); actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   session = new Session({
     onTurn(m) {
@@ -70,10 +83,12 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       const { steps, messages } = director.take(m.events);
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
       actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) hud.say(messages);
-      if (m.ask.kind === 'command') check(false);
+      if (m.ask.kind === 'command') { atlas.note(director.state); if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); check(false); }
+      if (onward(m.ask)) return;
       const open = dialogs.show(m.ask); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move($('dialog'), [0, 1]);
       const again = m.ask.kind === 'command' && dialogs.again;
       if (waiting.length) press(waiting.shift());
+      else if (m.ask.kind === 'command' && map.noting) { map.noting = false; openMap(); }      // back to the floor the note is on
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
@@ -109,7 +124,7 @@ function press(k) {
 // Every way of playing (keys, mouse, touch) ends in one of these. See ui/controls/schemes.js for what they are.
 function act(a) {
   switch (a.do) {
-    case 'key': press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -159,6 +174,7 @@ const gamepad = new Gamepad({
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (!session?.save()) hud.say(['Answer the question first, then save.']); };
+$('map').onclick = $('mapButton').onclick = openMap;
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
 $('resume').onclick = () => begin(saved.options || {}, saved);
@@ -180,12 +196,13 @@ function scores() {
 // Settings that belong to this browser.
 $('letters').onchange = (e) => { settings.set('text', e.target.checked); letters(); };
 const letters = () => { const on = !!settings.get('text'); $('letters').checked = on; textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
+const corner = () => { $('showMap').checked = settings.get('map'); document.body.dataset.map = settings.get('map'); map.settle(); };
+$('showMap').onchange = (e) => { settings.set('map', e.target.checked); corner(); }; corner();
 const card = new SettingsCard({ onClose: () => { view(); if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
-
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, textMap, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
