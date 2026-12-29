@@ -120,6 +120,16 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
+- What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
+  key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
+  - `src/view/memory.js` is what the clay remembers of each level: footprints, dents from blows, the groove behind a boulder, scorched craters, the
+    colour of whoever died there. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+    cracked by lava, and works the walls with each theme's own `tool`.
+  - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
+  - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
+  - `src/view/below.js` is the land far below: who lives there (`src/models/props/below.js`), the sculptors' tools at the edges of the world, and now and
+    then a hand that reshapes a hill where nothing is known above it.
+  - `src/models/bodies/pressed.js` squashes the dying, quickly enough to do while playing. Flames come in three takes (`flame.js`), swapped like an animator would.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.

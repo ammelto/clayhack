@@ -1,5 +1,6 @@
 // What stands on top of a wall, or on the corner of a room. Small enough not to hide what is behind.
 import { bench } from '../bodies/tools.js';
+import { flame } from '../bodies/flame.js';
 const one = (name, make, more) => ({ name, ...more, make(K) { const F = bench(K); make(F); return F.g; } });
 const IRON = 0x4c4654, BONE = 0xf0e6d2;
 const cap = (F, x, z, h, r, color) => { F.put(0xf2e6d0, [F.rod([x, 0, z], [x * 1.15, h, z], r * 0.42, r * 0.34)]); F.put(color, [F.keep(F.ball(x * 1.15, h - 0.01, z, r, r * 0.85, r), F.box(x * 1.15, h + r / 2, z, r * 1.2, r / 2 + 0.01, r * 1.2, 0.01))]); F.put(0xfaf2e4, F.round(3, (c, s, i) => F.ball(x * 1.15 + c * r * 0.55, h + r * (0.55 + 0.04 * i), z + s * r * 0.55, r * 0.2, r * 0.13, r * 0.2), h * 9), { k: 0.002 }); };
@@ -16,5 +17,5 @@ export default [
   one('spikes', (F) => spire(F, 0x6a3a38, [[-0.2, 0, 0.07, 0.22, -0.03], [0, 0.03, 0.09, 0.32], [0.2, -0.02, 0.07, 0.2, 0.04]])),
   one('horns', (F) => { F.put(0x4a2c30, [F.box(0, 0.06, 0, 0.26, 0.06, 0.26, 0.04), F.ball(0, 0.14, 0, 0.17, 0.12, 0.15)], { k: 0.04 }); F.put(BONE, F.both((s) => F.coil([[s * 0.1, 0.18, 0], [s * 0.26, 0.28, 0.02], [s * 0.24, 0.48, 0.05], [s * 0.15, 0.55, 0.07]], 0.06, 0.012))); }),
   // At the side of a hallway: a post with a small flame.
-  one('stake', (F) => { F.put(IRON, [F.rod([0, 0, 0], [0, 0.5, 0], 0.035, 0.03), F.cone(0, 0.47, 0, 0.04, 0.1, 0.1, 0.015)], { k: 0.01 }); F.put(0xff9a3a, [F.ball(0, 0.62, 0, 0.075, 0.075, 0.075), F.rod([0, 0.62, 0], [0.015, 0.8, 0], 0.055, 0.01)], { k: 0.04, shine: 1 }); }, { glow: [1] }),
+  one('stake', (F) => { F.put(IRON, [F.rod([0, 0, 0], [0, 0.5, 0], 0.035, 0.03), F.cone(0, 0.47, 0, 0.04, 0.1, 0.1, 0.015)], { k: 0.01 }); flame(F, 0.62, 0, 1.08); }),
 ];

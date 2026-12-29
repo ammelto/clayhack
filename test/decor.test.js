@@ -91,7 +91,7 @@ describe('decor', () => {
     const seen = new Set(); each((t) => { for (const d of all(look(), t)) seen.add(d.model); }); for (const m of ['torch', 'kerb', 'gutter']) expect([...seen]).toContain(m);
   });
   it('has a model for everything the themes ask for, none of them named like a real thing', () => {
-    const asked = new Set([...['kerb', 'high-kerb', 'gutter'].flatMap((k) => [k, `${k}-end`, `${k}-out`, `${k}-in`]), 'stake', 'torch-out', 'lantern-out']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner, t.bed]) if (m) asked.add(m); if (t.roof) asked.add(`roof-${t.roof}`); if (t.beams) asked.add('roof-beam'); }
+    const asked = new Set([...['kerb', 'high-kerb', 'gutter'].flatMap((k) => [k, `${k}-end`, `${k}-out`, `${k}-in`]), 'stake', 'torch-out', 'lantern-out', 'trim-shop', 'trim-temple', 'trim-throne']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner, t.bed]) if (m) asked.add(m); if (t.roof) asked.add(`roof-${t.roof}`); if (t.beams) asked.add('roof-beam'); }
     expect([...asked].filter((m) => !decorNamed(m))).toEqual([]); expect([...new Set(THEME_NAMES.flatMap((n) => themeFor(n, n).marks))].filter((m) => !MARKS[m])).toEqual([]); expect(decor.map((d) => d.name).filter((m) => !asked.has(m))).toEqual([]);
     const real = new Set(tables.objects.map((o) => o[0])); expect([...asked].filter((m) => real.has(m))).toEqual([]);
   });
