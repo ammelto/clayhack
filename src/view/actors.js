@@ -73,6 +73,7 @@ export class Actors {
       switch (c.do) {
         case 'reset': for (const x of this.all.values()) this.stage.scene.remove(x.group); this.all.clear(); this.terrain.reset(); this.fresh = true; break;
         case 'cell': this.terrain.set(c.cell, hurry ? null : c.fly); break;
+        case 'level': if (/^[A-Z][a-z]+( Plane)?$/.test(c.name)) this.terrain.enter(c.name); else if (/^[A-Z]/.test(this.terrain.place)) this.terrain.enter('main'); break;
         case 'gear': this.gear = c.gear || c; this.all.get(HERO)?.dress(this.all.get(HERO).who, this.gear); this.stage.mood(this.gear.flags); break;
         case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.stage.scene); this.all.set(c.who.key, n); } if (c.who.key === HERO) { n.dress(c.who, this.gear); this.follow(n, this.fresh); } break; }
         case 'change': a ? a.dress(c.who) : null; if (this.all.get(c.who.key)) this.all.get(c.who.key).dress(c.who); break;

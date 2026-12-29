@@ -22,6 +22,7 @@
 //   level    { name }                        the hero arrived on this level
 //   clear    {}                              forget every square; new ones follow
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
+//                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban
 //   beat     {}                              a moment to let the picture so far be seen (arrows, zaps, running)
 //   bell     {}
 //   numberpad { on }                         the player changed NetHack's number_pad option: digits walk, not letters

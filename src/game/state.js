@@ -55,8 +55,12 @@ export class State {
   }
   // Something stands on a square never seen bare: suppose it is like its neighbours. NetHack will correct it.
   guess(x, y) {
-    let halls = 0, rooms = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = this.cell(x + i, y + j)?.terrain.sym || ''; if (/corr/.test(s)) halls++; else if (/room|wall|corn/.test(s)) rooms++; }
-    return { sym: halls > rooms ? 'S_corr' : 'S_room', color: 7, guess: true };
+    const n = {}; let best = 'S_room'; const vote = (sym, w) => { n[sym] = (n[sym] || 0) + w; if (n[sym] > (n[best] || 0)) best = sym; };
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const c = this.cell(x + i, y + j)?.terrain, s = c?.sym || ''; if (c?.guess) continue;
+      if (/corr$/.test(s)) vote('S_corr', 1); else if (/room|wall$|corn$/.test(s) && !/S_lavawall/.test(s)) vote('S_room', 1); else if (/^S_(air|cloud|water|pool|lava|ice)$/.test(s)) vote(s, 1);
+    }
+    return { sym: best, color: 7, guess: true };
   }
   // Once a turn is all in, guess again with everything that is known now. Returns the squares that changed.
   settle() {

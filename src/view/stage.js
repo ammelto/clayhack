@@ -31,10 +31,12 @@ export class Stage {
   }
   // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
   mood(flags) {
-    const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater');
-    const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
-    this.set.key.color.set(this.wet ? 0x9fdcf0 : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark; this.torch.color.set(this.wet ? 0xa6e6ff : 0xffcf9c); this.dirty = true;
+    this.flags = flags; const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater');
+    const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : this.night ?? NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
+    this.set.key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark * (this.day ? 1.35 : 1); this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
+  // The dark around each part of the dungeon.
+  place(name) { this.day = name === 'Air' || name === 'Astral Plane'; this.night = { mines: 0x1a1410, gehennom: 0x260c0e, ludios: 0x1d1808, sokoban: 0x101c28, Air: 0x6d9ccb, Water: 0x113a58, Fire: 0x3b120a, Earth: 0x17110c, 'Astral Plane': 0x4a4474 }[name]; this.mood(this.flags || []); }
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
   // Keep the hero in the middle of what is left when something covers this many pixels on the right.
   aside(px) { this.roomGoal = px; this.dirty = true; }

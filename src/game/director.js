@@ -45,7 +45,7 @@ export class Director {
         }
         case 'attack': close(); steps.push([{ do: 'attack', key: e.attacker, target: e.target, hit: e.hit }]); break;
         case 'death': this.dying.add(e.id); break;
-        case 'gear': case 'sound': case 'tune': case 'bell': case 'achievement': { const { t, ...rest } = e; step.push({ do: t, ...rest }); break; }
+        case 'gear': case 'level': case 'sound': case 'tune': case 'bell': case 'achievement': { const { t, ...rest } = e; step.push({ do: t, ...rest }); break; }
         case 'beat': close(); steps.push([{ do: 'beat' }]); break;
         case 'status': if (e.field === 'hp') { const now = +e.value; if (now < hp) step.push({ do: 'hurt', key: HERO, by: hp - now }); hp = now; } break;
         default:

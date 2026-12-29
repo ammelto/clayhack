@@ -16,6 +16,12 @@ function effect(t) {
   if (t.part !== undefined) { const i = t.part < 4 ? t.part : t.part + 1, dx = (i % 3) - 1, dy = Math.floor(i / 3) - 1; return at('gullet', Math.atan2(-dx, -dy), { long: 1, wide: dx && dy ? 1.25 : 1 }); }
   return at('cloud', 1);
 }
+// Each part of the dungeon has clay of its own: what its walls and floors are multiplied by.
+const base = (want, have) => { const a = new THREE.Color(want), b = new THREE.Color(have); return [a.r / b.r, a.g / b.g, a.b / b.b]; }, WALL = 0x8f82b0, FLOOR = 0xd6b48c, PLAIN = [1, 1, 1];
+const PLACES = {
+  main: {}, mines: { wall: base(0xa67c52, WALL), floor: base(0xb99468, FLOOR) }, gehennom: { wall: base(0xb0523f, WALL), floor: base(0x8d6a66, FLOOR) }, ludios: { wall: base(0xd0a83e, WALL) }, sokoban: { wall: base(0x5c94ba, WALL), floor: base(0xcfcbb8, FLOOR) },
+  'Astral Plane': { wall: base(0xd9d2ee, WALL), floor: base(0xe9e2f0, FLOOR) }, Fire: { wall: base(0xc0502c, WALL), floor: base(0x9a5a48, FLOOR) }, Earth: { wall: base(0x8c6a48, WALL), floor: base(0xa98258, FLOOR) }, Air: {}, Water: { floor: base(0xb9d8e6, FLOOR) },
+};
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), C = new THREE.Color();
 
 // Copies of one tile share its clay, so shift the finger marks along for each: no two tiles look stamped out.
@@ -46,7 +52,13 @@ class Tiles {
 }
 
 export class Terrain {
-  constructor(stage) { this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); }
+  constructor(stage) { this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.place = 'main'; }
+
+  // Go somewhere else: every square seen so far changes its clay.
+  enter(place) {
+    if (!PLACES[place] || place === this.place) return; this.place = place; this.stage.place(place);
+    for (const sq of [...this.squares.keys()]) this.clear(sq); for (const cell of this.known.values()) this.draw(cell);
+  }
 
   reset() { this.known.clear(); for (const sq of [...this.squares.keys()]) this.clear(sq); }
   clear(sq) {
@@ -58,7 +70,7 @@ export class Terrain {
 
   // `fly` is { dx, dy } while an object is in the air.
   set(cell, fly = null) {
-    this.known.set(cell.y * COLS + cell.x, cell); this.draw(cell, fly);
+    this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style && (cell.terrain.style !== 'main' || !/^[A-Z]/.test(this.place))) this.enter(cell.terrain.style); this.draw(cell, fly);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
   }
   // A wall between the camera and a floor is cut low, so nobody hides behind it.
@@ -75,6 +87,7 @@ export class Terrain {
       if (def.tile) this.lay(sq, x, y, terrain, def, have);
       else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have); }
     }
+    if (/engr/.test(terrain.sym)) this.stand(sq, sig, { kind: 'effect', name: 'writing', color: 0 }, x, y, have, { turn: (hash(x, y, 9) - 0.5) * 0.6 });
     if (thing?.kind === 'effect' && cell.under) this.thing(sq, sig, cell.under, x, y, have);
     if (thing) this.thing(sq, sig, thing, x, y, have, fly);
   }
@@ -85,7 +98,7 @@ export class Terrain {
     const place = () => {
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02), y);
-      this.tiles.get(key).put(sq, M.compose(P, Q.setFromEuler(E), S), C.setScalar((0.88 + 0.2 * hash(x, y, 7)) * dim)); this.stage.dirty = true;
+      this.tiles.get(key).put(sq, M.compose(P, Q.setFromEuler(E), S), C.setRGB(...(PLACES[this.place][def.raised ? (/wall$|corn$/.test(def.sym[0]) && def.sym[0] !== 'S_lavawall' ? 'wall' : '') : def.sym[0] === 'S_room' ? 'floor' : ''] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim)); this.stage.dirty = true;
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant };

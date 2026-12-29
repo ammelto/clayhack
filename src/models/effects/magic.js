@@ -17,5 +17,6 @@ export default [
   one('spot', (F, c, l, into) => F.put(0x9ccb4f, [F.ring(0, 0.05, 0, 0.17, 0.034)], { into, ...glow })),
   // One of the eight walls around someone who has been swallowed. It stands to the north and faces the hero.
   one('gullet', (F, c, l, into) => { F.put(c, [F.box(0, 0.42, -0.12, 0.52, 0.45, 0.24, 0.16), ...F.many(3, (i) => F.rod([(i - 1) * 0.33, 0.1, 0.12], [(i - 1) * 0.33, 0.8, 0.08], 0.13))], { into, k: 0.07, lumps: 2, ...glow }); F.put(l(c), [F.rod([-0.17, 0.62, 0.16], [-0.17, 0.4, 0.2], 0.036, 0.055), F.rod([0.17, 0.72, 0.13], [0.17, 0.56, 0.18], 0.03, 0.05), F.ball(-0.4, 0.3, 0.2, 0.05)], { into, k: 0.004, ...glow }); }),
+  one('writing', (F, c, l, into) => F.put(0x6e4d3a, F.many(3, (i) => F.coil([[-0.3, 0.018, i * 0.17 - 0.17], [-0.18, 0.018, i * 0.17 - 0.23], [-0.06, 0.018, i * 0.17 - 0.13], [0.08, 0.018, i * 0.17 - 0.22], [0.2 + (i % 2) * 0.1, 0.018, i * 0.17 - 0.16]], 0.022)), { into, k: 0.004, d: 58 })),
   one('heart', (F, c, l, into) => { F.put(0xf0708a, [...F.both((s) => F.rod([0, -0.08, 0], [s * 0.055, 0.035, 0], 0.03, 0.06))], { into, k: 0.03, ...glow }); }),
 ];
