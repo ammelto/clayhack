@@ -64,11 +64,12 @@ const neck = (name, { cloth, lining }) => ({ name, make({ THREE, sd, op, piece }
 
 const CHEST = { a: WOOD, b: DARK, lining: 0x6b2f38, trim: GOLD, round: 0.24 }, PLAIN = { a: CRATE, b: CRATE2, lining: 0x7a5636, trim: IRON, round: 0.12 }, COLD = { a: ICE, b: ICE2, lining: 0x7eb4cf, trim: null, round: 0.4, shine: 0.7 };
 const BAG = { cloth: 0x7a9f8f, lining: 0x47615a, patch: 0xe3a857 }, SACK = { cloth: 0xc48f55, lining: 0x744c40 };
+const POUCH = { cloth: 0x8a5a42, lining: 0x35231d };      // the pouch on the belt, in its leather
 export default [
   box('open-chest', 'chest', CHEST), lid('open-chest-lid', 'chest', { ...CHEST, deep: 0.62, round: 0.55, extra: lock }),
   box('open-box', 'box', PLAIN), lid('open-box-lid', 'box', { ...PLAIN, deep: 0.3 }),
   box('open-ice-box', 'ice-box', { ...COLD, extra: icicles }), lid('open-ice-box-lid', 'ice-box', { ...COLD, deep: 0.42 }),
-  bag('open-bag', BAG), neck('open-bag-lid', BAG), bag('open-sack', SACK), neck('open-sack-lid', SACK),
+  bag('open-bag', BAG), neck('open-bag-lid', BAG), bag('open-sack', SACK), neck('open-sack-lid', SACK), bag('open-pouch', POUCH), neck('open-pouch-lid', POUCH),
   // One square of the bottom, as in the sack, for what is not made of cloth.
   ...[['pocket-ice', 0x9fcde0], ['pocket-wood', 0x9c6a45]].map(([name, color]) => ({ name, make({ THREE, sd, op, piece }) { const g = new THREE.Group(); g.add(piece(op.carve(0.08, sd.box(0, 0, 0.02, 0.475, 0.475, 0.09, 0.08), sd.ellipsoid(0, 0, 0.2, 0.42, 0.42, 0.15)), [-0.5, -0.5, -0.08, 0.5, 0.5, 0.14], color, { detail: 26, floor: null, material: { shine: 0.12 } })); return g; } })),
 ];

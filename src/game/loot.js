@@ -137,7 +137,7 @@ export class Loot {
 
 // The shape of an open container, in squares: the same words as the sack's own shape in pack.js. `neck` is what stands up behind it.
 export function boxShape(kind, cols, rows) {
-  const grid = 0.62, foot = grid + rows + 0.22, label = cols < 8 ? 2.1 : 1.75; return { width: cols + 1.5, height: foot + label + 0.2, label, neck: kind === 'bag' || kind === 'sack' ? 1.55 : 1.75, left: -cols / 2, hero: 0, grid, foot };
+  const grid = 0.62, foot = grid + rows + 0.22, label = cols < 8 ? 2.1 : 1.75; return { width: cols + 1.5, height: foot + label + 0.2, label, neck: /^(bag|sack|pouch)$/.test(kind) ? 1.55 : 1.75, left: -cols / 2, hero: 0, grid, foot };
 }
 // How wide to lay things out: a hoard gets a bigger box, so that its squares do not shrink too much.
 export const colsFor = (squares, small) => (small ? 7 : squares <= 34 ? 8 : squares <= 80 ? 10 : 14);

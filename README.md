@@ -54,7 +54,8 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
 The Fire button puts your belt on the screen, and takes it away again. The quiver holds what is readied, and `f` still fires that at once. Click anything on the belt to
-ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The ring at the end is for everything else you carry. When nothing is readied, `f`
+ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The pouch at the end opens on everything else you carry: click a thing, or press its
+letter, to toss it. Gold goes all at once, unless you type how many first. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
@@ -94,6 +95,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
   `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
   only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
+- `src/ui/pouch.js` is the pouch at the end of the belt: all that can be thrown but is not on the belt or worn. It is NetHack's own list for `#throw`, which `src/game/belt.js` asks for
+  and sorts out, and `src/view/box.js` draws it like an open bag, with everything lying as it fell.
 - `src/ui/pile.js` is what lies at the hero's feet, on a copy of their tile that `src/view/pile.js` slides in at the side; the camera stays where it is. The tile is made
   the way the piece with an engraving on it is (`pieceOf` in `src/view/reading.js`). `src/game/pile.js` says where it goes, asks for the list with NetHack's own
   `#pickup` after NetHack has said "Things that are here", and picks from that menu, so looking takes no time and taking takes as long as ever. While it is open the keys still walk. It stays away when keys are waiting, or when something has just hurt the hero.
