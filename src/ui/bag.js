@@ -1,6 +1,7 @@
 // The Bag: NetHack's inventory menu, shown as a clay sack. Clicking a thing picks it from that menu, and NetHack
 // answers with its own list of what can be done with it. Dragging picks from both lists at once.
-import { HERO_ROWS, SLOTS, intent, pack, sizeOf, slotBox } from '../game/pack.js';
+import { paint } from './paint.js';
+import { HERO_ROWS, SLOTS, fits, handFor, intent, pack, sizeOf, slotBox } from '../game/pack.js';
 import { SackView } from '../view/sack.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -39,11 +40,11 @@ export class Bag {
   button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }
   say(item) {
     const n = this.packed.worn.size + this.packed.loose.length;
-    this.label.textContent = this.count ? `How many: ${this.count}` : item ? item.text : this.title || (n ? `${n} thing${n === 1 ? '' : 's'}. Pick one to use it${this.whole ? ', or drag it' : ''}.` : 'Nothing in here.');
+    this.label.textContent = this.count ? `How many: ${this.count}` : item ? item.text : this.title || (n ? `${n} thing${n === 1 ? '' : 's'}. Pick one to use it${this.whole ? ', or drag it' : ''}.` : 'Nothing in here.'); paint(this.label, !this.count && item?.look);
   }
 
   thing(item, from, r, loose) {
-    const b = place(el('button', 'thing'), r); b.type = 'button'; b.setAttribute('aria-label', `${item.key}: ${item.text}`); b.append(el('kbd', '', item.key)); b.disabled = this.ask.how === 'none';
+    const b = place(el('button', 'thing'), r); b.type = 'button'; b.setAttribute('aria-label', `${item.key}: ${item.text}`); b.append(paint(el('kbd', '', item.key), item.look)); b.disabled = this.ask.how === 'none';
     const n = /^(\d+) /.exec(item.text)?.[1]; if (n) b.append(el('i', '', n));
     const hot = (on) => { this.view.hover = on ? item.key : null; this.say(on ? item : null); };
     b.onpointerenter = b.onfocus = () => hot(true); b.onpointerleave = b.onblur = () => { if (!this.held) hot(false); };
@@ -51,12 +52,14 @@ export class Bag {
     b.onpointerdown = (e) => {
       dragged = false; if (e.button || !this.whole) return; const x0 = e.clientX, y0 = e.clientY, grab = loose && this.view.square('grid', x0, y0); b.setPointerCapture(e.pointerId);
       const move = (m) => {
-        if (!dragged && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return; dragged = this.held = true; b.classList.add('held'); this.view.carry(item.key, m.clientX, m.clientY);
+        if (!dragged && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return;
+        if (!dragged) for (const id of fits(from, item.thing, this.packed.worn)) this.slots.get(id).classList.add('fits');
+        dragged = this.held = true; b.classList.add('held'); this.view.carry(item.key, m.clientX, m.clientY);
         const to = this.over(m.clientX, m.clientY); for (const [id, e2] of this.slots) e2.classList.toggle('over', id === to); this.box.classList.toggle('out', to === 'out');
         this.label.textContent = to === 'out' ? 'Let go to drop it' : item.text;
       };
       const stop = (m) => {
-        b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over');
+        b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over', 'fits');
         if (dragged && m.type === 'pointerup') this.drop(item, from, m.clientX, m.clientY, loose, grab);
       };
       b.onpointermove = move; b.onpointerup = b.onpointercancel = stop;
@@ -74,12 +77,12 @@ export class Bag {
       const at = this.view.square('grid', px, py), x = Math.max(0, Math.min(this.packed.cols - loose.w, Math.round(loose.x + at.x - grab.x))), y = Math.max(0, Math.round(loose.y + at.y - grab.y));
       if (y + loose.h <= this.packed.rows) { this.places.delete(item.key); this.places.set(item.key, { x, y }); } this.draw(true); this.buttons.get(item.key)?.focus({ preventScroll: true }); return;
     }
-    const keys = intent(from, to, item.thing); if (!keys) return;
+    const keys = intent(from, to, item.thing), hand = handFor(to, item.thing); if (!keys || (hand && this.packed.worn.has(to))) return;      // NetHack would put it on the other hand
     if (to === 'sack') { const at = this.view.square('grid', px, py), [w, h] = sizeOf(item.thing), at0 = (v, size, most) => Math.max(0, Math.min(most - size, Math.round(v - size / 2))); this.places.set(item.key, { x: at0(at.x, w, this.packed.cols), y: at0(at.y, h, this.packed.rows) }); }
-    this.pick(item, keys);
+    this.pick(item, keys, hand);
   }
-  pick(item, keys = null) {
-    this.wanted = this.title ? null : { keys, item }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
+  pick(item, keys = null, hand = null) {
+    this.wanted = this.title ? null : { keys, item, hand }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
     this.answer({ picks: [{ index: item.index, count: this.count ? +this.count : -1 }] });
   }
   cancel() { this.answer({ picks: null }); }

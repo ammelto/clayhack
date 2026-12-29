@@ -1,13 +1,7 @@
 // The messages and the hero's state. Reads State; never changes it.
+import { paint } from './paint.js';
 const $ = (id) => document.getElementById(id);
 const CONDITION = { foodpois: 'food poisoning', termill: 'very ill', conf: 'confused', hallu: 'seeing things', stun: 'stunned', slime: 'turning to slime', strngl: 'choking', fly: 'flying', lev: 'floating', inlava: 'in lava', bareh: '', unconsc: 'out cold', parlyz: 'cannot move', elf_iron: 'iron burns', wolfgrip: 'held', holding: 'holding', slippery: 'slippery', submerged: 'underwater', tethered: 'tied', trapped: 'trapped', woundedl: 'hurt leg', withering: 'withering', sleeping: 'asleep', busy: 'busy', ride: 'riding', icy: 'icy', glowhands: 'glowing hands', grab: 'grabbed' };
-
-// NetHack's sixteen colours, for the player's own highlight rules, dark enough to carry white words. 8 means none.
-const PAINT = ['#3a3440', '#b3372c', '#2f7a3c', '#7d5527', '#3158b4', '#94398f', '#1f7580', '#6b6670', '', '#b8500f', '#3f7d18', '#866300', '#4a6fd0', '#b83f86', '#1c7a7a', '#554f5c'];
-function paint(el, look) {
-  el.className = ['look', 'bold', 'dim', 'italic', 'underline', 'blink'].filter((k) => (k === 'look' ? look && (look.color !== undefined || look.inverse) : look?.[k])).join(' ');
-  el.style.background = look?.color !== undefined ? PAINT[look.color] : look?.inverse ? '#3a2a35' : ''; return el;
-}
 
 export class Hud {
   constructor(state) { this.state = state; this.seen = -1; }
@@ -28,7 +22,7 @@ export class Hud {
     box.replaceChildren(...(items || []).map((i) => {
       const p = document.createElement('p'); if (i.heading) { p.className = 'heading'; p.textContent = i.text; return p; }
       if (i.key) { const k = document.createElement('kbd'); k.textContent = i.key; p.append(k); } if (i.thing) { const img = document.createElement('img'); img.alt = ''; p.append(img); picture(img, i.thing); }
-      const t = document.createElement('span'); t.textContent = i.text; p.append(t); return p;
+      const t = document.createElement('span'); t.textContent = i.text; paint(t, i.look); p.append(t); return p;
     })); box.scrollTop = at;
   }
   // Good news, one piece at a time, at the top of the window.

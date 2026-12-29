@@ -35,11 +35,12 @@ export class State {
     }
   }
 
-  applyCell({ x, y, terrain, thing, who }) {
+  applyCell({ x, y, terrain, thing, who, aim }) {
     const k = key(x, y), old = this.cells.get(k), out = {};
     // A creature or an object hides the floor. If NetHack does not say what is under it, keep what was there.
     const cell = { x, y, terrain: terrain || (old?.terrain.guess ? this.guess(x, y) : null) || old?.terrain || this.guess(x, y), thing: thing || null };
     if (thing?.kind === 'effect' && old) cell.under = old.thing?.kind === 'effect' ? old.under : old.thing;
+    if (aim) cell.aim = true;
     this.cells.set(k, cell); out.cell = cell;
 
     const before = this.at.get(k);

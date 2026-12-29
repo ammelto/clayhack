@@ -22,6 +22,7 @@ const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined)
 const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 // How the player's own hilite_status rules want something shown. 8 is no colour; the bits are NetHack's HL_ ones.
 const look = (c, bits) => { const l = {}; if (c !== 8 && c < 16) l.color = c; ['bold', 'dim', 'italic', 'underline', 'blink', 'inverse'].forEach((k, i) => { if (bits & (2 << i)) l[k] = true; }); return Object.keys(l).length ? l : null; };
+const ATTR = { 1: 2, 2: 4, 3: 8, 4: 16, 5: 32, 7: 64 };      // the same styles, as menus number them
 const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
 const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, flags
 const EXTCMD_SIZE = 24;          // struct ext_func_tab
@@ -185,7 +186,7 @@ export class Host {
   // struct glyph_info starts with: glyph, character, frame colour, flags, colour, symbol index
   glyphInfo(p) {
     const i32 = (n) => this.M.getValue(p + n * 4, 'i32');
-    return { glyph: i32(0), ch: String.fromCharCode(i32(1)), flags: i32(3), color: i32(4) & 15, sym: i32(5) };
+    return { glyph: i32(0), ch: String.fromCharCode(i32(1)), frame: i32(2), flags: i32(3), color: i32(4) & 15, sym: i32(5) };
   }
   // The object, corpse or statue a glyph stands for, or null.
   item(g, d = glyphs.decode(g.glyph)) {
@@ -213,7 +214,9 @@ export class Host {
       const b = this.glyphInfo(backPtr), k = glyphs.decode(b.glyph);
       if (k.kind === 'symbol') { const sym = glyphs.symbolName(b.sym); if (sym !== 'S_stone' && !glyphs.isEffect(sym)) terrain = { sym, color: b.color }; }
     }
-    this.emit('cell', { x, y, terrain, thing, who });
+    // While the player aims, NetHack frames the squares that will do.
+    const frame = backPtr ? this.glyphInfo(backPtr).frame ?? 8 : 8;
+    this.emit('cell', { x, y, terrain, thing, who, ...(frame !== 8 && { aim: true }) });
   }
   shim_curs(id, x, y) { if (this.windows.get(id)?.type === WINDOW.map) this.cursor = { x, y }; }
   shim_cliparound() {}
@@ -245,12 +248,12 @@ export class Host {
   shim_start_menu(id, behaviour) { const w = this.windows.get(id); if (w) { w.stays = !!(behaviour & 1); w.items = []; w.title = ''; } }
   shim_add_menu(id, glyphInfo, identifier, ch, group, attr, color, text, flags) {
     const w = this.windows.get(id); if (!w) return;
-    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && !!attr, selected: !!(flags & 1), alone: !!(flags & 2), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
+    w.items.push({ identifier, key: ch ? String.fromCharCode(ch) : '', group: group ? String.fromCharCode(group) : '', text, heading: !identifier && (!!attr || (color & 255) !== 8), look: look(color & 255, identifier ? ATTR[attr] || 0 : 0), selected: !!(flags & 1), alone: !!(flags & 2), thing: identifier && glyphInfo ? this.item(this.glyphInfo(glyphInfo)) : null });
   }
   shim_end_menu(id, prompt) { const w = this.windows.get(id); if (w) w.title = prompt || ''; }
   shim_select_menu(id, how, listPtr) {
     const w = this.windows.get(id); if (!w) return 0;
-    if (w.stays) { this.packIs(w.items.map((i) => ({ key: i.identifier ? i.key : '', text: i.text, heading: i.heading, thing: i.thing }))); return 0; }
+    if (w.stays) { this.packIs(w.items.map((i) => ({ key: i.identifier ? i.key : '', text: i.text, heading: i.heading, thing: i.thing, look: i.look }))); return 0; }
     return this.choose(w, how, listPtr);
   }
   async choose(w, how, listPtr) {
@@ -259,7 +262,7 @@ export class Host {
     const items = w.items.map((it, index) => {
       let key = it.key;
       if (it.identifier && !key) { while (used.has(letters[next])) next++; key = letters[next++] || ''; }
-      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing };
+      return { index, key: it.identifier ? key : '', pick: !!it.identifier, alone: it.alone, group: it.group, text: it.text, heading: it.heading, selected: it.selected, thing: it.thing, look: it.look };
     });
     // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
     const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));

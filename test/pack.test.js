@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
-import { SLOTS, intent, pack, slotBox, slotOf, wornOn } from '../src/game/pack.js';
+import { SLOTS, fits, handFor, intent, pack, slotBox, slotOf, wornOn } from '../src/game/pack.js';
 import { play } from './player.mjs';
 
 const thing = (name, cls) => ({ kind: 'object', name, cls, color: 7 }), item = (key, text, name, cls) => ({ index: key.charCodeAt(0), key, text, thing: thing(name, cls) });
@@ -27,6 +27,29 @@ describe('the sack', () => {
     const items = KEYS.slice(0, 5).map((k) => item(k, 'a potion', 'x', 'potion')), places = new Map(); pack(items, 10, places); places.delete('d'); places.set('d', { x: 0, y: 0 });
     const p = pack(items, 10, places), at = (k) => { const l = p.loose.find((q) => q.item.key === k); return [l.x, l.y]; }; tidy(p); expect(at('d')).toEqual([0, 0]); expect(at('a')).not.toEqual([0, 0]); expect(at('e')).toEqual([4, 0]);
     pack(items.slice(1), 10, places); expect(places.has('a')).toBe(false); expect(places.get('d')).toEqual({ x: 0, y: 0 });
+  });
+
+  it('lights the slots a thing can go to', () => {
+    const lit = (from, t, worn = {}) => fits(from, t, new Map(Object.entries(worn).map(([s, text]) => [s, { text }]))).sort().join(' '), ring = thing('x', 'ring'), shield = thing('small shield', 'armor');
+    expect(lit('sack', ring)).toBe('ring1 ring2 weapon'); expect(lit('sack', ring, { ring1: 'a ring (on left hand)' })).toBe('ring2 weapon'); expect(lit('ring1', ring, { ring1: 'a ring (on left hand)' })).toBe('');
+    expect(lit('sack', thing('dagger', 'weapon'))).toBe('quiver weapon'); expect(lit('weapon', thing('dagger', 'weapon'))).toBe('alt quiver'); expect(lit('sack', thing('apple', 'food'))).toBe('weapon'); expect(lit('sack', { kind: 'corpse', name: 'newt' })).toBe('weapon');
+    expect(lit('sack', thing('plate mail', 'armor'))).toBe('body weapon'); expect(lit('sack', thing('plate mail', 'armor'), { cloak: 'a cloak (being worn)' })).toBe('weapon'); expect(lit('sack', thing('T-shirt', 'armor'), { body: 'a mail (being worn)' })).toBe('weapon');
+    expect(lit('sack', shield, { weapon: 'a spear (weapon in right hand)' })).toBe('shield weapon'); expect(lit('sack', shield, { weapon: 'a two-handed sword (weapon in hands)' })).toBe('weapon'); expect(lit('sack', shield, { alt: 'a dagger (wielded in left hand)' })).toBe('weapon');
+    expect(lit('sack', thing('blindfold', 'tool'))).toBe('eyes weapon'); expect(lit('sack', thing('x', 'amulet'))).toBe('amulet weapon');
+  });
+  it('puts a ring on the hand it was dropped on', async () => {
+    for (const slot of ['ring1', 'ring2']) {
+      const ring = thing('x', 'ring'); let did = 0, asked = null, worn = null;
+      const log = await play((ask) => {
+        if (ask.kind === 'command') return [{ key: '\x17' }, { key: 'i' }, { key: 'i' }][did++] || null;
+        if (ask.kind === 'line') return { text: 'blessed ring of adornment' };
+        if (ask.bag) { const it = ask.items.find((i) => i.thing?.cls === 'ring'); if (did > 2) { worn = slotOf(it); return null; } return { picks: [{ index: it.index }] }; }
+        if (ask.kind === 'menu') { const keys = intent('sack', slot, ring); return { picks: [{ index: ask.items.find((i) => keys.includes(i.key)).index }] }; }
+        if (ask.kind === 'key' && ask.choices === 'rl') { asked = ask.query; return { key: handFor(slot, ring) }; }
+        return { key: '\x1b' };
+      }, { seed: 7, options: { playmode: 'debug', role: 'Valkyrie' } });
+      expect(log.crash).toBeNull(); expect(asked).toMatch(/Right or Left/); expect(worn).toBe(slot);
+    }
   });
 
   // The whole way through the real engine, as the sack does it: pick a thing, then the action the drag stands for.

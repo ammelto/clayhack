@@ -72,7 +72,7 @@ const W = new THREE.Matrix4(), BED = 2.1;
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
+    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
     this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.layBed(); this.cull(); this.move(t); });
   }
@@ -100,7 +100,7 @@ export class Terrain {
     for (const [key, t] of this.tiles) t.mesh.visible = t.mesh.count > 0 && seen(key); for (const [key, c] of this.crowds) for (const [t] of c.parts) t.mesh.visible = t.mesh.count > 0 && seen(key);
   }
 
-  reset() { this.known.clear(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset() { this.known.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const [model, key] of d.put) this.crowds.get(model)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // Puts up the decor themes.js asks for on this square, if that has changed.
@@ -135,9 +135,15 @@ export class Terrain {
     this.squares.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
 
+  // A pale frame round each square that will do, while the player aims. Drawn like the cursor, not like clay: it is not a thing.
+  frame() {
+    if (!this.frames) { if (!this.aims.size) return; this.frames = new THREE.InstancedMesh(new THREE.RingGeometry(0.56, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.85, depthWrite: false }), COLS * ROWS); this.frames.frustumCulled = false; this.scene.add(this.frames); }
+    let n = 0; for (const { x, y } of this.aims.values()) this.frames.setMatrixAt(n++, M.makeTranslation(x, 0.05, y)); this.frames.count = n; this.frames.visible = n > 0; this.frames.instanceMatrix.needsUpdate = true; this.stage.dirty = true;
+  }
+
   // `fly` is { dx, dy } while an object is in the air.
   set(cell, fly = null) {
-    const sq = cell.y * COLS + cell.x, was = this.known.get(sq)?.terrain; this.known.set(sq, { ...cell }); if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.unknown && was.sym !== cell.terrain.sym) this.spring(cell.x, cell.y, 0.1);
+    const sq = cell.y * COLS + cell.x, was = this.known.get(sq)?.terrain; this.known.set(sq, { ...cell }); if (cell.aim ? !this.aims.has(sq) : this.aims.delete(sq)) { if (cell.aim) this.aims.set(sq, cell); this.frame(); } if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.unknown && was.sym !== cell.terrain.sym) this.spring(cell.x, cell.y, 0.1);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.known.has((cell.y + j) * COLS + cell.x + i)) this.dress(cell.x + i, cell.y + j);
   }

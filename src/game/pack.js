@@ -64,6 +64,22 @@ export function pack(items, cols, places = new Map(), least = 4) {
   return { worn, loose, others, cols, rows: Math.max(least, ...loose.map((l) => l.y + l.h)) };
 }
 
+// The slots a thing can be dragged to, to light them up: where NetHack would take it, as far as the player can tell. It
+// lets anything be wielded. What is already worn has to come off first, and so does whatever covers the place.
+const isRing = (thing) => thing.kind === 'object' && wornOn(thing) === 'ring';
+export function fits(from, thing, worn) {
+  if (!['sack', 'weapon', 'alt', 'quiver'].includes(from)) return [];
+  const out = [from === 'weapon' ? 'alt' : 'weapon'], free = (...ids) => ids.every((id) => !worn.has(id)), held = `${worn.get('weapon')?.text} ${worn.get('alt')?.text}`;
+  if (from !== 'quiver' && /^(weapon|gem)$/.test(thing.cls)) out.push('quiver');
+  if (isRing(thing)) return [...out, ...['ring1', 'ring2'].filter((id) => free(id))];
+  if (thing.kind !== 'object' || !(/^(armor|amulet)$/.test(thing.cls) || /^(blindfold|towel|lenses)$/.test(thing.name))) return out;
+  const on = wornOn(thing), busy = on === 'shield' && / \((wielded in|(weapon in|tethered to) \w+s\b)/.test(held);      // both hands are full
+  if (!busy && free(on, ...({ body: ['cloak'], shirt: ['cloak', 'body'] }[on] || []))) out.push(on);
+  return out;
+}
+// NetHack asks which hand a ring goes on, if both are free. The slot it was dropped on has already said.
+export const handFor = (to, thing) => (isRing(thing) && { ring1: 'l', ring2: 'r' }[to]) || null;
+
 // Dragging is a shortcut through NetHack's own list of what can be done with an item: these are the letters it uses
 // there, best first. If NetHack does not offer one, its list stays open and the player chooses.
 export function intent(from, to, thing) {
@@ -72,5 +88,6 @@ export function intent(from, to, thing) {
   if (to === from) return null;
   if (to === 'weapon') return ['w'];
   if (to === 'quiver') return ['Q'];
+  if (to === 'alt' && from === 'weapon') return ['x'];
   return thing.cls === 'armor' ? ['W'] : thing.cls === 'ring' || thing.cls === 'amulet' || to === 'eyes' || thing.name === 'meat ring' ? ['P'] : ['w'];
 }

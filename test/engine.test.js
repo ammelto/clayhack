@@ -53,6 +53,23 @@ describe('the engine', () => {
     const wild = await play(wanderer(400), { seed: 9 }), feet = wild.events.filter((e) => e.t === 'underfoot' && e.terrain); for (const e of feet) expect(e.terrain.sym).toMatch(TRAP);
   });
 
+  it('marks the squares a jump can reach, and only while aiming', async () => {
+    const options = { playmode: 'debug', role: 'Knight', race: 'human', align: 'lawful', pettype: 'none' }, s = new State(); let aims = null, hero = null, n = 0;
+    const marked = () => [...s.cells.values()].filter((c) => c.aim).map((c) => [Math.abs(c.x - s.hero.x), Math.abs(c.y - s.hero.y)].sort().join());
+    const log = await play((ask, m) => {
+      for (const e of m.events) s.apply(e);
+      if (ask.kind === 'command') { if (n === 2) expect(marked()).toEqual([]); return [{ key: '\x06' }, { key: '#' }][n++] || null; }
+      if (ask.kind === 'extended') return { name: 'jump' }; if (ask.kind === 'position') { aims ??= marked(); hero = s.hero; }
+      return ask.kind === 'menu' ? { picks: null } : { key: '\x1b' };
+    }, { options, seed: 3 });
+    expect(log.crash).toBeNull(); expect(hero).toBeTruthy(); expect(aims.length).toBeGreaterThan(0); expect(new Set(aims)).toEqual(new Set(['1,2']));      // as a knight moves in chess
+  });
+  it('shows menus in the colours the player asked for', async () => {
+    const rules = 'OPTIONS=menucolors\nMENUCOLOR="spear"=red&bold\nMENUCOLOR="shield"=green&underline\nOPTIONS=menu_headings:magenta\n'; let items = null;
+    await play((ask) => { if (ask.kind === 'menu') items = ask.items; return ask.kind === 'command' ? (items ? null : { key: 'i' }) : { picks: null, key: '\x1b' }; }, { options: { role: 'Valkyrie', race: 'human', align: 'neutral' }, files: { '/.nethackrc': new TextEncoder().encode(rules) }, seed: 3 });
+    const of = (t) => items.find((i) => i.text.includes(t)); expect(of('spear').look).toEqual({ color: 1, bold: true }); expect(of('shield').look).toEqual({ color: 2, underline: true }); expect(of('dagger')?.look ?? null).toBeNull(); expect(of('Weapons')).toMatchObject({ heading: true, look: { color: 5 } });
+  });
+
   it('plays 80 games of 500 commands without a fault', async () => {
     const logs = [];
     for (let i = 0; i < 80; i += 5) logs.push(...await Promise.all(Array.from({ length: 5 }, (_, k) => play((i + k) % 4 === 0 ? wanderer(500) : hunter(500)))));

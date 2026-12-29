@@ -1,5 +1,6 @@
 // Everything NetHack asks that is not a step on the map: menus, questions, typed answers, pages of text.
 // Each function shows one ask and calls answer() once. Keys go to `key(k)` of whatever is open.
+import { paint } from './paint.js';
 import { walk } from './input.js';
 
 // The commands most games need, first in the list. Everything else follows.
@@ -7,13 +8,14 @@ const COMMON = 'pray loot chat open close kick force sit offer engrave enhance r
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; }
+  constructor(root, answer, bag = null) { this.root = root; this.send = answer; this.open = null; this.bag = bag; this.last = null; this.again = null; this.hand = null; }
   close() { if (this.bag?.box) this.bag.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { this.close(); this.send(a); }
 
   // Returns true if this ask needs a dialog.
   show(ask) {
-    const before = this.last; this.last = ask; this.close();
+    const before = this.last, hand = this.hand; this.last = ask; this.hand = null; this.close();
+    if (hand && ask.kind === 'key' && ask.choices === 'rl') { this.send({ key: hand }); return true; }      // the ring was dropped on that hand
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
     const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
@@ -29,9 +31,9 @@ export class Dialogs {
     this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
   }
   // NetHack's list of what can be done with a thing from the sack. A drag has already said which.
-  act(ask, { keys, item }) {
+  act(ask, { keys, item, hand }) {
     const it = keys?.map((k) => ask.items.find((i) => i.key === k)).find(Boolean);
-    if (it) { this.again = 'drag'; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
+    if (it) { this.again = 'drag'; this.hand = hand; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
     const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
     const back = (a) => { if (!a.picks) this.again = 'back'; };
     this.open = this.menu(ask, box, back); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.style.setProperty('--sack', `${this.bag.view.cx}px`); box.setAttribute('aria-label', item.text); return true;
@@ -53,8 +55,8 @@ export class Dialogs {
       const row = rows.get(it.index), now = picked.has(it.index); row.classList.toggle('on', now); row.setAttribute('aria-pressed', now); row.querySelector('i')?.remove(); if (picked.get(it.index) > 0) row.append(el('i', '', `${picked.get(it.index)} of them`));
     };
     for (const it of ask.items) {
-      if (!it.pick || !can) { const p = el('p', it.heading ? 'heading' : 'plain', (it.key ? `${it.key} - ` : '') + it.text); if (it.text.trim()) { rows.set(it.index, p); list.append(p); } continue; }
-      const row = this.button('', () => choose(it), `row${picked.has(it.index) ? ' on' : ''}`); row.append(el('kbd', '', it.key || '\u00b7')); if (it.thing) { const img = el('img'); img.alt = ''; row.append(this.picture ? this.picture(img, it.thing) : img); } row.append(el('span', '', it.text)); if (many) row.setAttribute('aria-pressed', picked.has(it.index)); rows.set(it.index, row); list.append(row);
+      if (!it.pick || !can) { const p = el('p', it.heading ? 'heading' : 'plain', (it.key ? `${it.key} - ` : '') + it.text); paint(p, it.look); if (it.text.trim()) { rows.set(it.index, p); list.append(p); } continue; }
+      const row = this.button('', () => choose(it), `row${picked.has(it.index) ? ' on' : ''}`); row.append(el('kbd', '', it.key || '\u00b7')); if (it.thing) { const img = el('img'); img.alt = ''; row.append(this.picture ? this.picture(img, it.thing) : img); } row.append(paint(el('span', '', it.text), it.look)); if (many) row.setAttribute('aria-pressed', picked.has(it.index)); rows.set(it.index, row); list.append(row);
     }
     find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const it of ask.items) { const r = rows.get(it.index); if (r) r.hidden = !!q && (it.heading || !it.text.toLowerCase().includes(q)); } };
     find.onkeydown = (e) => { if (e.key !== 'Enter') return; const hits = ask.items.filter((i) => i.pick && seen(i)); if (!can || !find.value) return done(); if (hits[0]) choose(hits[0]); find.value = ''; find.oninput(); find.blur(); };

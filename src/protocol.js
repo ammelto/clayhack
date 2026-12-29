@@ -9,7 +9,7 @@
 //   { type: 'crash', error: string }
 //
 // Event (in the order things happened; `t` says which):
-//   cell     { x, y, terrain, thing, who }   what one map square now shows
+//   cell     { x, y, terrain, thing, who, aim }   what one map square now shows; aim: it is one of the squares that will do
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)
@@ -44,7 +44,7 @@
 //   { n, kind: 'extended', commands: [{ name, about }] }   answer { name } or { name: null }
 //   { n, kind: 'menu', title, how: 'none' | 'one' | 'any', bag, items: [MenuItem] }  answer { picks: [{ index, count }] } or { picks: null }
 //       bag is true when these are things the hero is carrying
-//       MenuItem { index, key, pick, alone, group, text, heading, selected, thing }   pick: it can be chosen, even if the letters
+//       MenuItem { index, key, pick, alone, group, text, heading, selected, thing, look }   pick: it can be chosen, even if the letters
 //       ran out and key is ''. alone: leave it out when choosing everything. group: a key that chooses every item of its kind. thing is null or { kind, name, cls, color } as for a cell.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
 //   { n, kind: 'text', lines, title? }               answer {}
