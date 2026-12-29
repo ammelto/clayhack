@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
+import { flow, flowing } from './liquid.js';
 import { decorFor, hash, markFor, themeFor } from './themes.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
@@ -36,11 +37,11 @@ const STRIP = 10, strip = (x) => Math.floor(x / STRIP);
 
 // Every square of a strip that shows one kind of tile, drawn in one go.
 class Tiles {
-  constructor(scene, mesh, most = STRIP * ROWS) {
-    ownMarks(mesh.material); this.most = most;
+  constructor(scene, mesh, most = STRIP * ROWS, liquid = null) {
+    if (liquid) flowing(mesh.material, liquid); else ownMarks(mesh.material); this.most = most;
     this.mesh = new THREE.InstancedMesh(mesh.geometry, mesh.material, most); this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.slots = new Map(); this.squares = [];
-    scene.add(this.mesh);
+    if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; scene.add(this.mesh);
   }
   put(sq, matrix, color) {
     let i = this.slots.get(sq); if (i === undefined) { if (this.mesh.count >= this.most) return; i = this.mesh.count++; this.slots.set(sq, i); this.squares[i] = sq; }
@@ -70,9 +71,9 @@ const W = new THREE.Matrix4(), BED = 2.1;
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
+    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.crowds = new Map(); this.beds = new Map(); this.style = 'main'; this.name = '';
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
-    this.dressUp(); stage.onPose.push(() => { this.layBed(); this.cull(); });
+    this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.layBed(); this.cull(); this.move(t); });
   }
 
   // Go somewhere else: `style` is the kind of wall NetHack draws there, `name` what the status line calls the level.
@@ -81,6 +82,13 @@ export class Terrain {
     const t = themeFor(this.style, this.name), key = JSON.stringify(t); if (key === this.wearing) return; this.wearing = key; this.theme = t; this.colours = colours(t); this.stage.setting(t); this.bedAt = null;
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
+
+  // Traps that have been found, and fountains, keep moving a little. What they do goes by the clock and the square alone.
+  move(t) {
+    this.now = t; for (const [sq, m] of this.movers) { const go = m.at === null ? 0 : (t - m.at) / 0.9; if (go >= 1) m.at = null; m.def.move(m.part, (this.stage.calm ? 0.4 : 1) * t + (sq % 17) * 0.7, go > 0 && go < 1 ? go : 0); }
+  }
+  // Something has set foot on this square, or a trap has just come to light there: if there is a trap to be seen, it goes off.
+  spring(x, y, wait = 0) { const m = this.movers.get(y * COLS + x); if (m && /trap|pit|hole|mine|web|board|portal|square|teleporter/.test(m.sym)) m.at = (this.now || 0) + wait; }
 
   cull() {
     const reach = this.stage.reach || 14, x = this.stage.at.x, seen = (key) => { const at = +key.slice(key.lastIndexOf('|') + 1) * STRIP; return at + STRIP > x - reach && at < x + reach; };
@@ -118,12 +126,12 @@ export class Terrain {
     const have = this.squares.get(sq); if (!have) return;
     for (const t of have.tiles) this.tiles.get(t)?.take(sq);
     for (const o of have.props) this.scene.remove(o);
-    this.squares.delete(sq);
+    this.squares.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
 
   // `fly` is { dx, dy } while an object is in the air.
   set(cell, fly = null) {
-this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly);
+    const was = this.known.get(cell.y * COLS + cell.x); this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter(cell.terrain.style); this.draw(cell, fly); if (was && !was.terrain.unknown && was.terrain.sym !== cell.terrain.sym) this.spring(cell.x, cell.y);
     const front = this.known.get((cell.y + 1) * COLS + cell.x); if (front) this.draw(front);      // it may need to duck, or stand up again
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.known.has((cell.y + j) * COLS + cell.x + i)) this.dress(cell.x + i, cell.y + j);
   }
@@ -151,14 +159,17 @@ this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter
   lay(sq, x, y, terrain, def, have) {
     const variant = Math.floor(hash(x, y, 1) * def.variants), mark = def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[def.forms] + (mark ? `/${mark}/${this.theme.accent.toString(16)}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
     have.tiles.push(key);
+    if (/^lava/.test(def.liquid) && (x + 2 * y) % 5 === 0) this.stage.fires.set(`lava${sq}`, [{ x, y: 0.5, z: y, power: 0.9 }]);
     const place = () => {
+      // Liquids lie exactly flat and square, or they would not join.
+      if (def.liquid && !def.raised) { this.tiles.get(key).put(sq, M.compose(P.set(x, def.sunk ? -0.32 : -0.25, y), Q.identity(), S), C.setRGB(1, 1, 1)); this.stage.dirty = true; return; }
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02), y);
       this.tiles.get(key).put(sq, M.compose(P, Q.setFromEuler(E), S), C.setRGB(...(this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim)); this.stage.dirty = true;
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };
-    const made = (mesh) => { if (!this.tiles.has(key)) this.tiles.set(key, new Tiles(this.scene, mesh)); if (this.squares.get(sq) === have) place(); };
+    const made = (mesh) => { if (!this.tiles.has(key)) { const t = new Tiles(this.scene, mesh, undefined, def.liquid); this.tiles.set(key, t); if (/^lava/.test(def.liquid)) this.stage.heat.watch(t.mesh); } if (this.squares.get(sq) === have) place(); };
     const m = shelf.get(spec, made); if (m) made(m);
   }
 
@@ -166,6 +177,7 @@ this.known.set(cell.y * COLS + cell.x, cell); if (cell.terrain.style) this.enter
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
       const o = model.clone(); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
+      const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), at = this.movers.get(sq)?.at ?? null; this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
   }

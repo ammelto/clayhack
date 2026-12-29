@@ -34,7 +34,7 @@ const K = {
     const c = kit.critter({ detail: 44, ...o });
     for (const m of [...c.head.children]) if (m.position.x === 0.085) c.head.remove(m);
     for (const s of [-1, 1]) { const e = kit.eye(eyeSize, { pupilSize: 0.62, ...(white && { white }) }); e.position.set(0.082, 0.05, s * 0.056); e.rotation.y = Math.PI / 2 - s * 0.35; c.head.add(e); }
-    c.head.scale.setScalar(headSize); c.head.position.y += 0.05; return c;
+    c.head.scale.setScalar(headSize); c.head.position.y += 0.05; c.head.name = 'head'; return c;
   },
   forward: (o, scale = 1) => { const g = new THREE.Group(); o.rotation.y = -Math.PI / 2; o.scale.setScalar(scale); g.add(o); return g; },
 };

@@ -73,8 +73,14 @@ main(void)
     for (i = 0; i < NUMMONS; i++) {
         printf("%s\n[", i ? "," : "");
         str(mons[i].pmnames[NEUTRAL]);
-        printf(",%d,%d,%d]", (int) mons[i].mlet, (int) mons[i].mcolor,
+        printf(",%d,%d,%d,[", (int) mons[i].mlet, (int) mons[i].mcolor,
                (int) mons[i].msize);
+        /* how it attacks, for the animation: AT_BITE and so on */
+        for (k = 0, g = 0; k < NATTK; k++)
+            if (mons[i].mattk[k].aatyp != AT_NONE
+                && mons[i].mattk[k].aatyp != AT_BOOM)
+                printf("%s%d", g++ ? "," : "", (int) mons[i].mattk[k].aatyp);
+        printf("]]");
     }
     printf("],\n\"objects\":[");
     for (i = 0; i < NUM_OBJECTS; i++) {

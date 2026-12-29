@@ -9,7 +9,7 @@ const symbolNames = new Map(tables.symbols.map(([i, name]) => [i, name]));
 // NetHack's monster classes, in its own order: a to z, A to Z, then the odd ones. A ghost's letter is a space.
 const LETTERS = '?abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ \'&;:~]';
 export const version = tables.version;
-export const monsters = tables.monsters.map(([name, letter, color, size]) => ({ name, letter: LETTERS[letter] || '?', color, size }));
+export const monsters = tables.monsters.map(([name, letter, color, size, fights]) => ({ name, letter: LETTERS[letter] || '?', color, size, fights }));      // fights: its kinds of attack, as monattk.h numbers them
 
 export function decode(glyph) {
   let lo = 0, hi = starts.length - 1;
