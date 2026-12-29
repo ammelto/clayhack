@@ -1,7 +1,7 @@
 // The Bag: NetHack's inventory menu, shown as a clay sack. Clicking a thing picks it from that menu, and NetHack
 // answers with its own list of what can be done with it. Dragging picks from both lists at once.
 import { paint } from './paint.js';
-import { HERO_ROWS, SLOTS, fits, handFor, intent, pack, sizeOf, slotBox } from '../game/pack.js';
+import { HERO_ROWS, SLOTS, fits, handFor, inTheWay, intent, pack, sizeOf, slotBox, taken } from '../game/pack.js';
 import { SackView } from '../view/sack.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -53,13 +53,14 @@ export class Bag {
       dragged = false; if (e.button || !this.whole) return; const x0 = e.clientX, y0 = e.clientY, grab = loose && this.view.square('grid', x0, y0); b.setPointerCapture(e.pointerId);
       const move = (m) => {
         if (!dragged && Math.hypot(m.clientX - x0, m.clientY - y0) < 7) return;
-        if (!dragged) for (const id of fits(from, item.thing, this.packed.worn)) this.slots.get(id).classList.add('fits');
+        if (!dragged) for (const [cls, ids] of Object.entries({ fits: fits(from, item.thing, this.packed.worn), taken: taken(from, item.thing, this.packed.worn) })) for (const id of ids) this.slots.get(id).classList.add(cls);
         dragged = this.held = true; b.classList.add('held'); this.view.carry(item.key, m.clientX, m.clientY);
         const to = this.over(m.clientX, m.clientY); for (const [id, e2] of this.slots) e2.classList.toggle('over', id === to); this.box.classList.toggle('out', to === 'out');
-        this.label.textContent = to === 'out' ? 'Let go to drop it' : item.text;
+        const first = this.slots.get(to)?.classList.contains('taken') && inTheWay(to, this.packed.worn).map((id) => this.packed.worn.get(id).text.replace(/ \([^()]*\)$/, '')).join(' and ');
+        this.label.textContent = to === 'out' ? 'Let go to drop it' : first ? `In the way: ${first}` : item.text;
       };
       const stop = (m) => {
-        b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over', 'fits');
+        b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over', 'fits', 'taken');
         if (dragged && m.type === 'pointerup') this.drop(item, from, m.clientX, m.clientY, loose, grab);
       };
       b.onpointermove = move; b.onpointerup = b.onpointercancel = stop;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
-import { SLOTS, fits, handFor, intent, pack, slotBox, slotOf, wornOn } from '../src/game/pack.js';
+import { SLOTS, fits, handFor, inTheWay, intent, pack, slotBox, slotOf, taken, wornOn } from '../src/game/pack.js';
 import { play } from './player.mjs';
 
 const thing = (name, cls) => ({ kind: 'object', name, cls, color: 7 }), item = (key, text, name, cls) => ({ index: key.charCodeAt(0), key, text, thing: thing(name, cls) });
@@ -30,12 +30,17 @@ describe('the sack', () => {
   });
 
   it('lights the slots a thing can go to', () => {
-    const lit = (from, t, worn = {}) => fits(from, t, new Map(Object.entries(worn).map(([s, text]) => [s, { text }]))).sort().join(' '), ring = thing('x', 'ring'), shield = thing('small shield', 'armor');
-    expect(lit('sack', ring)).toBe('ring1 ring2 weapon'); expect(lit('sack', ring, { ring1: 'a ring (on left hand)' })).toBe('ring2 weapon'); expect(lit('ring1', ring, { ring1: 'a ring (on left hand)' })).toBe('');
+    const on = (worn) => new Map(Object.entries(worn).map(([s, text]) => [s, { text }])), lit = (from, t, worn = {}) => fits(from, t, on(worn)).sort().join(' '), full = (from, t, worn = {}) => taken(from, t, on(worn)).join(' '), ring = thing('x', 'ring'), shield = thing('small shield', 'armor');
+    expect(lit('sack', ring)).toBe('ring1 ring2'); expect(lit('sack', ring, { ring1: 'a ring (on left hand)' })).toBe('ring2'); expect(lit('ring1', ring, { ring1: 'a ring (on left hand)' })).toBe('ring1');
     expect(lit('sack', thing('dagger', 'weapon'))).toBe('quiver weapon'); expect(lit('weapon', thing('dagger', 'weapon'))).toBe('alt quiver'); expect(lit('sack', thing('apple', 'food'))).toBe('weapon'); expect(lit('sack', { kind: 'corpse', name: 'newt' })).toBe('weapon');
-    expect(lit('sack', thing('plate mail', 'armor'))).toBe('body weapon'); expect(lit('sack', thing('plate mail', 'armor'), { cloak: 'a cloak (being worn)' })).toBe('weapon'); expect(lit('sack', thing('T-shirt', 'armor'), { body: 'a mail (being worn)' })).toBe('weapon');
-    expect(lit('sack', shield, { weapon: 'a spear (weapon in right hand)' })).toBe('shield weapon'); expect(lit('sack', shield, { weapon: 'a two-handed sword (weapon in hands)' })).toBe('weapon'); expect(lit('sack', shield, { alt: 'a dagger (wielded in left hand)' })).toBe('weapon');
-    expect(lit('sack', thing('blindfold', 'tool'))).toBe('eyes weapon'); expect(lit('sack', thing('x', 'amulet'))).toBe('amulet weapon');
+    expect(lit('sack', thing('plate mail', 'armor'))).toBe('body'); expect(lit('sack', thing('plate mail', 'armor'), { cloak: 'a cloak (being worn)' })).toBe(''); expect(lit('sack', thing('T-shirt', 'armor'), { body: 'a mail (being worn)' })).toBe('');
+    expect(lit('sack', shield, { weapon: 'a spear (weapon in right hand)' })).toBe('shield'); expect(lit('sack', shield, { weapon: 'a two-handed sword (weapon in hands)' })).toBe(''); expect(lit('sack', shield, { alt: 'a dagger (wielded in left hand)' })).toBe('');
+    expect(lit('sack', thing('blindfold', 'tool'))).toBe('eyes weapon'); expect(lit('sack', thing('x', 'amulet'))).toBe('amulet');
+    // Armour always shows its own place, and nowhere else, even when something has to come off first.
+    for (const t of all.filter((t) => t.cls === 'armor')) { const own = wornOn(t); expect(lit('sack', t)).toBe(own); expect(full('sack', t)).toBe(''); expect(lit('sack', t, { [own]: 'a thing (being worn)' })).toBe(''); expect(full('sack', t, { [own]: 'a thing (being worn)' })).toBe(own); expect(lit(own, t, { [own]: 'a thing (being worn)', cloak: 'a cloak (being worn)' })).toBe(own); expect(full(own, t, { [own]: 'a thing (being worn)' })).toBe(''); expect(intent(own, own, t)).toBe(null); }
+    expect(full('sack', thing('T-shirt', 'armor'), { cloak: 'a cloak (being worn)' })).toBe('shirt'); expect(inTheWay('shirt', on({ cloak: 'a cloak (being worn)', body: 'a mail (being worn)' }))).toEqual(['cloak', 'body']);
+    expect(full('sack', shield, { weapon: 'a two-handed sword (weapon in hands)' })).toBe('shield'); expect(inTheWay('shield', on({ weapon: 'a spear (weapon in right hand)', alt: 'a dagger (wielded in left hand)' }))).toEqual(['alt']);
+    expect(full('sack', ring, { ring1: 'a ring (on left hand)' })).toBe('ring1'); expect(full('helmet', thing('helmet', 'armor'), { helmet: 'a helmet (being worn)' })).toBe(''); expect(full('sack', thing('dagger', 'weapon'), { weapon: 'a spear (weapon in right hand)' })).toBe('');
   });
   it('puts a ring on the hand it was dropped on', async () => {
     for (const slot of ['ring1', 'ring2']) {

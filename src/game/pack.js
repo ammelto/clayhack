@@ -65,18 +65,23 @@ export function pack(items, cols, places = new Map(), least = 4) {
 }
 
 // The slots a thing can be dragged to, to light them up: where NetHack would take it, as far as the player can tell. It
-// lets anything be wielded. What is already worn has to come off first, and so does whatever covers the place.
+// lets anything be wielded, but what is made to be worn lights only its own place. What is already worn has to come off
+// first, and so does whatever covers the place: then the place is `taken`, and `inTheWay` says by what.
 const isRing = (thing) => thing.kind === 'object' && wornOn(thing) === 'ring';
+const HANDS = ['weapon', 'alt', 'quiver'], COVER = { body: ['cloak'], shirt: ['cloak', 'body'] };
+const placesOf = (thing) => (isRing(thing) ? ['ring1', 'ring2'] : thing.kind === 'object' && (/^(armor|amulet)$/.test(thing.cls) || /^(blindfold|towel|lenses)$/.test(thing.name)) ? [wornOn(thing)] : []);
+export function inTheWay(id, worn) {
+  const on = [id, ...(COVER[id] || [])].filter((s) => worn.has(s)); if (on.length || id !== 'shield') return on;
+  return ['weapon', 'alt'].filter((s) => / \((wielded in|(weapon in|tethered to) \w+s\b)/.test(worn.get(s)?.text)).slice(0, 1);      // both hands are full
+}
+const loose = (from) => from === 'sack' || HANDS.includes(from);
 export function fits(from, thing, worn) {
-  if (!['sack', 'weapon', 'alt', 'quiver'].includes(from)) return [];
-  const out = [from === 'weapon' ? 'alt' : 'weapon'], free = (...ids) => ids.every((id) => !worn.has(id)), held = `${worn.get('weapon')?.text} ${worn.get('alt')?.text}`;
-  if (from !== 'quiver' && /^(weapon|gem)$/.test(thing.cls)) out.push('quiver');
-  if (isRing(thing)) return [...out, ...['ring1', 'ring2'].filter((id) => free(id))];
-  if (thing.kind !== 'object' || !(/^(armor|amulet)$/.test(thing.cls) || /^(blindfold|towel|lenses)$/.test(thing.name))) return out;
-  const on = wornOn(thing), busy = on === 'shield' && / \((wielded in|(weapon in|tethered to) \w+s\b)/.test(held);      // both hands are full
-  if (!busy && free(on, ...({ body: ['cloak'], shirt: ['cloak', 'body'] }[on] || []))) out.push(on);
+  if (!loose(from)) return [from];      // it is worn: this is where it belongs, and letting go here leaves it on
+  const out = placesOf(thing).filter((id) => !inTheWay(id, worn).length); if (isRing(thing) || /^(armor|amulet)$/.test(thing.cls)) return out;
+  out.push(from === 'weapon' ? 'alt' : 'weapon'); if (from !== 'quiver' && /^(weapon|gem)$/.test(thing.cls)) out.push('quiver');
   return out;
 }
+export const taken = (from, thing, worn) => (loose(from) ? placesOf(thing).filter((id) => inTheWay(id, worn).length) : []);
 // NetHack asks which hand a ring goes on, if both are free. The slot it was dropped on has already said.
 export const handFor = (to, thing) => (isRing(thing) && { ring1: 'l', ring2: 'r' }[to]) || null;
 
