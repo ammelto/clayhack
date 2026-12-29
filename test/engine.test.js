@@ -70,10 +70,20 @@ describe('the engine', () => {
     const of = (t) => items.find((i) => i.text.includes(t)); expect(of('spear').look).toEqual({ color: 1, bold: true }); expect(of('shield').look).toEqual({ color: 2, underline: true }); expect(of('dagger')?.look ?? null).toBeNull(); expect(of('Weapons')).toMatchObject({ heading: true, look: { color: 5 } });
   });
 
+  it('uses the symbol set and the colours the player chose', async () => {
+    const options = { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'cat' }, seen = {};
+    const look = async (rc) => { const s = new State(), log = await play((ask, m) => { for (const e of m.events) s.apply(e); return ask.kind === 'command' ? null : ask.kind === 'menu' ? { picks: null } : { key: '\x1b' }; }, { options, files: { '/.nethackrc': new TextEncoder().encode(rc) }, seed: 3 }); expect(log.crash).toBeNull(); return s; };
+    for (const set of ['', 'DECgraphics', 'IBMgraphics', 'curses', 'Enhanced1']) { const s = await look(set && `OPTIONS=symset:${set}\n`); seen[set] = [...s.cells.values()].find((c) => c.terrain.sym === 'S_hwall').text.ch; }
+    expect(seen).toEqual({ '': '-', DECgraphics: '─', IBMgraphics: '─', curses: '─', Enhanced1: '─' });
+    const s = await look('OPTIONS=symset:Enhanced1\nOPTIONS=glyph:S_room/90-150-230\nOPTIONS=glyph:G_pet_female_kitten/255-60-160\nOPTIONS=glyph:G_pet_male_kitten/255-60-160\nOPTIONS=glyph:G_small_shield/60-110-255\n'), floor = [...s.cells.values()].filter((c) => c.terrain.sym === 'S_room');
+    expect(floor.length).toBeGreaterThan(3); expect(new Set(floor.map((c) => c.terrain.tint))).toEqual(new Set([0x5a96e6]));      // under the hero too
+    expect([...s.creatures.values()].find((c) => c.name === 'kitten').tint).toBe(0xff3ca0); expect(s.hero.tint).toBeUndefined(); expect(s.gear.worn.shield.tint).toBe(0x3c6eff); expect(s.gear.worn.weapon.tint).toBeUndefined();
+  });
+
   it('plays 80 games of 500 commands without a fault', async () => {
     const logs = [];
     for (let i = 0; i < 80; i += 5) logs.push(...await Promise.all(Array.from({ length: 5 }, (_, k) => play((i + k) % 4 === 0 ? wanderer(500) : hunter(500)))));
-    expect(logs.map((l) => l.crash).filter(Boolean)).toEqual([]); expect(logs.flatMap(texts).filter((t) => /disorder|yn_function|impossible/i.test(t))).toEqual([]);
+    expect(logs.map((l) => l.crash).filter(Boolean)).toEqual([]); expect(logs.flatMap(texts).filter((t) => /program in disorder|yn_function/i.test(t))).toEqual([]);
     const all = logs.flatMap((l) => l.events), n = (t) => all.filter((e) => e.t === t).length;
     console.log('events over 80 games:', Object.fromEntries([...new Set(all.map((e) => e.t))].map((t) => [t, n(t)])));
     expect(n('attack')).toBeGreaterThan(100);

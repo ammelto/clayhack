@@ -5,6 +5,7 @@
 //   host.receive({ type: 'start', options: {...} });
 //
 // One host is one game: the engine keeps global state, so a new game needs a new worker.
+import { customColor, letter } from './letters.js';
 import { STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
 
@@ -22,6 +23,7 @@ const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined)
 const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 // How the player's own hilite_status rules want something shown. 8 is no colour; the bits are NetHack's HL_ ones.
 const look = (c, bits) => { const l = {}; if (c !== 8 && c < 16) l.color = c; ['bold', 'dim', 'italic', 'underline', 'blink', 'inverse'].forEach((k, i) => { if (bits & (2 << i)) l[k] = true; }); return Object.keys(l).length ? l : null; };
+const own = (g) => (g.tint != null ? { tint: g.tint } : null);
 const ATTR = { 1: 2, 2: 4, 3: 8, 4: 16, 5: 32, 7: 64 };      // the same styles, as menus number them
 const WINDOW = { message: 1, status: 2, map: 3, menu: 4, text: 5 };
 const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, flags
@@ -98,7 +100,7 @@ export class Host {
   // What the hero wears arrives a slot at a time. Say so only when something changed.
   gearIs(slot, v, color) {
     const g = (this.gear ||= { worn: {}, flags: [] });
-    if (slot < GEAR.length) { if (v >= 0) g.worn[GEAR[slot]] = { kind: 'object', name: glyphs.objectName(v), cls: glyphs.objectClass(v), color: color & 15 }; else delete g.worn[GEAR[slot]]; }
+    if (slot < GEAR.length) { if (v >= 0) g.worn[GEAR[slot]] = { kind: 'object', name: glyphs.objectName(v), cls: glyphs.objectClass(v), color: color & 15, ...own({ tint: customColor(color >> 4) }) }; else delete g.worn[GEAR[slot]]; }
     else if (slot === 20) g.shape = glyphs.monster(v); else if (slot === 21) g.steed = v >= 0 ? glyphs.monster(v) : null;
     else { g.flags = Object.entries(FLAGS).filter(([bit]) => v & bit).map(([, f]) => f); const now = JSON.stringify(g); if (now !== this.gearWas) { this.gearWas = now; this.emit('gear', JSON.parse(now)); } }
   }
@@ -183,15 +185,16 @@ export class Host {
   }
 
   // ---- the map ----
-  // struct glyph_info starts with: glyph, character, frame colour, flags, colour, symbol index
+  // struct glyph_info: glyph, character, frame colour, flags, colour, symbol index, the player's own colour, two 16 bit
+  // numbers for others, and where its Unicode character is
   glyphInfo(p) {
     const i32 = (n) => this.M.getValue(p + n * 4, 'i32');
-    return { glyph: i32(0), ch: String.fromCharCode(i32(1)), frame: i32(2), flags: i32(3), color: i32(4) & 15, sym: i32(5) };
+    return { glyph: i32(0), code: i32(1), frame: i32(2), flags: i32(3), color: i32(4) & 15, sym: i32(5), tint: customColor(i32(6)), wide: i32(8) };
   }
   // The object, corpse or statue a glyph stands for, or null.
   item(g, d = glyphs.decode(g.glyph)) {
-    if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color };
-    return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index) } : null;
+    if (d.kind === 'object') return { kind: 'object', name: glyphs.objectName(d.index), cls: glyphs.objectClass(d.index), color: g.color, ...own(g) };
+    return d.kind === 'corpse' || d.kind === 'statue' ? { kind: d.kind, ...glyphs.monster(d.index), ...own(g) } : null;
   }
   shim_print_glyph(win, x, y, infoPtr, backPtr) {
     const id = this.cellId || 0; this.cellId = 0;
@@ -200,10 +203,10 @@ export class Host {
     if (d.kind === 'symbol') {
       const sym = glyphs.symbolName(g.sym);
       if (glyphs.isEffect(sym)) thing = { kind: 'effect', name: sym.slice(2), sym, color: g.color };
-      else terrain = { sym, color: g.color, ...(/wall$|corn$/.test(sym) && { style: glyphs.wallStyle(g.glyph) }) };
+      else terrain = { sym, color: g.color, ...own(g), ...(/wall$|corn$/.test(sym) && { style: glyphs.wallStyle(g.glyph) }) };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
-      who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected' };
-      if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: glyphs.monster(d.index) });
+      who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
+      if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
     } else if (this.item(g, d)) thing = { ...this.item(g, d), pile };
     else if (d.kind === 'unseen') thing = { kind: 'unseen', name: 'something unseen', color: g.color };
     else if (d.kind === 'warning') thing = { kind: 'warning', name: `danger ${d.index}`, color: g.color };
@@ -212,11 +215,12 @@ export class Host {
     if (!terrain) {
       // What lies under it, when NetHack says.
       const b = this.glyphInfo(backPtr), k = glyphs.decode(b.glyph);
-      if (k.kind === 'symbol') { const sym = glyphs.symbolName(b.sym); if (sym !== 'S_stone' && !glyphs.isEffect(sym)) terrain = { sym, color: b.color }; }
+      if (k.kind === 'symbol') { const sym = glyphs.symbolName(b.sym); if (sym !== 'S_stone' && !glyphs.isEffect(sym)) terrain = { sym, color: b.color, ...own(b) }; }
     }
     // While the player aims, NetHack frames the squares that will do.
     const frame = backPtr ? this.glyphInfo(backPtr).frame ?? 8 : 8;
-    this.emit('cell', { x, y, terrain, thing, who, ...(frame !== 8 && { aim: true }) });
+    const text = this.M && { ch: letter(g.code, this.M._clay_handling?.() ?? 0, g.wide ? this.M.getValue(g.wide, 'i32') : 0), color: g.color, ...own(g) };
+    this.emit('cell', { x, y, terrain, thing, who, text, ...(frame !== 8 && { aim: true }) });
   }
   shim_curs(id, x, y) { if (this.windows.get(id)?.type === WINDOW.map) this.cursor = { x, y }; }
   shim_cliparound() {}

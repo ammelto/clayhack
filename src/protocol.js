@@ -9,7 +9,9 @@
 //   { type: 'crash', error: string }
 //
 // Event (in the order things happened; `t` says which):
-//   cell     { x, y, terrain, thing, who, aim }   what one map square now shows; aim: it is one of the squares that will do
+//   cell     { x, y, terrain, thing, who, text, aim }   what one map square now shows; aim: it is one of the squares that will do
+//              text    { ch, color, tint }         the character for it in the player's symbol set, for the text map
+//              terrain, thing and who may have a tint: a colour the player chose for it, 0xrrggbb
 //              terrain { sym, color }              sym is NetHack's own name, such as 'S_room' or 'S_vwall'
 //              thing   null or { kind, name, cls, color, pile, sym }
 //                      kind: object, corpse, statue, effect, warning, unseen (corpses and statues add letter, size)

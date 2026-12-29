@@ -4,6 +4,7 @@ import { COLS, ROWS } from '../protocol.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import { TRAP } from '../game/state.js';
 import * as shelf from '../models/shelf.js';
+import { tint } from './tint.js';
 import { flow, flowing } from './liquid.js';
 import { decorFor, hash, markFor, themeFor } from './themes.js';
 
@@ -19,7 +20,7 @@ function effect(t) {
   return at('cloud', 1);
 }
 // Each part of the dungeon has clay of its own (themes.js): what a tile's own colour is multiplied by to get the theme's.
-const base = (want, have) => { const a = new THREE.Color(want), b = new THREE.Color(have); return [a.r / b.r, a.g / b.g, a.b / b.b]; }, PLAIN = [1, 1, 1];
+const base = (want, have) => { const a = new THREE.Color(want), b = new THREE.Color(have); return [a.r / b.r, a.g / b.g, a.b / b.b]; }, PLAIN = [1, 1, 1], WHITE = new THREE.Color(0xffffff);
 const colours = (t) => ({ walls: base(t.wall, 0x8f82b0), floors: base(t.floor, 0xd6b48c), halls: base(new THREE.Color(t.wall).lerp(new THREE.Color(0x84788c), 0.45), 0x84788c) });
 // How high the top of the furniture is: whoever or whatever is on that square is on top of it, not inside it.
 const TOP = { S_altar: 0.5, S_throne: 0.41, S_sink: 0.44, S_fountain: 0.26, S_grave: 0.08, S_upstair: 0.42, S_brupstair: 0.42 };
@@ -153,7 +154,7 @@ export class Terrain {
   low(x, y) { const n = this.known.get((y - 1) * COLS + x); return !!n && n.terrain.sym !== 'S_stone' && !terrainFor(n.terrain.sym).raised; }
 
   draw(cell, fly) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}` : ''}|${terrainFor(terrain.sym).raised ? this.low(x, y) : ''}`;
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, sig = `${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? this.low(x, y) : ''}`;
     if (this.squares.get(sq)?.sig === sig) return;
     this.clear(sq); this.stage.dirty = true;
     if (terrain.unknown || terrain.sym === 'S_stone') { if (!thing) return; }
@@ -161,7 +162,7 @@ export class Terrain {
     const def = terrainFor(terrain.sym);
     if (terrain.sym !== 'S_stone') {
       if (def.tile) this.lay(sq, x, y, terrain, def, have);
-      else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have); }
+      else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have, { own: terrain.tint }); }
     }
     if (/engr/.test(terrain.sym)) this.stand(sq, sig, { kind: 'effect', name: 'writing', color: 0 }, x, y, have, { turn: (hash(x, y, 9) - 0.5) * 0.6 });
     if (thing?.kind === 'effect' && cell.under) this.thing(sq, sig, cell.under, x, y, have);
@@ -174,10 +175,10 @@ export class Terrain {
     if (/^lava/.test(def.liquid) && (x + 2 * y) % 5 === 0) this.stage.fires.set(`lava${sq}`, [{ x, y: 0.5, z: y, power: 0.9 }]);
     const place = () => {
       // Liquids lie exactly flat and square, or they would not join.
-      if (def.liquid && !def.raised) { this.tiles.get(key).put(sq, M.compose(P.set(x, def.sunk ? -0.32 : -0.25, y), Q.identity(), S), C.setRGB(1, 1, 1)); this.stage.dirty = true; return; }
+      if (def.liquid && !def.raised) { this.tiles.get(key).put(sq, M.compose(P.set(x, def.sunk ? -0.32 : -0.25, y), Q.identity(), S), terrain.tint != null ? C.set(terrain.tint).lerp(WHITE, 0.25).multiplyScalar(1.6) : C.setRGB(1, 1, 1)); this.stage.dirty = true; return; }
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02), y);
-      this.tiles.get(key).put(sq, M.compose(P, Q.setFromEuler(E), S), C.setRGB(...(this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim)); this.stage.dirty = true;
+      this.tiles.get(key).put(sq, M.compose(P, Q.setFromEuler(E), S), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim)); this.stage.dirty = true;
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };
@@ -185,10 +186,10 @@ export class Terrain {
     const m = shelf.get(spec, made); if (m) made(m);
   }
 
-  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1 } = {}) {
+  stand(sq, sig, spec, x, y, have, { turn = 0, lift = 0, scale = 1, dx = 0, dz = 0, long = 1, wide = 1, own } = {}) {
     const put = (model) => {
       if (this.squares.get(sq) !== have) return;
-      const o = model.clone(); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
+      const o = tint(model.clone(), own); o.position.set(x + dx, lift + (spec.kind === 'terrain' ? 0 : TOP[this.known.get(sq)?.terrain.sym] || 0), y + dz); o.rotation.y += turn; o.scale.multiplyScalar(scale); o.scale.z *= long; o.scale.x *= wide; this.scene.add(o); have.props.push(o); this.stage.dirty = true;
       const def = spec.kind === 'terrain' && terrainFor(spec.sym); if (def?.move) { const parts = new Map(), due = this.due.get(sq), now = this.now || 0, at = due?.sym !== spec.sym || now - due.at > 4 ? null : due.late ? Math.max(due.at, now) : due.at; this.due.delete(sq); this.movers.set(sq, { def, sym: spec.sym, at, part: (name) => { if (!parts.has(name)) { const p = o.getObjectByName(name); if (p) p.rest = p.position.clone(); parts.set(name, p); } return parts.get(name); } }); def.move(this.movers.get(sq).part, this.now || 0, 0); }
     };
     const m = shelf.get(spec, put); if (m) put(m);
@@ -198,13 +199,13 @@ export class Terrain {
   ready({ thing: t }) { return !t || !!shelf.get(t.kind === 'effect' ? effect(t).spec : t.kind === 'object' ? { kind: 'object', name: t.name, cls: t.cls, color: t.color } : { kind: 'mark', letter: '*', color: 7 }); }
 
   thing(sq, sig, t, x, y, have, fly) {
-    const turn = (hash(x, y, 8) - 0.5) * 1.2, pick = { turn, scale: 0.95 };
-    if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45; this.stand(sq, sig, spec, x, y, have, how); return; }
-    if (t.kind === 'object' && fly) { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: t.name === 'boulder' ? 0 : 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95 }); return; }
+    const turn = (hash(x, y, 8) - 0.5) * 1.2, own = t.tint, pick = { turn, scale: 0.95, own };
+    if (t.kind === 'effect') { const { spec, ...how } = effect(t), under = this.known.get(sq)?.terrain; if (under && terrainFor(under.sym).raised && !this.low(x, y)) how.lift = (how.lift || 0) + 0.45; this.stand(sq, sig, spec, x, y, have, { ...how, own }); return; }
+    if (t.kind === 'object' && fly) { this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, { lift: t.name === 'boulder' ? 0 : 0.45, turn: Math.atan2(fly.dx, fly.dy) - 0.8, scale: 0.95, own }); return; }
     if (t.kind === 'object') {
-      this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { turn: turn * 4 } : pick);
+      this.stand(sq, sig, { kind: 'object', name: t.name, cls: t.cls, color: t.color }, x, y, have, t.name === 'boulder' ? { turn: turn * 4, own } : pick);
       if (t.pile) this.stand(sq, sig, { kind: 'object', name: 'pile', cls: 'tool', color: 3 }, x, y, have, { turn: 1, scale: 0.6, dx: 0.27, dz: -0.24 });
-    } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, { turn: t.kind === 'corpse' ? turn : 0 });
+    } else if (t.kind === 'corpse' || t.kind === 'statue') this.stand(sq, sig, { kind: t.kind, name: t.name, letter: t.letter, color: t.color }, x, y, have, { turn: t.kind === 'corpse' ? turn : 0, own });
     else {
       const letter = t.kind === 'unseen' ? '?' : t.kind === 'warning' ? '!' : '*';
       this.stand(sq, sig, { kind: 'mark', letter, color: t.kind === 'warning' ? 1 : t.color }, x, y, have, { lift: 0.1, scale: 0.8 });

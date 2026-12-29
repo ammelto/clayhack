@@ -14,6 +14,7 @@ import { Bag } from './ui/bag.js';
 import { Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
+import { TextMap } from './ui/textmap.js';
 import { gameKey, useDigits, walk } from './ui/input.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
@@ -24,6 +25,7 @@ import { TitleSet } from './view/title.js';
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; };
 let stage, terrain, actors, titleSet, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], lastKey = 0, moves = 0, checked = 0;
 const hud = new Hud(director.state);
+const textMap = new TextMap($('text'), (at, look) => go(at, look));
 const bag = new Bag({ hero: () => director.state.hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px) });
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(a), bag); dialogs.picture = picture;
 
@@ -60,7 +62,7 @@ function begin(options, { files = {}, places = [], said = [] } = {}) {
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
       const { steps, messages } = director.take(m.events);
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
-      actors.play(steps); hud.status(); if (messages.length) hud.say(messages);
+      actors.play(steps); hud.status(); textMap.draw(director.state, m.ask.kind === 'position' ? director.state.cursor : null); if (messages.length) hud.say(messages);
       if (m.ask.kind === 'command') check(false);
       actors.mark(m.ask.kind === 'position' ? director.state.cursor : null);
       const open = dialogs.show(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true });
@@ -108,8 +110,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { const now = performance.now(); if (now - lastKey < 130 || !session?.ask) return; }
   lastKey = performance.now(); press(k);
 });
-const click = (e, look) => {
-  const at = stage.squareAt(e.clientX, e.clientY); if (!at || !session?.ask) return;
+const click = (e, look) => go(stage.squareAt(e.clientX, e.clientY), look);
+const go = (at, look) => {
+  if (!at || !session?.ask) return;
   if (dialogs.open) { dialogs.open.click?.(at); return; }
   if (at.x > 0 && at.x < 80 && at.y >= 0 && at.y < 21) session.answer(look ? { ...at, look } : at);
 };
@@ -145,6 +148,8 @@ function scores() {
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
 }
 // Settings that belong to this browser.
+$('letters').onchange = (e) => { settings.set('text', e.target.checked); letters(); };
+const letters = () => { const on = !!settings.get('text'); $('letters').checked = on; textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
 const arrows = () => { document.body.dataset.arrows = arrowsOn(); $('arrows').checked = arrowsOn(); };
 $('volume').value = settings.get('volume'); $('volume').oninput = (e) => { settings.set('volume', +e.target.value); sound.volume(); }; $('volume').onchange = () => sound.play('canine_yip'); $('arrows').onchange = (e) => { settings.set('arrows', e.target.checked); arrows(); }; arrows();
 for (const b of document.querySelectorAll('.settings')) b.onclick = () => $('settings').showModal();
@@ -152,7 +157,7 @@ $('settings').addEventListener('click', (e) => { if (e.target === $('settings') 
 $('settings').addEventListener('close', () => { if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); });
 
 // For tests and tinkering.
-window.clayhack = { begin, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
+window.clayhack = { begin, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, textMap, bag, stage, actors, terrain, shelf, press, titleSet, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.

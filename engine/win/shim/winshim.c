@@ -272,8 +272,18 @@ clay_death(struct monst *mon)
         clay_emit('d', id, 0, 0);
 }
 
+/* how the characters of the symbol set in use are to be read: enum symset_handling_types */
+EMSCRIPTEN_KEEPALIVE int
+clay_handling(void)
+{
+    return (int) gs.symset[gc.currentgraphics].handling;
+}
+
+extern glyph_map glyphmap[MAX_GLYPH]; /* display.c */
+
 /*
- * What the hero is wearing and looks like: 'g' slot, value, colour.  Called
+ * What the hero is wearing and looks like: 'g' slot, value, colour (and above
+ * its four bits, the player's own colour for it).  Called
  * from JavaScript while NetHack waits for a command.  Slots are in the order
  * below, then the shape the hero is in, the steed, and some flags.
  */
@@ -294,7 +304,10 @@ clay_gear(void)
     }
     for (i = 0; i < (int) SIZE(worn); i++)
         clay_emit('g', i, worn[i] ? (int) worn[i]->otyp : -1,
-                  worn[i] ? (int) objects[worn[i]->otyp].oc_color : 0);
+                  worn[i] ? (int) (objects[worn[i]->otyp].oc_color
+                                   | (glyphmap[objnum_to_glyph(worn[i]->otyp)]
+                                          .customcolor << 4))
+                          : 0);
     clay_emit('g', 20, (int) u.umonnum, Upolyd ? 1 : 0);
     clay_emit('g', 21, u.usteed ? (int) monsndx(u.usteed->data) : -1, 0);
     clay_emit('g', 22, (Invis ? 1 : 0) | (Levitation ? 2 : 0)
@@ -385,7 +398,8 @@ struct window_procs shim_procs = {
      | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
      | WC2_RESET_STATUS
 #endif
-     | WC2_DARKGRAY | WC2_SUPPRESS_HIST | WC2_STATUSLINES),
+     | WC2_DARKGRAY | WC2_SUPPRESS_HIST | WC2_STATUSLINES
+     | WC2_U_UTF8STR | WC2_EXTRACOLORS),
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
     shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
     shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,

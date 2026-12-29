@@ -25,6 +25,8 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 - All of NetHack's commands, menus and options, by keyboard, mouse or touch. `More` finds any command by name.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
+- A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
+- Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## How it fits together

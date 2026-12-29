@@ -35,12 +35,12 @@ export class State {
     }
   }
 
-  applyCell({ x, y, terrain, thing, who, aim }) {
+  applyCell({ x, y, terrain, thing, who, aim, text }) {
     const k = key(x, y), old = this.cells.get(k), out = {};
     // A creature or an object hides the floor. If NetHack does not say what is under it, keep what was there.
     const cell = { x, y, terrain: terrain || (old?.terrain.guess ? this.guess(x, y) : null) || old?.terrain || this.guess(x, y), thing: thing || null };
     if (thing?.kind === 'effect' && old) cell.under = old.thing?.kind === 'effect' ? old.under : old.thing;
-    if (aim) cell.aim = true;
+    if (aim) cell.aim = true; cell.text = text || old?.text;
     this.cells.set(k, cell); out.cell = cell;
 
     const before = this.at.get(k);
@@ -62,17 +62,17 @@ export class State {
   }
   // Something stands on a square never seen bare: suppose it is like its neighbours. NetHack will correct it.
   guess(x, y) {
-    const n = {}; let best = 'S_room'; const vote = (sym, w) => { n[sym] = (n[sym] || 0) + w; if (n[sym] > (n[best] || 0)) best = sym; };
+    const n = {}, tints = {}; let best = 'S_room'; const vote = (sym, w) => { n[sym] = (n[sym] || 0) + w; if (n[sym] > (n[best] || 0)) best = sym; };
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const c = this.cell(x + i, y + j)?.terrain, s = c?.sym || ''; if (c?.guess) continue;
+      const c = this.cell(x + i, y + j)?.terrain, s = c?.sym || ''; if (c?.guess) continue; if (c?.tint != null) tints[s] = c.tint;
       if (/corr$/.test(s)) vote('S_corr', 1); else if (/room|wall$|corn$/.test(s) && !/S_lavawall/.test(s)) vote('S_room', 1); else if (/^S_(air|cloud|water|pool|lava|ice)$/.test(s)) vote(s, 1);
     }
-    return { sym: best, color: 7, guess: true };
+    const tint = tints[best]; return { sym: best, color: 7, guess: true, ...(tint != null && { tint }) };      // the player's own colour goes on under things too
   }
   // Once a turn is all in, guess again with everything that is known now. Returns the squares that changed.
   settle() {
     const out = [];
-    for (const c of this.cells.values()) if (c.terrain.guess) { const t = this.guess(c.x, c.y); if (t.sym !== c.terrain.sym) { c.terrain = t; out.push(c); } }
+    for (const c of this.cells.values()) if (c.terrain.guess) { const t = this.guess(c.x, c.y); if (t.sym !== c.terrain.sym || t.tint !== c.terrain.tint) { c.terrain = t; out.push(c); } }
     return out;
   }
   // The square no longer shows this creature. It may turn up somewhere else later in the same turn.
