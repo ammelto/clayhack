@@ -7,9 +7,9 @@
 //   - The dents in a creature do not close up. They stay in it for as long as the game lasts, and in the body it leaves behind.
 //
 // A mark is { kind, x, z, turn, w, l, deep, color, mix, seed, born }: w and l are half its width and length in squares, turn is the way it points.
-export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit'];
+export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit', 'thud', 'splash', 'nick'];      // worked.js goes by their place in this list
 // How many of the hero's steps each one lasts.
-export const LIFE = { boot: 60, paw: 45, drag: 45, gouge: 80, groove: 150, crater: 260, smear: 180, pad: 45, pit: 120 };
+export const LIFE = { boot: 60, paw: 45, drag: 45, gouge: 80, groove: 150, crater: 260, smear: 180, pad: 45, pit: 120, thud: 140, splash: 160, nick: 70 };
 export const MOST = 1400, LEVELS = 40;
 
 // What touches the floor as a creature gets about: 'feet', its 'belly', or null for whoever flies or floats, and whoever is only sensed.
@@ -51,6 +51,12 @@ export class Memory {
   }
   // Something heavy was thrown, and came down here.
   pit(x, z, turn, w, l, heft) { const deep = pitOf(heft); if (deep) this.add('pit', x, z, { turn, w, l, deep }); }
+  // It came down on the way there, and went on. The clay is heaped up in front of the dent, on the side it was going to. w: half as wide as the thing.
+  thud(x, z, turn, w, heft) { const deep = Math.min(0.11, pitOf(heft) * 2.7); if (deep) this.add('thud', x, z, { turn, w, l: w * 1.15, deep }); }
+  // What was wet has burst here: its colour is in the clay, with stray drops round about.
+  splash(x, z, turn, color, size = 1) { this.add('splash', x, z, { turn, w: 0.56 * size, l: 0.64 * size, deep: 0.012, color, mix: 0.86 }); }
+  // Something sharp struck the clay: a shard, or the point of an arrow.
+  nick(x, z, turn, w = 0.035, l = 0.075) { this.add('nick', x, z, { turn, w, l, deep: 0.022 }); }
   // A blow drives whoever it lands on back: their heels dig in. dx, dy: the way it was struck.
   blow(x, y, dx, dy, who = {}) { const l = Math.hypot(dx, dy) || 1, s = bulk(who); this.add('gouge', x + (dx / l) * 0.22 + (dy / l) * 0.1 * this.side(), y + (dy / l) * 0.22 - (dx / l) * 0.1 * this.side(), { turn: Math.atan2(dx, dy) + 0.25 * this.side(), w: 0.08 * s, l: 0.17 * s, deep: 0.034 }); }
   side() { return this.seeds % 2 ? 1 : -1; }

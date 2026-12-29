@@ -6,6 +6,7 @@
 /* Contains code for 't' (throw) */
 
 #include "hack.h"
+#include "clayevent.h"
 
 staticfn int throw_obj(struct obj *, int);
 staticfn boolean ok_to_throw(int *);
@@ -1655,6 +1656,7 @@ throwit(
     /* NOTE:  No early returns after this point or returning_missile
        will be left with a stale pointer. */
 
+    clay_throw(&gy.youmonst);
     if (u.uswallow) {
         if (obj == uball) {
             uball->ox = uchain->ox = u.ux;
@@ -2585,6 +2587,8 @@ breakobj(
         return (erode_obj(obj, armor_simple_name(obj), ERODE_CRACK,
                           EF_DESTROY | EF_VERBOSE) == ER_DESTROYED);
 
+    if (obj->otyp != BOULDER && obj->otyp != STATUE)
+        clay_missile(obj, (struct monst *) 0, x, y, TRUE);
     switch (obj->oclass == POTION_CLASS ? POT_WATER : obj->otyp) {
     case MIRROR:
         if (hero_caused)
@@ -2798,6 +2802,7 @@ throw_gold(struct obj *obj)
             gb.bhitpos.x = u.ux;
             gb.bhitpos.y = u.uy;
         } else {
+            clay_throw(&gy.youmonst);
             mon = bhit(u.dx, u.dy, range, THROWN_WEAPON,
                        (int (*)(MONST_P, OBJ_P)) 0,
                        (int (*)(OBJ_P, OBJ_P)) 0, &obj);

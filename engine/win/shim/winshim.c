@@ -321,6 +321,50 @@ clay_pickup(struct obj *obj)
               (int) glyphmap[glyph].customcolor);
 }
 
+/* called as somebody lets go of what they throw or shoot: 'w' who, and
+   whether they shoot it with what is in their hands */
+void
+clay_throw(struct monst *mon)
+{
+    int id = clay_id(mon);
+
+    if (!id || u.uswallow)
+        return;
+    flush_screen(1); /* what they threw before this has landed */
+    clay_emit('w', id, gm.m_shot.s ? 1 : 0, 0);
+}
+
+/*
+ * Something thrown, shot or kicked has hit a creature, or anything at all is
+ * about to come apart on a square the hero can see: 'm' its glyph, colour and
+ * square, as in clay_pickup(), and above those whether it breaks (17th bit)
+ * and whether the hero has just thrown it (18th), and the player's own colour
+ * for it.  Then 'M', the creature that it hit.  While hallucinating the glyph
+ * is -1: it is whatever was seen in the air.
+ */
+void
+clay_missile(struct obj *obj, struct monst *mdef, coordxy x, coordxy y,
+             boolean broke)
+{
+    int glyph = Hallucination ? -1 : obj_to_glyph(obj, newsym_rn2),
+        color = 0, custom = 0;
+
+    if (u.uswallow || Blind || !cansee(x, y) || glyph >= MAX_GLYPH)
+        return;
+    flush_screen(1); /* it has come this far */
+    if (glyph >= 0) {
+        color = glyphmap[glyph].sym.color;
+        custom = (int) glyphmap[glyph].customcolor;
+    }
+    clay_emit('m', glyph,
+              color | (x << 5) | (y << 12) | (broke ? 1 << 17 : 0)
+                  | ((obj == gt.thrownobj && !svc.context.mon_moving)
+                     ? 1 << 18 : 0),
+              custom);
+    if (mdef)
+        clay_emit('M', clay_id(mdef), 0, 0);
+}
+
 /* how the characters of the symbol set in use are to be read: enum symset_handling_types */
 EMSCRIPTEN_KEEPALIVE int
 clay_handling(void)
