@@ -15,11 +15,11 @@ import { flow, flowing, run } from './liquid.js';
 import { blank, courseOf, heightAt, lowAt } from './dig.js';
 import { Memory, MOST, liquid as runs } from './memory.js';
 import { roomTrims } from './rooms.js';
-import { Slab } from './slab.js';
+import { Slab, hang } from './slab.js';
 import { BURIED, STIRS, TAKES, delay, rise, shoving, stir, takeAt } from './stir.js';
 import { rollBy, seat } from './boulder.js';
 import { decorFor, hash, markFor, roofFor, themeFor } from './themes.js';
-import { Pictures, soak, useTool, work } from './worked.js';
+import { Pictures, elsewhere, soak, useTool, wear, worked } from './worked.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
 const Q8 = Math.PI / 4;
@@ -45,15 +45,15 @@ const STRIP = 10, strip = (x) => Math.floor(x / STRIP);
 
 // Every square of a strip that shows one kind of tile, drawn in one go.
 class Tiles {
-  constructor(scene, mesh, most = STRIP * ROWS, liquid = null, sort = 'plain') {
-    if (liquid) flowing(mesh.material, liquid); else work(mesh.material, sort); this.most = most;
-    this.mesh = new THREE.InstancedMesh(mesh.geometry, mesh.material, most); this.mesh.count = 0;
+  constructor(ground, mesh, most = STRIP * ROWS, liquid = null, sort = 'plain') {
+    if (liquid) flowing(mesh.material, liquid); this.ground = ground; this.most = most;
+    this.mesh = new THREE.InstancedMesh(mesh.geometry, liquid ? mesh.material : elsewhere(mesh.material, sort, ground.u), most); this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.slots = new Map(); this.squares = [];
-    if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; scene.add(this.mesh);
+    if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; ground.group.add(this.mesh);
   }
   put(sq, matrix, color) {
     let i = this.slots.get(sq); if (i === undefined) { if (this.mesh.count >= this.most) return; i = this.mesh.count++; this.slots.set(sq, i); this.squares[i] = sq; }
-    this.mesh.setMatrixAt(i, matrix); this.mesh.setColorAt(i, color); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.setMatrixAt(i, matrix); if (this.ground.sag) this.mesh.instanceMatrix.array[i * 16 + 13] -= this.ground.sag * hang(matrix.elements[12]); this.mesh.setColorAt(i, color); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
   }
   take(sq) {
     const i = this.slots.get(sq); if (i === undefined) return;
@@ -61,6 +61,8 @@ class Tiles {
     if (i !== last) { this.mesh.getMatrixAt(last, M); this.mesh.setMatrixAt(i, M); this.mesh.getColorAt(last, C); this.mesh.setColorAt(i, C); this.squares[i] = moved; this.slots.set(moved, i); }
     this.slots.delete(sq); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
   }
+  empty() { this.mesh.count = 0; this.slots.clear(); this.squares.length = 0; }
+  bend(by) { const a = this.mesh.instanceMatrix.array; for (let i = 0; i < this.mesh.count; i++) a[i * 16 + 13] += by * hang(a[i * 16 + 12]); this.mesh.instanceMatrix.needsUpdate = true; }
 }
 
 // Which version of a flame shows. Each copy goes its own way, so that two torches never flicker together.
@@ -75,16 +77,24 @@ function takes(material, n) {
 
 // Every copy of one piece of decor. Its model may be several pieces of clay, each a different colour.
 class Crowd {
-  constructor(scene, model, def) {
+  constructor(ground, model, def) {
     this.tint = !!def.tint; this.parts = []; model.updateMatrixWorld(true);
     model.traverse((m) => {
-      if (!m.isMesh) return; const n = this.parts.length, t = new Tiles(scene, m, 700); this.parts.push([t, m.matrixWorld.clone()]); if (def.overhead) t.mesh.castShadow = false;      // the lamps of the set hang above it
+      if (!m.isMesh) return; const n = this.parts.length, t = new Tiles(ground, m, 700); this.parts.push([t, m.matrixWorld.clone()]); if (def.overhead) t.mesh.castShadow = false;      // the lamps of the set hang above it
       if (m.userData.take !== undefined) takes(m.material, m.userData.take);
       if (def.glow?.includes(n) || m.userData.take !== undefined) { m.material.emissive.set(m.material.color).lerp(new THREE.Color(0xff6a10), 0.7); m.material.emissiveIntensity = 0.55; t.mesh.castShadow = false; }
     });
   }
   put(key, matrix, color) { this.parts.forEach(([t, own], i) => t.put(key, W.multiplyMatrices(matrix, own), color !== null && this.tint && !i ? C.set(color) : C.setRGB(1, 1, 1))); }
   take(key) { for (const [t] of this.parts) t.take(key); }
+}
+// Everything there is to see of one level: its slab, its tiles and all that is on them, in a group of its own. There are two of these, so that the level
+// the hero leaves can still be seen while the next one is made beside it (passage.js). u: what has been done to its clay (worked.js).
+class Ground {
+  constructor(terrain, u) { this.u = u; this.group = new THREE.Group(); this.tiles = new Map(); this.crowds = new Map(); this.slab = new Slab(terrain); this.group.add(this.slab.root); this.pictures = null; this.sag = 0; terrain.stage.scene.add(this.group); }
+  get all() { return [...this.tiles.values(), ...[...this.crowds.values()].flatMap((c) => c.parts.map(([t]) => t))]; }
+  // Held by its ends it hangs through in the middle, by so much, with all that stands on it. Whoever is alive is moved by passage.js.
+  bend(much) { const by = this.sag - much; if (!by) return; this.sag = much; this.slab.bend(much); for (const t of this.all) t.bend(by); for (const o of this.group.children) if (!o.isInstancedMesh && o !== this.slab.root && !o.userData.alive) o.position.y += by * hang(o.position.x); }
 }
 // Where a thing goes while the hero stands on its square, from the middle: beside them, and a little nearer the camera. They turn to it, so
 // from there their face and hands can still be seen. What is as tall as they are goes further, and does not hide them.
@@ -93,17 +103,38 @@ const W = new THREE.Matrix4(), L = new THREE.Matrix4(), R = new THREE.Matrix4(),
 
 export class Terrain {
   constructor(stage) {
-    this.stage = stage; this.scene = stage.scene; this.tiles = new Map(); this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.crowds = new Map(); this.shoved = new Map(); this.held = new Map(); this.memory = new Memory(); this.newly = new Map(); this.rolling = new Map(); this.lies = new Map(); this.push = null; this.stirring = new Map(); this.soaked = false; this.trims = new Map(); this.seeds = new Map(); this.stood = new Set(); this.style = 'main'; this.name = '';
+    this.stage = stage; this.squares = new Map(); this.known = new Map(); this.decor = new Map(); this.movers = new Map(); this.due = new Map(); this.aims = new Map(); this.shoved = new Map(); this.held = new Map(); this.memory = new Memory(); this.newly = new Map(); this.rolling = new Map(); this.lies = new Map(); this.push = null; this.stirring = new Map(); this.soaked = false; this.trims = new Map(); this.seeds = new Map(); this.stood = new Set(); this.style = 'main'; this.name = ''; this.spare = this.kept = null; this.keeping = false;
     this.written = () => null;      // what is known to be written on a square (game/carvings.js): main.js says
     this.cell = (x, y) => (x < 0 || x >= COLS ? undefined : this.known.get(y * COLS + x));
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
-    this.tall = false; this.perched = new Set(); this.slab = new Slab(this); this.scene.add(this.slab.root); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
+    this.tall = false; this.perched = new Set(); this.use(new Ground(this, worked)); this.dressUp(); stage.onPose.push((t) => { flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.dressUp(); });
   }
+
+  use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; ground.group.visible = true; }
+
+  // The hero is about to go to `place`. If that is to be shown (`keeping`), the level they are on stays as it is now, and the next is made beside it.
+  // Returns what is kept: its Ground, the squares of it, its fires, the dark around it, and where the camera was. Whoever was there is for actors.js to add.
+  leave(place) {
+    const s = this.stage; if (!this.keeping || place == null || place === this.memory.place || !this.known.size) return null; this.keeping = false; this.drop();
+    this.hurry(); const reach = s.reach; s.reach = COLS; this.slab.pose(); this.cull(); this.picture(); s.reach = reach;
+    this.kept = { ground: this.ground, squares: this.squares, fires: s.fires, night: s.scene.fog?.color.clone(), at: s.at.clone(), actors: [], hero: null }; this.use(this.spare || new Ground(this, wear())); this.spare = null;
+    this.squares = new Map(); this.decor = new Map(); this.movers = new Map(); s.fires = new Map(); useTool(this.theme.tool, this.ground.u); return this.kept;
+  }
+  // It is out of sight.
+  drop() {
+    const k = this.kept; if (!k) return; this.kept = null; const g = this.spare = k.ground; g.bend(0); for (const sq of k.squares.values()) for (const o of sq.props) this.scrap(o); for (const a of k.actors) a.away(); for (const t of g.all) t.empty(); g.group.position.set(0, 0, 0); g.group.visible = false;
+  }
+  // Nothing is still on its way: all of it is as it is going to be.
+  hurry() {
+    for (const r of this.rolling.values()) r.at = -99; this.trundle(); const up = [...this.newly.keys()], shaken = [...this.stirring.keys()]; this.newly.clear(); this.stirring.clear(); for (const sq of up) this.heave(sq); for (const sq of shaken) this.heave(sq, true); this.slab.fresh = this.slab.touched = true;
+  }
+  // What the clay remembers. Says whether it had to be drawn again.
+  picture() { return !!this.stage.renderer && (this.ground.pictures ||= new Pictures(this.stage.renderer, MOST, this.ground.u)).draw(this.memory); }
 
   // Go somewhere else: `style` is the kind of wall NetHack draws there, `name` what the status line calls the level.
   enter(style, name = this.name) { if (style === this.style && name === this.name) return; this.style = style; this.name = name; this.dressUp(); }
   dressUp() {
-    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.theme = t; useTool(t.tool); this.colours = colours(t, this.tall); this.stage.setting(t); this.slab.reset(); this.rolling.clear(); this.push = null;
+    const t = themeFor(this.style, this.name), key = JSON.stringify(t) + this.tall; if (key === this.wearing) return; this.wearing = key; this.stage.stale = true; this.theme = t; useTool(t.tool, this.ground.u); this.colours = colours(t, this.tall); this.stage.setting(t); this.slab.reset(); this.rolling.clear(); this.push = null;
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
 
@@ -114,9 +145,9 @@ export class Terrain {
   // What only shows: squares that come up, decor that was stirred, flames, and what the clay remembers.
   live(t) {
     this.now = t; swap.uTake.value = takeAt(Math.round(t * 12), this.stage.calm ? 9 : 2) % 997;
-    if (this.soaked) { this.soaked = false; soak([...this.known.values()].filter((c) => runs(c.terrain.sym)).map((c) => ({ x: c.x, y: c.y, sym: c.terrain.sym }))); }
+    if (this.soaked) { this.soaked = false; soak([...this.known.values()].filter((c) => runs(c.terrain.sym)).map((c) => ({ x: c.x, y: c.y, sym: c.terrain.sym })), this.ground.u); }
     if (this.recheck) { this.recheck = false; this.trim(); }
-    if (this.stage.renderer && (this.pictures ||= new Pictures(this.stage.renderer, MOST)).draw(this.memory)) this.stage.dirty = true;
+    if (this.picture()) this.stage.dirty = true;
     this.trundle();
     const me = this.stage.goal;
     for (const [sq, was] of this.newly) { let at = was; if (at === null) this.newly.set(sq, at = t + delay(Math.hypot((sq % COLS) - me.x, Math.floor(sq / COLS) - me.z))); if (!rise(t - at, false)) this.newly.delete(sq); this.heave(sq); }
@@ -215,7 +246,7 @@ export class Terrain {
   rest(x, y, t) { const body = this.bodyOf(y * COLS + x, t); return { body, floor: this.height(x, y), turn: body?.turn ?? (hash(x, y, 8) - 0.5) * 1.2, size: t?.kind === 'corpse' ? LAIN[t.size] ?? 1 : 0.95, by: this.shoved.get(y * COLS + x) || 0, to: t && tall(t) ? TALL : ASIDE }; }
 
   // `place` is the level that comes next: the clay remembers each of them.
-  reset(place = null) { this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
+  reset(place = null) { this.stage.stale = true; this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
   strip() { for (const sq of [...this.decor.keys()]) this.undress(sq); }
   undress(sq) { const d = this.decor.get(sq); if (!d) return; for (const { crowd, key } of d.put) this.crowds.get(crowd)?.take(key); this.decor.delete(sq); this.stage.fires.delete(sq); }
   // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
@@ -231,7 +262,7 @@ export class Terrain {
     const fires = list.filter((d) => d.light).map((d) => ({ x: d.x + Math.sin(d.turn) * 0.3, y: d.y + 0.75, z: d.z + Math.cos(d.turn) * 0.3, power: d.light })); if (fires.length) this.stage.fires.set(sq, fires);
     list.forEach((d, i) => {
       const key = `${sq}:${i}`, crowd = `${d.model}|${strip(x)}`, made = (model) => {
-        if (!this.crowds.has(crowd)) this.crowds.set(crowd, new Crowd(this.scene, model, decorNamed(d.model))); if (this.decor.get(sq) !== have) return;
+        if (!this.crowds.has(crowd)) this.crowds.set(crowd, new Crowd(this.ground, model, decorNamed(d.model))); if (this.decor.get(sq) !== have) return;
         const one = { crowd, key, model: d.model, color: d.color, over: /^roof/.test(d.model), own: new THREE.Matrix4().compose(P.set(d.x, d.y, d.z), Q.setFromEuler(E.set(0, d.turn, 0)), V.set(1, d.tall, 1)) };
         have.put.push(one); this.crowds.get(crowd).put(key, this.leant(one, sq, this.raised(sq)), d.color); this.stage.dirty = true;
       }, m = shelf.get({ kind: 'decor', name: d.model }, made); if (m) made(m);
@@ -240,14 +271,16 @@ export class Terrain {
   clear(sq) {
     const have = this.squares.get(sq); if (!have) return;
     for (const [t, slot] of have.tiles) this.tiles.get(t)?.take(slot);
-    for (const o of have.props) { this.scene.remove(o); if (o.userData.plaque) wipe(o); if (o.userData.dented) heal(o); }
+    for (const o of have.props) this.scrap(o);
     const m = this.movers.get(sq); if (m && m.at !== null) this.due.set(sq, { at: m.at, sym: m.sym });      // drawn again half way through: carry on
     this.squares.delete(sq); this.perched.delete(sq); this.movers.delete(sq); this.stage.fires.delete(`lava${sq}`);
   }
 
+  scrap(o) { o.removeFromParent(); if (o.userData.plaque) wipe(o); if (o.userData.dented) heal(o); }
+
   // A pale frame round each square that will do, while the player aims. Drawn like the cursor, not like clay: it is not a thing.
   frame() {
-    if (!this.frames) { if (!this.aims.size) return; this.frames = new THREE.InstancedMesh(new THREE.RingGeometry(0.56, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.85, depthWrite: false }), COLS * ROWS); this.frames.frustumCulled = false; this.scene.add(this.frames); }
+    if (!this.frames) { if (!this.aims.size) return; this.frames = new THREE.InstancedMesh(new THREE.RingGeometry(0.56, 0.62, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.85, depthWrite: false }), COLS * ROWS); this.frames.frustumCulled = false; this.stage.scene.add(this.frames); }
     let n = 0; for (const { x, y } of this.aims.values()) this.frames.setMatrixAt(n++, M.makeTranslation(x, 0.05 + this.clay(x, y), y)); this.frames.count = n; this.frames.visible = n > 0; this.frames.instanceMatrix.needsUpdate = true; this.stage.dirty = true;
   }
 
@@ -317,11 +350,11 @@ export class Terrain {
       E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02) + up, y);
       put(M.compose(P, Q.setFromEuler(E), V.set(1, high, 1)), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((0.88 + 0.2 * hash(x, y, 7)) * dim));
-      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut); Object.assign(m.userData, { rest: 0, perch: 0 }); m.position.y = this.rising(sq, false)?.y || 0; m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
+      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); m.position.y = this.rising(sq, false)?.y || 0; m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };
-    const made = (mesh) => { if (!this.tiles.has(key)) { const t = new Tiles(this.scene, mesh, undefined, def.liquid, def.forms === 'walls' ? 'wall' : def.forms === 'floors' || def.sym[0] === 'S_corr' ? 'floor' : 'plain'); this.tiles.set(key, t); if (/^lava/.test(def.liquid)) this.stage.heat.watch(t.mesh); else if (def.raised) this.stage.heat.watch(t.mesh, false); } if (this.squares.get(sq) === have) place(); };
+    const made = (mesh) => { if (!this.tiles.has(key)) { const t = new Tiles(this.ground, mesh, undefined, def.liquid, def.forms === 'walls' ? 'wall' : def.forms === 'floors' || def.sym[0] === 'S_corr' ? 'floor' : 'plain'); this.tiles.set(key, t); if (/^lava/.test(def.liquid)) this.stage.heat.watch(t.mesh); else if (def.raised) this.stage.heat.watch(t.mesh, false); } if (this.squares.get(sq) === have) place(); };
     const m = shelf.get(spec, made); if (m) made(m);
   }
 

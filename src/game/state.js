@@ -10,7 +10,7 @@ export class State {
     this.cells = new Map();        // square -> { x, y, terrain, thing, stood }   stood: someone stands here, and thing lies under them
     this.creatures = new Map();    // creature key -> { key, id, name, x, y, ... }
     this.at = new Map();           // square -> creature key
-    this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.cursor = null; this.gear = null; this.shots = []; this.here = null; this.spare = 0;
+    this.status = {}; this.looks = {}; this.conditions = []; this.moods = {}; this.messages = []; this.place = ''; this.style = ''; this.cursor = null; this.gear = null; this.shots = []; this.here = null; this.spare = 0;
   }
   cell(x, y) { return this.cells.get(key(x, y)); }
   creatureAt(x, y) { return this.creatures.get(this.at.get(key(x, y))); }
@@ -28,7 +28,7 @@ export class State {
         const c = this.cell(e.x, e.y); if (!c || c.thing?.kind === 'effect' || !this.creatureAt(e.x, e.y) || JSON.stringify(c.thing) === JSON.stringify(e.thing)) return {};
         const cell = { ...c, thing: e.thing }; this.cells.set(key(e.x, e.y), cell); return { cell };
       }
-      case 'clear': { const gone = [...this.creatures.keys()]; this.cells.clear(); this.creatures.clear(); this.at.clear(); return { cleared: gone }; }
+      case 'clear': { const gone = [...this.creatures.keys()]; this.cells.clear(); this.creatures.clear(); this.at.clear(); if (e.style) this.style = e.style; return { cleared: gone }; }
       case 'status': this.status[e.field] = e.value; this.looks[e.field] = e.look || null; return {};
       case 'conditions': this.conditions = e.list; this.moods = e.looks || {}; return {};
       case 'level': this.place = e.name; return {};

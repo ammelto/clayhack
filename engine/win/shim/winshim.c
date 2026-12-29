@@ -387,6 +387,28 @@ clay_gear(void)
 }
 
 /*
+ * Which level the map is of, asked for as it is cleared: its place in
+ * NetHack's ledger, and above its eight bits the kind of wall it is built
+ * with, in the order of enum level_walls (include/display.h).  A wall says
+ * this too, but there may be none in sight where the hero arrives.  0 while
+ * there is no level yet.
+ */
+EMSCRIPTEN_KEEPALIVE int
+clay_level(void)
+{
+    int walls;
+
+    if (!u.uz.dlevel)
+        return 0;
+    walls = In_mines(&u.uz) ? mines_walls
+            : In_hell(&u.uz) ? gehennom_walls
+              : Is_knox(&u.uz) ? knox_walls
+                : In_sokoban(&u.uz) ? sokoban_walls
+                  : main_walls;
+    return (int) ledger_no(&u.uz) | (walls << 8);
+}
+
+/*
  * What the hero could fire or throw, for the belt: its letter, what it is, its
  * colour (as in clay_gear()), how it stands, and its name as the inventory has
  * it.  Called from JavaScript while NetHack waits for a command.  These are

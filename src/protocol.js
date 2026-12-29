@@ -31,7 +31,8 @@
 //   underfoot { x, y, terrain }             a trap that has been found, or a doorway, furniture, water, lava, ice, air or cloud, under the hero; terrain null: a trap is gone
 //   atfeet   { x, y, thing }                 what lies under the hero or another creature has changed while they stood there: dropped, picked up or eaten
 //   pickup   { x, y, thing }                 the hero takes this off the floor there. null when there is no telling what it looks like
-//   clear    {}                              forget every square; new ones follow
+//   clear    { level, style }                forget every square; new ones follow. Which level they are of, as in 'here', and what kind of walls
+//                                            it has, as in terrain.style. Both are left out before there is a level
 //   cursor   { x, y, hero }                  hero: a command is wanted, so this is where the hero is, seen or not
 //                      terrain.style, on walls: main, mines, gehennom, ludios or sokoban
 //   pack     { items: [{ key, text, heading, thing }] | null }   the list that stays open (option perm_invent)

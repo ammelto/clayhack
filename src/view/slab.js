@@ -14,6 +14,8 @@ import { SLEEVE } from './sculpt.js';
 import { hash } from './themes.js';
 import { work } from './worked.js';
 
+// How much of its sag there is at x, when a slab is held by its ends: all of it in the middle.
+export const hang = (x) => Math.max(0, 1 - ((x - (EDGE.x0 + EDGE.x1) / 2) / ((EDGE.x1 - EDGE.x0) / 2)) ** 2);
 const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20;      // points of the picture to a square, how far it goes past the map, and how many pieces a side of a patch is in
 const { x0, x1, z0, z1, round: R, bevel: B } = EDGE, f = (n) => n.toFixed(4);
 
@@ -73,7 +75,7 @@ void main(){
 }`;
 // Where the clay is at a place on the slab. At the end of a game the hands go over it (sculpt.js): a fist leaves a hollow, and the palms rub it flat.
 const LOOKUP = /* glsl */`${BASICS}
-uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; uniform vec3 uPalms[2]; varying vec3 vMap;
+uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; uniform vec3 uPalms[2]; uniform float uSag; varying vec3 vMap;
 vec2 onShape(vec2 p){ return (p + ${f(OUT + 0.5)}) / vec2(${f(W)}, ${f(D)}); }
 vec2 inSlab(vec2 p){ vec2 c = clamp(p, vec2(${f(x0 + R)}, ${f(z0 + R)}), vec2(${f(x1 - R)}, ${f(z1 - R)})), o = p - c; float l = length(o); return l > ${f(R - B)} ? c + o / l * ${f(R - B)} : p; }
 float upAt(vec2 p){
@@ -95,7 +97,7 @@ float coursed(float u, float y){
 }
 vec3 leanAt(vec2 p, float e){ return normalize(vec3(upAt(p - vec2(e, 0.0)) - upAt(p + vec2(e, 0.0)), 2.0 * e, upAt(p - vec2(0.0, e)) - upAt(p + vec2(0.0, e)))); }
 `;
-const PLACE = /* glsl */`{ vec2 at = inSlab(position.xz + instanceMatrix[3].xz); float h = upAt(at); vMap = vec3(at.x, h, at.y); transformed = vec3(at.x - instanceMatrix[3].x, h - instanceMatrix[3].y + position.y, at.y - instanceMatrix[3].z); }`;
+const PLACE = /* glsl */`{ vec2 at = inSlab(position.xz + instanceMatrix[3].xz); float h = upAt(at); vMap = vec3(at.x, h, at.y); float mid = (at.x - ${f((x0 + x1) / 2)}) / ${f((x1 - x0) / 2)}; transformed = vec3(at.x - instanceMatrix[3].x, h - instanceMatrix[3].y + position.y - uSag * max(0.0, 1.0 - mid * mid), at.y - instanceMatrix[3].z); }`;
 const swap = (s, part, a, b) => { if (!s[part].includes(a)) throw new Error(`slab: no ${a}`); s[part] = s[part].replace(a, b); };
 
 // A square of mesh with a hem, so that no crack shows where a fine one meets a plain one.
@@ -117,11 +119,12 @@ function rim() {
   }));
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(index); g.computeVertexNormals(); return { g, look };
 }
+let edge = null;      // made once
 export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
-    this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
-    this.u = { uShape: { value: null }, uMost: { value: TOP }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = this.bare = false;      // bare: without the table, which somebody else is showing (passage.js)
+    this.u = { uShape: { value: null }, uMost: { value: TOP }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uPalms: { value: [new THREE.Vector3(0, 99, 0), new THREE.Vector3(0, 99, 0)] }, uSag: { value: 0 }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
   // All of it is to be drawn again, or the last level would still be there where this one is not dug.
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
@@ -155,15 +158,19 @@ export class Slab {
     };
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
-    const { g, look } = rim(); this.look = look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
-    this.table = table(() => { this.terrain.stage.dirty = true; }, { floor: true }); this.root.add(this.side, this.table);
+    edge ||= rim(); const g = edge.g.clone(); this.look = edge.look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
+    this.root.add(this.side);
   }
 
+  // There is one table, and it is under the level the hero is on.
+  get table() { return (this.terrain.table ||= table(() => { this.terrain.stage.dirty = true; }, { floor: true })); }
+  // Held by its ends it hangs through in the middle, by so much.
+  bend(much) { const by = this.u.uSag.value - much; if (!by) return; this.u.uSag.value = much; const p = this.side?.geometry.attributes.position; if (!p) return; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + by * hang(p.getX(i))); p.needsUpdate = true; }
   // Twelve times a second, after the squares have moved.
   pose() {
     const { terrain: T } = this, { stage, theme } = T; if (this.touched) this.recut(); this.settle(); const on = this.on; this.cloudy(T.known.size > 0 && theme.clouds !== undefined && !stage.wet && !this.asleep); if (this.root.visible !== (on || !!this.sky?.visible)) { this.root.visible = !this.root.visible; stage.dirty = true; } if (!stage.renderer) return;
     if (on && !this.shape) { this.make(); this.anew(); } if (!this.shape) return; if (this.worn !== theme || this.wornInside !== this.inside) this.color(theme);
-    this.fine.visible = this.plain.visible = on; this.side.visible = on && !this.inside; this.table.visible = this.side.visible && theme.clouds === undefined; if (!on) return; if (this.dirty) this.draw(); this.list();
+    this.fine.visible = this.plain.visible = on; this.side.visible = on && !this.inside; if (!this.bare) { const t = this.table; if (t.parent !== this.root) this.root.add(t); t.visible = this.side.visible && theme.clouds === undefined; } if (!on) return; if (this.dirty) this.draw(); this.list();
   }
   // What every square is to become.
   recut() {

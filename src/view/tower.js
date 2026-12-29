@@ -70,28 +70,37 @@ class Slab {
   drop() { this.now = null; this.empty(this.marks); this.empty(this.pips); this.mesh?.geometry.dispose(); this.mesh = this.level = null; this.g.removeFromParent(); }
 }
 
+// The place of a slab that somebody else shows (passage.js): the level itself is there. much: how far it hangs through.
+class Place {
+  constructor() { this.g = new THREE.Group(); this.marks = new THREE.Group(); this.pips = new THREE.Group(); this.mesh = true; this.much = 0; }
+  show() {} is() { return true; } bend(much) { this.much = much; } drop() { this.g.removeFromParent(); }
+}
+
 export class TowerView {
-  // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show (hall.js).
-  constructor({ picture = true } = {}) {
+  // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show (hall.js), with the workshop around it or not (passage.js).
+  // real(f): whether they show the level of floor f themselves. changed() is called when something more has been put in.
+  constructor({ picture = true, shop = picture, changed = () => { this.dirty = true; this.wake(); } } = {}) {
+    this.changed = changed; this.real = () => false;
+
     this.scene = new THREE.Scene(); if (picture) this.frameUp();
     const rough = picture ? 1 : 0.4;      // the lamp in the hall is low, and makes more of every mark in the clay
     this.clay = clay(0xffffff, { vertexColors: true, scale: 7, prints: rough, detail: rough, shine: 0.4, boil: 0 }); this.cream = clay(CREAM, { scale: 3, prints: 0.8, shine: 0.3, boil: 0 });
     this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.holder = new THREE.Group(); this.tower.add(this.holder); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.journey = null; this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;      // slabs: kept from one time to the next, as most of them are as they were
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.lens = LENS; this.mist = null; this.w = this.h = 0; this.cx = this.cy = 0;
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
     this.over = false; this.eye = new THREE.Vector3(); this.shift = null;      // over: looking down on the slab on the table, at eye. lean: what the tilt is on its way to, as turn is for the yaw. shift: where the middle of the picture is on its way to cx, cy
+    this.table = null; if (shop) { this.shop = new Shop(this.changed); (picture ? this.scene : this.tower).add(this.shop.g); if (picture) this.scene.add(this.shop.fire); }
   }
   frameUp() {
     this.canvas = document.createElement('canvas'); this.canvas.className = 'towerview'; this.canvas.setAttribute('aria-hidden', 'true');
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true }); r.setClearColor(0, 0);
     this.camera = new THREE.PerspectiveCamera(LENS, 1, 1, 400); const set = this.set = claySet(this.scene, { light: LIGHT, size: 8, shadowSize: 6 }); set.backdrop.visible = false; setupRenderer(r, set);
     set.key.shadow.camera.far = 60; set.key.shadow.camera.updateProjectionMatrix(); this.sun = set.key.position.clone().multiplyScalar(1.6); this.back = set.rim.position.clone(); this.night = new THREE.Color(NIGHT); this.fog = new THREE.Fog(NIGHT, 1, 2);
-    this.shop = new Shop(() => { this.dirty = true; this.wake(); }); this.scene.add(this.shop.g, this.shop.fire);
   }
 
   // How big the canvas is, and where in it the middle of the picture goes.
   fit(w, h, cx = w / 2, cy = h / 2) {
-    if (w === this.w && h === this.h && cx === this.cx && cy === this.cy) return; const was = this.w === w && this.h === h && this.open && !this.journey && this.span ? this.room[0] : 0, from = this.shift || [this.cx, this.cy]; Object.assign(this, { w, h, cx, cy, dirty: true });
+    if (w === this.w && h === this.h && cx === this.cx && cy === this.cy) return; const was = this.w === w && this.h === h && this.open && this.span ? this.room[0] : 0, from = this.shift || [this.cx, this.cy]; Object.assign(this, { w, h, cx, cy, dirty: true });
     this.shift = was ? from : null; if (was) { this.span *= this.room[0] / was; this.wake(); return; }      // the same window: nothing jumps, and the picture moves over
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
   }
@@ -108,7 +117,7 @@ export class TowerView {
   // The level the hero is on, as the atlas has it. null: a new game, and none of the slabs are its own.
   level(level) { this.now = level; if (!level) this.clear(); if (!this.open) this.showCorner(); }
   showCorner() {
-    const l = this.now; this.corner.visible = true; this.tower.visible = false; if (this.table) this.table.visible = false; if (this.shop) { this.shop.g.visible = false; this.shop.fire.intensity = 0; } this.scene.background = this.scene.fog = null; if (!l) return; const b = SIZE;
+    const l = this.now; this.corner.visible = !!l; this.tower.visible = false; if (this.table) this.table.visible = false; if (this.shop) { this.shop.g.visible = false; this.shop.fire.intensity = 0; } this.scene.background = this.scene.fog = null; if (!l) { this.dirty = true; this.wake(); return; } const b = SIZE;
     this.here.show(l, themeOf(null, l), 3, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.copy(this.spot.at);
     // Fill the picture with it. The camera is there at once, as the piece is.
     const [tilt, yaw] = CORNER, [r, u] = this.axes(yaw, tilt), wide = Math.abs(r.x) * (b.x1 - b.x0) + Math.abs(r.z) * (b.z1 - b.z0), tall = Math.abs(u.x) * (b.x1 - b.x0) + u.y * (b.y1 - b.y0) + Math.abs(u.z) * (b.z1 - b.z0);
@@ -127,13 +136,13 @@ export class TowerView {
   build(plan, atlas, chosen, { quick = false, top = true, out = true, more = 0 } = {}) {
     this.open = true; Object.assign(this, { plan, atlas, out }); this.corner.visible = false; this.tower.visible = true; this.raze();
     const b = this.rack = rackOf(plan.floors, { top, more, legs: out }); this.work = new THREE.Vector3(0, b.desk - SIZE.y0, WORK); this.holder.add(frame(b, this.cream)); this.land = meadow(atlas.seed, SIZE); if (b.lawn !== null) this.grow(b.lawn);
-    for (const j of plan.joins) this.beads(j); if (this.renderer) this.setTable();
-    this.over = false; this.shift = null; this.turn = this.land.flow * TURN; this.tilt = this.lean = TILT; this.lens = LENS; this.mist = null; this.yaw = quick || calm.matches ? this.turn : this.turn * 0.1; this.fresh = true; this.choose(chosen); this.at.copy(this.goal); this.span = quick ? 0 : this.spanGoal * 0.72; this.wake();
+    for (const j of plan.joins) this.beads(j); if (this.shop) this.setTable();
+    this.over = false; this.shift = null; this.turn = this.land.flow * TURN; this.tilt = this.lean = TILT; this.yaw = quick || calm.matches ? this.turn : this.turn * 0.1; this.fresh = true; this.choose(chosen); this.at.copy(this.goal); this.span = quick ? 0 : this.spanGoal * 0.72; this.wake();
   }
   // The table is the one in the game, seen from further off: whatever lies on it is just as far from the slab that is being worked on. The workshop is around it.
   setTable() {
-    this.table ||= table(() => { this.dirty = true; this.wake(); }); this.scene.add(this.table); this.table.visible = true; this.table.scale.setScalar(SQUARE); const [x, z] = flat(0, 0); this.table.position.set(this.work.x + x, this.work.y, this.work.z + z);
-    this.shop.fit(this.rack, this.work); this.shop.g.visible = true; this.shop.burn(0); this.scene.background = this.night; this.scene.fog = this.fog;
+    this.table ||= table(this.changed); (this.renderer ? this.scene : this.tower).add(this.table); this.table.visible = true; this.table.scale.setScalar(SQUARE); const [x, z] = flat(0, 0); this.table.position.set(this.work.x + x, this.work.y, this.work.z + z);
+    this.shop.fit(this.rack, this.work); this.shop.g.visible = true; this.shop.burn(0); if (this.renderer) { this.scene.background = this.night; this.scene.fog = this.fog; }
   }
   // What joins a part of the dungeon to another is a string of beads, hung on the posts from the one level to the other.
   beads(j) {
@@ -154,7 +163,7 @@ export class TowerView {
   // Take it all down. The slabs themselves are kept: next time most of them will be as they are now.
   raze() { for (const s of this.slabs.values()) s.g.removeFromParent(); for (const c of [...this.holder.children]) { c.traverse((m) => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh) m.geometry.dispose(); }); c.removeFromParent(); } }
   clear() { this.hero.removeFromParent(); for (const s of this.slabs.values()) s.drop(); this.slabs.clear(); }
-  slab(i) { const key = nameOf(this.plan.floors[i]); let s = this.slabs.get(key); if (!s) this.slabs.set(key, s = new Slab(this)); return s; }
+  slab(i) { const f = this.plan.floors[i], key = nameOf(f), real = !!this.real(f); let s = this.slabs.get(key); if (s && s instanceof Place !== real) { s.drop(); s = null; } if (!s) this.slabs.set(key, s = real ? new Place() : new Slab(this)); return s; }
   choose(i) { this.chosen = i; this.aim(); this.dirty = true; this.wake(); }
   // The free part of the picture, in pixels.
   get room() { return [2 * Math.min(this.cx, this.w - this.cx), 2 * Math.min(this.cy, this.h - this.cy)]; }
@@ -195,7 +204,7 @@ export class TowerView {
   whole(most = Infinity) { const [w, h] = this.room, e = this.edges(this.turn, this.lean); return 1.04 * Math.max(WING * 1.1, e.x1 - e.x0, (Math.min((most + 3) * STOREY * Math.cos(this.lean), e.y1 - e.y0) * w) / h); }
   // How wide the picture is.
   zoom(span) { this.spanGoal = this.over ? Math.max(1.8, Math.min(this.slabSpan, span)) : Math.max(5, Math.min(this.whole(), span)); this.aim(); this.dirty = true; this.wake(); }
-  close() { this.journey?.clear(); this.journey = null; this.open = this.over = false; this.shift = null; this.raze(); this.plan = null; this.lens = LENS; this.corner.add(this.hero); this.span = 0; this.showCorner(); }
+  close() { this.journey?.clear(); this.journey = null; this.open = this.over = false; this.shift = null; this.raze(); this.plan = null; if (!this.renderer) return; this.corner.add(this.hero); this.span = 0; this.showCorner(); }
   // The slabs are made as they are needed, nearest first, and a few at a time. fine(i): how fine floor i is to be. Returns whether any are still to come.
   stock(fine = (i) => (this.over && this.isOut(i) ? 5 : this.spanGoal < 13 ? 3 : 2)) {
     const one = Math.max(this.span, this.spanGoal) / this.room[0], [r, u] = this.axes(), tall = one * Math.max(this.cy, this.h - this.cy) + STOREY + 1, wide = one * Math.max(this.cx, this.w - this.cx) + WING / 2, near = (p) => { const d = p.sub(this.at); return Math.abs(d.dot(u)) < tall && Math.abs(d.dot(r)) < wide; };
@@ -234,15 +243,14 @@ export class TowerView {
   wake() { if (this.on || !this.renderer) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; const dt = Math.min(1, (now - this.last) / 1000); this.time += dt; this.last = now; if (this.tick(dt)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
   look(tilt, yaw) {
     // `span` is how much is seen across the free part of the picture, which is not always in the middle of it.
-    const free = this.room[0], dist = (this.span * this.h) / free / 2 / Math.tan(THREE.MathUtils.degToRad(this.lens / 2)); this.camera.fov = this.lens; this.camera.aspect = this.w / this.h; const b = this.rack, reach = this.open ? 30 + (b.y1 - b.y0) + (b.x1 - b.x0) : 20; this.camera.near = Math.max(0.2, dist - reach); this.camera.far = dist + (this.open ? 300 : reach);
-    this.camera.position.set(this.at.x + Math.sin(yaw) * Math.cos(tilt) * dist, this.at.y + Math.sin(tilt) * dist, this.at.z + Math.cos(yaw) * Math.cos(tilt) * dist); this.camera.lookAt(this.at); const [cx, cy] = this.shift || [this.cx, this.cy]; this.camera.setViewOffset(this.w, this.h, this.w / 2 - cx, this.h / 2 - cy, this.w, this.h); this.camera.updateMatrixWorld(); const [thin, thick] = this.mist || [8, 60]; this.fog.near = dist + thin; this.fog.far = dist + thick; if (this.open) this.shop?.face(this.camera.position, this.over);
+    const free = this.room[0], dist = (this.span * this.h) / free / 2 / Math.tan(THREE.MathUtils.degToRad(LENS / 2)); this.camera.fov = LENS; this.camera.aspect = this.w / this.h; const b = this.rack, reach = this.open ? 30 + (b.y1 - b.y0) + (b.x1 - b.x0) : 20; this.camera.near = Math.max(0.2, dist - reach); this.camera.far = dist + (this.open ? 300 : reach);
+    this.camera.position.set(this.at.x + Math.sin(yaw) * Math.cos(tilt) * dist, this.at.y + Math.sin(tilt) * dist, this.at.z + Math.cos(yaw) * Math.cos(tilt) * dist); this.camera.lookAt(this.at); const [cx, cy] = this.shift || [this.cx, this.cy]; this.camera.setViewOffset(this.w, this.h, this.w / 2 - cx, this.h / 2 - cy, this.w, this.h); this.camera.updateMatrixWorld(); this.fog.near = dist + 8; this.fog.far = dist + 60; if (this.open) this.shop?.face(this.camera.position, this.over);
     const key = this.set.key, wide = Math.min(16, Math.max(4.4, this.span * 0.62)); key.target.position.copy(this.at); P.copy(this.sun); if (this.over) { P.x = 0; P.applyAxisAngle(UP, yaw + 0.2 * Math.sin(2 * yaw) - 0.3 * Math.sin(yaw) ** 3); } else { P.x *= -Math.max(-1, Math.min(1, yaw / 0.3)); P.applyAxisAngle(UP, yaw * 0.35); }      // always in front of the tower, on the side that can be seen. Over the slab it goes round with the camera, as if the slab were on a wheel, and never throws the shadow of the tower on it
     const { aside } = this; this.holder.visible = !aside; if (aside) for (const s of this.slabs.values()) if (s.g.position.z < FRONT) s.g.visible = false;
     key.position.copy(this.at).add(P); this.set.rim.position.copy(this.back).applyAxisAngle(UP, yaw); if (Math.abs(key.shadow.camera.right - wide) > 0.4) { Object.assign(key.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); key.shadow.camera.updateProjectionMatrix(); }
   }
   tick(dt) {
     if (!this.w) return false; const frame = Math.floor(this.time * FPS), pose = frame !== this.frame, still = calm.matches; this.frame = frame; const draw = () => { this.renderer.render(this.scene, this.camera); this.onDraw?.(); };
-    if (this.journey) { this.journey.tick(dt); this.look(this.tilt, this.yaw); draw(); return true; }
     if (this.span === 0) { this.at.copy(this.goal); this.span = this.spanGoal; }
     const k = still ? 1 : 1 - Math.exp(-dt * 8), turning = this.open && Math.abs(this.yaw - this.turn) + Math.abs(this.tilt - this.lean) > 0.002; if (turning) { this.yaw += (this.turn - this.yaw) * k; this.tilt += (this.lean - this.tilt) * k; this.aim(); }
     const shifting = !!this.shift; if (shifting) { const s = this.shift; s[0] += (this.cx - s[0]) * k; s[1] += (this.cy - s[1]) * k; if (Math.hypot(this.cx - s[0], this.cy - s[1]) < 0.5) this.shift = null; }

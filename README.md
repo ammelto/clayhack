@@ -124,7 +124,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `test/shop.test.js` checks that no two things are in the same place. In the game itself the floor can be seen, far down, past the edge of the table.
 - `src/game/meadow.js` makes up the land on the slab at the very top, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it and `src/models/bodies/lawn.js` is the grass.
-- `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, the sculptor's hands put a new slab on the
+- `src/view/journey.js` is what happens when the hero takes some stairs, and `src/view/passage.js` shows it on the stage of the game itself: the slabs are the two
+  levels as they are played on, in the same light, so nothing changes its looks on the way. For that `src/view/terrain.js` keeps the level the hero leaves
+  while it makes the next one beside it, and puts it away afterwards. The first time they come to a level, the sculptor's hands put a new slab on the
   table. After that they take its slab from the tower. One hand carries the hero over, and the other two put the old slab away in its place. `test/journey.test.js`
   goes through every pose, so that no slab, hand or hero goes through anything else. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
@@ -267,7 +269,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
 - `win/shim/winshim.c`: send those events, what the hero wears and wields, what could be fired or thrown, the trap, furniture or water under the hero, what lies under them and every other creature, which level
-  they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
+  they are on and the style of its walls, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state, and whether the game is over; seed from real randomness (the

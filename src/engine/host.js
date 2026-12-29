@@ -135,8 +135,12 @@ export class Host {
   emit(t, data) { this.events.push({ t, ...data }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
-  // Stop and wait for the player. Everything that happened since the last ask goes along.
+  // What the hero wears, which level this is, and what lies under everyone.
+  tell() { this.under.clear(); this.M._clay_gear?.(); this.feetAre(); }
+  // Stop and wait for the player. Everything that happened since the last ask goes along. The story a new game opens with is told while the hero
+  // can be seen already, before NetHack wants a command: they are dressed by then.
   ask(kind, data = {}) {
+    if (this.met && !this.hereWas && !this.ended) this.tell();
     const ask = { n: ++this.asks, kind, ...data };
     return new Promise((resolve) => { this.pending = { ask, resolve }; this.post({ type: 'turn', events: this.takeEvents(), ask }); });
   }
@@ -153,7 +157,7 @@ export class Host {
   shim_destroy_nhwindow(id) { this.windows.delete(id); }
   shim_clear_nhwindow(id) {
     const w = this.windows.get(id); if (!w) return;
-    w.lines = []; if (w.type === WINDOW.map) { this.told.clear(); this.emit('clear'); }
+    w.lines = []; if (w.type === WINDOW.map) { const n = this.M?._clay_level?.() || 0; this.told.clear(); this.emit('clear', n ? { level: n & 255, style: glyphs.PLACES[n >> 8] } : {}); }
   }
   shim_putstr(id, attr, text) {
     const w = this.windows.get(id);
@@ -228,6 +232,7 @@ export class Host {
       else terrain = { sym, color: g.color, ...own(g), ...(/wall$|corn$/.test(sym) && { style: glyphs.wallStyle(g.glyph) }) };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
       who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
+      if (who.hero) this.met = true;
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
       thing = this.under.get(sq) || null; this.told.set(sq, JSON.stringify(thing));
     } else if (this.item(g, d)) thing = { ...this.onMap(g, d), pile };
@@ -326,7 +331,7 @@ export class Host {
   async shim_nh_poskey(xPtr, yPtr, modPtr) {
     // One call serves commands and aiming the cursor. NetHack's own input state says which this is.
     const command = globalThis.nethackGlobal.globals.program_state.input_state === COMMAND_INPUT;
-    if (command) { this.under.clear(); this.M._clay_gear?.(); this.feetAre(); this.shotsAre(); }
+    if (command) { this.tell(); this.shotsAre(); }
     if (this.cursor) this.emit('cursor', { ...this.cursor, hero: command });      // while a command is wanted, that is where the hero is
     const a = await this.ask(command ? 'command' : 'position');
     if (Number.isInteger(a.x) && Number.isInteger(a.y)) {
