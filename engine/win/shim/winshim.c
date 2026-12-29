@@ -275,7 +275,9 @@ clay_death(struct monst *mon)
 /*
  * What the hero is wearing and looks like: 'g' slot, value, colour.  Called
  * from JavaScript while NetHack waits for a command.  Slots are in the order
- * below, then the shape the hero is in, the steed, and some flags.
+ * below, then the shape the hero is in, the steed, some flags, and which level
+ * this is: its place in NetHack's ledger, and whether the hero sees only what
+ * is right around them, so that the map drawn is not the level's.
  */
 EMSCRIPTEN_KEEPALIVE void
 clay_gear(void)
@@ -293,6 +295,8 @@ clay_gear(void)
               | (Flying ? 4 : 0) | (Underwater ? 8 : 0) | (Blind ? 16 : 0)
               | (Hallucination ? 32 : 0) | (u.utrap ? 64 : 0)
               | (Upolyd ? 128 : 0), 0);
+    clay_emit('g', 23, (int) ledger_no(&u.uz),
+              (u.uswallow || (Underwater && !Is_waterlevel(&u.uz))) ? 1 : 0);
 }
 
 /*

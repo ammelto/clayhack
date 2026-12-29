@@ -33,6 +33,8 @@
 //   achievement { id, moment, again }        id is from NetHack's enum achivements; if 0, moment 4 is a level gained and 5 lost
 //   gear     { worn, shape, steed, flags }   what the hero wears (slot -> thing), the creature they are, what they ride,
 //                                            and any of invisible, floating, flying, underwater, blind, hallucinating, trapped, changed
+//   here     { level, hidden }               which level this is: a number no other level has, unlike its name. hidden: the hero is
+//                                            swallowed or underwater, so the squares shown are not the level's
 //
 // Ask:
 //   { n, kind: 'command' }                   the normal prompt: answer { key }, { x, y } or { x, y, look: true }
@@ -44,6 +46,8 @@
 //       bag is true when these are things the hero is carrying
 //       MenuItem { index, key, pick, alone, group, text, heading, selected, thing }   pick: it can be chosen, even if the letters
 //       ran out and key is ''. alone: leave it out when choosing everything. group: a key that chooses every item of its kind. thing is null or { kind, name, cls, color } as for a cell.
+//       tower is true when this is a list of the levels the hero has been to (#overview after m). Then items that can be picked
+//       have a level, as in 'here'; the lines after each say what is there. Picking one is how a note is written on it.
 //       thing.name is for choosing a model. Show the player text: only that knows what has been identified.
 //   { n, kind: 'text', lines, title? }               answer {}
 //   { n, kind: 'pause' }                     answer {}

@@ -25,6 +25,7 @@ const MENU_ITEM_SIZE = 16;       // struct mi: 8 bytes of identifier, a count, f
 const EXTCMD_SIZE = 24;          // struct ext_func_tab
 const COMMAND_INPUT = 1;         // enum of program_state.input_state: commandInp
 const ESC = 27;
+const FLOOR = /^(Level -?\d+|Plane of \w+|Astral Plane|unknown plane #-?\d+):/;      // how a line of #overview that stands for a level begins
 const LEVEL = /^\/\d+\D.*\.\d+$/;      // a level of a game in progress: /0Clay.0
 
 export class Host {
@@ -93,6 +94,7 @@ export class Host {
 
   // What the hero wears arrives a slot at a time. Say so only when something changed.
   gearIs(slot, v, color) {
+    if (slot === 23) { const now = `${v},${color}`; if (now !== this.hereWas) { this.hereWas = now; this.emit('here', { level: v, hidden: !!color }); } return; }
     const g = (this.gear ||= { worn: {}, flags: [] });
     if (slot < GEAR.length) { if (v >= 0) g.worn[GEAR[slot]] = { kind: 'object', name: glyphs.objectName(v), cls: glyphs.objectClass(v), color: color & 15 }; else delete g.worn[GEAR[slot]]; }
     else if (slot === 20) g.shape = glyphs.monster(v); else if (slot === 21) g.steed = v >= 0 ? glyphs.monster(v) : null;
@@ -255,7 +257,10 @@ export class Host {
     });
     // Only menus of the hero's own things use an item's letter as its identifier; piles and boxes use its address.
     const bag = w.items.some((i) => i.thing) && w.items.every((i) => !i.identifier || i.identifier === i.key.charCodeAt(0));
-    const a = await this.ask('menu', { title: w.title, how: ['none', 'one', 'any'][how], bag, items });
+    // #overview, asked for as a menu, lists every level the hero has been to. Its identifiers are places in the ledger, plus one.
+    const real = w.items.filter((i) => i.identifier), tower = how === 1 && real.length > 0 && real.every((i) => FLOOR.test(i.text));
+    if (tower) items.forEach((it, i) => { if (it.pick) it.level = w.items[i].identifier - 1; });
+    const a = await this.ask('menu', { title: w.title, how: ['none', 'one', 'any'][how], bag, ...(tower && { tower }), items });
     if (!a.picks) return how === 0 ? 0 : -1;
     const picks = a.picks.filter((p) => w.items[p.index]?.identifier);
     if (how === 0 || !picks.length) return 0;
