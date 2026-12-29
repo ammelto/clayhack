@@ -15,12 +15,11 @@ npm run build      # dist/ is a static site that works from any folder of any ho
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
-`effects`, `outfits`, `worn`).
+`effects`).
 
 ## What is here
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
-- A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
@@ -82,9 +81,6 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
   bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
-- `src/models/bodies/outfit.js` dresses the hero: worn things change the options of the two-legged body, so they fit everyone who
-  has one. Where nothing is worn heroes keep their own clothes, except what they really start with and can take off (`real` in
-  `people.js`). Amulets and rings show in the bag only. `gallery.html?show=outfits` and `?show=worn&hero=knight` show it all.
 
 ## Adding a model
 
