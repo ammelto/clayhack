@@ -21,13 +21,14 @@ export function worked(x, z, edge, { back, front, lift = 0 }) {
   const heap = 0.75 * (1 - lift) * (0.75 + 0.25 * Math.sin(x * 5.3 + z)); return { x: out, y: mix(0, 0.06, go) - 0.5 * lift, z: (back - 0.18 - 0.1 * Math.abs(Math.sin(z * 7 + x)) - z) * go, tall: heap <= 0 ? 0 : mix(1.3, heap, go), wide: lift < 1 ? mix(1, 1.15, go) : 0 };
 }
 
-// The dungeon around the hero, while hands are on it: tiles that are drawn in crowds, things that stand by themselves, and the bed far below.
+// The dungeon around the hero, while hands are on it: tiles that are drawn in crowds, things that stand by themselves, and the slab it is all dug into, which
+// is pressed flat in its own way (`rub`, see slab.js).
 export class Clay {
   constructor({ tiles = [], things = [], beds = [] }, at) {
     this.at = at; this.beds = beds; this.crowds = tiles.filter((m) => m.count).map((m) => ({ m, n: m.count, was: m.instanceMatrix.array.slice(0, m.count * 16) }));
     this.things = things.map((o) => ({ o, at: o.position.clone(), size: o.scale.clone() }));
   }
-  // far, at: as for spread(). room: as for worked(). sink: how far the bed has gone down into the dark.
+  // far, at: as for spread(). room: as for worked(). sink: how far the slab has gone down into the dark.
   work(far, at, room, sink = 0) {
     const { x: X, y: Z } = this.at, to = (x, z) => worked(x, z, spread(far, at, clamp(z, room.back, room.front)), room);
     for (const { m, n, was } of this.crowds) {
@@ -38,10 +39,10 @@ export class Clay {
       m.instanceMatrix.needsUpdate = true;
     }
     for (const { o, at: p, size } of this.things) { const w = to(p.x - X, p.z - Z); if (!w) continue; const wide = w.wide && Math.max(w.wide, Math.min(1.5, 1 / Math.sqrt(Math.max(0.1, w.tall)))); o.position.set(p.x + w.x, p.y * w.tall + w.y, p.z + w.z); o.scale.set(size.x * wide || 1e-3, size.y * w.tall || 1e-3, size.z * wide || 1e-3); }
-    for (const b of this.beds) b.position.y = -sink;
+    for (const b of this.beds) { b.position.y = -sink; b.userData.rub?.(far, at, room, this.at); }
   }
   // As it was. The next game is played on the same clay.
-  restore() { for (const { o, at, size } of this.things) { o.position.copy(at); o.scale.copy(size); } for (const b of this.beds) b.position.y = 0; }
+  restore() { for (const { o, at, size } of this.things) { o.position.copy(at); o.scale.copy(size); } for (const b of this.beds) { b.position.y = 0; b.userData.rub?.(null); } }
 }
 
 // A piece of the hall while it is still soft. Its shape is its own until it is done, and then it is the finished piece's again.

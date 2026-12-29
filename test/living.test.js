@@ -1,14 +1,14 @@
-// What makes the set feel alive: what the clay remembers, squares that come up, decor that gives, rooms with a trim, and life on the land below.
+// What makes the set feel alive: what the clay remembers, squares that come up, decor that gives and rooms with a trim.
 // None of it may touch the game, tell the player anything they have not seen, or go on for ever.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { COLS, ROWS } from '../src/protocol.js';
-import { build, creatures, decorNamed, propNamed } from '../src/models/registry.js';
+import { build, creatures, decorNamed } from '../src/models/registry.js';
 import { pressed } from '../src/models/bodies/pressed.js';
 import { KINDS, LIFE, MOST, Memory, damp, gaitOf } from '../src/view/memory.js';
 import { roomTrims } from '../src/view/rooms.js';
-import { BURIED, STIRS, delay, rise, stir } from '../src/view/stir.js';
-import { TOOLBOX, LAND, THEME_NAMES, belowFor, decorFor, themeFor } from '../src/view/themes.js';
+import { BURIED, STIRS, delay, opening, rise, stir } from '../src/view/stir.js';
+import { THEME_NAMES, decorFor, themeFor } from '../src/view/themes.js';
 import { TOOLS } from '../src/view/worked.js';
 
 const dog = { letter: 'd', name: 'jackal', size: 1 }, man = { letter: '@', name: 'human', size: 2 };
@@ -38,6 +38,7 @@ describe('what moves', () => {
     expect(delay(0)).toBe(0); expect(delay(3)).toBeLessThan(delay(9)); expect(delay(80)).toBeLessThanOrEqual(0.7);
     for (const wall of [true, false]) { expect(rise(-0.1, wall).y).toBe(BURIED); expect(rise(0.1, wall)).not.toBeNull(); expect(rise(0.5, wall)).toBeNull(); }
   });
+  it('sinks the clay open as a square comes up, never back, and is through when the square is', () => { let was = 0; for (let t = -0.2; t < 1; t += 0.02) { const now = opening(t); expect(now).toBeGreaterThanOrEqual(was); expect(now).toBeLessThanOrEqual(1); if (t < -0.01) expect(now).toBe(0); if (!rise(t, false)) expect(now).toBe(1); was = now; } });
   it('gives only when stirred, and always comes to rest', () => {
     for (const [model, s] of Object.entries(STIRS)) { expect(decorNamed(model), model).toBeTruthy(); for (const how of ['pass', 'shake']) if (s[how]) for (const luck of [0, 0.4, 1]) { expect(stir(model, how, 2, luck), model).toBeNull(); expect(Object.values(stir(model, how, 0.15, luck)).every(Number.isFinite), model).toBe(true); } }
     expect(stir('pillar', 'pass', 0)).toBeNull(); expect(stir('urn', 'pass', 0)).toBeNull();
@@ -61,15 +62,5 @@ describe('rooms the player can tell apart', () => {
   it('trims no wall that has not been seen', () => { const trims = roomTrims(room({ '8,7': { sym: 'S_throne' } }, (x) => x < 10), [{ what: 'throne', x: 8, y: 7 }]); expect(trims.size).toBeGreaterThan(0); expect([...trims.keys()].every((sq) => sq % COLS < 10)).toBe(true); });
   it('hangs the trim on walls that face the room, with nothing but fire beside it', () => {
     for (const what of ['shop', 'temple', 'throne']) { expect(decorNamed(`trim-${what}`)).toBeTruthy(); for (const n of THEME_NAMES) { const t = themeFor(n, n), at = (x, y) => (y === 5 ? { sym: 'S_hwall' } : y > 5 ? { sym: 'S_room' } : null); for (let x = 4; x < 12; x++) { const put = decorFor(x, 5, at, t, what).map((d) => d.model); expect(put.filter((m) => m === `trim-${what}`).length).toBe(1); expect(put.some((m) => /banner|vines|crest/.test(m)), n).toBe(false); expect(decorFor(x, 5, at, t).some((d) => /^trim/.test(d.model))).toBe(false); } } }
-  });
-});
-
-describe('the land below', () => {
-  it('has something of its own to live in every theme, and tools that made it', () => {
-    for (const n of THEME_NAMES) { const t = themeFor(n, n); expect(TOOLS, n).toContain(t.tool); expect(t.below.length, n).toBeGreaterThan(0); for (const m of [...t.below, ...TOOLBOX]) expect(propNamed(`below-${m}`), m).toBeTruthy(); }
-  });
-  it('goes by the place alone, with the workshop only past the edges of the map', () => {
-    const t = themeFor('main', 'Dlvl:3'); let homes = 0, tools = 0; for (let i = -8; i < 48; i++) for (let j = -6; j < 18; j++) { const b = belowFor(i, j, t, COLS, ROWS); expect(belowFor(i, j, t, COLS, ROWS)).toEqual(b); if (!b) continue; const inside = i * LAND > -1 && i * LAND < COLS && j * LAND > -1 && j * LAND < ROWS; expect(b.tool && inside).toBe(false); if (b.tool) tools++; else homes++; }
-    expect(homes).toBeGreaterThan(20); expect(homes).toBeLessThan(200); expect(tools).toBeGreaterThan(10);
   });
 });

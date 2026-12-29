@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { Atlas, KINDS } from '../src/game/atlas.js';
 import { DOORS, LANDS, meadow } from '../src/game/meadow.js';
-import { FRONT, HIGH, LOW, STOREY, WING, blockOf, brim, carved, cellOf, face, falls, hollowOf, hollowed, lid, plug, ridge, segmentOf, side, strata, turf, way } from '../src/models/bodies/block.js';
+import { FRONT, HIGH, LOW, STOREY, WING, blockOf, carved, cellOf, face, falls, hollowOf, hollowed, lid, plug, ridge, side, strata, turf, way } from '../src/models/bodies/block.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { themeFor } from '../src/view/themes.js';
 
@@ -46,20 +46,6 @@ describe('the block', () => {
   });
   it('scoops rooms out of the floor, and leaves the rest', () => {
     const l = level(20, 4, 60, 16), h = hollowOf(l), g = box(carved(l.squares, theme, h, { fine: false })); expect(g.max.y).toBeLessThan(0.15); expect(g.min.x).toBeLessThan(h.l); expect(g.max.x).toBeGreaterThan(h.r); expect(g.max.z).toBeGreaterThan(FRONT);
-  });
-});
-
-describe('a piece of the block, for the corner', () => {
-  const tone = new THREE.Color(0x8f82b0), empty = { squares: new Uint8Array(COLS * ROWS), items: new Uint8Array(COLS * ROWS) };
-  it('is as wide as what has been seen, never a crumb, and stays the same for a few steps', () => {
-    const small = segmentOf(level(38, 9, 44, 14), tone), all = segmentOf(level(1, 0, 78, 20), tone), wide = ({ b }) => b.x1 - b.x0; expect(wide(small)).toBeGreaterThan(4); expect(wide(all)).toBeGreaterThan(wide(small)); expect(wide(all)).toBeLessThan(WING + 0.5);
-    expect(segmentOf(level(37, 9, 43, 14), tone).b).toEqual(small.b); expect(Number.isFinite(wide(segmentOf(empty, tone)))).toBe(true);
-  });
-  it('has all that was seen inside its hollow', () => { for (const [x0, y0, x1, y1] of [[1, 0, 79, 20], [70, 15, 79, 20], [1, 1, 5, 4]]) { const { b: p, hollow: h } = segmentOf(level(x0, y0, x1, y1), tone), at = (x) => (x - (COLS - 1) / 2) * 0.1; expect(h.l).toBeLessThan(at(x0)); expect(h.r).toBeGreaterThan(at(x1)); expect(h.back).toBeLessThan((y0 - (ROWS - 1) / 2) * 0.1); expect(p.x0).toBeLessThan(h.l); expect(p.x1).toBeGreaterThan(h.r); expect(p.z0).toBeLessThan(h.back); } });
-  it('is open above the level, and shut everywhere else', () => {
-    const l = level(20, 4, 60, 16), { b: p, hollow: h, tint: t } = segmentOf(l, tone), up = new THREE.Vector3(0, 1, 0), top = brim(p, t, h), front = face(p, 0, 0, t, { hollow: h }); expect(sound(top) && sound(front) && sound(side(p, 1, t))).toBe(true); expect(facing(front, () => new THREE.Vector3(0, 0, 1))).toBeGreaterThan(0.97); expect(facing(top, (a) => (a.z < p.z1 - 0.2 && a.z > p.z0 + 0.2 && a.x > p.x0 + 0.2 && a.x < p.x1 - 0.2 ? up : null))).toBeGreaterThan(0.97);
-    const mid = (g, y) => { const a = g.attributes.position; let most = -Infinity; for (let k = 0; k < a.count; k++) if (a.getX(k) > h.l + 0.4 && a.getX(k) < h.r - 0.4 && a.getZ(k) > h.back + 0.4) most = Math.max(most, a.getY(k)); return most < y; };
-    expect(mid(top, -0.15)).toBe(true); expect(box(front).min.y).toBeLessThan(-1); expect(box(side(p, -1, t)).max.y).toBeCloseTo(p.y1, 0);
   });
 });
 

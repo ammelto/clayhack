@@ -151,10 +151,10 @@ async function farewell(m) {
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   inWords(room);
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; const gone = actors.all.get(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); actors.all.delete(HERO); stage.scene.remove(gone.group); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
-  hall.open({ room, atlas, who, at, hero: me, stood, clay, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
+  hall.open({ room, atlas, who, at, hero: me, stood, clay, dent: (...a) => terrain.slab.hit(...a), sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
 }
-// What there is of the dungeon for the hands to work on. The bed is what lies far below, and whoever lives there.
-const clay = () => { const beds = [...terrain.beds.values(), terrain.below.root], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && !beds.includes(o) && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o)) }; };
+// What there is of the dungeon for the hands to work on. The bed is the slab it is dug into, and the table.
+const clay = () => { const beds = [terrain.slab.root], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && !beds.includes(o) && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o)) }; };
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
 async function title(note = '') { trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }

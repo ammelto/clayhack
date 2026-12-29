@@ -12,6 +12,10 @@ export function rise(age, wall) {
   return wall ? { y: 0, tall: WALL[n][0], wide: WALL[n][1] } : { y: FLOOR[n], tall: 1, wide: 1 };
 }
 
+// Meanwhile the clay over it sinks open, and is out of the way before the tile settles: how far, 0 to 1.
+const OPEN = [0.14, 0.52, 0.88, 1];
+export const opening = (age) => { const n = Math.floor(age * FPS + 1e-6); return n < 0 ? 0 : OPEN[n] ?? 1; };
+
 // ---- What decor does when somebody goes by (`pass`) or the ground shakes (`shake`). Each is a list of poses, one to a twelfth of a second:
 // { x, z: leaning about the point it hangs from or stands on, tall: squashed or stretched, up: off its feet }. `at` is how high that point is.
 const swing = (...l) => l.map((x) => ({ x: -x })), tilt = (...l) => l.map((z) => ({ z })), give = (...l) => l.map((tall) => ({ tall })), hop = (...l) => l.map((up, i) => ({ up, tall: up ? 1.05 : i ? 0.94 : 0.85 }));

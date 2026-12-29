@@ -83,13 +83,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   something may have changed the chances: other clothes, a new level, a spell learnt or lost, or 200 turns. NetHack's `^A` then repeats that look.
   `src/view/spellbook.js` draws it, only when something in it moves. The squares are in `src/models/props/spellbook.js` and a picture for each spell, by NetHack's
   name for it, in `spells.js` next to it. A spell without one gets a star.
-- `src/ui/tower.js` is the map: this level in the corner, as one layer cut out of the block, and every level so far carved into one giant block of clay that
+- `src/ui/tower.js` is the map: this level in the corner, as the slab it is dug into, and every level so far carved into one giant block of clay that
   you can turn (`Ctrl+O`, the Map button, or a click on the corner). What is in the block is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name. `src/view/tower.js` draws it. `src/models/bodies/block.js` cuts the block open and digs each
-  level only as far as it has been seen: what nobody has seen is solid clay. `segmentOf`
-  in the same file is the layer in the corner, sliced open just above the level so that it can be read from above. The Elemental Planes, which hang over the block, are `relief.js`, in dough.
+  level only as far as it has been seen: what nobody has seen is solid clay. `src/view/tablet.js`
+  makes the slab in the corner, by the same rules as the big one (`dig.js`). The Elemental Planes, which hang over the block, are `relief.js`, in dough.
 - `src/game/meadow.js` makes up the land on top of the block, with the way into the dungeon: trees, hills, a stream, a path.
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it.
 - `src/view/journey.js` is what is seen when the hero takes some stairs. The first time they come to a level, clay hands lift
@@ -126,7 +126,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and
   `src/ui/hot.js` writes keys on buttons. Which key it is comes from `hotkey` in `schemes.js`, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
-- `src/view/themes.js` gives each part of the dungeon its look (walls, floors, hallway sides, props, backdrop) and says
+- `src/view/themes.js` gives each part of the dungeon its look (walls, floors, props, the colour of its clay) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
   and nothing is ever put on a floor (patterns are part of the tiles, `src/models/bodies/marks.js`): `test/decor.test.js` checks that it hides nothing, hints at nothing and looks like nothing real.
 - What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
@@ -136,9 +136,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
     cracked by lava, and works the walls with each theme's own `tool`.
   - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
   - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
-  - `src/view/below.js` is the land far below: who lives there (`src/models/props/below.js`), the sculptors' tools at the edges of the world, and now and
-    then a hand that reshapes a hill where nothing is known above it.
   - `src/models/bodies/pressed.js` squashes the dying, quickly enough to do while playing. Flames come in three takes (`flame.js`), swapped like an animator would.
+- `src/view/slab.js` is the slab of clay that the level is dug into, on the sculptors' table (`src/models/props/table.js`). `src/view/dig.js` has the rules: where it
+  is cut, how deep, and how high it may stand without hiding a floor. Clay that nobody has dug looks the same whether or not there is something in it, and
+  `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.

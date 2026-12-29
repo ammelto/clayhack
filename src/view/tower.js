@@ -1,4 +1,4 @@
-// Draws the clay map: the level the hero is on, as one layer cut out of the block, in a corner of the window, or all of them in the whole block. It only draws:
+// Draws the clay map: the slab of the level the hero is on (tablet.js), in a corner of the window, or all of them in the whole block. It only draws:
 // ui/tower.js decides when, and hears the clicks. One canvas does both jobs and moves between them.
 // The block is a giant lump of clay cut open at the front (models/bodies/block.js). Each level is a hollow dug as far as the
 // hero has seen, stairways are scored into the cut between them, and on top is a meadow with the way in (game/meadow.js).
@@ -9,11 +9,12 @@ import { ITEMS, KINDS, extent, find, roomAt } from '../game/atlas.js';
 import { meadow } from '../game/meadow.js';
 import { SKY } from '../game/tower.js';
 import { COLS, ROWS } from '../protocol.js';
-import { EARTH, FRONT, HIGH, SILL, STOREY, WING, blockOf, brim, carved, cellOf, cutOf, face, falls, hollowOf, hollowed, plug, segmentOf, side, spot, strata, turf, way } from '../models/bodies/block.js';
+import { EARTH, FRONT, HIGH, SILL, STOREY, WING, blockOf, carved, cellOf, cutOf, face, falls, hollowOf, hollowed, plug, side, spot, strata, turf, way } from '../models/bodies/block.js';
 import { DEEP, SQUARE, WIDE, dough, heightOf, place, relief } from '../models/bodies/relief.js';
 import * as shelf from '../models/shelf.js';
 import { Journey } from './journey.js';
 import { FPS } from './stage.js';
+import { SIZE, flat, standing, tablet } from './tablet.js';
 import { themeFor } from './themes.js';
 
 // The lamp is low and in front, so that it shines into the hollows.
@@ -45,13 +46,13 @@ function copies(model, spots) {
   return g;
 }
 
-// One floor: its slab of dough, or its floor in the block, and what stands on it.
+// One floor: its slab of dough, or its floor in the block, or the slab in the corner, and what stands on it.
 class Slab {
-  constructor(view, { lumpy = false, hollow = null } = {}) { this.view = view; this.lumpy = lumpy; this.hollow = hollow; this.place = hollow ? spot : place; this.high = hollow ? cutOf : heightOf; this.g = new THREE.Group(); this.marks = new THREE.Group(); this.pips = new THREE.Group(); this.mesh = null; this.g.add(this.marks, this.pips); }
+  constructor(view, { lumpy = false, hollow = null, small = false } = {}) { this.view = view; this.lumpy = lumpy; this.hollow = hollow; this.small = small; this.place = small ? flat : hollow ? spot : place; this.high = small ? standing : hollow ? cutOf : heightOf; this.g = new THREE.Group(); this.marks = new THREE.Group(); this.pips = new THREE.Group(); this.mesh = null; this.g.add(this.marks, this.pips); }
   // What the hero has seen of a level, or a lump of dough when they have seen nothing.
   show(level, theme, fine, room = null) {
     const lit = room ? Math.min(...room) * 1000 + room.size : 0; if (this.done && this.level === level && this.fine === fine && this.lit === lit && this.theme?.wall === theme.wall) return; this.scrape();
-    const geo = this.hollow ? carved(level?.squares || BLANK, theme, this.hollow, { fine, room }) : level && relief(level.squares, theme, { fine, room });
+    const geo = this.small ? tablet(level?.squares || BLANK, theme, { room }) : this.hollow ? carved(level?.squares || BLANK, theme, this.hollow, { fine, room }) : level && relief(level.squares, theme, { fine, room });
     if (geo) { this.mesh = new THREE.Mesh(geo, this.view.clay); this.mesh.castShadow = this.mesh.receiveShadow = true; this.g.add(this.mesh); }
     else if (this.lumpy) { const add = (m) => { if (!this.done || this.mesh) return; this.mesh = copies(m, [[0, 0, 0, 1, dough(theme).wall]]); this.g.add(this.mesh); this.view.dirty = true; }, m = shelf.get({ kind: 'prop', name: 'lump' }, add); this.done = true; if (m) add(m); }
     if (this.level !== level || !this.done) this.furnish(level); Object.assign(this, { done: true, level, theme, fine, lit }); this.view.dirty = true;
@@ -62,7 +63,7 @@ class Slab {
     const doors = []; level.squares.forEach((k, i) => { const kind = KINDS[k]; if (DOORS[kind]) { const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)); doors.push([x, this.high(kind) + sag - 0.01, z, 0.75, DOORS[kind]]); } if (!MARKS[kind]) return; const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)); if (!at.has(kind)) at.set(kind, []); at.get(kind).push([x, this.high(kind) + sag - 0.005, z, SQUARE * (/up|down|portal/.test(kind) ? 2.6 : 2.1)]); });
     level.items.forEach((k, i) => { if (!k) return; const [x, z, sag] = this.place(i % COLS, Math.floor(i / COLS)), kind = ITEMS[k], big = kind === 'boulder' ? 1.15 : 0.95; pips.push([x, this.high(KINDS[level.squares[i]]) + sag + 0.005, z, big, PIPS[kind] ?? 0xb4733a]); });
     const put = (group, spec, spots) => { const add = (m) => { if (this.now !== now) return; group.add(copies(m, spots)); this.view.dirty = true; }, m = shelf.get(spec, add); if (m) add(m); };
-    if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); if (this.hollow && !this.hollow.open && at.has('up')) put(this.marks, { kind: 'prop', name: 'ladder' }, [...at.get('up'), ...(at.get('branch up') || [])].map(([x, , z]) => [x, 0, z - 0.13, 1]));
+    if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); if (this.hollow && at.has('up')) put(this.marks, { kind: 'prop', name: 'ladder' }, [...at.get('up'), ...(at.get('branch up') || [])].map(([x, , z]) => [x, 0, z - 0.13, 1]));
     for (const [kind, spots] of at) put(this.marks, { kind: 'terrain', sym: MARKS[kind], color: 7 }, spots); if (pips.length) put(this.pips, { kind: 'prop', name: 'pip' }, pips);
   }
   empty(group) { for (const c of [...group.children]) { c.traverse((m) => m.dispose?.()); group.remove(c); } }
@@ -75,7 +76,7 @@ export class TowerView {
   constructor({ picture = true, room = () => 0 } = {}) {
     this.least = room; this.scene = new THREE.Scene(); if (picture) this.frameUp();
     this.clay = clay(0xffffff, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.35, boil: 0.003 }); this.dull = clay(0xcfc6cc, { vertexColors: true, scale: 3.2, prints: 1, detail: 1, shine: 0.2, boil: 0.003 });      // for the floors nobody is looking at, close to
-    this.here = new Slab(this, { hollow: { open: true } }); this.piece = new THREE.Group(); this.corner = new THREE.Group(); this.corner.add(this.here.g, this.piece); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
+    this.here = new Slab(this, { small: true }); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.frameworks = new THREE.Group(); this.cut = new THREE.Group(); this.tower.add(this.frameworks, this.cut); this.scene.add(this.corner, this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.faces = new Map(); this.ways = []; this.crumbs = clay(0xffffff, { scale: 3 }); this.journey = null; this.corked = null; this.uncork = Infinity; this.seat = null; this.water = clay(0x4f9fe0, { scale: 3, shine: 1 }); this.shade = new THREE.MeshBasicMaterial({ color: 0x4a2c10, transparent: true, opacity: 0.3 }); this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
   }
@@ -95,16 +96,15 @@ export class TowerView {
   // ---- the corner ----
   // Who the hero is, and where. They stand on whichever floor is theirs.
   stand(who, x, y, kind) {
-    if (!who) { this.hero.visible = false; return; } this.hero.visible = true; const [px, pz, sag] = place(x, y), [, , low] = spot(x, y); this.spot = { x, y, px, pz, y0: heightOf(kind) + sag, cut: cutOf(kind) + low }; this.hero.position.set(px, this.spot.cut, pz); this.dirty = true;
+    if (!who) { this.hero.visible = false; return; } this.hero.visible = true; const [px, pz, sag] = place(x, y), [, , low] = spot(x, y); this.spot = { x, y, px, pz, y0: heightOf(kind) + sag, cut: cutOf(kind) + low, small: [flat(x, y)[0], standing(kind), flat(x, y)[1]] }; this.hero.position.set(...(this.open ? [px, this.spot.cut, pz] : this.spot.small)); this.dirty = true;
     const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
     const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(); o.scale.setScalar(SQUARE * 3); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }
   // The level the hero is on, as the atlas has it.
   level(level) { this.now = level; if (!this.open) this.showCorner(); }
   showCorner() {
-    const l = this.now; this.corner.visible = true; this.tower.visible = false; if (!l) return; const theme = themeOf(null, l), { b, hollow, tint } = segmentOf(l, layerOf(theme)), key = [theme.wall, ...Object.values(b), ...Object.values(hollow)].join();
-    if (key !== this.cutAs) { this.cutAs = key; for (const m of [...this.piece.children]) { m.geometry.dispose(); m.removeFromParent(); } for (const g of [face(b, 0, 0, tint, { hollow }), brim(b, tint, hollow), side(b, -1, tint), side(b, 1, tint)]) this.add(g, this.clay, undefined, this.piece); }
-    this.here.hollow = hollow; this.here.show(l, theme, false, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.set(this.spot.px, this.spot.cut, this.spot.pz);
+    const l = this.now; this.corner.visible = true; this.tower.visible = false; if (!l) return; const b = SIZE;
+    this.here.show(l, themeOf(null, l), false, this.spot && roomAt(l, this.spot.x, this.spot.y)); this.here.pips.visible = false; this.corner.add(this.hero); if (this.spot) this.hero.position.set(...this.spot.small);
     // Fill the picture with it. The camera is there at once, as the piece is.
     const [tilt, yaw] = CORNER, [r, u] = this.axes(yaw, tilt), wide = Math.abs(r.x) * (b.x1 - b.x0) + Math.abs(r.z) * (b.z1 - b.z0), tall = Math.abs(u.x) * (b.x1 - b.x0) + u.y * (b.y1 - b.y0) + Math.abs(u.z) * (b.z1 - b.z0);
     this.goal.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); this.spanGoal = 1.07 * Math.max(wide, (tall * this.w) / Math.max(1, this.h)); this.span = 0; this.dirty = true; this.wake();

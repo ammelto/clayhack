@@ -1,0 +1,186 @@
+// The slab of clay the level is dug into, and the table it lies on. dig.js says how each square is cut; this makes the clay of it.
+//
+// The shape is a picture of heights of the whole slab, seen from above, drawn by the graphics card whenever a square changes: so clay can sink open
+// under a whole level at once and cost next to nothing. The slab itself is patches of mesh, a square each, that look their heights up in it.
+import * as THREE from 'three';
+import { clay, noise3 } from 'claymation/kit';
+import { COLS, ROWS } from '../protocol.js';
+import * as shelf from '../models/shelf.js';
+import { BOTTOM, CLIMB, EDGE, INSIDE, SEAM, TOP, cutOf } from './dig.js';
+import { opening } from './stir.js';
+import { tones } from './tablet.js';
+import { hash } from './themes.js';
+import { work } from './worked.js';
+
+const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20;      // points of the picture to a square, how far it goes past the map, and how many pieces a side of a patch is in
+const { x0, x1, z0, z1, round: R, bevel: B } = EDGE, f = (n) => n.toFixed(4);
+const TOOLS = [['table-loop-tool', 25, 27.2, 0.12, 3], ['table-water-bowl', 86.5, 4, 0.6, 2.2]];      // what lies on the table: which, where, how it is turned and how big
+
+const BASICS = /* glsl */`
+float sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float sNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), f.x), mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0; }
+float sSoft(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float toEdge(vec2 p){ return min(min(p.x - ${f(x0)}, ${f(x1)} - p.x), min(p.y - ${f(z0)}, ${f(z1)} - p.y)); }
+`;
+// r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it.
+const SHAPE = /* glsl */`${BASICS}
+uniform sampler2D uCells; uniform float uMost; varying vec2 vP;
+vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, whether it is a floor
+// Smoothed by hand: slow lumps, a stroke of the thumb here, a comb drawn across it there.
+float handled(vec2 p){
+  float h = 0.08 * sNoise(p * 0.45 + 5.0) + 0.03 * sNoise(p * 1.3 + 60.0); vec2 at = floor(p / 1.9);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = at + vec2(float(i), float(j)); if (sHash(g + 5.3) < 0.5) continue; vec2 o = p - (g + 0.15 + 0.7 * vec2(sHash(g + 1.1), sHash(g + 2.7))) * 1.9; float t = -0.5 + 1.1 * sHash(g + 3.9), u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t);
+    if (sHash(g + 4.4) < 0.3) h -= 0.04 * sSoft(1.2 - length(vec2(max(0.0, abs(u) - 0.35 - 0.5 * sHash(g + 6.1)) / 0.22, v / 0.2)));
+    else h -= 0.025 * sSoft((1.05 - abs(u)) / 0.5) * sSoft((0.36 - abs(v)) / 0.08) * (0.8 + 0.7 * sin(v * 36.0));
+  }
+  return h;
+}
+void main(){
+  vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0;
+  for (int j = -3; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    ivec2 c = C + ivec2(i, j); vec4 q = cell(c); if (q.r <= 0.0) continue; vec2 o = p - vec2(c); float u = max(0.0, abs(o.x) - 0.5);
+    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 14.0) * u, q.r));
+    if (q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
+  }
+  float w = handled(p), h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k;
+  if (me.r > 0.0) h = mix(h, me.g, me.r); gl_FragColor = vec4(h - uMost, min(d, 4.0), w, 1.0);
+}`;
+// Where the clay is at a place on the slab. At the end of a game the hands go over it (sculpt.js): a fist leaves a hollow, and the palms rub it flat.
+const LOOKUP = /* glsl */`${BASICS}
+uniform sampler2D uShape; uniform float uMost; uniform vec3 uHit; uniform vec4 uRub; uniform vec3 uRoom; varying vec3 vMap;
+vec2 onShape(vec2 p){ return (p + ${f(OUT + 0.5)}) / vec2(${f(W)}, ${f(D)}); }
+vec2 inSlab(vec2 p){ vec2 c = clamp(p, vec2(${f(x0 + R)}, ${f(z0 + R)}), vec2(${f(x1 - R)}, ${f(z1 - R)})), o = p - c; float l = length(o); return l > ${f(R - B)} ? c + o / l * ${f(R - B)} : p; }
+float upAt(vec2 p){
+  float h = texture2D(uShape, onShape(p)).r + uMost; if (uHit.z > 0.0) h = mix(h, min(h, 0.02), uHit.z * (1.0 - sSoft((length(p - uHit.xy) - 0.95) / 0.5)));
+  if (uRoom.z > 0.0) {
+    float z = clamp(p.y - uRub.y, uRoom.x, uRoom.y), b = (z - uRub.w) / 0.9, a = abs(p.x - uRub.x) - (uRub.z + 0.42 * exp(-b * b) - 0.16 + 0.07 * sin(z * 4.1) + 0.04 * sin(z * 9.7 + 1.0)) - 0.9, q = max(0.0, 1.0 - a / 1.2);
+    if (a < 0.0) h = mix(h * 1.3, min(h, -0.5), sSoft(-a / 0.9)); else h *= 1.0 + 0.3 * q * q;
+  }
+  return h;
+}
+vec3 leanAt(vec2 p, float e){ return normalize(vec3(upAt(p - vec2(e, 0.0)) - upAt(p + vec2(e, 0.0)), 2.0 * e, upAt(p - vec2(0.0, e)) - upAt(p + vec2(0.0, e)))); }
+`;
+const PLACE = /* glsl */`{ vec2 at = inSlab(position.xz + instanceMatrix[3].xz); float h = upAt(at); vMap = vec3(at.x, h, at.y); transformed = vec3(at.x - instanceMatrix[3].x, h - instanceMatrix[3].y + position.y, at.y - instanceMatrix[3].z); }`;
+const swap = (s, part, a, b) => { if (!s[part].includes(a)) throw new Error(`slab: no ${a}`); s[part] = s[part].replace(a, b); };
+
+// A square of mesh with a hem, so that no crack shows where a fine one meets a plain one.
+function patch(n) {
+  const pos = [], index = [], N = n + 3; for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) { const a = Math.max(0, Math.min(n, i)), b = Math.max(0, Math.min(n, j)); pos.push(a / n - 0.5, a !== i || b !== j ? -0.12 : 0, b / n - 0.5); }
+  for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; index.push(a, a + N, a + 1, a + 1, a + N, a + N + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(index); return g;
+}
+// The sides of the slab, all the way round, from the edge of its top down to the table.
+function rim() {
+  const path = [], rows = [], span = (n, at) => Array.from({ length: n + 1 }, (_, i) => at(i / n)), corner = (x, z, a0) => { for (let k = 0; k <= 8; k++) { const a = a0 + (k / 8) * Math.PI / 2; path.push([x + Math.cos(a) * R, z + Math.sin(a) * R, Math.cos(a), Math.sin(a)]); } };
+  const line = (x, z) => { const [px, pz, nx, nz] = path.at(-1), m = Math.round(Math.hypot(x - px, z - pz) / 0.16); for (let k = 1; k < m; k++) path.push([px + (x - px) * k / m, pz + (z - pz) * k / m, nx, nz]); }, soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, H = TOP, foot = 0.22;
+  corner(x1 - R, z1 - R, 0); line(x0 + R, z1); corner(x0 + R, z1 - R, Math.PI / 2); line(x0, z0 + R); corner(x0 + R, z0 + R, Math.PI); line(x1 - R, z0); corner(x1 - R, z0 + R, Math.PI * 1.5); line(x1, z1 - R); path.push([x1, z1 - R, 1, 0]);
+  rows.push(...span(8, (t) => [B - B * Math.sin(t * Math.PI / 2), H - B + B * Math.cos(t * Math.PI / 2)]), ...span(22, (t) => [0, H - B + (BOTTOM + foot - H + B) * t]).slice(1), ...span(4, (t) => [foot - foot * Math.cos(t * Math.PI / 2), BOTTOM + foot - foot * Math.sin(t * Math.PI / 2)]).slice(1));
+  const pos = [], look = [], index = [], n = path.length;
+  rows.forEach(([inn, y], j) => path.forEach(([px, pz, nx, nz], i) => {
+    const w = (0.09 * noise3(px * 0.7, y * 1.1, pz * 0.7, 11) + 0.03 * noise3(px * 0.5, y * 6, pz * 0.5, 17)) * soft((j - 5) / 6), x = px - nx * (inn - w), z = pz - nz * (inn - w), wy = y + 0.18 * noise3(x * 0.3, 1, z * 0.3, 12);
+    pos.push(x, y, z); look.push(0.95 + 0.09 * Math.sin(wy * 12), 0.75 * soft((y - H + 0.46) / 0.3)); if (i < n - 1 && j < rows.length - 1) { const a = j * n + i; index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+  }));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(index); g.computeVertexNormals(); return { g, look };
+}
+// Planks, with a dark joint between them. They are drawn on: one big sheet is enough.
+function planks() {
+  const m = clay(0x9a6a42, { scale: 1.6, prints: 0.6, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile; m.color.multiplyScalar(0.75);
+  m.onBeforeCompile = (s, r) => {
+    compile(s, r); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap;\nvoid main() {\nvMap = position;'); swap(s, 'fragmentShader', 'void main() {', `varying vec3 vMap;${BASICS}\nvoid main() {\nfloat joint = 0.0;`);
+    swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ float z = vMap.z + 260.0, n = floor(z / 2.6); joint = smoothstep(1.19, 1.27, abs(mod(z, 2.6) - 1.3)); diffuseColor.rgb *= (0.9 + 0.2 * abs(sin(n * 12.9)) + 0.07 * sin(z * 11.0 + 3.0 * sNoise(vec2(vMap.x * 0.15 + n * 7.0, z * 0.4)))) * (1.0 - 0.62 * joint); }\n#include <roughnessmap_fragment>`);
+    swap(s, 'fragmentShader', 'normal, clayH);', 'normal, clayH - 0.05 * joint);');
+  };
+  m.customProgramCacheKey = () => 'planks'; return m;
+}
+
+export class Slab {
+  constructor(terrain) {
+    this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; this.root.userData.rub = (...a) => this.rub(...a); const n = COLS * ROWS, pixels = new Float32Array(n * 4);
+    this.open = new Float32Array(n); this.to = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = false;
+    this.u = { uShape: { value: null }, uMost: { value: TOP }, uHit: { value: new THREE.Vector3() }, uRub: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector3() }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+  }
+  // Something about the map has changed.
+  touch() { this.touched = true; }
+  // Another level, or another place to look from: what is known of it is there at once, but for what terrain.js has still to show.
+  reset() { this.open.fill(0); this.fresh = this.touched = true; this.hit(0, 0, 0); this.rub(null); }
+  get inside() { return this.terrain.tall; }
+  // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
+  get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
+  color(theme) {
+    const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(cream);
+    if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme;
+  }
+  make() {
+    const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
+    this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = 1 / k;
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: { value: this.cells }, uMost: u.uMost }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
+    const m = clay(0xffffff, { scale: 1.6, prints: 1, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile;
+    m.onBeforeCompile = (s, r2) => {
+      compile(s, r2); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = leanAt(inSlab(position.xz + instanceMatrix[3].xz), 0.04);'); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\nvClayPos = vMap;\n#include <project_vertex>`);
+      swap(s, 'fragmentShader', 'void main() {', `${LOOKUP}\nuniform vec3 uBase; uniform vec3 uCut; uniform vec3 uPale; uniform vec3 uCream;\nvoid main() {`);
+      swap(s, 'fragmentShader', '#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nnormal = nonPerturbedNormal = normalize((viewMatrix * vec4(leanAt(vMap.xz, ${f(this.step)}), 0.0)).xyz);`);
+      // Dug clay is paler than the skin of the slab, and shows how it was laid. A cut has a light lip where it goes over the edge.
+      swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
+        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); c = mix(c, uCut * (0.92 + 0.14 * sin(y * 17.0)), dug); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09)); c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
+    [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
+    const { g, look } = rim(); this.look = look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
+    this.table = new THREE.Group(); const top = new THREE.Mesh(new THREE.PlaneGeometry(300, 200).rotateX(-Math.PI / 2).translate(40, BOTTOM, 10), planks()); top.receiveShadow = true; this.table.add(top); this.root.add(this.side, this.table);
+    for (const [name, x, z, turn, big] of TOOLS) { const put = (o) => { const t = o.clone(); t.position.set(x, BOTTOM, z); t.rotation.y = turn; t.scale.setScalar(big); t.traverse((q) => { q.castShadow = q.receiveShadow = true; }); this.table.add(t); this.terrain.stage.dirty = true; }, o = shelf.get({ kind: 'prop', name }, put); if (o) put(o); }
+  }
+
+  // Twelve times a second, after the squares have moved.
+  pose() {
+    const { terrain: T } = this, { stage, theme } = T; if (this.touched) this.recut(); this.settle(); const on = this.on; this.cloudy(T.known.size > 0 && theme.clouds !== undefined && !stage.wet && !this.asleep); if (this.root.visible !== (on || !!this.sky?.visible)) { this.root.visible = !this.root.visible; stage.dirty = true; } if (!stage.renderer) return;
+    if (on && !this.shape) { this.make(); this.dirty = [0, 0, COLS - 1, ROWS - 1]; this.whole = true; } if (!this.shape) return; if (this.worn !== theme) this.color(theme);
+    this.fine.visible = this.plain.visible = on; this.side.visible = on && !this.inside; this.table.visible = this.side.visible && theme.clouds === undefined; if (!on) return; if (this.dirty) this.draw(); this.list();
+  }
+  // What every square is to become.
+  recut() {
+    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
+    this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
+    for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
+      const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; if (c) { const o = i * 4, lip = c.lip ?? 9, floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] = floor; this.spoil(x, y); } }
+    }
+  }
+  // Clay does not jump: it sinks open, or closes, a pose at a time. Squares that have just been found open as terrain.js brings them up.
+  settle() {
+    const { newly, now = 0, stage } = this.terrain, { open, to } = this, d = this.cells.image.data;
+    for (let i = 0; i < open.length; i++) {
+      const was = open[i]; if (was === to[i]) continue; const at = newly.get(i); let next;
+      if (newly.has(i) && to[i]) next = Math.max(was, at === null ? 0 : opening(now - at)); else if (this.fresh || stage.calm) next = to[i]; else next = was + Math.max(-0.34, Math.min(0.34, to[i] - was));
+      if (Math.abs(next - to[i]) < 0.01) next = to[i]; if (next === was) continue; open[i] = next; this.spoil(i % COLS, Math.floor(i / COLS));
+    }
+    this.fresh = false; if (this.dirty) for (let i = 0; i < open.length; i++) d[i * 4] = open[i];
+  }
+  spoil(x, y) { const b = this.dirty ||= [x, y, x, y]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
+  // Draws the shape again, as far as it has changed.
+  draw() {
+    const [a, b, c, d] = this.dirty, t = this.shape, r = this.terrain.stage.renderer, was = r.getRenderTarget(), k = 1 / this.step, all = this.whole; this.dirty = null; this.whole = false; this.cells.needsUpdate = true; this.listed = null; this.terrain.stage.dirty = true;
+    const box = all ? [0, 0, t.width, t.height] : [Math.max(0, Math.floor((a - 3 + OUT) * k)), Math.max(0, Math.floor((b - 3 + OUT) * k)), t.width, t.height]; if (!all) { box[2] = Math.min(t.width, Math.ceil((c + 4 + OUT) * k)) - box[0]; box[3] = Math.min(t.height, Math.ceil((d + 5 + OUT) * k)) - box[1]; }
+    t.scissorTest = true; t.scissor.set(...box); r.setRenderTarget(t); r.render(this.quad, this.camera); r.setRenderTarget(was);
+  }
+  // Which patches there are to see. Only where the clay is cut do they need to be fine.
+  list() {
+    const { stage } = this.terrain, reach = Math.ceil(stage.reach || 14) + 1, cx = Math.round(stage.at.x), now = `${cx},${reach}`; if (now === this.listed) return; this.listed = now; const { open } = this, at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : open[y * COLS + x]), put = (o, x, z) => { o.instanceMatrix.array.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], o.count++ * 16); };
+    this.fine.count = this.plain.count = 0; for (let x = Math.max(-OUT, cx - reach); x <= Math.min(COLS + 1, cx + reach); x++) for (let y = -OUT; y < ROWS + OUT; y++) {
+      const me = at(x, y); let cut = me > 0 && me < 1; if (me <= 0) for (let j = -3; j <= 2 && !cut; j++) for (let i = -2; i <= 2 && !cut; i++) cut = at(x + i, y + j) > 0; put(cut ? this.fine : this.plain, x, y);
+    }
+    this.fine.instanceMatrix.needsUpdate = this.plain.instanceMatrix.needsUpdate = true;
+  }
+
+  // The Planes hang in the air, above the table and the dungeon (tower.js): there are clouds under them.
+  cloudy(show) {
+    if (this.sky) this.sky.visible = show; if (!show) return; const { stage, theme } = this.terrain, STEP = 2.1, MOST = 700;
+    if (!this.sky) { const put = (m) => { if (this.sky) return; let one; m.traverse((o) => { if (o.isMesh) one = o; }); work(one.material); this.sky = new THREE.InstancedMesh(one.geometry, one.material, MOST); this.sky.frustumCulled = false; this.sky.receiveShadow = true; this.root.add(this.sky); this.skyAt = null; stage.dirty = true; }, m = shelf.get({ kind: 'decor', name: 'puffs' }, put); if (m) put(m); if (!this.sky) return; }
+    const cx = Math.round(stage.at.x / STEP), cz = Math.round(stage.at.z / STEP), w = Math.ceil((stage.reach || 14) / STEP) + 1, h = Math.ceil(5.5 * Math.min(1.7, stage.back || 1)), now = [cx, cz, w, h, theme.kind].join(); if (now === this.skyAt) return; this.skyAt = now; const o = new THREE.Object3D(), c = new THREE.Color(), s = theme.seed; let n = 0;
+    for (let i = cx - w; i <= cx + w; i++) for (let j = cz - h - 2; j < cz + h && n < MOST; j++) { const big = 0.85 + 0.4 * hash(i, j, s + 1); o.position.set((i + (hash(i, j, s + 2) - 0.5) * 0.6) * STEP, -1.9 + 0.45 * hash(i, j, s + 3), (j + (hash(i, j, s + 4) - 0.5) * 0.6) * STEP); o.rotation.y = hash(i, j, s + 5) * 6.28; o.scale.setScalar(big); o.updateMatrix(); this.sky.setMatrixAt(n, o.matrix); this.sky.setColorAt(n++, c.set(theme.clouds).multiplyScalar(0.72 * (0.8 + 0.4 * hash(i, j, s + 6)))); }
+    this.sky.count = n; this.sky.instanceMatrix.needsUpdate = this.sky.instanceColor.needsUpdate = true;
+  }
+
+  // The end of a game: a fist comes down at x, z, as far as `much`, and the palms rub everything flat. far, at and room are as for sculpt.js.
+  hit(x, z, much) { this.u.uHit.value.set(x, z, much); }
+  rub(far, at, room, from) { if (far === null) this.u.uRoom.value.set(0, 0, 0); else { this.u.uRub.value.set(from.x, from.y, far, at); this.u.uRoom.value.set(room.back, room.front, 1); } }
+}
