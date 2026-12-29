@@ -34,6 +34,12 @@ describe('the tower', () => {
     const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 1, { quick: true }); const from = new THREE.Vector3(0, 6, 40), to = (x, y, z) => new THREE.Ray(from, new THREE.Vector3(x, y, z).sub(from).normalize());
     for (const i of [0, 2, 3]) { const q = placeOf(p.floors[i]); expect(v.floorAt(to(1, q.y + 0.3, FRONT))).toBe(i); } expect(v.floorAt(to(0, v.work.y, v.work.z))).toBe(1); expect(v.floorAt(to(60, 0, 0))).toBeNull(); expect(v.floorAt(to(0, placeOf(p.floors[1]).y + 0.6, FRONT))).toBe(1);
   });
+  it('can be left for the slab on the table, seen whole from above, and come back to', () => {
+    const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 250 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); const tower = v.whole(), turn = v.turn;
+    v.study(true, true); v.zoom(1e3); expect(v.spanGoal).toBe(v.slabSpan); expect(v.spanGoal).toBeGreaterThan(SIZE.x1 - SIZE.x0); expect(v.spanGoal).toBeLessThan(tower); expect(v.goal.x).toBeCloseTo(v.work.x); expect(v.goal.z).toBeCloseTo(v.work.z + (SIZE.z0 + SIZE.z1) / 2); v.pan(500, 500); expect(v.goal.x).toBeCloseTo(v.work.x);
+    v.study(true, true); v.zoom(3); expect(v.goal.x).toBeLessThan(v.work.x); v.pan(1e5, 0); expect(v.goal.x + 1.5).toBeCloseTo(v.work.x + SIZE.x1 + 0.25); v.pan(-1e5, 0); expect(v.goal.x - 1.5).toBeCloseTo(v.work.x + SIZE.x0 - 0.25);
+    v.study(false); expect(v.turn).toBe(turn); expect(v.whole()).toBeCloseTo(tower);
+  });
   it('is made of the same slabs as the map in the corner', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
 });
 
