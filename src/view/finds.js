@@ -42,7 +42,7 @@ export function setOut(view, i, finds, { hero, into, stand, put }) {
     const x = xs[n];
     if (it.kind === 'you') {
       // The cloth flies towards the middle, where there is room for it.
-      const way = x > 0.4 ? -1 : 1; if (hero) stand(hero, null, g, x + 0.1 * way * k, 0, z, 0.85 * k, 0.98 * k, 0); put(prop('find-flag'), g, (o) => { o.position.set(x - 0.44 * way * k, 0, edge); o.scale.x = way; }); const l = plaque([{ text: it.words }], FLAG.w, FLAG.h, { size: 0.24, align: 'center', bold: true, middle: true, ink: '#fff6e2', glow: 'rgb(70 10 10 / .5)' }); l.position.set(x - 0.44 * way * k + FLAG.x * way, FLAG.y, edge + 0.06); g.add(l); return;
+      const way = x > 0.4 ? -1 : 1; if (hero) stand(hero, null, g, x + 0.1 * way * k, 0, z, 0.85 * k, 0.98 * k, 0); put(prop('find-flag'), g, (o) => { o.position.set(x - 0.44 * way * k, 0, edge); o.scale.x = way; }); const l = plaque([{ text: it.words }], FLAG.w, FLAG.h, { size: 0.24, align: 'center', bold: true, middle: true, ink: '#fff6e2', rim: '#7a2418' }); l.position.set(x - 0.44 * way * k + FLAG.x * way, FLAG.y, edge + 0.06); g.add(l); return;
     }
     if (it.kind === 'sign') { put(MODELS.sign, g, (o) => { o.position.set(x, 0, z + 0.2); o.scale.setScalar(k); }); write(label(it.words), x, BOARD.y * k, z + 0.2 + BOARD.z * k, BOARD.w, BOARD.h); return; }
     for (let c = 0; c < it.many; c++) { const cx = x + (c - (it.many - 1) / 2) * next(it.kind) * k; stand(MODELS[it.kind], null, g, cx, 0, z - (c % 2) * 0.3, WIDE * k, TALL * k, 0.12, TIP[it.kind]); if (it.ware) stand(WARES[it.ware], null, g, cx, 0.37 * k, z + 0.14 * k, 0.6 * k, 0.32 * k, 0.3); }
