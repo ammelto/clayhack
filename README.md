@@ -179,6 +179,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - NetHack draws the hero over whatever is on their square, so the engine also says what it remembers there (`clay_feet` in `winshim.c`).
   `src/view/terrain.js` nudges it aside, and `src/view/inspect.js` has the poses for looking it over: one for each class of thing, never for
   what a thing really is, and quite still between one gesture and the next.
+- `src/view/pocket.js` is how the hero picks things up: down, a hand on it, a look at it, and into the pocket. The engine says what is taken off the floor
+  (`clay_pickup` in `winshim.c`), `take` in `actors.js` acts it out, and nothing waits for it: whoever walks off has it in their pocket at once.
 - `src/view/moves.js` holds the attack poses, picked by how NetHack says a creature fights (bite, claw, sting, engulf...).
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
@@ -235,6 +237,7 @@ After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes t
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
+- `test/browser-pocket.js` shows the hero picking things up, pose by pose: `await p.start(); await p.sheet(['apple'], ['long sword', 'gold piece'])`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
 - `test/browser-pile.js` does so for piles, shops and things to read: `await p.pile(['3 potions of healing', 'chest'])`, `await p.shop()`, `await p.grave()`, `await p.dust('Elbereth')`.
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
@@ -258,7 +261,7 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 No game rules. [clayhack.patch](clayhack.patch) has it all:
 
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
-  drawn, attacks or dies. A creature the hero cannot perceive is reported as 0.
+  drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
 - `win/shim/winshim.c`: send those events, what the hero wears and wields, what could be fired or thrown, the trap, furniture or water under the hero, what lies under them and every other creature, which level
   they are on, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse

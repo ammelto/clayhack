@@ -87,6 +87,7 @@ export class Host {
       else if (kind === 'g') this.gearIs(a, b, c);
       else if (kind === 'u') { const sym = c < 0 ? null : glyphs.symbolName(c & 255); if (sym || this.trodden) this.emit('underfoot', { x: a, y: b, terrain: sym && { sym, color: c >> 8 } }); this.trodden = !!sym && TRAP.test(sym); }
       else if (kind === 'o') this.under.set(((b >> 12) & 31) * COLS + ((b >> 5) & 127), a < 0 ? null : this.lying(a, b, c));
+      else if (kind === 'p') { const t = this.lying(a, b, c); if (t) delete t.pile; this.emit('pickup', { x: (b >> 5) & 127, y: (b >> 12) & 31, thing: t }); }
       else if (kind === 's') this.emit('sound', { name: glyphs.soundName(a), volume: b });
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
