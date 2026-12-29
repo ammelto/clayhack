@@ -77,10 +77,14 @@ export function grave(lines) {
   return { words, after: whole((words.length ? lines.slice(foot + 1) : lines).map((l) => l.trim()).filter(Boolean)) };
 }
 
+// The page that tells how it ended.
+const LAST = /^You were level \d+ .* when you (.*)\.$/;
+export const ending = ({ text = [], pages = [] }) => pages.find((p) => p.lines?.some((t) => LAST.test(t)))?.lines || text;
+
 // { how, title, epitaph, middle: [Panel], left: [Panel], right: [Panel] }. `scores` is NetHack's list, best first (game/scores.js).
 // `events` are what came with NetHack's last word: things it said that there was no time to read.
 export function trophies({ text = [], pages = [], events = [] }, scores = []) {
-  const LAST = /^You were level \d+ .* when you (.*)\.$/, end = (l) => l.some((t) => LAST.test(t)), last = pages.find((p) => p.lines && end(p.lines))?.lines || text, { words, after } = grave(last);
+  const last = ending({ text, pages }), { words, after } = grave(last);
   const did = LAST.exec(last.find((l) => LAST.test(l)) || '')?.[1] || 'died', how = { quit: 'quit', escaped: 'escaped', ascended: 'ascended' }[did] || 'died', name = /^\S+ (.+)\.\.\.$/.exec(after[0] || '')?.[1] || '';
   const you = [], bag = [], done = [], dead = [], gone = [], where = [], other = [];
   for (const p of pages) {
