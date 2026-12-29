@@ -1,4 +1,4 @@
-// The finished dungeon, as it stands: every floor the hero saw in one piece of fired clay (layout.js says where it goes, storey.js and rest.js cut it). It is first cut coarse,
+// The finished dungeon, as it stands: every floor the hero saw in one piece of fired clay (layout.js says where it goes; storey.js, open.js and rest.js cut it). It is first cut coarse,
 // all of it, and then finer wherever the camera is near enough to tell. It only makes the clay, in `root`; whoever shows it has the camera (view.js).
 import * as THREE from 'three';
 import { clay } from 'claymation/kit';
@@ -11,8 +11,9 @@ import { SQUARE } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
 import { growth } from './land.js';
-import { BACK, FRONT, HALF, REACH, UNDER, px, pz } from './layout.js';
+import { BACK, FRONT, HALF, REACH, px, pz } from './layout.js';
 import { TURRET, restOf } from './rest.js';
+import { bend, floorAt } from './slabs.js';
 import { jobOf } from './storey.js';
 
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal', tree: 'S_tree' };
@@ -35,9 +36,9 @@ export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
     Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() };
-    const wide = HALF + REACH + 0.5, plain = ({ on, ...job }) => job; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.part, job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: plain(job), y0: job.y0, tile: job.box, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
-    for (const p of this.pieces) { const w = p.job.what, x = w === 'turret' ? 1.4 : w === 'bridge' ? p.job.long / 2 : wide, z = 0.8, at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z); Object.assign(p, { at, cuts: [], shown: -1, used: 0, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-x, p.y0, BACK - z), new THREE.Vector3(x, p.y1, FRONT + z)), id: p.job.id }); p.box = p.own.clone().applyMatrix4(at); }
-    this.furnish(); this.plant(); if (layout.parts.some((p) => p.lawn)) this.grow();
+    const plain = ({ on, ...job }) => job, pile = [HALF + REACH + 0.5, (FRONT - BACK) / 2 + 0.8]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : pile, job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
+    for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /deck|crag|turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
+    this.furnish(); this.plant(); this.grow();
   }
   // All of it, cut coarse. It is there when this is kept.
   start(first = 0) { this.left = this.pieces.length; return new Promise((ok) => { this.whole = ok; for (const p of this.pieces) this.want(p, 0, Math.abs((p.y0 + p.y1) / 2 - first)); if (!this.left) ok(); }); }
@@ -60,7 +61,7 @@ export class Cave {
   get fine() { return this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
 
   // ---- what stands on the floors ----
-  furnish() { this.sets = new Map(); for (const p of this.pieces) if (p.storey && !p.storey.raw) p.storey.squares.forEach((k, i) => { const kind = KINDS[k]; if (!MARKS[kind]) return; const x = i % COLS, y = (i - x) / COLS; this.put({ kind: 'terrain', sym: MARKS[kind], color: 7 }, p, [px(x), p.storey.F - UNDER - 0.005, pz(y), SQUARE * (/up|down|portal/.test(kind) ? 1.5 : 2)]); }); }
+  furnish() { this.sets = new Map(); for (const p of this.pieces) if (p.storey && !p.storey.raw) p.storey.squares.forEach((k, i) => { const kind = KINDS[k]; if (!MARKS[kind]) return; const x = i % COLS, y = (i - x) / COLS; const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)); this.put({ kind: 'terrain', sym: MARKS[kind], color: 7 }, p, [X, floorAt(s, px(x), pz(y)) - 0.005, Z, SQUARE * (/up|down|portal/.test(kind) ? 1.9 : 2), undefined, turn]); }); }
   // A model that stands on a floor: [x, y, z, as it is in that section, how big, colour, turn]. It is drawn only while that floor is near enough to see it.
   put(spec, piece, spot) { const key = shelf.keyOf(spec); let set = this.sets.get(key); if (!set) { set = { spec, spots: [], meshes: null, count: -1 }; this.sets.set(key, set); const add = (model) => { if (this.gone) return; set.model = model; this.worn = null; this.changed(); }, m = shelf.get(spec, add); if (m) set.model = m; } set.spots.push({ piece, spot }); }
   dress() {
@@ -71,11 +72,18 @@ export class Cave {
       for (const m of set.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     } return true;
   }
-  // Trees and flowers on the hill (land.js).
-  plant() { const prop = (name) => ({ kind: 'prop', name }), hills = this.pieces.filter((p) => p.tile), look = meadow(this.seed, { x0: -4, x1: 4, y1: 0, z0: -1, z1: 1 }).look; for (const t of growth(this.layout.land)) { const piece = hills.find((p) => t.x >= p.tile[0] && t.x <= p.tile[2] && t.z >= p.tile[1] && t.z <= p.tile[3]); if (!piece) continue; const put = (spec, k, color) => this.put(spec, piece, [t.x, t.y - 0.02, t.z, t.scale * k, color, t.turn]); if (t.kind === 'tree') { put(prop('trunk'), look.crown === 'pine' ? 0.8 : 1); put(prop(look.crown), 1, look.leaves?.[Math.floor(t.hue * look.leaves.length)] ?? 0x6fae4a); } else if (t.kind === 'stone' || t.kind === 'bush') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, 0.3); else { put(prop('stalk'), 1); put(prop('flower'), 1, look.flowers[Math.floor(t.hue * look.flowers.length)]); } } }
+  // What grows on the ground and lies about (land.js).
+  plant() {
+    const prop = (name) => ({ kind: 'prop', name }), hills = this.pieces.filter((p) => p.job.what === 'hill'), { box, land: { country: look } } = this.layout; const size = { toadstool: 0.7, urn: 0.9, crystals: 1.3, stalagmite: 1.4, blocks: 0.9, pillar: 1.3, spikes: 1.7, horns: 1 };
+    for (const t of growth(this.layout.land, box)) {
+      const piece = hills.find((p) => t.x >= p.tile[0] && t.x <= p.tile[2] && t.z >= p.tile[1] && t.z <= p.tile[3]); if (!piece) continue; const put = (spec, k, color) => this.put(spec, piece, [t.x, t.y - 0.02, t.z, t.scale * k, color, t.turn]);
+      if (t.kind === 'tree') { put(prop('trunk'), t.crown === 'pine' ? 0.8 : 1); if (t.leaves) put(prop(t.crown), 1, t.leaves[Math.floor(t.hue * t.leaves.length)]); } else if (t.kind === 'flower') { put(prop('stalk'), 1); put(prop('flower'), 1, look.flowers[Math.floor(t.hue * look.flowers.length)]); } else if (t.kind === 'stone') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, 0.35); else if (t.kind === 'tomb') put({ kind: 'terrain', sym: 'S_grave', color: 7 }, 0.6); else if (size[t.kind]) put({ kind: 'decor', name: t.kind }, size[t.kind]);
+    }
+  }
   // The land the way in is on, which is the same for the same game as it was in the tower (game/meadow.js).
   grow() {
-    const on = this.layout.parts.find((p) => p.lawn), wide = HALF + REACH - 0.02, b = { x0: -wide, x1: wide, y1: on.y1 - 0.02, z0: BACK - 0.13, z1: FRONT + 0.13 }, land = this.land = meadow(this.seed, b), skin = this.grass = clay(0xffffff, { vertexColors: true, scale: 3, prints: 0.8, boil: 0 }), m = new THREE.Mesh(turf(b, land), skin), piece = this.pieces.find((p) => p.storey?.part === on); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(piece.at); this.lawn = m; this.root.add(m);
+    const on = this.layout.parts.find((p) => p.lawn), { start } = this.layout; if (!on) { if (start) { const door = meadow(this.seed, { x0: -4, x1: 4, y1: 0, z0: -1, z1: 1 }).door, piece = this.pieces.reduce((a, p) => (p.job.what === 'hill' && start.x >= p.tile[0] && start.x <= p.tile[2] && start.z >= p.tile[1] && start.z <= p.tile[3] ? p : a)); this.put({ kind: 'prop', name: `way-${door.style}` }, piece, [start.x, start.y, start.z, 0.9, undefined, 0]); } return; }
+    const wide = HALF + REACH - 0.02, b = { x0: -wide, x1: wide, y1: on.y1 - 0.02, z0: BACK - 0.13, z1: FRONT + 0.13 }, land = this.land = meadow(this.seed, b), skin = this.grass = clay(0xffffff, { vertexColors: true, scale: 3, prints: 0.8, boil: 0 }), m = new THREE.Mesh(turf(b, land), skin), piece = this.pieces.find((p) => p.storey?.part === on); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(piece.at); this.lawn = m; this.root.add(m);
     const prop = (name) => ({ kind: 'prop', name }), put = (spec, t, color, rise = 0) => this.put(spec, piece, [t.x, b.y1 + t.y + rise, t.z, t.scale, color, t.turn]);
     for (const t of land.things) { if (t.model === 'tree') { put(prop('trunk'), land.look.crown === 'pine' ? { ...t, scale: t.scale * 0.8 } : t); put(prop(land.look.crown), t, t.color); } else if (t.model === 'flower') { put(prop('stalk'), t); put(prop('flower'), t, t.color); } else if (t.model === 'stone') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, t); else if (t.model === 'toadstool') put({ kind: 'decor', name: 'toadstool' }, t); else put(prop(t.model), t, t.color); }
     put(prop(`way-${land.door.style}`), { ...land.door, y: 0, scale: 0.9, turn: 0 });

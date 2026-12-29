@@ -7,6 +7,7 @@ import { SQUARE, tablet } from '../tablet.js';
 import { Dough } from './dough.js';
 import { BACK, FRONT, HALF, HIGH, REACH, UNDER, cellOf, dug, px, pz, rockOf } from './layout.js';
 import { PI, ball, cl, fr, laid, joint, n3, sm } from './relief.js';
+import { lanes } from './open.js';
 import { SHELLS } from './shells.js';
 
 // How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, post: round a post and up it.
@@ -15,8 +16,11 @@ export const FINE = [
   { ds: 0.045, rows: 34, wall: 240, up: 40, slab: 2, post: [16, 26], brow: 200, step: 0.04 },
   { ds: 0.0155, rows: 96, wall: 640, up: 130, slab: 4, post: [44, 90], brow: 640, step: 0.014 },
 ];
-export const GREEN = new Color(0x6f9a4a), PALE = new Color(0xf0dcc4);
-const GILD = new Color(0xe0a020), HOT = new Color(0xff8a2c), CREAM = new Color(0xf6e6cc), RAW = { corner: 'none', top: 'none', w: (s, y, i) => ({ d: 0.1 + 0.1 * n3(s * 0.9, y * 1.6, i, 3) + 0.05 * n3(s * 3, y * 4, i, 5) + 0.02 * Math.sin(y * 22 + 3 * n3(s, y, i, 1)), dark: 0.1 * Math.max(0, n3(s * 2, y * 3, 4, i)), light: 0.05 }) };
+// Moss is of the colour of whatever grows there, and snow where it snows.
+const MOSS = new Map(); export const mossOf = ({ moss = 0x6f9a4a }) => { let c = MOSS.get(moss); if (!c) MOSS.set(moss, (c = new Color(moss))); return c; };
+export const PALE = new Color(0xf0dcc4);
+export const HOT = new Color(0xff8a2c);
+const GILD = new Color(0xe0a020), CREAM = new Color(0xf6e6cc), RAW = { corner: 'none', top: 'none', w: (s, y, i) => ({ d: 0.1 + 0.1 * n3(s * 0.9, y * 1.6, i, 3) + 0.05 * n3(s * 3, y * 4, i, 5) + 0.02 * Math.sin(y * 22 + 3 * n3(s, y, i, 1)), dark: 0.1 * Math.max(0, n3(s * 2, y * 3, 4, i)), light: 0.05 }) };
 const lay = (v) => (fr(v / 0.21) > 0.07 ? 1 : 0), rnd = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 // Planes of air and water have no clay of their own to take a colour from.
 export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8fb4 : 0xb9cfe8) : th.wall);
@@ -24,19 +28,19 @@ export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8f
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
 export function jobOf(layout, s) {
   const { storeys } = s.part, up = storeys[s.i - 1], down = storeys[s.i + 1], side = (o) => o && { raw: o.raw, kind: o.theme?.kind, outside: o.outside }, near = up && !up.raw ? up : down && !down.raw ? down : null, theme = s.theme || near?.theme || storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down };
+  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
 }
 const shellFor = (o) => (!o ? null : o.raw ? RAW : SHELLS[o.kind][o.outside]);
 
 export function cutStorey(job, q = 0) {
   const fine = FINE[q], clay = new Dough(), slab = new Dough(), look = { th: job.theme, i: job.i, F: job.F, high: job.high, out: job.out, step: job.step, E: shellFor({ ...job, kind: job.theme.kind }), up: shellFor(job.up), down: shellFor(job.down), last: job.last };
   shell(clay, look, fine); if (job.raw) { closed(clay, look, fine); return { clay: clay.done([]) }; }
-  const s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); brow(clay, s, job.up ? look.up : look.E, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); if (s.stairs) stairs(clay, s, fine, q);
+  const s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); brow(clay, s, job.up ? look.up : look.E, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); lanes(clay, s, (x, z) => [x, s.F - UNDER, z, 0]); if (s.stairs) stairs(clay, s, fine, q);
   const F = job.F, lamps = [...[-2.7, 0, 2.7].map((x) => ({ x, y: F + HIGH - 0.4, z: FRONT - 0.3, power: 1.5, far: 4.4 })), ...[-1.9, 1.9].map((x) => ({ x, y: F + HIGH - 0.45, z: BACK + 1.15, power: 1.5, far: 3.6 }))];
   return { slab: slab.done(lamps), clay: clay.done(lamps) };
 }
 
-function floor(out, s, { slab: n }) {
+export function floor(out, s, { slab: n }) {
   const g = tablet(s.squares, s.theme, { n }), p = g.attributes.position, b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -HALF + b || x > HALF - b || z < BACK + b || z > FRONT - b; let v = y; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += sm(1.4, 4, s.near[c]) * (0.03 + 0.05 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.03 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
   g.computeVertexNormals(); out.geometry(g, { y: y0 });
@@ -68,7 +72,7 @@ export function shell(out, { th, i, F, high = HIGH, out: o, step, E, up, down, l
     if (need[NS - a]) { const v = need[NS - a] * sm(1.02, 1.42, y); if (v > d) { d = v + 0.2 * w.d * sm(1.4, 1.2, y); dark *= 0.4; } }
     d *= sm(0, 0.07, edge); let X1 = S[0] + S[2] * d, Z = S[1] + S[3] * d, Y = F + y * k0 + (b === 0 ? -0.02 : 0) - (up ? 0 : 0.1 * sm(1.25, 1.5, y));
     if (S.length > 4) X1 = Math.sign(S[0]) * (HALF + 0.02 + (Math.abs(S[0]) - HALF) - k * (1 - S[4] / R.Lf)); if (b > rows) { const q = b - rows === 1 ? 0.12 : 0.45; X1 -= S[2] * q; Z -= S[3] * q; Y += up ? 0.004 : -0.12; }
-    p.set(X1, Y, Z); c.copy(base).lerp(PALE, 0.08 + light); if (tint) c.lerp(acc, tint); if (moss) c.lerp(GREEN, 0.6 * moss); c.multiplyScalar(1 - dark); if (hot) c.lerp(HOT, hot); if (th.gild) { c.set(0xfffcf6).multiplyScalar(1 - 0.35 * dark); c.lerp(GILD, Math.max(sm(0.028, 0.04, w.d), y > 1.3 ? 1 : 0)); }
+    p.set(X1, Y, Z); c.copy(base).lerp(PALE, 0.08 + light); if (tint) c.lerp(acc, tint); if (moss) c.lerp(mossOf(th), 0.6 * moss); c.multiplyScalar(1 - dark); if (hot) c.lerp(HOT, hot); if (th.gild) { c.set(0xfffcf6).multiplyScalar(1 - 0.35 * dark); c.lerp(GILD, Math.max(sm(0.028, 0.04, w.d), y > 1.3 ? 1 : 0)); }
   });
 }
 // Clay nobody dug has no opening: its front is closed.
@@ -79,7 +83,7 @@ function closed(out, { th, i, F, high, out: o, E }, { ds, rows }) {
 
 // How far the back wall stands out at a point of it (d), and how dark or light the clay is there.
 const BRICK = (x, y, i) => { const o = joint(laid(x, y, 0.1, 0.2, i, 0.06), (q) => 0.045 + 0.02 * q.id, 0.016, 0.4), gone = sm(0.02, -0.06, n3(x * 0.8, y * 1.1 + i * 4, i, 8) + 0.34 - 0.32 * Math.max(0, y / HIGH - 0.55)); return { d: o.d * (1 - gone) + 0.13 * (1 - gone), dark: o.dark * (1 - gone) + 0.14 * gone, light: 0.02 + o.light * (1 - gone) }; };
-function carve({ S, kind }, i, x, y, Y) {
+export function carve({ S, kind }, i, x, y, Y) {
   if (S.w) return S.w(x + i * 2.3, Math.max(0.001, y), i); if (kind === 'works') return BRICK(x + 5, y, i);
   if (kind === 'halls') {      // two rows of small blind arches, one above the other, with a ledge over each. Shallow, with a back to them, so that none looks like a way out
     const ruin = sm(0.05, 0.3, n3(x * 0.55, i * 3.3, 2, 6) + 0.66), row = 0.56, base = 0.12, v = (y - base) / row, k = Math.floor(v), Y0 = (v - k) * row, P = [0.44, 0.52, 0.4, 0.48, 0.42][i % 5], q = x / P + (k % 2) * 0.5, u = (fr(q) - 0.5) * P, a = P * 0.31, sp = 0.44 - a - 0.06, far = Y0 < sp ? Math.abs(u) : Math.hypot(u, Y0 - sp), up = y > base && Y0 > 0.03 && k < 2 ? 1 : 0;
@@ -122,7 +126,7 @@ function brow(out, s, E, { brow: N, rows }) {
   out.grid(N, R + 5, (a, b, p, c) => {
     const x = (a / N - 0.5) * 2 * W, u = Math.abs(x) / HALF, dr = (rim === 'drip' ? 0.2 * Math.pow(Math.max(0, n3(x * 5, i * 3, 2, 5)), 1.5) : 0) + 0.1 + 0.07 * (1 + n3(x * 1.1, i * 2.7, 1, 3)) + 0.4 * Math.pow(cl((u - 0.74) / 0.26), 2) + held.reduce((m, h) => Math.max(m, fall(Math.abs(x - h.x)) * (h.rim ? 0.5 : 1)), 0), f = b > 3 ? 1 : 0, t = b < 3 ? b / 2 : b === 3 ? 1 : 1 - (b - 4) / (R + 1), zz = b < 3 ? -0.085 : b === 3 ? 0.03 : 0.085;
     const e = E.w(x + 20, Math.max(0.01, 0.85 - t * dr), i, 9); p.set(x, y0 + 0.03 * n3(x * 2, i, 8, 1) - t * dr, FRONT - 0.03 + zz * (1 - 0.5 * t) + f * Math.min(0.09, 0.6 * e.d) * sm(0, 0.12, t) * sm(1, 0.9, t));
-    c.copy(base).lerp(PALE, 0.05 + (e.light || 0) * f); if (e.acc && f) c.lerp(acc, e.acc); if (e.moss && f) c.lerp(GREEN, 0.6 * e.moss); c.multiplyScalar(1 - (e.dark || 0) * f); if (e.hot && f) c.lerp(HOT, e.hot);
+    c.copy(base).lerp(PALE, 0.05 + (e.light || 0) * f); if (e.acc && f) c.lerp(acc, e.acc); if (e.moss && f) c.lerp(mossOf(s.theme), 0.6 * e.moss); c.multiplyScalar(1 - (e.dark || 0) * f); if (e.hot && f) c.lerp(HOT, e.hot);
   });
 }
 
