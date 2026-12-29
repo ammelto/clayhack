@@ -1,4 +1,4 @@
-// What stands on the grass on top of the clay block (src/game/meadow.js says where), and the ways down into the dungeon.
+// What stands on the grass on top of the tower (src/game/meadow.js says where), and the ways down into the dungeon.
 // White parts are coloured one by one when they are planted.
 import { bench } from '../bodies/tools.js';
 const one = (name, make) => ({ name, make(K) { const F = bench(K); make(F); return F.g; } });

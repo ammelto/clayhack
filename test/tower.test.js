@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { find } from '../src/game/atlas.js';
-import { build, nameOf, read, widens } from '../src/game/tower.js';
+import { build, nameOf, read } from '../src/game/tower.js';
 import { visit } from './visitor.mjs';
 
 const look = { tower: () => null };
@@ -49,11 +49,6 @@ describe('the tower', () => {
   it('reads what NetHack says of each level', () => {
     const [doom] = read(LONG), three = doom.floors[1]; expect(doom).toMatchObject({ name: 'The Dungeons of Doom', from: 1, to: 29 });
     expect(three).toMatchObject({ level: 3, n: 3, note: 'home sweet home', here: false, lines: ['Some fountains.', 'Stairs down to The Gnomish Mines.'] }); expect(doom.floors.find((f) => f.here).level).toBe(13);
-  });
-  it('gets wider with the first level of a wing, on the side where it stands, and only then', () => {
-    const now = (text, level) => { const { floors } = build(menu(text)); return widens(floors, floors.findIndex((f) => f.level === level)); }, doom = 'The Dungeons of Doom: levels 1 to 8\n[1] Level 1:\n[3] Level 3:\n      Stairs down to The Gnomish Mines.\n[8] Level 8:\n      Stairs up to Sokoban, level 7.\n';
-    expect(now(`${doom}The Gnomish Mines:\n[54] Level 4:`, 54)).toEqual({ side: 1, col: 1 }); expect(now(`${doom}Sokoban:\n[71] Level 7:`, 71)).toEqual({ side: -1, col: -1 }); expect(now(`${doom}The Gnomish Mines:\n[54] Level 4:\nSokoban:\n[71] Level 7:`, 71)).toEqual({ side: -1, col: -1 });
-    expect(now(`${doom}The Gnomish Mines: levels 4 to 5\n[54] Level 4:\n[55] Level 5:`, 55)).toBeNull(); expect(now(doom.trim(), 8)).toBeNull(); const { floors } = build(LONG); expect(widens(floors, floors.findIndex((f) => f.level === 75))).toBeNull();      // Vlad's Tower stands under Sokoban
   });
   it('puts every branch beside the floor it leads from', () => {
     const { floors, joins } = build(LONG), at = (l) => floors.find((f) => f.level === l), of = (n) => floors.filter((f) => f.dungeon === n);

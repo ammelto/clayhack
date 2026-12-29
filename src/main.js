@@ -105,7 +105,7 @@ function onward(ask) {
 // when keys are waiting: whoever types ahead is in a hurry.
 function climb(ask) {
   if (!trip) return false; if (!trip.asked) { trip.asked = 1; session.answer({ key: 'm' }); return true; } if (trip.asked === 1 && !ask.tower) { trip.asked = 2; session.answer({ key: '\x0f' }); return true; }
-  const t = trip; trip = null; if (!ask.tower) return false; if (!waiting.length) map.travel(ask, t, $('game'), sound.play); session.answer({ picks: null }); return true;
+  const t = trip; trip = null; if (!ask.tower) return false; if (!waiting.length) map.travel(ask, t, $('game'), sound.play, stage.first ? 1 : stage.back); session.answer({ picks: null }); return true;
 }
 
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {

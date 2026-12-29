@@ -1,0 +1,68 @@
+// The tower as a rack of slabs, and the sculptor putting slabs on the table and away again when the hero takes some stairs.
+import { beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { KINDS } from '../src/game/atlas.js';
+import { propNamed } from '../src/models/registry.js';
+import { COLS, ROWS } from '../src/protocol.js';
+import { FRONT, STOREY, WING, placeOf, rackOf } from '../src/view/rack.js';
+import { SIZE, tablet } from '../src/view/tablet.js';
+import { themeFor } from '../src/view/themes.js';
+
+let TowerView, HANDS;
+beforeAll(async () => { globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ||= class { postMessage() {} }; ({ TowerView } = await import('../src/view/tower.js')); ({ HANDS } = await import('../src/view/journey.js')); });
+
+const MAIN = 'The Dungeons of Doom', MINES = 'The Gnomish Mines', SKY = 'The Elemental Planes';
+const floor = (dungeon, n, col, here = false, level = n + (col ? 50 : 0)) => ({ level, index: 1, dungeon, n, title: `Level ${n}`, note: '', lines: [], here, blank: false, old: false, col, row: n });
+const plan = (deep, here, mines = []) => { const floors = [...Array.from({ length: deep }, (_, i) => floor(MAIN, i + 1, 0)), ...mines.map((n) => floor(MINES, n, 1))]; for (const f of floors) f.here = f.level === here; return { floors, joins: mines.length ? [{ from: 2, to: deep, up: false, kind: 'stairs' }] : [] }; };
+const level = (x0, y0, x1, y1) => { const squares = new Uint8Array(COLS * ROWS); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) squares[y * COLS + x] = KINDS.indexOf(x === x0 || x === x1 || y === y0 || y === y1 ? 'wall' : 'floor'); return { style: 'main', name: 'Dlvl:2', squares, items: new Uint8Array(COLS * ROWS) }; };
+const atlas = { seed: 7, levels: new Map(), get: (l) => atlas.levels.get(l) }; for (const l of [1, 2, 3, 4, 5, 53, 54]) atlas.levels.set(l, level(5 + l % 9, 4, 30 + l % 9, 15));
+const who = { name: 'valkyrie', letter: '@', color: 7 };
+const boxOf = (s, dy = 0) => new THREE.Box3(new THREE.Vector3(SIZE.x0, SIZE.y0 + dy, SIZE.z0), new THREE.Vector3(SIZE.x1, SIZE.y1, SIZE.z1)).translate(s.g.position);
+
+describe('the tower', () => {
+  it('has level 1 at the top, under the grass, and a place for every level', () => {
+    const p = plan(5, 5, [4]), r = rackOf(p.floors); expect(placeOf(p.floors[0]).y).toBeGreaterThan(placeOf(p.floors[4]).y); expect(r.lawn).toBe(0); expect(r.y1).toBeGreaterThan(0); expect(r.y0).toBeLessThan(placeOf(p.floors[4]).y); expect(r.posts.length).toBe(3); expect(r.bars.length).toBe(13);      // the bars of two neighbours on the same post are one each
+    for (const f of p.floors) { const q = placeOf(f); for (const s of [-1, 1]) expect(r.bars.some(([x, y]) => Math.abs(x - q.x - (s * WING) / 2) < 1e-6 && Math.abs(y - q.y - SIZE.y0) < 1e-6)).toBe(true); }
+  });
+  it('makes room for the grass under the Planes', () => { const sky = [0, 1].map((n) => ({ ...floor(SKY, n, 0), row: n - 1 })), p = plan(3, 3), r = rackOf([...p.floors, ...sky]), ys = [...p.floors, ...sky].map((f) => placeOf(f).y); expect(ys).not.toContain(-r.lawn * STOREY); expect(new Set(ys).size).toBe(5); });
+  it('leaves the place of the level being played empty, unless the game is over', () => {
+    const v = new TowerView({ picture: false }), p = plan(4, 2); v.fit = () => {}; Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); while (v.stock());
+    expect(v.slab(1).g.position.z).toBeGreaterThan(FRONT - SIZE.z0); expect(v.slab(1).g.position.y + SIZE.y0).toBeCloseTo(v.rack.y0); expect(v.slab(0).g.position.z).toBe(0); expect(v.hero.parent).toBe(v.slab(1).g);
+    v.build(p, atlas, 1, { quick: true, out: false }); while (v.stock()); expect(v.slab(1).g.position).toEqual(placeOf(p.floors[1]));
+  });
+  it('knows which slab a line meets', () => {
+    const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 1, { quick: true }); const from = new THREE.Vector3(0, 6, 40), to = (x, y, z) => new THREE.Ray(from, new THREE.Vector3(x, y, z).sub(from).normalize());
+    for (const i of [0, 2, 3]) { const q = placeOf(p.floors[i]); expect(v.floorAt(to(1, q.y + 0.3, FRONT))).toBe(i); } expect(v.floorAt(to(0, v.work.y, v.work.z))).toBe(1); expect(v.floorAt(to(60, 0, 0))).toBeNull(); expect(v.floorAt(to(0, placeOf(p.floors[1]).y + 0.6, FRONT))).toBe(1);
+  });
+  it('is made of the same slabs as the map in the corner', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
+});
+
+// Every pose of the way from one level to another, with what is in the picture.
+function film(p, from, to, first) {
+  const v = new TowerView({ picture: false }), was = { level: from, x: 12, y: 8, kind: 'down' }; Object.assign(v, { w: 1440, h: 900, cx: 720, cy: 450 }); v.stand(who, 10, 6, 'floor'); let over = 0; expect(v.travel(p, atlas, { from, to, was, first }, { done: () => { over++; } })).toBe(true);
+  const j = v.journey, poses = []; for (let t = 0; !over && t < 9; t += 1 / 12) { while (v.stock(j.fine)); j.pose = -1; j.frame(t); poses.push({ t, a: boxOf(j.a), b: j.b.g.visible ? boxOf(j.b) : null, others: [...v.slabs.values()].filter((s) => s !== j.a && s !== j.b && s.g.visible).map((s) => boxOf(s)), hero: v.hero.position.clone(), hands: ['left', 'right'].map((n) => j.hands[n]).filter((h) => h.visible).map((h) => h.position.clone()) }); j.t = t; if (t >= j.end) j.finish(); }
+  return { v, j, poses, over };
+}
+const WAYS = { 'a new level': [plan(4, 4), 3, 4, true], 'back up': [plan(4, 3), 4, 3, false], 'back down': [plan(5, 3), 2, 3, false], 'a new branch': [plan(4, 54, [4]), 3, 54, true], 'back from a branch': [plan(5, 3, [4, 5]), 54, 3, false], 'the top of it': [plan(3, 1), 2, 1, false] };
+describe('taking some stairs', () => {
+  for (const [name, args] of Object.entries(WAYS)) it(`${name}: puts one slab on the table and the other away`, () => {
+    const { v, j, poses, over } = film(...args), end = poses.at(-1), start = poses[0]; expect(over).toBe(1); expect(start.a).toEqual(new THREE.Box3(new THREE.Vector3(SIZE.x0, SIZE.y0, SIZE.z0), new THREE.Vector3(SIZE.x1, SIZE.y1, SIZE.z1)).translate(v.work));
+    expect(j.a.g.position.distanceTo(placeOf(j.from))).toBeLessThan(1e-6); expect(j.b.g.position.y + SIZE.y0).toBeCloseTo(v.rack.y0); expect(j.b.g.position.z).toBeGreaterThan(v.work.z + 2); expect(end.hero.distanceTo(j.came)).toBeLessThan(1e-6); expect(start.hero.distanceTo(j.left)).toBeLessThan(1e-6); expect(end.hands).toEqual([]);
+    if (args[3]) expect(start.b).toBeNull(); else expect(start.b.min.z).toBeCloseTo(SIZE.z0);      // a new one was nowhere before; an old one comes from its place
+  });
+  for (const [name, args] of Object.entries(WAYS)) it(`${name}: nothing goes through anything else`, () => {
+    const { v, poses } = film(...args), slack = 0.02; const hits = (p, q) => p.clone().expandByScalar(-slack).intersectsBox(q);
+    for (const { t, a, b, others, hero } of poses) {
+      const at = `at ${t.toFixed(2)}`; for (const m of [a, b].filter(Boolean)) { for (const o of others) expect(hits(m, o), `slab ${at}`).toBe(false); expect(m.min.y, at).toBeGreaterThan(v.rack.y0 - 1e-6); } if (b) expect(hits(a, b), `the two slabs ${at}`).toBe(false);
+      const body = new THREE.Box3(hero.clone().add(new THREE.Vector3(-0.1, 0.02, -0.1)), hero.clone().add(new THREE.Vector3(0.1, 0.3, 0.1))); for (const m of [a, b, ...others].filter(Boolean)) if (hero.y - v.rack.y0 > 0.35) expect(m.intersectsBox(body), `the hero ${at}`).toBe(false);
+    }
+  });
+  for (const [name, args] of Object.entries(WAYS)) it(`${name}: no sleeve goes through a slab`, () => {
+    // As hands.js has it: the palm, and the arm from the wrist to where it is out of the picture. A left hand; the other is its mirror image.
+    const palm = [0.02, 0.1, 0.4, 0.24], arm = [[-0.06, 0.24, 0.72], [-4.6, 4.6, 7]], { poses } = film(...args);
+    for (const { t, a, b, others, hands } of poses) hands.forEach((h, n) => { const s = n ? -1 : 1; for (const [who, m] of [['a', a], ['b', b], ...others.map((o) => ['another', o])]) { if (!m) continue; const near = (x, y, z, r) => m.distanceToPoint(new THREE.Vector3(h.x + s * x, h.y + y, h.z + z)) < r; expect(near(...palm.slice(0, 3), palm[3] - 0.12), `palm in ${who} at ${t.toFixed(2)}`).toBe(false); for (let k = 0; k <= 1; k += 0.05) { const q = arm[0].map((v, i) => v + (arm[1][i] - v) * k); expect(near(...q, 0.3), `sleeve in ${who} at ${t.toFixed(2)}`).toBe(false); } } });
+  });
+  it('is over sooner when the slab was made long ago', () => { const { j } = film(...WAYS['back up']); expect(j.end).toBeLessThan(film(...WAYS['a new level']).j.end); });
+  it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
+  it('has its hands', () => { for (const n of HANDS) expect(propNamed(n), n).toBeTruthy(); });
+});
