@@ -6,8 +6,8 @@
 //   - Clay is soft, so marks close up again: not with the clock but with the hero's steps. Who stands still sees nothing change.
 //
 // A mark is { kind, x, z, turn, w, l, deep, color, mix, seed, born }: w and l are half its width and length in squares, turn is the way it points.
-export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit', 'way'];
-// How many of the hero's steps each one lasts. The arrows of ways.js are not remembered: they are there while the hero is.
+export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit'];
+// How many of the hero's steps each one lasts.
 export const LIFE = { boot: 60, paw: 45, drag: 45, gouge: 80, groove: 150, crater: 260, smear: 180, pad: 45, pit: 120 };
 export const MOST = 1400, LEVELS = 40;
 
@@ -21,7 +21,7 @@ export const pitOf = (heft = 0) => (heft < 10 ? 0 : heft < 60 ? 0.032 : heft < 3
 
 export class Memory {
   constructor() { this.levels = new Map(); this.blank(); }
-  blank() { this.marks = []; this.passing = []; this.now = 0; this.version = (this.version || 0) + 1; this.seeds = 0; }
+  blank() { this.marks = []; this.now = 0; this.version = (this.version || 0) + 1; this.seeds = 0; }
   forget() { this.levels.clear(); this.place = null; this.blank(); }
   // The hero goes to another level, or comes back to one. `place` is any name for it that is its own.
   enter(place) {
@@ -43,8 +43,6 @@ export class Memory {
   }
   // Something heavy was thrown, and came down here.
   pit(x, z, turn, w, l, heft) { const deep = pitOf(heft); if (deep) this.add('pit', x, z, { turn, w, l, deep }); }
-  // Marks that are only for now, and belong to no level's memory.
-  show(list) { if (!list.length && !this.passing.length) return; this.passing = list; this.version++; }
   // A blow drives whoever it lands on back: their heels dig in. dx, dy: the way it was struck.
   blow(x, y, dx, dy, who = {}) { const l = Math.hypot(dx, dy) || 1, s = bulk(who); this.add('gouge', x + (dx / l) * 0.22 + (dy / l) * 0.1 * this.side(), y + (dy / l) * 0.22 - (dx / l) * 0.1 * this.side(), { turn: Math.atan2(dx, dy) + 0.25 * this.side(), w: 0.08 * s, l: 0.17 * s, deep: 0.034 }); }
   side() { return this.seeds % 2 ? 1 : -1; }
