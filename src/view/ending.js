@@ -1,6 +1,6 @@
 // The end of a game. The hands are the sculptor's. One takes the hero out of the dungeon and puts them in the kiln, and the kiln shows what they were made of: a beginner bursts, whoever had some
 // experience cracks, and whoever got out alive comes out glazed. By then the sculptor has long made all of the dungeon that was seen into one piece (sculpture/trophy.js), and it stands there finished,
-// in the light of the hour it is (daylight.js). The hand drops the hero, or what is left of them, into its treasure room. Whoever gave up has no statue, so that goes without the kiln and the hand.
+// in the light of the hour it is (daylight.js). The hand drops the hero, or what is left of them, in front of the building of their class. Whoever gave up has no statue, so that goes without the kiln and the hand.
 // The engine is done by now, so nothing waits for this. Any key puts an end to the acting, and then one can walk round (sculpture/view.js).
 import * as THREE from 'three';
 import { earned } from '../game/earned.js';

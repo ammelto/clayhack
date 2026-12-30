@@ -37,9 +37,9 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
-- An ending in clay: the hero goes into the kiln, and then into the treasure room of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands in the light of the hour it is for you, with its own lamps lit at night.
-- A treasure room in front of it, to be earned anew each game. NetHack's great deeds give it its kind, several make a hybrid with seams in the clay, and all eight make a rainbow. Vows kept change that one further. Everything NetHack says at the end is on some treasure in it.
-- `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of the treasure room.
+- An ending in clay: the hero goes into the kiln, and then into the middle of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands in the light of the hour it is for you, with its own lamps lit at night.
+- A building in the middle of it that belongs to the hero's class: a tower for the Wizard, a cave for the Caveman, a city for the Tourist, thirteen in all. It starts as a ruin and grows with each of NetHack's eight great deeds, and so does the land of that class around it. All eight make it a rainbow, and vows kept change that one further. Everything NetHack says at the end is on some treasure there.
+- `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -148,7 +148,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
-  shown finished, and the hand drops them, or what is left of them, into the treasure room. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
+  shown finished, and the hand drops them, or what is left of them, in front of the building of their class. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
 - `src/view/daylight.js` is the light on it: night, dawn, morning, noon, golden hour or dusk, by the clock of whoever is looking and the time of year, with every step in between. It also sets the clock
@@ -161,8 +161,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
   The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
   `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
-- `src/view/sculpture/room/` is the treasure room. `types.js` has the eight kinds and their three looks each, `plan.js` how large it is and what goes where, `cut.js` the clay of it, `furnish.js` and `hoard.js` what
-  stands in it, `vows.js` what each kept vow brings, and `pose.js` measures how a hero can hold their things without any of it going through them. A new kind of room is one entry in `types.js`.
+- `src/view/sculpture/halls/` has the building of each class, a file to each, at nine stages: a ruin, and one for every great deed. `index.js` says what such a file gives: its shapes, and where the slain, the prizes,
+  the hero and the name have their places. `raise.js` makes clay of it, and `places.js` finds room on its ledges. `test/browser-halls.js` shows any of them. How far the land of the class spreads is in `scenes.js`.
+- `src/view/sculpture/room/` is what stands there. `plan.js` says what goes where, `cut.js` cuts the clay, `furnish.js` and `hoard.js` put in the treasure, `vows.js` what each kept vow brings, and `pose.js` measures how a
+  hero can hold their things without any of it going through them. `test/browser-rooms.js` shows the building of any class in its diorama, however much was won.
 - `src/game/deeds.js` notes where the hero fought, where their health fell to yellow or red, the first of each kind they slew, and what they picked up. `src/view/sculpture/fights.js` puts it on the floors: glaze, scars and small figures.
 - `src/view/plaque.js` cuts words into clay, as grooves that catch the light. `src/view/strokes.js` is the alphabet: the way
   the tool goes for each letter, not a font. A letter it does not have is cut as an empty box.
@@ -265,14 +267,14 @@ checks this too.
 
 Chats do not run a page, they only read its head, so the words and the picture of a card have to come from a server. `server/share.js` is that
 part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and lays the card together in plain JavaScript from
-pictures of the real clay in `server/art`: a room of each kind, where the seams go between several, the hoard, the heroes, and all that can be slain.
+pictures of the real clay in `server/art`: the building of each class at every stage, the prizes, the heroes, and all that can be slain.
 
 - `npm start` runs it with the built site on plain Node. `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
 - `npm run dev` and `npm run preview` answer the same links.
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-After changing how a hero, a creature or the treasure room looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=rooms,joins` there makes only some of them.
+After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them.
 
 ## Checking a change
 
