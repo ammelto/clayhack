@@ -3,7 +3,7 @@
 All of NetHack 5.0.1, made of clay, in a browser. The rules are NetHack's own C code compiled to WebAssembly. The
 rest of this repository gives it a face. It is a non-commercial toy, not made or endorsed by the NetHack DevTeam.
 
-![The title screen: a drying rack in a clay class, with the name of the game, all thirteen heroes and some monsters on its shelves, work left half done on the tables, and the shadows of two people saying hello on the wall](docs/title.jpg)
+![The title screen: a drying rack in a clay class, with the name of the game, all thirteen heroes and some monsters on its shelves, work left half done on the tables, and the shadow of somebody with a steaming mug on the wall](docs/title.jpg)
 
 ![A clay Valkyrie stepping out of a room into a corridor](docs/dungeon.jpg)
 
@@ -126,9 +126,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
 - The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one.
   This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them.
-  It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, walking past with a bag, a coffee or some clay, tying an apron, saying hello. Nobody touches the figures yet.
+  It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, two friends saying hello, somebody with a hot coffee in both hands, somebody tying an apron. It is quiet: half of the time there is only the sun on the wall. Nobody touches the figures yet.
   `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, and `src/models/props/classroom.js` has what lies around. `src/view/arrivals.js` says who comes in when, and how they move;
-  `src/view/shadows.js` has the bodies that throw the shadows, which are not drawn themselves. In a tall window they are bigger, so that they go by above the rack. With reduced motion they stand still. `test/classroom.test.js` checks that every role has a place, that the camera sees each
+  `src/view/shadows.js` has the bodies that throw the shadows, which are not drawn themselves, and `src/view/softness.js` makes the edges of all shadows there smooth. In a tall window they are bigger, so that they go by above the rack. With reduced motion they stand still. `test/classroom.test.js` checks that every role has a place, that the camera sees each
   of them and goes from any to any other through nothing, and that those who walk past are put together like people.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as

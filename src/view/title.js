@@ -17,7 +17,7 @@ import { tint } from './tint.js';
 
 const X = -160, SIGN = [...'CLAYHACK'], COLORS = [1, 9, 11, 10, 6, 12, 5, 13], LETTER = 1.62;
 // The way to the sun, which is low and comes in at a window behind the camera, on the left. FAR: how far off its lamp is. SPREAD: how much softer a shadow gets for each step from what throws it.
-const SUN = [-1.1, 0.42, 1], FAR = 46, REACH = 120, SPREAD = 0.015;
+const SUN = [-1.1, 0.42, 1], FAR = 46, REACH = 120, SPREAD = 0.0095;
 const LENS = Math.tan(THREE.MathUtils.degToRad(15)), DAY = 0xd9cbbd, SOFT = { focus: 0.5, band: 0.42, blur: 1.1, vignette: 0.16 };
 const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
@@ -74,7 +74,7 @@ export class TitleSet {
   }
   // Early in the morning: the sun is low and comes straight in, and there is not much light yet from anywhere else. What it is aimed at is the floor, so most of the shadows it has are for above that: whoever walks past is tall.
   light() {
-    const s = this.stage, { key, fill, rim } = s.set, cam = key.shadow.camera, span = this.seat === null || this.trip ? 17 : 12; s.scene.background.set(DAY); s.scene.fog.color.set(DAY); key.color.set(0xffd9a2); key.intensity = 2.9; fill.color.set(0xc6cdf2); fill.groundColor.set(0xa88a86); fill.intensity = 1.15; rim.color.set(0xffd9a8); rim.intensity = 0.35;
+    const s = this.stage, { key, fill, rim } = s.set, cam = key.shadow.camera, span = this.seat === null || this.trip ? 17 : 12; s.scene.background.set(DAY); s.scene.fog.color.set(DAY); key.color.set(0xffd296); key.intensity = 2.9; fill.color.set(0xe8d3dc); fill.groundColor.set(0xb8907c); fill.intensity = 1.3; rim.color.set(0xffcf98); rim.intensity = 0.35;
     key.position.copy(this.sun).multiplyScalar(FAR); if (cam.right !== span) { Object.assign(cam, { left: -span, right: span, top: span * 1.55, bottom: -span * 0.45, far: REACH }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.035; } this.soften(SPREAD, span);
     const { x, y, z, yaw } = this.at || this.view(this.seat); s.torch.color.set(0xffe2bc); s.torch.distance = 16; s.torch.position.set(X + x + Math.sin(yaw) * 5, y + 5, z + Math.cos(yaw) * 5); s.torch.intensity = 14;
   }
@@ -82,5 +82,5 @@ export class TitleSet {
   soften(much, span = 1) { (this.sample ||= clay(0)).userData.clay.uClayLamp.value.set((much * REACH) / (2 * span), (much * 28) / (2 * span)); }
   // Twelve times a second. This is the real world, where clay is clay: nothing on the shelves moves by itself, not even to blink. Only in play are they alive. All that moves here are the shadows of the class.
   // In a tall picture there is no wall beside the rack, but much of it above: there the shadows are bigger, and heads and shoulders go by over the rack.
-  pose(t) { this.since ??= t; this.shadows.show(this.stage.calm ? STILL : t - this.since, Math.max(1, Math.min(1.6, 1 + 1.2 * (1 - this.stage.camera.aspect)))); }
+  pose(t) { this.since ??= t; const a = this.stage.camera.aspect; this.shadows.show(this.stage.calm ? STILL : t - this.since, Math.max(1, Math.min(1.6, 1 + 1.2 * (1 - a))), Math.max(0, Math.min(1, (1.2 - a) * 5))); }
 }

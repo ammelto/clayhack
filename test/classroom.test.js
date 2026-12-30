@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ROLES } from '../src/game/roles.js';
 import { build, propNamed } from '../src/models/registry.js';
-import { CAST, CLASS, DAY, LIMBS, STILL, along, arrivals, figure } from '../src/view/arrivals.js';
+import { CAST, CLASS, DAY, LIMBS, MUG, STILL, along, arrivals, figure } from '../src/view/arrivals.js';
 import { boxer, called, together } from './placed.js';
 
 let C, TitleSet, all, room;
@@ -51,15 +51,23 @@ describe('those who take the class', () => {
     for (const [where, things] of [['title', room.things], ['workshop', shop.things], ['sculpture', plinthOf(40, 40).room.things]]) for (const left of ['shop-stool', 'class-cardigan', 'class-mug', 'class-specs', 'class-sketch']) expect(things.some((t) => t.name === left), `${left} in the ${where}`).toBe(true);
   });
   // t: seconds. Everything there is to know about the shadows for two rounds of them.
-  const day = (each) => { for (let i = 0; i < 12 * 110; i++) for (const s of arrivals(i / 12)) each(s, i / 12); };
-  it('come in one after another, with some time between them, and are only there now and then', () => { let some = 0, most = 0; const who = new Set(), n = 12 * 108; for (let i = 0; i < n; i++) { const l = arrivals(i / 12); some += l.length > 0; most = Math.max(most, l.length); for (const s of l) who.add(s.who); } expect(arrivals(0)).toEqual([]); expect(who.size).toBe(CLASS.length); expect(most).toBeLessThanOrEqual(3); expect(some / n).toBeLessThan(0.97); for (const inside of [(x) => Math.abs(x) < 7.7, (x) => Math.abs(x) > 9 && Math.abs(x) < 14]) expect(arrivals(STILL).some((s) => inside(s.x))).toBe(true); });
+  const day = (each) => { for (let i = 0; i < 12 * 180; i++) for (const s of arrivals(i / 12)) each(s, i / 12); };
+  it('come in one after another, with some time between them, and are only there now and then', () => { let some = 0, most = 0; const who = new Set(), n = 12 * 176, seen = (s) => Math.abs(s.x) < 13; for (let i = 0; i < n; i++) { const l = arrivals(i / 12); some += l.some(seen); most = Math.max(most, l.length); for (const s of l) who.add(s.who); } expect(arrivals(0)).toEqual([]); expect(who.size).toBe(CLASS.length); expect(most).toBe(2); expect(some / n).toBeGreaterThan(0.35); expect(some / n).toBeLessThan(0.6); for (const [narrow, from, to] of [[0, 7, 12.5], [1, 0, 5]]) { const l = arrivals(STILL, narrow); expect(l.map((s) => s.act)).toEqual(['greet', 'greet']); expect(Math.sign(l[1].x - l[0].x)).toBe(l[0].way); expect(l[1].way).toBe(-l[0].way); for (const s of l) { expect(Math.abs(s.x)).toBeGreaterThan(from); expect(Math.abs(s.x)).toBeLessThan(to); } } });
+  it('stop where they can be seen, in a wide picture and in a tall one', () => { for (const [narrow, edge] of [[0, 12.1], [1, 5]]) for (let i = 0; i < 12 * 90; i++) for (const s of arrivals(i / 12, narrow)) if (s.act) expect(Math.abs(s.x), `${s.act} ${narrow}`).toBeLessThan(edge); });
   it('come and go from out of the picture, and never jump', () => {
-    DAY.forEach((trip, n) => { const list = []; for (let t = 0, s; (s = along(trip, t)); t += 1 / 24) list.push(s); expect(Math.abs(list[0].x), n).toBeGreaterThan(23); expect(Math.abs(list.at(-1).x), n).toBeGreaterThan(23); for (let i = 1; i < list.length; i++) { expect(Math.abs(list[i].x - list[i - 1].x), n).toBeLessThan(0.5 * CLASS[trip.who].tall * CAST / 24 + 1e-6); expect(list[i].gone).toBeGreaterThanOrEqual(list[i - 1].gone - 1e-9); } });
+    for (const narrow of [0, 1]) DAY.forEach((trip, n) => { const list = []; for (let t = 0, s; (s = along(trip, t, narrow)); t += 1 / 24) list.push(s); expect(Math.abs(list[0].x), n).toBeGreaterThan(23); expect(Math.abs(list.at(-1).x), n).toBeGreaterThan(23); for (let i = 1; i < list.length; i++) { expect(Math.abs(list[i].x - list[i - 1].x), n).toBeLessThan(0.38 * CLASS[trip.who].tall * CAST / 24 + 1e-6); expect(list[i].gone).toBeGreaterThanOrEqual(list[i - 1].gone - 1e-9); } });
   });
-  it('get ready for the day: each of them stops for something of their own, and none of it is at a figure', () => { const acts = new Set(); day((s) => { if (s.act) acts.add(s.act); }); expect([...acts].sort()).toEqual(['greet', 'heave', 'look', 'sip', 'stretch', 'tie']); });
+  it('get ready for the day: each of them stops for something of their own, and none of it is at a figure', () => { const acts = new Set(); day((s) => { if (s.act) acts.add(s.act); }); expect([...acts].sort()).toEqual(['greet', 'heave', 'look', 'sip', 'tie']); });
   it('are put together like people: nothing gets longer or shorter, and no foot goes through the floor', () => {
     const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); day((s, t) => { const f = figure(s); for (const l of f.legs) { expect(far(l.hip, l.knee), t).toBeCloseTo(LIMBS.thigh, 3); expect(far(l.knee, l.ankle), t).toBeCloseTo(LIMBS.shin, 3); expect(l.ankle[1], t).toBeGreaterThan(0.03); expect(l.toe[1], t).toBeGreaterThan(0); } for (const a of f.arms) { expect(far(a.shoulder, a.elbow), t).toBeCloseTo(LIMBS.upper, 3); expect(far(a.elbow, a.hand), t).toBeCloseTo(LIMBS.fore, 3); } expect(f.head[1], t).toBeGreaterThan(0.8); });
   });
+  it('never let go of what they carry, and drink from the rim of the mug', () => {
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); let drunk = 0; day((s, t) => {
+      const f = figure(s), { has } = CLASS[s.who]; if (has === 'clay') expect(far(f.arms[1].hand, f.held), t).toBeLessThan(0.08); if (has !== 'mug') return; for (const a of f.arms) expect(far(a.hand, f.held), t).toBeLessThan(MUG.up); if (f.tip < 0.6) return; drunk++;
+      const rim = [f.held[0] - MUG.r * Math.cos(f.tip) - MUG.up * Math.sin(f.tip), f.held[1] - MUG.r * Math.sin(f.tip) + MUG.up * Math.cos(f.tip)]; expect(far(rim, f.head), t).toBeGreaterThan(0.05); expect(far(rim, f.head), t).toBeLessThan(0.08); expect(rim[0]).toBeGreaterThan(f.head[0]);
+    }); expect(drunk).toBeGreaterThan(10);
+  });
+  it('stand up straight when they stop', () => { day((s, t) => { if (s.act && s.act !== 'heave') for (const l of figure(s).legs) expect(Math.abs(l.knee[0] - (l.hip[0] + l.ankle[0]) / 2), t).toBeLessThan(0.06); }); });
   it('do not slide: a foot that stands stays where it is', () => {
     const trip = DAY[2], { tall } = CLASS[trip.who]; let stood = 0; for (let i = 24; i < 48; i++) { const a = along(trip, i / 24), b = along(trip, (i + 1) / 24), f = figure({ ...a, who: trip.who }), g = figure({ ...b, who: trip.who }); if (a.near < 1 || b.near < 1) continue; f.legs.forEach((l, n) => { const m = g.legs[n]; if (l.ankle[1] < 0.0401 && m.ankle[1] < 0.0401) { stood++; expect(Math.abs(a.x + a.way * l.ankle[0] * tall * CAST - b.x - b.way * m.ankle[0] * tall * CAST)).toBeLessThan(0.02 * tall); } }); } expect(stood).toBeGreaterThan(5);
   });
