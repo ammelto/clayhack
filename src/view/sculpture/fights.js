@@ -26,10 +26,8 @@ export function marksOf(squares, deeds, seed = 0, under = () => false) {
   return { scars, firsts: put(deeds.firsts, [2, 1.5]), taken: put(deeds.taken, []), glaze: deeds.glaze.filter(([x, y]) => inside(x, y) && WET.has(squares[cell(x, y)])) };
 }
 
-// Where the stairs down from the floor above and the posts of a tower stand: on nobody's mark.
-export function underOf(s) {
-  const { stairs, posts = [], soft } = s, near = (a, b) => Math.abs(a - b) <= 1; return (x, y) => posts.some((o) => Math.hypot(o.x - px(x), o.z - pz(y)) < 0.17) || (!!stairs && ([stairs.from, stairs.to].some(([a, b]) => near(a, x) && y <= b + 1) || (x >= Math.min(stairs.from[0], stairs.to[0]) && x <= Math.max(stairs.from[0], stairs.to[0]) && y <= (soft?.[x] ?? 0) + 3)));
-}
+// Where the posts of a room stand: on nobody's mark.
+export const underOf = ({ posts = [] }) => (x, y) => posts.some((o) => Math.hypot(o.x - px(x), o.z - pz(y)) < 0.17);
 
 // Cuts them, on a floor as it is cut (storey.js, open.js). clay: for what is torn. glaze: for what shines.
 export function wear(clay, glaze, s, q) {

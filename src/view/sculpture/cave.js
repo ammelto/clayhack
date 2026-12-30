@@ -4,14 +4,13 @@ import * as THREE from 'three';
 import { clay } from 'claymation/kit';
 import { KINDS } from '../../game/atlas.js';
 import { meadow } from '../../game/meadow.js';
-import { turf } from '../../models/bodies/lawn.js';
 import * as shelf from '../../models/shelf.js';
 import { COLS } from '../../protocol.js';
 import { SQUARE } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
-import { BACK, FRONT, HALF, REACH, px, pz } from './layout.js';
-import { TURRET, restOf } from './rest.js';
+import { BACK, FRONT, HALF, px, pz } from './layout.js';
+import { restOf } from './rest.js';
 import { joined } from './room/tools.js';
 import { bend, floorAt } from './slabs.js';
 import { jobOf } from './storey.js';
@@ -19,6 +18,7 @@ import { Towns } from './town.js';
 
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal', tree: 'S_tree' };
 const FINER = [0, 55, 210], MOST = [Infinity, 14, 3], KEEP = [Infinity, 24, 4], SEEN = 30;      // how many dots there have to be to a unit for each cut, how many pieces have it at once, and how many are kept. SEEN: from when what stands on a floor is drawn
+const ROOTED = (job) => job.what === 'hill' || (job.what === 'body' && !job.share);      // what things grow on
 const WARM = new THREE.Color(0xffc080), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), frustum = new THREE.Frustum(), caster = new THREE.Raycaster();
 
 // Fired clay with its own colours, and the light of the lamps on every floor, which was worked out as it was cut.
@@ -38,14 +38,14 @@ export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
     Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
-    const plain = ({ on, ...job }) => job, pile = (s) => [s.body + REACH + 0.5, (FRONT - BACK) / 2 + 0.8]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : pile(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
-    for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /deck|crag|turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
+    const plain = ({ on, ...job }) => job, own = (s) => [s.wide + 0.2, (FRONT - BACK) / 2 + 0.3]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : own(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 }))];
+    for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
     this.furnish(); this.grow(); this.slay();
   }
   // All of it, cut coarse. It is there when this is kept.
   start(first = 0) { this.left = this.pieces.length; return new Promise((ok) => { this.whole = ok; for (const p of this.pieces) this.want(p, 0, Math.abs((p.y0 + p.y1) / 2 - first)); if (!this.left) ok(); this.settle(); }); }
   // And as soon as that is done, what was built and what grows on it (town.js).
-  settle() { for (const p of this.pieces) if (p.job.world || /^(hill|crag)$/.test(p.job.what)) this.cutters.ask(`${p.id}/town`, p.job, 'town', 500 + (p.away ?? 0), (out, things) => { if (this.gone || !things) return; if (out.town) { p.town = this.mesh(p, 'clay', out.town); p.town.castShadow = false; } this.towns.add(p, things); this.shut(p); this.changed(); }); }
+  settle() { for (const p of this.pieces) if (p.job.world || ROOTED(p.job)) this.cutters.ask(`${p.id}/town`, p.job, 'town', 500 + (p.away ?? 0), (out, things) => { if (this.gone || !things) return; if (out.town) { p.town = this.mesh(p, 'clay', out.town); p.town.castShadow = false; } this.towns.add(p, things); this.shut(p); this.changed(); }); }
   want(p, q, rank) {
     if (p.cuts[q]) return; const name = `${p.id}/${q}`; if (this.cutters.asked(name)) { const it = this.cutters.line.get(name); if (it) it.rank = rank; return; }
     this.cutters.ask(name, p.job, q, rank, (out) => { if (this.gone) return; p.cuts[q] = Object.entries(out || {}).map(([skin, g]) => this.mesh(p, skin, g)); this.show(p); if (!q && --this.left <= 0) this.whole?.(); this.changed(); });
@@ -66,7 +66,7 @@ export class Cave {
   }
   raze(p, q) { for (const m of p.cuts[q] || []) { m.geometry.dispose(); m.removeFromParent(); } p.cuts[q] = null; }
   // Whether what was built on it is there too.
-  get built() { return this.pieces.every((p) => p.world || !(p.job.world || /^(hill|crag)$/.test(p.job.what))); }
+  get built() { return this.pieces.every((p) => p.world || !(p.job.world || ROOTED(p.job))); }
   get fine() { return this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
 
   // ---- what stands on the floors ----
@@ -90,18 +90,14 @@ export class Cave {
       }, spec = { kind: 'creature', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
     }
   }
-  // The land the way in is on, which is the same for the same game as it was in the tower (game/meadow.js).
+  // The way in from the surface, which looks as it did in the game (game/meadow.js).
   grow() {
-    const on = this.layout.parts.find((p) => p.lawn), { start } = this.layout; if (!on) { if (start) { const door = meadow(this.seed, { x0: -4, x1: 4, y1: 0, z0: -1, z1: 1 }).door, piece = this.pieces.reduce((a, p) => (p.job.what === 'hill' && start.x >= p.tile[0] && start.x <= p.tile[2] && start.z >= p.tile[1] && start.z <= p.tile[3] ? p : a)); this.put({ kind: 'prop', name: `way-${door.style}` }, piece, [start.x, start.y, start.z, 0.9, undefined, 0]); } return; }
-    const wide = on.storeys[0].body + REACH - 0.02, b = { x0: -wide, x1: wide, y1: on.y1 - 0.02, z0: BACK - 0.13, z1: FRONT + 0.13 }, land = this.land = meadow(this.seed, b), skin = this.grass = clay(0xffffff, { vertexColors: true, scale: 3, prints: 0.8, boil: 0 }), m = new THREE.Mesh(turf(b, land), skin), piece = this.pieces.find((p) => p.storey?.part === on); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(piece.at); this.lawn = m; this.root.add(m);
-    const prop = (name) => ({ kind: 'prop', name }), put = (spec, t, color, rise = 0) => this.put(spec, piece, [t.x, b.y1 + t.y + rise, t.z, t.scale, color, t.turn]);
-    for (const t of land.things) { if (t.model === 'tree') { put(prop('trunk'), land.look.crown === 'pine' ? { ...t, scale: t.scale * 0.8 } : t); put(prop(land.look.crown), t, t.color); } else if (t.model === 'flower') { put(prop('stalk'), t); put(prop('flower'), t, t.color); } else if (t.model === 'stone') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, t); else if (t.model === 'toadstool') put({ kind: 'decor', name: 'toadstool' }, t); else put(prop(t.model), t, t.color); }
-    put(prop(`way-${land.door.style}`), { ...land.door, y: 0, scale: 0.9, turn: 0 });
+    const { start } = this.layout; if (!start) return; const { door } = meadow(this.seed, { x0: -4, x1: 4, y1: 0, z0: -1, z1: 1 }), piece = this.pieces.reduce((a, p) => (p.job.what === 'hill' && start.x >= p.tile[0] && start.x <= p.tile[2] && start.z >= p.tile[1] && start.z <= p.tile[3] ? p : a)); this.put({ kind: 'prop', name: `way-${door.style}` }, piece, [start.x, start.y, start.z, 0.9, undefined, 0]);
   }
   // What a line of sight meets first: { storey, at, far }, or null. storey: the floor, if it is one. It is the clay itself that counts, as it was first cut: the box round a hill also holds the air over the floors that stand on it.
   at(ray) {
     let best = null, far = Infinity; caster.ray.copy(ray); const boxes = []; for (const p of this.pieces) { if (!p.cuts[0]) continue; const d = p.box.containsPoint(ray.origin) ? 0 : ray.intersectBox(p.box, P)?.distanceTo(ray.origin); if (d !== undefined) boxes.push([d, p]); }
     for (const [d, p] of boxes.sort((a, b) => a[0] - b[0])) { if (d > far) break; const hit = caster.intersectObjects(p.cuts[0], false)[0]; if (hit && hit.distance < far) { far = hit.distance; best = { storey: p.storey || null, at: hit.point, far }; } } return best;
   }
-  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); this.lawn?.geometry.dispose(); this.grass?.dispose(); for (const s of Object.values(this.skins)) s.dispose(); this.root.removeFromParent(); }
+  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); for (const s of Object.values(this.skins)) s.dispose(); this.root.removeFromParent(); }
 }

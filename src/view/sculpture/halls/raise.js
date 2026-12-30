@@ -2,7 +2,7 @@
 // is carved goes inwards. It is worked out from plain numbers, so a worker can do it (cutter.js), and the page can ask where a wall is without making any clay.
 //
 //   put(colour, form, o)   colour: a number, or a function of x, y, z that gives one.   o: { fine: how deep it is carved at a place, soil: how far up it takes the colour of the ground, rub: how
-//                          far its seams are rubbed, ao }
+//                          far its seams are rubbed, ao, grows: whether it is ground that things grow on }
 import { Color, SRGBColorSpace } from 'three';
 import { sculpt } from 'claymation/kit';
 import { cl, noise3 } from '../../../models/form/solid.js';
@@ -12,7 +12,7 @@ const swell = (d, e, k) => { const v = k - abs(d - e); return v > 0 ? (v * v * 0
 export const CELL = [0.17, 0.085, 0.05];
 
 // make(k): what puts the pieces down. k: what they are told (index.js).
-export function pieces(make, k) { const all = []; make({ ...k, put(color, form, { fine = null, soil = 0.55, rub = RUB, ao = 0.8 } = {}) { if (form) all.push({ color, f: form, box: form.box, fine, soil, rub, ao }); } }); return all; }
+export function pieces(make, k) { const all = []; make({ ...k, put(color, form, { fine = null, soil = 0.55, rub = RUB, ao = 0.8, grows = false } = {}) { if (form) all.push({ color, f: form, box: form.box, fine, soil, rub, ao, grows }); } }); return all; }
 export const boxOf = (all) => all.reduce((b, { box }) => b.map((v, i) => (i < 3 ? min : max)(v, box[i])), [9, 9, 9, -9, -9, -9]);
 // Where a line meets it that comes from the front (faceOf: z) or from above (topOf: y), or null.
 const trace = (all, at, from, to) => { let q = from; while (q > to) { let d = 0.6; const [x, y, z] = at(q); for (const p of all) { const b = p.box; if (x > b[0] - 0.6 && x < b[3] + 0.6 && y > b[1] - 0.6 && y < b[4] + 0.6 && z > b[2] - 0.6 && z < b[5] + 0.6) d = min(d, p.f(x, y, z)); } if (d < 0.006) return q; q -= max(0.006, d * 0.7); } return null; };

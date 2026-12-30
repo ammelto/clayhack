@@ -41,7 +41,7 @@ describe('what is on the ground between them', () => {
     expect(n).toBeGreaterThan(3000); expect(homes).toBeGreaterThan(5);
   }, 30000);
   it('is the same every time, and has models', () => { const [job, list] = all.reduce((a, b) => (b[1].length > a[1].length ? b : a)); expect(wildsOf(job)).toEqual(list); for (const n of thingsOf(job).things.names) { const id = n.replace('~', ''); expect(sceneryNamed(id) || decorNamed(id), n).toBeTruthy(); } });
-  it('grows over the towers too', () => { const tops = restOf(middle).filter((j) => j.what === 'crag'); expect(tops.length).toBeGreaterThan(0); for (const j of tops) { const list = toppedBy(j); if (!j.sky) expect(list.length).toBeGreaterThan(40); for (const o of list) { expect(Math.abs(o.x)).toBeLessThan(j.wide); expect(o.y).toBeGreaterThan(j.y1 - 0.2); } } });
+  it('grows on the mountains and the hills of the graves too, wherever nobody walks', () => { const tops = [middle, make(GAMES.whole)].flatMap((l) => restOf(l)).filter((j) => j.what === 'body' && !j.share && /mountain|graveyard|lump/.test(j.name)); expect(tops.length).toBeGreaterThan(0); for (const j of tops) { const list = toppedBy(j); expect(list.length, j.name).toBeGreaterThan(12); expect(toppedBy(j)).toEqual(list); for (const o of list) { expect(Math.abs(o.x)).toBeLessThan(j.half[0]); expect(o.y).toBeLessThan(j.y1 + 0.1); expect(o.y).toBeGreaterThan(j.y0); } } });
 });
 
 describe('the worlds in a link', () => {
