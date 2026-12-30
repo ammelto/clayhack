@@ -42,7 +42,8 @@ export class Dialogs {
   sack(ask, before) {
     const quiet = !!this.again; this.again = null;
     const title = ask.title || (before?.kind === 'key' && before.query ? before.query.replace(/\s*\[[^\]]*\]\s*$/, '') : '');
-    this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole: before?.kind === 'command' && this.bag.asked === 'i' })); this.bag.box.focus({ preventScroll: true });
+    const whole = before?.kind === 'command' && this.bag.asked === 'i'; if (!quiet || !whole) this.bag.swap = null; else if (this.bag.swapping(ask, (a) => this.answer(a))) return true;
+    this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole })); this.bag.box.focus({ preventScroll: true });
     this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
   }
   // An open chest or sack, which stays up from one thing done with it to the next.
@@ -89,7 +90,7 @@ export class Dialogs {
   act(ask, { keys, item, hand }) {
     const it = keys?.map((k) => ask.items.find((i) => i.key === k)).find(Boolean);
     if (it) { this.again = 'drag'; this.hand = hand; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
-    const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
+    this.bag.swap = null; const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
     const back = (a) => { if (!a.picks) this.again = 'back'; };
     this.open = this.menu(ask, box, back); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.style.setProperty('--sack', `${this.bag.view.cx}px`); box.setAttribute('aria-label', item.text); return true;
   }
