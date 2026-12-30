@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { Spells, bookShape, colsFor, isChoice, rowsFor, signOf, spellOf, trouble } from '../src/game/spells.js';
+import { FACE, REST, Spells, bookShape, colsFor, isChoice, rowsFor, seat, signOf, spellOf, trouble } from '../src/game/spells.js';
 import { build, props } from '../src/models/registry.js';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
@@ -54,5 +54,10 @@ describe('the spell book', () => {
 describe('the pictures in it', () => {
   const spells = tables.objects.filter(([n, c]) => CLASS_NAMES[c] === 'spellbook' && n && !/^(blank paper|novel|Book of the Dead|generic.*)$/.test(n)).map(([n]) => n);
   it('has one for every spell NetHack has, and for no other', () => { expect(props.filter((d) => /^spell:/.test(d.name)).map((d) => d.name.slice(6)).sort()).toEqual([...spells].sort()); expect(spells.length).toBe(41); });
+  // Pressed flat, as it is when it cannot be cast or while it is clicked, a picture must not go down into the clay of its square.
+  it.each(spells)('%s stays on top of its square when it is pressed flat', (name) => {
+    const seen = (flat) => { let n = 0; model.traverse((m) => { const p = m.isMesh && m.geometry.attributes.position; for (let i = 0; i < (p ? p.count : 0); i++) if (V.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).z * 0.86 * flat + seat(flat) > FACE) n++; }); return n; };
+    const V = new THREE.Vector3(), model = build({ kind: 'prop', name: `spell:${name}` }); model.updateMatrixWorld(true); const whole = seen(1); expect(seat(1)).toBeCloseTo(REST); expect(whole).toBeGreaterThan(0); for (const flat of [0.55, 0.45, 0.55 * 0.45]) expect(seen(flat)).toBeGreaterThanOrEqual(whole);
+  });
   it.each(spells)('%s fits its square', (name) => { const b = new THREE.Box3().setFromObject(build({ kind: 'prop', name: `spell:${name}` })); expect(b.min.x).toBeGreaterThan(-0.47); expect(b.max.x).toBeLessThan(0.47); expect(b.min.y).toBeGreaterThan(-0.47); expect(b.max.y).toBeLessThan(0.47); expect(b.max.z).toBeLessThan(0.4); expect(Math.max(b.max.x - b.min.x, b.max.y - b.min.y)).toBeGreaterThan(0.5); });
 });
