@@ -1,11 +1,11 @@
-// Zooming on the finished sculpture (view/sculpture/view.js, path.js): from all of it to a level or the trophy room, from there to a figure, and back out, with buttons that are for where one is (ui/trophy.js).
+// Zooming on the finished sculpture (view/sculpture/view.js, path.js): from all of it to a level or the trophy room, from there to a figure, and back out; and the tablet, whose pages are turned by clicks on it (ui/trophy.js).
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Path, THERE } from '../src/view/sculpture/path.js';
 import { FORGET, HOLD, REST, STIFF } from '../src/view/zoom.js';
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { View } = await import('../src/view/sculpture/view.js'), { tour } = await import('../src/ui/trophy.js');
+const { about } = await import('../src/game/closing.js'), { View, heldAt, leavesOf } = await import('../src/view/sculpture/view.js'), { tour } = await import('../src/ui/trophy.js');
 const A = { x: 0, y: 0, z: 0, turn: 0.2, tilt: 0.4, far: 40 }, B = { x: 8, y: 2, z: -4, turn: 1, tilt: 0.8, far: 8 };
 
 describe('the way from one stop to the next', () => {
@@ -26,8 +26,8 @@ function view({ calm = false } = {}) {
   const one = { s: 1, open: true, at: { turn: 0.5 } }, two = { s: 2, at: { turn: -0.6 } }, things = new Map([['hero', { userData: { box: box(-1, 1, 0, 0.5) } }], ['cup', { userData: { box: box(1, 1, 0, 0.3) } }]]);
   const v = Object.create(View.prototype); Object.assign(v, { over: true, on: true, held: false, tablet: null, leaves: null, asideGoal: 0, aside: 0, path: null, landed: -Infinity, wheeled: -Infinity, camera: { aspect: 1.6 }, whole: box(0, 0, 0, 14), room: box(0, 2, 0, 3), stage: { calm, renderer: { domElement: { clientWidth: 1600, clientHeight: 1000, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1600, height: 1000 }) } } } });
   v.trophy = { cave: { pieces: [{ storey: one, box: box(-9, 0, 0, 2) }, { storey: two, box: box(9, 0, 0, 2) }] }, room: { things, treasures: new Map([...things.keys()].map((k) => [k, { title: k, lines: [{ text: `a ${k}` }] }])), lift: vi.fn(), move: () => false, spot: (k) => things.get(k).userData.box.getCenter(new THREE.Vector3()) } };
-  v.stops = [{ kind: 'level', s: two, name: 'Two' }, { kind: 'level', s: one, name: 'One' }, { kind: 'whole', name: 'All' }, { kind: 'room', name: 'Room' }, { kind: 'treasure', key: 'hero', name: 'Hero' }, { kind: 'treasure', key: 'cup', name: 'Cup' }]; v.home = 2; v.index = 2;
-  v.holdUp = vi.fn(() => { v.held = true; v.asideGoal = 1; v.leaves = [[]]; }); v.on = null; v.under = vi.fn(() => v.on); v.told = []; v.onMove = (o) => v.told.push(o); v.at = { x: 0, y: 0, z: 0, turn: 0.2, tilt: 0.42, far: 60 }; v.goal = { ...v.at }; v.visit(2, true); return v;
+  v.stops = [{ kind: 'level', s: two, name: 'Two', lines: [{ text: 'A fountain.' }] }, { kind: 'level', s: one, name: 'One', lines: [{ text: 'Nothing of note.' }] }, { kind: 'whole', name: 'All' }, { kind: 'room', name: 'Room' }, { kind: 'treasure', key: 'hero', name: 'Hero' }, { kind: 'treasure', key: 'cup', name: 'Cup' }]; v.home = 2; v.index = 2;
+  v.holdUp = vi.fn(() => { v.held = true; v.shows = v.index; v.asideGoal = 1; v.leaves = [[]]; }); v.on = null; v.under = vi.fn(() => v.on); v.told = []; v.onMove = (o) => v.told.push(o); v.at = { x: 0, y: 0, z: 0, turn: 0.2, tilt: 0.42, far: 60 }; v.goal = { ...v.at }; v.visit(2, true); return v;
 }
 const TWO = 0, ONE = 1, WHOLE = 2, ROOM = 3, HERO = 4, CUP = 5; let clock = 1e6;
 // Turns the wheel n times, some 50 ms apart, and then leaves it alone until everything is at rest.
@@ -41,7 +41,7 @@ describe('zooming on the finished sculpture', () => {
   it('goes back out one step after the other, and puts down what was held up to read', () => {
     const v = view(); v.visit(CUP, true); v.read(); expect(v.held).toBe(true); until(v, 1.15, ROOM); expect([v.held, v.key]).toEqual([false, null]); expect(v.told.at(-1)).toMatchObject({ kind: 'room', open: false }); while (v.path && !v.path.done) wheel(v, 1.15); rest(v); expect(v.index).toBe(ROOM); there(v); until(v, 1.15, WHOLE); wheel(v, 1.15, 12); rest(v); expect(v.index).toBe(WHOLE); expect(v.goal.far).toBeGreaterThanOrEqual(v.far().far * 0.99); expect(v.goal.far).toBeLessThanOrEqual(v.far().far * 1.4 + 1e-6);
     v.visit(ONE, true); until(v, 1.15, WHOLE); });
-  it('does not leave a stop for a nudge', () => { for (const i of [ONE, ROOM, HERO]) { const v = view(); v.visit(i, true); if (i === HERO) v.read(); const { far } = v.goal; wheel(v, 1.15); rest(v); expect(v.index).toBe(i); expect(v.held).toBe(i === HERO); expect(v.goal.far).toBeCloseTo(far, 5); } });
+  it('does not leave a stop for a nudge', () => { for (const i of [ONE, ROOM, HERO]) { const v = view(); v.visit(i, true); if (i === HERO) v.read(); const { far } = v.goal; wheel(v, 1.15); rest(v); expect(v.index).toBe(i); expect(v.held).toBe(i !== ROOM); expect(v.goal.far).toBeCloseTo(far, 5); } });
   it('stops at each stop when the wheel runs on by itself', () => { const v = view(); v.on = { index: ONE }; for (let i = 0; i < 30; i++) v.zoom(0.85, 800, 500, (clock += 16)); expect(v.index).toBe(ONE); rest(v); there(v); });
   it('comes back from close by first to where all of a level is seen', () => { const v = view(); v.visit(ONE, true); v.on = { index: ONE }; const { far } = v.goal; wheel(v, 0.88, 5); rest(v); expect(v.goal.far).toBeLessThan(far * 0.6); expect(v.index).toBe(ONE); wheel(v, 1.5, 2); expect([v.goal.far, v.index]).toEqual([far, ONE]); });
   it('goes out to the side one has turned it to, and into a level from its own', () => { const v = view(); v.visit(ONE, true); v.turn(-300, 0); const { turn } = v.goal; until(v, 1.15, WHOLE); wheel(v, 1.15, 12); rest(v); expect(v.at.turn).toBeCloseTo(turn, 3); v.on = { index: TWO }; until(v, 0.88, TWO); wheel(v, 0.88, 9); rest(v); expect(Math.sin(v.at.turn)).toBeCloseTo(Math.sin(-0.6), 2); });
@@ -51,15 +51,34 @@ describe('zooming on the finished sculpture', () => {
   it('goes by the arrows only from one level to the next, or one treasure to the next', () => { const v = view(), to = (from, by) => { v.visit(from, true); v.go(by); return v.index; }; expect([to(ONE, 1), to(ONE, -1), to(TWO, -1), to(HERO, -1), to(HERO, 1), to(CUP, 1), to(WHOLE, -1), to(WHOLE, 1), to(ROOM, 1), to(ROOM, -1)]).toEqual([ONE, TWO, TWO, HERO, CUP, CUP, ONE, ROOM, HERO, WHOLE]); });
 });
 
-describe('the buttons round the sculpture', () => {
-  const page = () => { const all = {}, el = (id) => (all[id] ??= { id, hidden: false, disabled: false, textContent: '', style: {}, dataset: {}, addEventListener() {}, focus: vi.fn(), querySelector: () => el('x'), replaceChildren() {}, setAttribute() {} }); vi.stubGlobal('document', { getElementById: el, querySelector: () => null, body: { dataset: { screen: 'over' } }, activeElement: null }); vi.stubGlobal('addEventListener', () => {}); return el; };
-  const seen = ($) => ({ arrows: !$('stopBack').hidden && !$('stopNext').hidden, name: $('stopName').textContent, says: $('stopOpen').hidden ? '' : $('stopOpen').textContent }), is = (arrows, name, says) => ({ arrows, name, says });
-  it('are for where one is, however one got there, and only for what zooming does not do', () => {
-    const $ = page(), v = view(); tour(v); v.tell(); expect(seen($)).toEqual(is(false, 'All', 'Go to the treasure')); v.on = { index: ONE }; until(v, 0.88, ONE); expect(seen($)).toEqual(is(true, 'One', ''));
-    v.visit(CUP, true); expect(seen($)).toEqual(is(true, 'Cup', 'Read it')); v.holdUp.mockImplementation((leaf = 0) => { v.held = true; v.asideGoal = 1; v.leaf = leaf; v.leaves = [[], []]; }); $('stopOpen').onclick(); expect(seen($)).toEqual(is(true, 'Cup', 'Read on')); $('stopOpen').onclick(); expect(seen($)).toEqual(is(true, 'Cup', '')); expect(v.held).toBe(true);
-    until(v, 1.15, ROOM); expect([seen($), v.held]).toEqual([is(false, 'Room', ''), false]); while (v.path && !v.path.done) wheel(v, 1.15); rest(v); until(v, 1.15, WHOLE); expect(seen($)).toEqual(is(false, 'All', 'Go to the treasure')); $('stopOpen').onclick(); expect(v.index).toBe(ROOM); vi.unstubAllGlobals();
+describe('the tablet', () => {
+  // As it is with so many pages, 1600 by 1000 dots of picture.
+  const paged = (v, many) => { v.holdUp = vi.fn((leaf = 0) => { v.held = true; v.asideGoal = 1; v.shows = v.index; v.leaf = leaf; v.leaves = Array.from({ length: many }, () => []); v.tablet = { userData: { w: 3.3, h: 3.6 } }; }); v.putDown = () => { v.tablet = null; v.held = false; v.asideGoal = 0; v.leaves = null; }; return v; };
+  const sides = (v) => { const [l, t, w, h] = v.frame; return [[l + w * 0.1, t + h / 2], [l + w * 0.9, t + h / 2]]; };
+  it('is held up by a click on its treasure, from anywhere, and another click there leaves it', () => { for (const from of [WHOLE, ONE, ROOM, HERO, CUP]) { const v = paged(view(), 3); v.visit(from, true); v.holdUp.mockClear(); v.on = { index: CUP }; v.pick(100, 900); expect([v.index, v.held, v.shows, v.leaf]).toEqual([CUP, true, CUP, 0]); expect(v.holdUp).toHaveBeenCalledTimes(1); v.pick(...sides(v)[1]); v.pick(100, 900); expect([v.held, v.leaf]).toEqual([true, 1]); v.on = { index: HERO }; v.pick(100, 900); expect([v.shows, v.leaf]).toEqual([HERO, 0]); } });
+  it('turns its pages by a click on either half, as far as there are any, and stays up', () => { const v = paged(view(), 3), seen = []; v.on = { index: CUP }; v.pick(100, 900); const [back, on] = sides(v); for (const p of [back, on, on, on, back, back, back]) { v.pick(...p); seen.push(v.leaf); } expect(seen).toEqual([0, 1, 2, 2, 1, 0, 0]); expect([v.held, v.index]).toEqual([true, CUP]); expect([v.leafAt(...back), v.leafAt(...on), v.leafAt(100, 900)]).toEqual([null, 1, null]); });
+  it('is held up for a level however one gets there, and put down on the way out', () => {
+    const up = (v) => [v.index, v.held, v.shows]; for (const go of [(v) => { v.on = { index: ONE }; until(v, 0.88, ONE); }, (v) => { v.on = { index: ONE }; v.pick(100, 900); }, (v) => v.go(-1), (v) => { v.visit(CUP, true); v.on = { index: CUP }; v.pick(100, 900); v.on = { index: ONE }; v.pick(100, 900); }]) {
+      const v = paged(view(), 1); go(v); expect(up(v)).toEqual([ONE, true, ONE]); expect(v.told.at(-1)).toMatchObject({ name: 'One', open: true, lines: [{ text: 'Nothing of note.' }] }); rest(v); expect(v.index).toBe(ONE); v.go(-1); expect(up(v)).toEqual([TWO, true, TWO]); rest(v); until(v, 1.15, WHOLE); expect(v.held).toBe(false); }
+    const v = paged(view(), 1); v.on = { index: ONE }; until(v, 0.88, ONE); wheel(v, 0.88, 12); rest(v); there(v); v.on = { index: ROOM, bare: true }; v.pick(100, 900); expect([v.index, v.held]).toEqual([ROOM, false]);
   });
-  it('take two fingers that only slide for sliding, and two that part for coming closer', () => {
+  it('tells of a level what NetHack said of it, the note of the player, and whom the hero first slew there', () => {
+    const f = (o) => ({ dungeon: 'The Dungeons of Doom', title: 'Level 5', note: '', here: false, lines: [], ...o }); expect(about(f({}))).toEqual(['Nothing of note.']);
+    expect(about(f({ note: 'good shop', here: true, lines: ['Oracle of Delphi.', 'Many fountains.', 'Final resting place for', 'Fred, killed by a newt.'] }), ['newt', 'jackal', 'newt'])).toEqual(['"good shop"', 'You were here.', 'Oracle of Delphi.', 'Many fountains.', 'Final resting place for Fred, killed by a newt.', 'First of their kind slain here: newt, jackal.']);
+  });
+  it('is held where the camera sees it, from however far off', () => { for (let far = 2; far < 900; far *= 1.1) { const near = far > 90 ? far * 0.2 : Math.max(0.1, Math.min(6, far * 0.02)); expect(heldAt(far)).toBeGreaterThan(near * 1.05); expect(heldAt(far)).toBeLessThan(Math.max(1.01, far * 0.4)); } });
+  it('keeps what belongs together on one page, and leaves nothing out', () => {
+    const short = (n) => ({ text: `line ${n}` }), long = { text: 'a very long line that has to be broken over at least three rows of the tablet, whatever comes' }, words = (all) => all.flat().map((r) => r.text).join(' '); expect(leavesOf([])).toEqual([[]]); expect(leavesOf([short(1), short(2)]).length).toBe(1);
+    const some = [...Array.from({ length: 11 }, (_, i) => short(i)), long, short(12)], a = leavesOf(some); expect(a.map((p) => p.length)).toEqual([11, 4]); expect(words(a)).toBe(some.map((l) => l.text).join(' ')); const b = leavesOf([...Array.from({ length: 12 }, (_, i) => short(i)), { text: 'A head', head: true }, short(13)]); expect(b.map((p) => p.length)).toEqual([12, 2]); expect(b[1][0].head).toBe(true);
+    const endless = [{ text: 'word '.repeat(200).trim() }], c = leavesOf(endless); expect(c.length).toBeGreaterThan(1); expect(Math.max(...c.map((p) => p.length))).toBeLessThanOrEqual(13); expect(words(c)).toBe(endless[0].text);
+  });
+  it('has nothing to turn with one page, and does not go away for a click on it', () => { const v = paged(view(), 1); v.on = { index: CUP }; v.pick(100, 900); for (const p of sides(v)) { expect(v.leafAt(...p)).toBeNull(); v.pick(...p); expect(v.held).toBe(true); } });
+});
+
+describe('getting round it on the page', () => {
+  const page = () => { const all = {}, el = (id) => (all[id] ??= { id, hidden: false, disabled: false, textContent: '', style: {}, dataset: {}, addEventListener() {}, focus: vi.fn(), querySelector: () => el('x'), replaceChildren() {}, setAttribute() {} }); vi.stubGlobal('document', { getElementById: el, querySelector: () => null, body: { dataset: { screen: 'over' } }, activeElement: null }); vi.stubGlobal('addEventListener', () => {}); return el; };
+  it('tells those who listen where one is, and what one reads', () => { const $ = page(), v = view(), said = () => $('stopWords').textContent; tour(v); v.tell(); expect(said()).toBe('All'); v.on = { index: CUP }; v.pick(800, 500); expect(said()).toBe('Cup. a cup'); until(v, 1.15, ROOM); expect(said()).toBe('Room'); vi.unstubAllGlobals(); });
+  it('takes two fingers that only slide for sliding, and two that part for coming closer', () => {
     const on = {}, $ = page(); $('overScreen').addEventListener = (kind, f) => { on[kind] = f; }; const v = view(), o = $('overScreen'), at = (kind, pointerId, clientX) => on[kind]({ target: o, pointerId, clientX, clientY: 500, buttons: 1 }), slid = vi.spyOn(v, 'slide'), zoomed = vi.spyOn(v, 'zoom'); tour(v); v.on = { index: ONE };
     at('pointerdown', 1, 600); at('pointerdown', 2, 1000); for (let i = 1; i < 9; i++) { at('pointermove', 1, 600 + i * 12 + (i % 3)); at('pointermove', 2, 1000 + i * 12); } expect(slid).toHaveBeenCalled(); expect(zoomed).not.toHaveBeenCalled(); for (let i = 1; i < 90; i++) at('pointermove', 2, 1096 + i * 45); expect(zoomed).toHaveBeenCalled(); expect(v.index).toBe(ONE); vi.unstubAllGlobals();
   });

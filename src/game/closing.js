@@ -26,4 +26,9 @@ const LAST = /^You were level \d+ .* when you (.*)\.$/;
 export const ending = ({ text = [], pages = [] }) => pages.find((p) => p.lines?.some((t) => LAST.test(t)))?.lines || text;
 
 // All that NetHack said of a level, in one line: "Level 2: A fountain."
+// The same, a line for each thing, without the name of the level. What NetHack broke over two lines is one again. slain: the names of those the hero first slew there.
+export function about(f, slain = []) {
+  const out = []; let open = false; for (const l of [f.note && `"${f.note}"`, f.here && `${f.you || 'You were here'}.`, ...f.lines]) { if (!l) continue; if (open) out[out.length - 1] += ` ${l.trim()}`; else out.push(l.trim()); open = !/[.!?"]$/.test(l); }
+  if (slain.length) out.push(`First of their kind slain here: ${[...new Set(slain)].join(', ')}.`); return out.length ? out : ['Nothing of note.'];
+}
 export const tell = (f) => { const all = [f.note && `"${f.note}"`, f.here && `${f.you || 'You were here'}.`, ...f.lines].filter(Boolean); return `${nameOf(f)}${all.length ? `: ${all.join(' ')}` : ''}`; };
