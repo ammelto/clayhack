@@ -7,6 +7,7 @@
 //     detail: 64                     how many steps to a square it is sculpted in
 //     melt: 0.036                    how far its seams are rubbed over; small things that are pressed on, like a tooth, take less. 0 for none
 //     own: true                  it has a material to itself, in its own colour, so that it can be made to shine
+//     sunk: true                 it goes down into a hole in the floor. Anything else is shaded as if all below y = 0 were solid
 //     take: 0                    it is one version of something that is swapped for the next one, as a flame is
 //   P.part(name, [x, y, z], () => …) what is added in there hangs from a joint at that place, so that the view can move it
 //   P.hang(o)                         an empty joint, for the view to put things in
@@ -48,7 +49,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
   const out = (p) => (space ? p.map((v, i) => space.at[i] + space.by[i] * v) : p), fit = (f, in_ = space) => { if (!in_ || !f) return f; const { at: [X, Y, Z], by: [p, q, r] } = in_, m = min(p, q, r); return (x, y, z, most) => { const d = f((x - X) / p, (y - Y) / q, (z - Z) / r, most === undefined ? most : most / m); return typeof d === 'number' ? d * m : d; }; }, tint = (f) => { if (!space || !f) return f; const { at: [X, Y, Z], by: [p, q, r], tints } = space; if (!tints.has(f)) tints.set(f, (x, y, z) => f((x - X) / p, (y - Y) / q, (z - Z) / r)); return tints.get(f); };
   const P = {
     g, play,
-    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || take !== undefined, take, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: detail / big, melt, ao, into: here, room }); },
+    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take, sunk = false } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || take !== undefined, take, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: detail / big, melt, ao, sunk, into: here, room }); },
     hang(o) { if (space) o.position.set(...out(o.position.toArray())); here.add(o); return o; },
     enter({ at = [0, 0, 0], by = 1 }) { const was = space, b = typeof by === 'number' ? [by, by, by] : by; space = { at: out(at), by: was ? b.map((v, i) => v * was.by[i]) : b, tints: new Map() }; return () => { space = was; }; },
     in(o, run) { const leave = P.enter(o); run(); leave(); },
@@ -59,7 +60,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
   };
   make(P);
   for (const me of all) {
-    const { color, paint, gloss, tight, form, fine, detail, melt, ao, into } = me, bounds = melt ? tight.map((v, i) => (i < 3 ? (i === 1 && v <= 0 ? v : v - 0.014) : v + 0.014)) : tight;
+    const { color, paint, gloss, tight, form, fine, detail, melt, ao, sunk, into } = me, bounds = melt ? tight.map((v, i) => (i < 3 ? (i === 1 && v <= 0 ? v : v - 0.014) : v + 0.014)) : tight;
     const rest = melt ? all.filter((q) => q !== me && q.room === me.room && q.melt && over(tight, q.tight)).map((q) => { const same = q.color === color && q.raw === me.raw && min(q.melt, melt) >= MELT, k = min(q.melt, melt); return { f: q.form, b: q.tight, same, k: same ? k * 1.4 : k, rub: k > 0.02 }; }) : [];
     let carved = null;      // worked out only when it is really sculpted here
     const f = (x, y, z) => {
@@ -73,7 +74,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
       if (!play || !fine) return d - up + dive; carved ||= fine(); return d - up + dive + carved(x, y, z) * (1 - edge);
     };
     if (plain) { const o = new THREE.Object3D(); o.clay = { f, bounds, color, as: me.as }; into.add(o); continue; }
-    const geo = swept(sculpt(f, bounds, { detail, ao, aoReach: 0.12, floor: 0 })), C = geo.attributes.color, had = book?.from?.[book.tones.length];
+    const geo = swept(sculpt(f, bounds, { detail, ao, aoReach: 0.12, floor: sunk ? null : 0 })), C = geo.attributes.color, had = book?.from?.[book.tones.length];
     if (had?.length === C.array.length) C.array.set(had);
     else {
       // The hollows are a little darker and the edges a little lighter, as on anything that was handled, and no two places took the colour quite the same.

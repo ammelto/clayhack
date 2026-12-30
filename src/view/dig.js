@@ -8,6 +8,7 @@
 // passage as rock, so it is finished too. Only against the walls of a room is the slab drawn up a little, and lapped over their edge, so that the room does not look cut out of it (slab.js).
 // From inside there is clay only where rock has been seen, and where nobody has looked it is dark.
 import { COLS, ROWS } from '../protocol.js';
+import { WELL } from '../models/form/way.js';
 import { terrainFor } from '../models/registry.js';
 
 export const TOP = 1.25, INSIDE = 1.5, BOTTOM = -0.95;      // how high the slab is, from above and from inside, and where the table is. Floors are at 0
@@ -27,7 +28,7 @@ export function cutOf(x, y, at, inside = false) {
   const c = at(x, y), t = c?.terrain;
   if (blank(t)) return c?.stood || (inside && (!t || t.unknown)) ? { floor: true, deep: c?.stood ? -0.02 : SEAM, lip: inside ? null : LIP } : null;      // somebody is in the rock: it gives way around them, or they would be lost to sight
   if (raised(t)) return { floor: false, deep: FOOT, lip: !inside && lowAt(x, y, at) ? LOW_LIP : null };
-  const { sunk, liquid } = terrainFor(t.sym); return { floor: true, deep: sunk || liquid ? BED : SEAM, lip: inside ? null : LIP };
+  const { sunk, liquid, hole } = terrainFor(t.sym); return { floor: true, deep: hole ? WELL : sunk || liquid ? BED : SEAM, lip: inside ? null : LIP };
 }
 // Whether the clay of this square is raw: nobody has looked at it yet, and there is a floor beside it that may lead there. A door only leads straight on.
 export function rawAt(x, y, at) {

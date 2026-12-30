@@ -31,7 +31,7 @@ export class Chooser {
     for (const b of this.roles.children) b.setAttribute('aria-pressed', b.dataset.role === W.role); this.about.textContent = r.about;
     const opts = (list) => list.map((v) => [v, cap(v)]);
     this.more.replaceChildren(picker('Race', opts(r.races), (race) => this.set({ race }), W.race), picker('Gender', opts(gendersFor(r)), (gender) => this.set({ gender }), W.gender), picker('Alignment', opts(alignsFor(r, W.race)), (align) => this.set({ align }), W.align));
-    this.onLook(r.model);
+    this.onLook(r.model, { race: W.race, gender: W.gender, align: W.align });
   }
   steer(v) { this.controls = v; this.hands.mark(v); }
   open() { this.set({}); this.wanted = null; this.steer(this.mode === 'tutorial' ? 'classic' : settings.get('controls')); this.view = settings.get('view'); this.eyes.mark(this.view); this.go.focus({ preventScroll: true }); }

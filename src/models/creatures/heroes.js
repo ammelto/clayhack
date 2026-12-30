@@ -2,7 +2,9 @@
 // At each of NetHack's rank titles they are a little slimmer, and there is one more thing on them that was made with care: [from which rank, what]. Nothing is ever taken away again.
 //   kit    is worn over whatever they have on, armour too
 //   own    belongs to their own clothes, so armour covers it
-import { beads, boss, ends, fur, hem, laces, pouch, ruff, shoulder, stick, stole, strap, teeth, tube } from '../bodies/kit.js';
+// What the player chose besides the role is in bodies/kin.js.
+import { beads, boss, ends, fur, hem, laces, pouch, ruff, shoulder, stick, stole, strap, teeth, tube, wrap } from '../bodies/kit.js';
+import { kin } from '../bodies/kin.js';
 import { person } from '../bodies/person.js';
 import { TAU, cos, join, press, pull, sin } from '../form/shapes.js';
 import { RANKS, lateOf, lateOfHero } from '../late.js';
@@ -10,8 +12,8 @@ import { RANKS, lateOf, lateOfHero } from '../late.js';
 const FAIR = 0xf0c096, TAN = 0xdc9f6e, BROWN = 0xa86f48, DEEP = 0x7a4c32, PALE = 0xf0d5bd, STEEL = 0xc4ccd6, GOLD = 0xe0ac3a, INK = 0x35303d, LEATHER = 0x85552f, DARK = 0x573a28, WHITE = 0xf6eedd, BONE = 0xf0e2c0, RED = 0xc23a2e, FUR = 0xb08a62;
 
 const hero = (name, look, { kit = [], own = [] }) => ({ name, grows: true, make: (K, spec) => {
-  const late = spec.level === undefined ? lateOf(name) : lateOfHero(spec.level), rank = Math.round(late * (RANKS - 1)), wear = (list) => (P, B) => { for (const [from, f] of list) if (rank >= from) f(P, B, rank); };
-  return person(K, { hero: true, ...look(rank), kit: wear(kit), more: wear(own) }, { late, play: spec.play });
+  const late = spec.level === undefined ? lateOf(name) : lateOfHero(spec.level), rank = Math.round(late * (RANKS - 1)), wear = (list) => (P, B) => { for (const [from, f] of list) if (rank >= from) f(P, B, rank, spec.kin); };
+  return person(K, { hero: true, ...kin(name, look(rank), spec.kin), kit: wear(kit), more: wear(own) }, { late, play: spec.play });
 } });
 // Pellets pressed on the clothes, here and there: [how far round, how high, how big].
 const spots = (P, B, color, list, t = 0.017) => P.add(color, [-0.36 * B.W, 0, -0.33 * B.W, 0.36 * B.W, 0.48, 0.36 * B.W], join(0.002, list.map(([a, y, r]) => B.print(a, y, r, t))), { detail: 54, melt: 0.014 });
@@ -30,7 +32,7 @@ export default [
     skin: TAN, bare: true, wide: 1.2, legs: 0x7a5238, boots: DARK, belt: DARK, buckle: STEEL, face: { cross: true }, hair: ['long', 0x2f2630], hat: ['band', RED, n >= 8 ? GOLD : null], hold: ['big sword'], cuffs: n >= 4 ? LEATHER : null, kilt: n >= 2 ? [0x8a5f3c, 0.15] : null,
   }), { kit: [
     [1, (P, B) => strap(P, B, DARK, -1, 0.021)], [3, (P, B) => fur(P, B, FUR, 1)], [5, (P, B) => boss(P, B, STEEL, -0.02, 0.4, 0.042, 0.03)], [7, (P, B) => fur(P, B, FUR, -1)],
-  ], own: [[6, (P, B) => teeth(P, B, BONE, DARK, 5)]] }),
+  ], own: [[0, (P, B, n, who) => who?.gender === 'female' && wrap(P, B, 0x8a5f3c)], [6, (P, B) => teeth(P, B, BONE, DARK, 5)]] }),
 
   hero('cave dweller', (n) => ({      // a spotted hide and a club
     skin: BROWN, coat: 0xd8943c, legs: BROWN, boots: BROWN, sleeves: false, face: { cross: true }, hair: ['wild', 0x4a3024], beard: [0.7, 0x4a3024], hold: ['club'], kilt: n >= 3 ? [0xc07f30, 0.14] : null, cuffs: n >= 5 ? FUR : null,

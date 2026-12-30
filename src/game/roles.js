@@ -24,6 +24,14 @@ export function settle({ role, race, gender, align }) {
   const r = roleOf(role), pick = (list, v) => (list.includes(v) ? v : list[0]), ra = pick(r.races, race);
   return { role: r.role, race: ra, gender: pick(gendersFor(r), gender), align: pick(alignsFor(r, ra), align) };
 }
+// Who the hero is now, for their model: { race, gender, align }, with what is not known left out. begun: what they started as (atlas.begun), which an old save may not say.
+// All but the race can change on the way, and NetHack shows both: the gender on the map, and the alignment beside it.
+export function kinOf(state, begun) {
+  const align = String(state.status.align ?? '').trim().toLowerCase(), out = { race: begun?.race, gender: state.female === undefined ? begun?.gender : state.female ? 'female' : 'male', align: [L, N, C].includes(align) ? align : begun?.align };
+  for (const k of Object.keys(out)) if (!out[k]) delete out[k]; return out;
+}
+// Everybody NetHack lets a player be, one role after another.
+export const everyone = () => ROLES.flatMap((r) => r.races.flatMap((race) => gendersFor(r).flatMap((gender) => alignsFor(r, race).map((align) => ({ role: r.role, race, gender, align })))));
 export function anyone(rand = Math.random) {
   const one = (list) => list[Math.floor(rand() * list.length)], r = one(ROLES), race = one(r.races);
   return { role: r.role, race, gender: one(gendersFor(r)), align: one(alignsFor(r, race)) };

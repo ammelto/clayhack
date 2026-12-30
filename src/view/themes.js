@@ -31,6 +31,8 @@ const THEMES = {
   Water: { late: 1, slab: false, wall: 0x8f82b0, floor: 0xb9d8e6, walls: 'plain', floors: 'slab', night: 0x113a58, marks: [], hang: [], top: [], clouds: 0x1f6288, accents: [0xffffff] },
 };
 export const THEME_NAMES = Object.keys(THEMES);
+// How what stands in a place is made there: the `form` of its doors, stairs and furniture (models/form/way.js).
+export const builtOf = ({ walls, wall, floor }) => [walls, wall, floor].map((v, i) => (i ? v.toString(16).padStart(6, '0') : v)).join('/');
 
 // `style` is the kind of wall NetHack drew: main, mines, gehennom, ludios or sokoban. `name` is the level as the status line has it.
 export function themeFor(style, name = '') {

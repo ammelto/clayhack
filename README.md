@@ -21,6 +21,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 ## What is here
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
+- A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
@@ -89,6 +90,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
 - `src/engine/host.js` is the only file that touches the engine's memory.
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
+- `src/models/bodies/kin.js` is what a race, a gender and an alignment do to a hero: the race makes the outline, the gender the hair, and the alignment a strip of cloth at the belt, in the colour NetHack gives the altars of that god. `kinOf()` in
+  `src/game/roles.js` says what they are now. `gallery.html?show=kin` has everybody, and `&hero=`, `&race=`, `&level=` and `&wear=` choose from them. On the title's shelf and on the picture of a shared link a hero is only their role.
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.
@@ -227,9 +230,12 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
 - `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
-  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors and the decor; objects, buildings, furniture, doors, stairs, traps and props are not yet.
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors, the decor, the doors, the stairs, the furniture and the traps; objects, buildings and props are not yet.
   `wall.js` has the ways to build a wall, one for each part of the dungeon (loaves, scooped earth, field stones under turf, blind arches, coils, basalt, ribs), and `floor.js` those to lay a floor. Walls turn and join to whatever wall or door the
   player can see beside them, and run a little into it, so there is no seam; rock and squares nobody has seen look alike to them. Patterns that a hand pressed in are laid out in rows, and only what comes of itself, like moss, spreads in patches. `test/walls.test.js` keeps to all that, and `ornament.js` is the kit for decor.
+  `way.js` has the doors, stairs and ladders. A frame is made as the walls of that place are, and its door is brown wood cut to the same arch; when it is shut the wood shows on top too, as that is all one sees of it in a side wall. NetHack does not say which way a doorway without a door goes, so it goes by the
+  walls that have been seen beside it (`across` in `src/view/terrain.js`). Stairs down go through a hole in the floor tile into the slab, which `dig.js` digs deeper there, and stairs to another part of the dungeon have two posts with gold on them. `gallery.html?show=ways` has them all, and `test/ways.test.js` keeps to it.
+  `fixture.js` has what stands in a room: fountains, altars, thrones, graves, sinks, trees, iron bars and drawbridges. Outline and colours say what a thing is and are the same everywhere, but it is built as the walls of its place are. Traps (`src/models/terrain/snares.js`) look the same in every place, so that they are known at once; contraptions stand still but for a twitch now and then, and only magic never rests. Pits, holes and trap doors go down through a real hole in the floor (`edgeOf` in `way.js`), and whoever or whatever is in a pit is at the bottom of it.
   `bodies/person.js` is the two-legged body: one trunk, and all that is worn is that trunk a little bigger, so it fits whoever wears it (`bodies/hats.js` has the hats,
   `hair.js` hair and beards, `held.js` what is in a hand, `kit.js` straps, bags and beads that go over armour). The other bodies are `beast.js` (four legs), `drake.js`, `serpent.js`, `lizard.js` and `bug.js`; `parts.js` has the horns, wings and eyes they share.
   Whoever fits none of them is in `creatures/blobs.js` or `oddities.js`.

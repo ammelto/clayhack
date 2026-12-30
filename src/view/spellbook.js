@@ -2,7 +2,7 @@
 // The book may be open for a whole game, so it is drawn only when something in it moves. Positions are in squares (game/spells.js).
 import * as THREE from 'three';
 import { claySet, setupRenderer } from 'claymation/kit';
-import { bookShape } from '../game/spells.js';
+import { bookShape, seat } from '../game/spells.js';
 import { SCHOOLS } from '../models/props/spellbook.js';
 import { props } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
@@ -15,11 +15,12 @@ const SWING = [[0.12, 0], [0.2, -0.25], [0.28, -0.8], [0.36, -1.5], [0.44, -2.3]
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), grey = [new WeakMap(), new WeakMap()], C = new THREE.Color(), DUSK = new THREE.Color(0x6d5a48);
 // The same shape in clay that has gone dull, for a spell that cannot be cast now. A piece has its colour in the clay and only a tint on its surface, or the other way round.
 const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11, once = (kept, of, make) => { let g = kept.get(of); if (!g) kept.set(of, g = make()); return g; };
-function dull(o, icon = 0) {      // the icon stays lighter than its square, to be read
+function dull(o, icon = 0) {      // the icon stays lighter than its square, to be read: even an apple or a paw, whose own colours are dark
+  const shade = (c) => (icon ? Math.sqrt(lum(c)) : lum(c));
   o.traverse((m) => {
     if (!m.isMesh) return; const own = m.geometry.attributes.color;
-    if (own) m.geometry = once(grey[icon], m.geometry, () => { const to = new Float32Array(own.count * 3), g = m.geometry.clone(); for (let i = 0; i < own.count; i++) to.fill(lum(C.fromBufferAttribute(own, i)), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(to, 3)); return g; });
-    if (m.material.color) m.material = once(grey[icon], m.material, () => { const c = m.material.clone(), l = lum(c.color); c.onBeforeCompile = m.material.onBeforeCompile; c.customProgramCacheKey = m.material.customProgramCacheKey; c.color.setRGB(l, l, l).lerp(DUSK, icon ? 0.3 : 0.6); return c; });
+    if (own) m.geometry = once(grey[icon], m.geometry, () => { const to = new Float32Array(own.count * 3), g = m.geometry.clone(); for (let i = 0; i < own.count; i++) to.fill(shade(C.fromBufferAttribute(own, i)), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(to, 3)); return g; });
+    if (m.material.color) m.material = once(grey[icon], m.material, () => { const c = m.material.clone(), l = shade(c.color); c.onBeforeCompile = m.material.onBeforeCompile; c.customProgramCacheKey = m.material.customProgramCacheKey; c.color.setRGB(l, l, l).lerp(DUSK, icon ? 0.3 : 0.6); return c; });
   }); return o;
 }
 
@@ -84,10 +85,10 @@ export class BookView {
     const frame = Math.floor(this.time * FPS), last = this.time >= this.until; if (frame === this.frame && !this.dirty && !last) return; this.frame = frame; this.dirty = false; const t = last ? this.time : frame / FPS;
     const open = t - this.opened; this.cover.visible = open < OPENED; if (open >= OPENED) delete this.canvas.parentNode.dataset.opening; this.cover.rotation.y = SWING.find(([end]) => open < end)?.[1] ?? 0;
     for (const [name, e] of this.items) {
-      const age = t - e.born, on = this.hover === name, since = t - e.at, glad = t - e.cheer; let s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, z = 0.02, flat = e.dull ? 0.55 : 1, r = 0;
-      if (on) { z = 0.16; s *= 1.1; if (!calm.matches && since < 0.3) r = [0.12, -0.09, 0.04][Math.floor(since * FPS)] ?? 0; }      // one twitch, and then it is still
-      if (this.press === name) { z = 0; s *= 1.14; flat *= 0.45; } if (glad >= 0 && glad < 0.6) { const p = glad / 0.6; z += Math.sin(p * Math.PI) * 1.2; s *= p < 0.15 ? 0.85 : p > 0.85 ? 1.15 : 1.12; r = p * Math.PI * 2; }
-      e.icon.position.z = z; e.icon.rotation.z = r; e.icon.scale.set(s, s, s * flat);
+      const age = t - e.born, on = this.hover === name, since = t - e.at, glad = t - e.cheer; let s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, lift = 0, flat = e.dull ? 0.55 : 1, r = 0;
+      if (on) { lift = 0.14; s *= 1.1; if (!calm.matches && since < 0.3) r = [0.12, -0.09, 0.04][Math.floor(since * FPS)] ?? 0; }      // one twitch, and then it is still
+      if (this.press === name) { lift = 0; s *= 1.14; flat *= 0.45; } if (glad >= 0 && glad < 0.6) { const p = glad / 0.6; lift += Math.sin(p * Math.PI) * 1.2; s *= p < 0.15 ? 0.85 : p > 0.85 ? 1.15 : 1.12; r = p * Math.PI * 2; }
+      e.icon.position.z = seat(flat, lift); e.icon.rotation.z = r; e.icon.scale.set(s, s, s * flat);
     }
     this.renderer.render(this.scene, this.camera);
   }

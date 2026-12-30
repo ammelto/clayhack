@@ -158,7 +158,7 @@ export class TowerView {
   // Who the hero is, and where. They stand on whichever slab is theirs.
   stand(who, x, y, kind) {
     if (!who) { this.hero.visible = false; return; } this.hero.visible = true; this.spot = { x, y, at: this.spotOn(x, y, kind) }; this.hero.position.copy(this.spot.at); this.dirty = true;
-    const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, level: who.level, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
+    const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, level: who.level, kin: who.kin, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
     const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(), b = new THREE.Box3().setFromObject(o).getSize(P); this.little = figureOf(b.x, b.y, b.z);      // as big as every figure is in the finished sculpture
       o.scale.setScalar(this.little); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }

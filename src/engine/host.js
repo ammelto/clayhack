@@ -265,7 +265,7 @@ export class Host {
       if (glyphs.isEffect(sym)) thing = { kind: 'effect', name: sym.slice(2), sym, color: g.color };
       else terrain = { sym, color: g.color, ...own(g), ...(/wall$|corn$/.test(sym) && { style: glyphs.wallStyle(g.glyph) }) };
     } else if (d.kind === 'monster' || d.kind === 'pet' || d.kind === 'detected' || d.kind === 'ridden') {
-      who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...own(g) };
+      who = { id: glyphs.monster(d.index).name === 'long worm tail' ? 0 : id, ...glyphs.monster(d.index), pet: d.kind === 'pet', hero: id === 1, detected: d.kind === 'detected', ...(id === 1 && d.kind === 'monster' && { female: glyphs.isFemale(g.glyph) }), ...own(g) };
       if (who.hero) this.met = true;
       if (d.kind === 'ridden' && this.gear?.shape) Object.assign(who, this.gear.shape, { steed: { ...glyphs.monster(d.index), ...own(g) }, tint: undefined });      // the glyph is the steed's
       thing = this.under.get(sq) || null; this.told.set(sq, JSON.stringify(thing));

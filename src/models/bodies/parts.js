@@ -24,15 +24,19 @@ export const ears = (kind, { H, R }) => ({
   round: () => both(press([R * 0.97, H - 0.012, -0.005], [0.8, 0, 0.5], 0.036, 0.028, { long: 1.25 })), none: () => null,
   point: () => both(pull([R * 0.84, H - 0.005, 0], [R * 1.72, H + 0.115, -0.055], 0.058, { side: [0, 0, 1], flat: 0.5, tip: 0.24 })),
   big: () => both(join(0.02, pull([R * 0.8, H + 0.01, 0], [R * 2.0, H + 0.07, -0.06], 0.092, { side: [0, 0, 1], flat: 0.36, tip: 0.2 }), pull([R * 0.8, H - 0.03, 0], [R * 1.6, H - 0.02, -0.04], 0.06, { side: [0, 0, 1], flat: 0.5, tip: 0.3 }))),
+  // An elf's sweep back, low enough to go under the brim of a hat. A gnome's stand out like the handles of a cup.
+  leaf: () => both(pull([R * 0.84, H - 0.02, 0], [R * 2.02, H + 0.045, -0.085], 0.058, { side: [0, 0, 1], flat: 0.5, tip: 0.22 })),
+  cup: () => both(minus(0.014, press([R * 1.13, H - 0.018, -0.01], [0.35, 0, 1], 0.063, 0.036, { long: 1.12 }), ball(R * 1.17, H - 0.018, 0.03, 0.03, 0.036, 0.022))),
   up: () => both(pull([0.1, H + 0.115, -0.02], [0.155, H + 0.295, -0.03], 0.072, { side: [0, 0, 1], flat: 0.45, tip: 0.24 })),
   bear: () => both(press([0.135, H + 0.148, -0.015], [0.1, 0.1, 1], 0.058, 0.032)), fin: () => both(join(0.012, pull([R * 0.85, H + 0.01, -0.02], [R * 1.7, H + 0.13, -0.08], 0.05, { side: [0, 0, 1], flat: 0.45, tip: 0.3 }), pull([R * 0.85, H - 0.03, -0.02], [R * 1.6, H - 0.03, -0.08], 0.045, { side: [0, 0, 1], flat: 0.45, tip: 0.3 }))),
 })[kind]();
-export const EARS = { round: [0.25, 0.21], none: [0.25, 0.21], point: [0.36, 0.21], big: [0.42, 0.21], up: [0.25, 0.32], bear: [0.25, 0.24], fin: [0.35, 0.21] };
+export const EARS = { round: [0.25, 0.21], none: [0.25, 0.21], point: [0.36, 0.21], leaf: [0.42, 0.21], cup: [0.31, 0.21], big: [0.42, 0.21], up: [0.25, 0.32], bear: [0.25, 0.24], fin: [0.35, 0.21] };
 
 // Noses that are more than a button. The first list is of the head's own clay; `more` is pressed on it in another.
 export function nose(P, kind, { H, R, skin, color }) {
   switch (kind) {
     case 'big': return { of: [press([0, H - 0.028, 0.19], [0, 0, 1], 0.068, 0.064)] };
+    case 'button': return { of: [ball(0, H - 0.02, 0.2, 0.053, 0.05, 0.05)] };
     case 'long': return { of: [roll([[0, H + 0.02, 0.15, 0.036], [0, H - 0.02, 0.215, 0.041], [0, H - 0.062, 0.262, 0.043], [0, H - 0.092, 0.276, 0.03]], { uneven: 0.03 })] };
     case 'none': return { of: [] };
     case 'skull': return { of: [], cut: [join(0.01, both(ball(0.014, H - 0.045, 0.19, 0.019, 0.026, 0.03)))] };

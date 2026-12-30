@@ -59,7 +59,7 @@ export class SackView {
     for (const l of packed.loose) add(l.item.key, l.item.thing, 'grid', l);
     // A question lists only some of what is worn, so then the engine's word is taken for the rest.
     const wears = hero && (whole ? Object.fromEntries([...packed.worn].map(([id, item]) => [id, item.thing])) : hero.wears);
-    this.me = hero && add(null, { kind: 'creature', name: hero.name, letter: hero.letter, color: hero.color, tint: hero.tint, level: hero.level, ...(wears && { wears }) }, 'hero', { x: 2, y: 0, w: this.cols - 4, h: HERO_ROWS }, { hero: true, holds: packed.worn, whole });
+    this.me = hero && add(null, { kind: 'creature', name: hero.name, letter: hero.letter, color: hero.color, tint: hero.tint, level: hero.level, kin: hero.kin, ...(wears && { wears }) }, 'hero', { x: 2, y: 0, w: this.cols - 4, h: HERO_ROWS }, { hero: true, holds: packed.worn, whole });
     if (!quick) this.opened = this.time; this.start();
   }
   // The cloth and its pockets, for this size of sack.

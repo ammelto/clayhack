@@ -1,5 +1,8 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | sculptors | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
+// ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
+// ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
+// ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
 import { SCULPTORS } from './models/props/hands.js';
 import * as THREE from 'three';
@@ -8,9 +11,12 @@ import { MARKS } from './models/bodies/marks.js';
 import { FLOORS } from './models/form/floor.js';
 import { WALLS } from './models/form/wall.js';
 import { wornOn } from './game/pack.js';
+import { everyone, roleOf } from './game/roles.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
+import { THEME_NAMES, themeFor } from './view/themes.js';
 
+const WAYS = THEME_NAMES.map((n) => themeFor(n, n)).filter((t, i, l) => t.walls !== 'plain' && l.findIndex((o) => o.walls === t.walls) === i).map((t) => `${t.walls}/${t.wall.toString(16)}/${t.floor.toString(16)}`);
 const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], show = q.get('show') || 'creatures';
 const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 3, tool: 3, rock: 7, chain: 6 };
 const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
@@ -18,6 +24,7 @@ const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], [
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
   : show === 'ranks' ? [1, 3, 6, 10, 14, 18, 22, 26, 30].map((level) => ({ kind: 'creature', name: q.get('hero') || 'tourist', letter: '@', color: 15, level, label: `Level ${level}` }))
   : show === 'heroes' ? (q.get('levels') || '1,14,30').split(',').flatMap((level) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, level: +level, label: `${name} ${level}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) })))
+  : show === 'kin' ? everyone().filter((k) => !q.get('hero') || q.get('hero').split(',').includes(roleOf(k.role).model)).filter((k) => !q.get('race') || q.get('race') === k.race).map(({ role, ...kin }) => ({ kind: 'creature', name: roleOf(role).model, letter: '@', color: 15, level: +q.get('level') || 1, kin, label: `${roleOf(role).model} ${kin.race} ${kin.gender} ${kin.align}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) }))
   : q.get('names') ? q.get('names').split(',').map((name) => ({ kind: q.get('kind') || 'creature', name, letter: '?', color: +q.get('color') || 7 }))
   : q.get('file') ? creatures.filter((d) => d.file === q.get('file')).map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }))
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))
@@ -34,6 +41,8 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'floors' ? Object.keys(MARKS).flatMap((m) => [0, 1, 2].map((variant) => ({ kind: 'terrain', sym: 'S_room', form: `slab/${m}/${q.get('accent') || '4a72c4'}`, variant, name: variant ? '' : m })))
   : show === 'decor' ? [...decor.filter((d) => !d.bed).map((d) => ({ kind: 'decor', name: d.name })), ...WALLS.map((form) => ({ kind: 'terrain', sym: 'S_hwall', form: `${form}/s/head`, variant: 0, name: form })), ...[...FLOORS, ...Object.keys(MARKS).map((m) => `slab/${m}/c8503c`)].map((form) => ({ kind: 'terrain', sym: 'S_room', form, variant: 0, name: form }))]
+  : show === 'ways' ? WAYS.flatMap((form) => (q.get('syms') || 'S_hcdoor,S_hodoor,S_ndoor,S_upstair,S_dnstair').split(',').map((sym) => ({ kind: 'terrain', sym, form: `${form}${sym === 'S_ndoor' ? '/h' : ''}`, name: `${form.split('/')[0]} ${sym}` })))
+  : show === 'fixtures' ? WAYS.flatMap((form) => (q.get('syms') || 'S_fountain,S_altar,S_throne,S_grave,S_tree').split(',').map((sym) => ({ kind: 'terrain', sym, color: 0x4a72c4, form, name: `${form.split('/')[0]} ${sym}` })))
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
 const from = +q.get('from') || 0, specs = all.slice(from, from + (+q.get('n') || 999));

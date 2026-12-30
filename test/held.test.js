@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import tables from '../src/data/tables.json';
-import { HEROES, wearing } from './gear-tools.js';
+import { BORN, HEROES, wearing } from './gear-tools.js';
 import { build } from '../src/models/registry.js';
 import { CLASS_NAMES } from '../src/protocol.js';
 import { clear } from '../src/view/hands.js';
@@ -19,10 +19,10 @@ const things = tables.objects.filter(([n, c]) => (CLASS_NAMES[c] === 'weapon' ||
 function skin(c, step = 0.012) { const [a, b, d, e, f, g] = c.bounds, pts = [], back = c.to.clone().invert(); for (let x = a; x <= e; x += step) for (let y = b; y <= f; y += step) for (let z = d; z <= g; z += step) if (Math.abs(c.f(x, y, z)) < step * 0.6) pts.push(V(x, y, z).applyMatrix4(back)); return pts; }
 const WEAR = [{}, { body: 'plate mail', helmet: 'cornuthaum', gloves: 'leather gloves' }, { cloak: 'leather cloak', helmet: 'fedora' }, { cloak: 'robe', helmet: 'orcish helm' }];
 
-it.each(HEROES)('nothing a %s holds goes into them', (role) => {
+function digs(role, levels, sets, kin) {
   const bad = [], q = V();
-  for (const level of [1, 3, 6, 10, 14, 18, 22, 26, 30]) for (const names of WEAR) {
-    const list = wearing(role, level, names), body = list.filter((c) => c.at !== 'held' && !/^arm/.test(c.at)), fist = list.filter((c) => c.at === 'arm-left').flatMap((c) => skin(c)), who = `${level} ${Object.values(names)}`;
+  for (const level of levels) for (const names of sets) {
+    const list = wearing(role, level, names, kin), body = list.filter((c) => c.at !== 'held' && !/^arm/.test(c.at)), fist = list.filter((c) => c.at === 'arm-left').flatMap((c) => skin(c)), who = `${level} ${Object.values(names)}`;
     const own = list.filter((c) => c.at === 'held').map((c) => ({ name: `own ${c.held} ${c.color.toString(16)}`, slot: c.held, pts: skin(c).map((p) => p.applyMatrix4(list.hands[c.held].clone().invert())) }));
     for (const { name, slot, pts } of [...things, ...own]) {
       const to = list.hands[slot]; let deep = 0, what;
@@ -35,5 +35,7 @@ it.each(HEROES)('nothing a %s holds goes into them', (role) => {
       if (out > 0.002) bad.push(`${who}: the fist is ${out.toFixed(3)} through ${name}`);
     }
   }
-  expect(bad).toEqual([]);
-}, 120000);
+  return bad;
+}
+it.each(HEROES)('nothing a %s holds goes into them', (role) => { expect(digs(role, [1, 3, 6, 10, 14, 18, 22, 26, 30], WEAR)).toEqual([]); }, 120000);
+it.each(BORN)('nothing a %s holds goes into them', (name, role, kin) => { expect(digs(role, [1, 14, 30], WEAR.slice(0, 2), kin)).toEqual([]); }, 120000);

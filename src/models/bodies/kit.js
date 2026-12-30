@@ -1,6 +1,7 @@
 // What somebody has on over whatever they wear, in the new shapes: straps, bags, beads, badges. `B` is what person.js says of the body: B.on(a, y, out) is a place on it, `a` round from the front and `y` up,
 // and B.out how thick the armour is there. So all of this lies on the cloth or on the plates, whichever it is. B.plates: they put on armour that has its own shoulders. B.zip: a jacket with a wide collar.
-import { PI, TAU, abs, ball, both, cos, join, limb, max, moved, press, pull, roll, sd, sin } from '../form/shapes.js';
+import { PI, TAU, abs, ball, both, cos, join, keep, limb, max, min, minus, moved, press, pull, roll, sd, sin, sqrt } from '../form/shapes.js';
+import { clayColor } from '../palette.js';
 
 const around = (B, y0, y1, out = 0.07) => [-0.3 * B.W - out, y0, -0.28 * B.W - out, 0.3 * B.W + out, y1, 0.3 * B.W + out];
 // Over one shoulder and across the chest, and over a jacket's collar. way: 1 or -1, which shoulder.
@@ -34,6 +35,19 @@ export const fur = (P, B, color, way, lie = B.plates ? 0.026 : 0) => P.add(color
 export const hem = (P, B, color, y, { waves = 0, high = 0.02, out = 0.008, r = 0.021 } = {}) => { const n = waves ? waves * 4 : 20; P.add(color, around(B, y - high - 0.06, y + high + 0.06), limb(Array.from({ length: n + 1 }, (_, i) => [...B.on((i / n) * TAU, y + (waves ? high * sin((i / 4) * TAU) : 0), out), r])), { detail: 50, melt: 0.02 }); };
 // Short laces down the edge of it, side by side.
 export const laces = (P, B, color, y, n = 12, out = 0.045) => P.add(color, around(B, y - 0.08, y + 0.08), join(0.001, Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + PI / n; return press(B.on(a, y, out), [sin(a), 0, cos(a)], 0.0185, 0.018, { long: 1.9 }); })), { detail: 54, melt: 0.014 });
+// Cloth wound round the chest.
+export const wrap = (P, B, color, y = 0.392, h = 0.045) => P.add(color, around(B, y - h - 0.03, y + h + 0.03), keep(0.014, (x, u, z) => B.trunk(x, u, z) - 0.018, (x, u) => abs(u - y) - h), { detail: 50, melt: 0.02 });
+// Whose side they are on (kin.js): a strip of cloth that hangs from the belt, in the colour of the altars of their god. The lawful's is cut straight and has a ring on it, the neutral's is round with a disc,
+// and the chaotic's has two points and a spark. f(low, high, out): the front of all they have on, so far out. low: how far down it comes.
+const CREEDS = {
+  lawful: [15, 0xe0ac3a, (x, w, y) => y, (at) => minus(0.006, press(at, [0, 0, 1], 0.041, 0.022), ball(at[0], at[1], at[2] + 0.02, 0.018, 0.018, 0.024))],
+  neutral: [7, 0xf6eedd, (x, w, y) => y + 0.8 * (w - sqrt(max(0, w * w - x * x))), (at) => press(at, [0, 0, 1], 0.037, 0.024)],
+  chaotic: [0, 0xe0563a, (x, w, y) => y + 0.075 * (1 - min(1, abs(x) / w)), (at) => join(0.006, [0, 1, 2, 3].map((i) => { const a = (i / 4) * TAU, d = [sin(a), cos(a), 0]; return pull(at, at.map((v, k) => v + d[k] * (i % 2 ? 0.036 : 0.05)), 0.026, { side: [d[1], -d[0], 0], flat: 0.6, tip: 0.3 }); }))],
+};
+export function creed(P, B, kind, { front, low }) {
+  const [c, badge, end, mark] = CREEDS[kind], W = min(1.15, B.W), w = 0.068 * W, across = (u) => (0.055 + 0.016 * min(1, max(0, (top - u) / 0.18))) * W, top = 0.283, cloth = clayColor(c), f = front(0.014), y = low + (kind === 'chaotic' ? 0.115 : 0.07); P.add(cloth, [-w - 0.03, low - 0.03, 0, w + 0.03, top + 0.03, 0.45], keep(0.012, keep(0.012, (x, u, z) => max(f(x, u, z), -0.03 - f(x, u, z)), (x, u, z) => max(end(x, w, low) - u, u - top, 0.03 - z)), (x, u) => abs(x) - across(u)), { detail: 58, melt: 0.02 });
+  let z = 0.45; for (let i = 0; i < 60 && f(0, y, z) > 0.0005; i++) z -= f(0, y, z) * 0.9; P.add(badge, [-0.07, y - 0.07, z - 0.05, 0.07, y + 0.07, z + 0.05], mark([0, y, z + 0.004]), { detail: 64, melt: 0.01, shine: 0.4 });
+}
 // Two bands down the front, from the shoulders to below the belt.
 export const stole = (P, B, color, low = 0.12) => P.add(color, around(B, low - 0.04, 0.54), both(limb([[0.95, 0.485], [0.62, 0.44], [0.5, 0.34], [0.42, 0.24], [0.4, low]].map(([a, y]) => [...B.on(a, y, B.out + 0.012), 0.026]))), { detail: 50, melt: 0.02 });
 // A ruff of fur or cloth round the neck.

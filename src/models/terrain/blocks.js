@@ -3,6 +3,7 @@ import { figure } from '../form/figure.js';
 import { floorOf } from '../form/floor.js';
 import { smax } from '../form/shapes.js';
 import { wall } from '../form/wall.js';
+import { HOLED, holed } from '../form/way.js';
 // Terrain laid by the hundred is `tile: true`: make() returns one mesh, drawn many times. The rest stands on a floor tile.
 //
 // Walls and floors have a form for each part of the dungeon (models/form/wall.js, floor.js). Here they have the clay of the first one: the view gives them that of the level.
@@ -13,9 +14,9 @@ const mixed = (color) => { const c = [16, 8, 0].map((b) => (color >> b) & 255); 
 const painted = (color, paint) => { if (!paint) return null; const to = mixed(color); return (x, y, z) => to(paint(x, y, z)); };
 // 'loaf/s/head': the form, which sides it goes on to, and whether anything is on top of it.
 const walls = (K, { form = 'loaf/s/head', variant: v }) => { const [name, join, part] = form.split('/'), w = wall(name, { join, part, v }); return tile(WALL, { ...w, paint: painted(WALL, w.paint) }); };
-// 'flag/inlaid/c8503c': the form, and the pattern worked into its clay with the colour of that (bodies/marks.js).
+// 'flag/inlaid/c8503c': the form, and the pattern worked into its clay with the colour of that (bodies/marks.js). 'flag/well': the form, with a hole for some stairs.
 const floors = (K, { form = 'slab', variant: v }) => {
-  const [name, mark, accent] = form.split('/'), one = floorOf(name, v), paint = painted(EARTH, one.paint); if (!mark) return tile(EARTH, { ...one, paint });
+  const [name, mark, accent] = form.split('/'), one = floorOf(name, v), paint = painted(EARTH, one.paint); if (HOLED.includes(mark)) return tile(EARTH, { ...one, f: holed(one.f, mark), detail: 28, paint }); if (!mark) return tile(EARTH, { ...one, paint });
   const plain = mark === 'checker' ? one : floorOf('slab', v), m = marked(K, plain.f, EARTH, mark, parseInt(accent, 16), v); return tile(EARTH, { ...plain, f: m.f, detail: m.detail, paint: m.paint });
 };
 const slab = (color, h, inset, look) => (K, { variant: v }) => tile(color, { f: (x, y, z) => { const b = y - h + 0.012 * Math.cos((x * [1, 0.4, -0.7][v] + z * [0.3, -1, 0.8][v]) * 5); return 0.86 * smax(smax(Math.abs(x) - inset, Math.abs(z) - inset, 0.09), b, 0.08); }, bounds: [-0.55, -0.02, -0.55, 0.55, h + 0.08, 0.55], detail: 16 }, look);

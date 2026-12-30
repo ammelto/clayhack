@@ -17,7 +17,7 @@ export class Director {
 
   // Returns { steps: [[cue]], messages: [string] }
   take(events) {
-    const S = this.state, steps = []; let step = [], missing = new Set(), hp = +S.status.hp || 0, level = +S.status.level || 0;
+    const S = this.state, steps = []; let step = [], missing = new Set(), hp = +S.status.hp || 0, level = +S.status.level || 0, creed = S.status.align;
     const messages = [];
     // The hero is never seen without what they wear: when it is told for the first time, it comes first.
     const dressed = !S.gear && events.find((e) => e.t === 'gear'); if (dressed) { const { t, ...rest } = dressed; steps.push([{ do: t, ...rest }]); }
@@ -62,7 +62,7 @@ export class Director {
         case 'death': this.dying.add(e.id); break;
         case 'gear': case 'level': case 'sound': case 'tune': case 'bell': case 'achievement': { const { t, ...rest } = e; step.push({ do: t, ...rest }); break; }
         case 'beat': close(); steps.push([{ do: 'beat' }]); break;
-        case 'status': if (e.field === 'hp') { const now = +e.value; if (now < hp) step.push({ do: 'hurt', key: HERO, by: hp - now }); hp = now; } else if (e.field === 'level') { if (level && +e.value !== level) step.push({ do: 'grow', level: +e.value }); level = +e.value; } break;
+        case 'status': if (e.field === 'hp') { const now = +e.value; if (now < hp) step.push({ do: 'hurt', key: HERO, by: hp - now }); hp = now; } else if (e.field === 'level') { if (level && +e.value !== level) step.push({ do: 'grow', level: +e.value }); level = +e.value; } else if (e.field === 'align') { if (creed && e.value !== creed) step.push({ do: 'grow', level: level || 1 }); creed = e.value; } break;
         default:
       }
     }

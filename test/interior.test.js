@@ -21,6 +21,9 @@ describe('the rooms of a small slab', () => {
     const l = level(), out = interior(l, THEMES[0]), on = (x, y) => out.filter((o) => o.spec.kind !== 'decor' && o.x === x && o.z === y).map((o) => o.spec.sym || o.spec.name); expect(on(23, 7)).toEqual([FOUND.up[0]]); expect(on(27, 8)).toEqual([FOUND.altar[0]]); expect(on(32, 7)).toEqual(['S_vcdoor']); expect(on(23, 6)).toEqual(['any weapon']); expect(on(27, 6)).toEqual(['boulder']); expect(on(25, 6)).toEqual([]);
     for (const o of out) expect(modelKey(o.spec)).toBeTruthy();
   });
+  it('have doors, stairs and altars made as their place is built, but stairs down as they are where there is no hole for them', () => {
+    const l = level(); l.squares[8 * COLS + 24] = K('down'); for (const t of THEMES) { const of = (re) => interior(l, t).filter((o) => re.test(o.spec.sym)).map((o) => o.spec.form); expect([...of(/upstair|altar/), ...of(/door/)].map((f) => f.split('/')[0])).toEqual(Array(3).fill(t.walls)); expect(of(/dnstair/)).toEqual([undefined]); }
+  });
   it('give nothing away of what nobody has seen', () => {
     for (const t of THEMES) { expect(interior({ level: 1, squares: new Uint8Array(COLS * ROWS), items: new Uint8Array(COLS * ROWS) }, t)).toEqual([]); const l = level(); for (const o of interior(l, t)) expect(l.squares[Math.round(o.z) * COLS + Math.round(o.x)] || l.squares[Math.round(o.z - 0.6) * COLS + Math.round(o.x)] || l.squares[Math.round(o.z + 0.6) * COLS + Math.round(o.x)], o.spec.name).toBeGreaterThan(0); }
   });

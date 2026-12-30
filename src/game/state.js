@@ -50,7 +50,7 @@ export class State {
     if (who || (thing?.kind === 'effect' && old?.stood)) cell.stood = true; if (aim) cell.aim = true; cell.text = text || old?.text;
     this.cells.set(k, cell); out.cell = cell;
 
-    const before = this.at.get(k);
+    const before = this.at.get(k); if (who?.hero && who.female !== undefined) this.female = who.female;      // not always told: a steed is drawn in place of its rider
     if (who) {
       let id = who.id;
       if (!id) {     // unknown: the same one stays itself while it stands still
