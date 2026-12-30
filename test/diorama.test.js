@@ -4,7 +4,7 @@ import { COLS, ROWS } from '../src/protocol.js';
 import { readFileSync } from 'node:fs';
 import { Atlas, KINDS, kindOf } from '../src/game/atlas.js';
 import { decorNamed, sceneryNamed } from '../src/models/registry.js';
-import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, strokes, styleOf, survey, towns, wide, wildRoom, workOf } from '../src/view/diorama.js';
+import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isTrim, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, strokes, styleOf, survey, towns, trimsLeft, wide, wildRoom, workOf } from '../src/view/diorama.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
 import { worldOf } from '../src/view/sculpture/world.js';
 import { seen } from '../src/view/tablet.js';
@@ -87,7 +87,26 @@ describe('the world on the clay', () => {
   });
   it('spreads the wild land no further than exploring has reached, and keeps it off every floor and out of the way of the camera', () => {
     const few = grow(mapOf(FIRST), theme, 2, { wild: true }), at = mapOf(LEVEL), { floors, walls } = found(at), many = finish(few, at, theme, 2), wild = [...many.roads.values()].filter(isWild).flatMap((r) => r.steps); expect(Math.max(...steps(grow(mapOf(FIRST), theme, 2, { wild: true })).map((s) => s[0]))).toBeLessThan(42); expect(wild.length).toBeGreaterThan(100);
-    for (const r of [...grow(at, theme, 2, { wild: true }).roads.values()].filter(isWild)) for (const s of r.steps) { expect(stepClear(r, s, { floors, walls }), s[3]).toBe(true); for (const [x, y] of floors) expect(inside({ x: s[0], z: s[1], r: wide(s) }, x, y, 0.8), s[3]).toBe(false); }
+    for (const r of [...grow(at, theme, 2, { wild: true }).roads.values()].filter(isWild)) for (const s of r.steps) { expect(stepClear(r, s, { floors, walls }), s[3]).toBe(true); for (const [x, y] of floors) expect(inside({ x: s[0], z: s[1], r: wide(s) }, x, y, isTrim(r) ? 0.25 : 0.8), s[3]).toBe(false); }
+  });
+  // A passage all round a piece of clay five wide and four deep, with a nook cut into it.
+  const RING = []; for (let y = 5; y <= 12; y++) for (let x = 40; x <= 48; x++) { const way = x === 41 || x === 47 || y === 6 || y === 11, out = x < 41 || x > 47 || y < 6 || y > 11; RING.push([x, y, !out && (way || (x === 46 && y === 7)) ? 'S_corr' : 'S_stone']); }
+  const within = (x, z) => x > 41.5 && x < 46.5 && z > 6.5 && z < 10.5;
+  it('trims clay that is left over between what was found, before anything else if the player can see it, up to its rim and hiding no floor', () => {
+    const at = mapOf(RING), { floors, walls } = found(at); for (let game = 0; game < 6; game++) {
+      const world = emptyWorld(), land = survey(at); expect(land.cuts.flatMap((c) => c.list).filter((q) => within(q % COLS, Math.floor(q / COLS)))).toHaveLength(19); const seeing = { like: (x, z) => (within(x, z) ? 3 : 0) }; let n = 0;
+      for (let first = true; ; first = false) { const task = nextTask(world, land, theme, game, seeing); if (!task?.road || !isTrim(task.road)) { expect(first).toBe(false); break; } expect(++n).toBeLessThan(9); world.roads.set(task.road.id, task.road); world.next++; }
+      const things = steps(world); expect(things.length, `${game}`).toBeGreaterThan(2); expect(trimsLeft(world, land, theme, game).some((c) => within(c.x, c.z))).toBe(false);
+      for (const t of things) { expect(stepClear({ a: 'trim', b: null }, t, { floors, walls }, at), t[3]).toBe(true); for (const [x, y] of floors) { expect(inside({ x: t[0], z: t[1], r: wide(t) }, x, y, 0.25), t[3]).toBe(false); if (y < t[1] && Math.abs(x - t[0]) < wide(t)) expect((t[1] - y - 0.5) * 1.02).toBeGreaterThanOrEqual(TOP + BITS[t[3]][2] * t[4] - 1e-6); } }
+      const { worn } = lieOf(world, land, theme); for (let y = 7; y <= 10; y++) for (let x = 42; x <= 45; x++) expect(worn[Math.round((y + 1.6) / 0.5) * 168 + Math.round((x + 2) / 0.5)], `${x},${y}`).toBeGreaterThan(0.5);
+    }
+  });
+  it('does not trim clay while something may still be hidden there, and frees the rim again if there is a way on after all', () => {
+    const open = mapOf(RING.filter(([x, y]) => !(x === 44 && y === 9) && !(x === 43 && y === 10))); expect(survey(open).cuts.flatMap((c) => c.list).some((q) => within(q % COLS, Math.floor(q / COLS)))).toBe(false);
+    const step = [43, 9.6, 0, 'scree', 0.62], r = { a: 'trim', b: null }, known = found(mapOf(RING)); expect(stepClear(r, step, known, mapOf(RING))).toBe(true); expect(stepClear(r, step, known, open)).toBe(false);
+  });
+  it('goes to clay that is to be trimmed only where hands may go, and once something was found there not at once', () => {
+    const land = survey(mapOf(RING)), like = (x, z) => (within(x, z) ? 3 : 0); for (const no of [{ may: (x, z) => !within(x, z) }, { quiet: (x, z) => !within(x, z) }]) { const task = nextTask(emptyWorld(), land, theme, 0, { like, ...no }); expect(!task?.road?.cut?.some((q) => within(q % COLS, Math.floor(q / COLS)))).toBe(true); expect(task?.road?.steps.some((t) => within(t[0], t[1])) || false).toBe(false); }
   });
   it('lets a town grow over wild land, but not over rails', () => {
     const mines = themeFor('mines', 'Dlvl:4'), at = mapOf(LEVEL), w = grow(at, mines, 1, { wild: true }), rails = [...w.roads.values()].filter((r) => r.a === 'rails'); expect(rails.length).toBeGreaterThan(0); for (const r of rails) { expect(r.steps.filter((s) => s[3] === 'cave')).toHaveLength(2); expect(r.steps.filter((s) => s[3] === 'track-cart')).toHaveLength(1); }
