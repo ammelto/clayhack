@@ -13,28 +13,31 @@ const MANY = { armor: 'armour', food: 'food', coin: 'gold', weapon: 'weapons', b
 
 export class TowerMap {
   // dock is the corner; hero() is who to stand on the map; walk(x, y) sends them somewhere on this level.
-  constructor({ dock, hero, walk }) { Object.assign(this, { dock, hero, walk }); this.box = null; this.atlas = null; this.focus = null; addEventListener('resize', () => { if (this.trip) this.view.fit(innerWidth, innerHeight); else if (this.box) this.refit(); else this.settle(); }); }
+  constructor({ dock, hero, walk }) { Object.assign(this, { dock, hero, walk, passage: null });      // passage: shows the way on the stairs (view/passage.js), if anything can
+    this.box = null; this.atlas = null; this.focus = null; addEventListener('resize', () => { if (this.box) this.refit(); else this.settle(); }); }
   // Without WebGL to spare there is no picture, and the tower is a plain list.
-  warm() { if (this.view === undefined) try { this.view = new TowerView(); this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
+  warm() { if (this.view === undefined) try { this.view = new TowerView(); if (this.grown) { this.view.grown = this.grown; this.view.seed = () => this.atlas?.seed ?? 0; } this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
   // A new game, or one taken up again.
-  start(atlas) { this.clear(); this.atlas = atlas; this.focus = null; this.view?.level(null); }
+  start(atlas) { this.clear(); this.atlas = atlas; this.focus = this.now = null; this.view?.level(null); }
   // The hero has moved, or seen something. `level` is where they are now, as the atlas has it.
   note(level) {
     this.now = level; if (!this.view || !level) return; const h = this.hero(); this.view.stand(h, h?.x, h?.y, h && KINDS[level.squares[h.y * COLS + h.x]]); this.view.level(level);
   }
-  settle() { if (!this.view || this.box || this.trip) return; if (this.view.canvas.parentElement !== this.dock) this.dock.prepend(this.view.canvas); const w = this.dock.clientWidth, h = this.dock.clientHeight; if (w && h) { this.view.fit(w, h); this.view.level(this.now); } }
+  // What stands on the slab is not as it was.
+  grow() { if (!this.view || !this.now) return; if (this.view.open) { this.view.dirty = true; this.view.wake(); } else this.view.showCorner(); }
+  settle() { if (!this.view || this.box) return; if (this.view.canvas.parentElement !== this.dock) this.dock.prepend(this.view.canvas); const w = this.dock.clientWidth, h = this.dock.clientHeight; if (w && h) { this.view.fit(w, h); this.view.level(this.now); } }
 
   // ---- on the stairs ----
-  // Shows the hero's way from one level to another over everything else (view/journey.js). It asks nothing: the game goes on when
-  // it ends, or as soon as skip() is called. `ask` is NetHack's list of levels, as for the whole map.
-  // back: how far off the camera of the game is.
-  travel(ask, trip, into, sound, back) {
-    this.clear(); const plan = this.atlas.tower = build(ask.items, this.atlas.tower), box = this.trip = el('div', 'towerbox trip'); box.setAttribute('aria-hidden', 'true'); box.append(this.view.canvas); this.view.fit(innerWidth, innerHeight);
-    if (!this.view.travel(plan, this.atlas, trip, { sound, back, done: () => this.skip() })) { this.clear(); return; } into.append(box); box.onpointerdown = (e) => { e.preventDefault(); this.skip(); };
+  // Shows the hero's way from one level to another, where the game itself is shown (view/passage.js). It asks nothing: the game goes on when
+  // it ends, or as soon as skip() is called. `ask` is NetHack's list of levels, as for the whole map. over() is called when it has ended.
+  travel(ask, trip, into, sound, over = () => {}) {
+    if (this.trip) this.clear(); const plan = this.atlas.tower = build(ask.items, this.atlas.tower), box = this.trip = el('div', 'trip'); box.setAttribute('aria-hidden', 'true'); box.onpointerdown = (e) => { e.preventDefault(); this.skip(); }; this.over_ = over; into.append(box); document.body.dataset.trip = true;
+    if (!this.passage?.start(plan, this.atlas, trip, { sound, done: () => this.clear() })) this.clear();
   }
-  get away() { return !!this.trip && !this.ending; }
-  skip() { if (!this.away) return; this.trip.classList.add('gone'); this.ending = setTimeout(() => this.clear(), 180); }
-  clear() { if (!this.trip) return; clearTimeout(this.ending); this.ending = null; this.trip.remove(); this.trip = null; this.view.close(); this.settle(); }
+  get away() { return !!this.trip; }
+  skip() { if (this.away) this.clear(); }
+  // Puts an end to it, wherever it has got to. What was left standing for it goes too.
+  clear() { this.passage?.end(); if (!this.trip) return; this.trip.remove(); this.trip = null; delete document.body.dataset.trip; const f = this.over_; this.over_ = null; f?.(); }
 
   // ---- the tower ----
   show(ask, answer) {

@@ -321,6 +321,50 @@ clay_pickup(struct obj *obj)
               (int) glyphmap[glyph].customcolor);
 }
 
+/* called as somebody lets go of what they throw or shoot: 'w' who, and
+   whether they shoot it with what is in their hands */
+void
+clay_throw(struct monst *mon)
+{
+    int id = clay_id(mon);
+
+    if (!id || u.uswallow)
+        return;
+    flush_screen(1); /* what they threw before this has landed */
+    clay_emit('w', id, gm.m_shot.s ? 1 : 0, 0);
+}
+
+/*
+ * Something thrown, shot or kicked has hit a creature, or anything at all is
+ * about to come apart on a square the hero can see: 'm' its glyph, colour and
+ * square, as in clay_pickup(), and above those whether it breaks (17th bit)
+ * and whether the hero has just thrown it (18th), and the player's own colour
+ * for it.  Then 'M', the creature that it hit.  While hallucinating the glyph
+ * is -1: it is whatever was seen in the air.
+ */
+void
+clay_missile(struct obj *obj, struct monst *mdef, coordxy x, coordxy y,
+             boolean broke)
+{
+    int glyph = Hallucination ? -1 : obj_to_glyph(obj, newsym_rn2),
+        color = 0, custom = 0;
+
+    if (u.uswallow || Blind || !cansee(x, y) || glyph >= MAX_GLYPH)
+        return;
+    flush_screen(1); /* it has come this far */
+    if (glyph >= 0) {
+        color = glyphmap[glyph].sym.color;
+        custom = (int) glyphmap[glyph].customcolor;
+    }
+    clay_emit('m', glyph,
+              color | (x << 5) | (y << 12) | (broke ? 1 << 17 : 0)
+                  | ((obj == gt.thrownobj && !svc.context.mon_moving)
+                     ? 1 << 18 : 0),
+              custom);
+    if (mdef)
+        clay_emit('M', clay_id(mdef), 0, 0);
+}
+
 /* how the characters of the symbol set in use are to be read: enum symset_handling_types */
 EMSCRIPTEN_KEEPALIVE int
 clay_handling(void)
@@ -384,6 +428,28 @@ clay_gear(void)
               | (Upolyd ? 128 : 0), 0);
     clay_emit('g', 23, (int) ledger_no(&u.uz),
               (u.uswallow || (Underwater && !Is_waterlevel(&u.uz))) ? 1 : 0);
+}
+
+/*
+ * Which level the map is of, asked for as it is cleared: its place in
+ * NetHack's ledger, and above its eight bits the kind of wall it is built
+ * with, in the order of enum level_walls (include/display.h).  A wall says
+ * this too, but there may be none in sight where the hero arrives.  0 while
+ * there is no level yet.
+ */
+EMSCRIPTEN_KEEPALIVE int
+clay_level(void)
+{
+    int walls;
+
+    if (!u.uz.dlevel)
+        return 0;
+    walls = In_mines(&u.uz) ? mines_walls
+            : In_hell(&u.uz) ? gehennom_walls
+              : Is_knox(&u.uz) ? knox_walls
+                : In_sokoban(&u.uz) ? sokoban_walls
+                  : main_walls;
+    return (int) ledger_no(&u.uz) | (walls << 8);
 }
 
 /*
@@ -606,7 +672,7 @@ EM_JS(void, clay_called, (const char *name), {
 /*
  * The level is there.  When it is being built again (or tested), tell all that
  * there is to see of it: its name, 'q' every square, 't' the traps, 'T' the
- * top one of the things that lie on each square, 'm' the creatures.  Squares
+ * top one of the things that lie on each square, 'C' the creatures.  Squares
  * are x, then y from the 8th bit.
  */
 void
@@ -644,7 +710,7 @@ clay_arrived(void)
         clay_emit('t', t->tx | (t->ty << 7), trap_to_defsym(t->ttyp), 0);
     for (mon = fmon; mon; mon = mon->nmon)
         if (!DEADMONSTER(mon))
-            clay_emit('m', mon->mx | (mon->my << 7), (int) monsndx(mon->data),
+            clay_emit('C', mon->mx | (mon->my << 7), (int) monsndx(mon->data),
                       0);
     HHallucination = dizzy;
 }

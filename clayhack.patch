@@ -1,12 +1,13 @@
 --- a/include/clayevent.h
 +++ b/include/clayevent.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,46 @@
 +/* clayevent.h -- ClayHack addition (2026-12-28), not part of NetHack 5.0.1.  */
 +/* NetHack may be freely redistributed.  See license for details. */
 +
 +/*
 + * Tells the 3D view which creature is which, who attacked or killed whom,
-+ * and what the hero takes off the floor.
++ * what the hero takes off the floor, who throws something, and what that hit
++ * or whether it came apart.
 + * It only ever reports creatures the hero can already perceive, and it makes
 + * no difference to the rules or to the game's random numbers.
 + *
@@ -29,6 +30,9 @@
 +extern void clay_arrived(void);
 +extern int clay_fork(void);
 +extern void clay_join(int);
++extern void clay_throw(struct monst *);
++extern void clay_missile(struct obj *, struct monst *, coordxy, coordxy,
++                         boolean);
 +#else
 +#define clay_cell(x, y, glyph)
 +#define clay_attack(magr, mdef, hit)
@@ -38,6 +42,8 @@
 +#define clay_arrived()
 +#define clay_fork() 0
 +#define clay_join(next) (void) (next)
++#define clay_throw(mon)
++#define clay_missile(obj, mdef, x, y, broke)
 +#endif
 +
 +#endif /* CLAYEVENT_H */
@@ -104,6 +110,41 @@
                  print_glyph(WIN_MAP, x, y,
                              Glyphinfo_at(x, y, gptr->glyphinfo.glyph),
                              &bkglyphinfo);
+--- a/src/dothrow.c
++++ b/src/dothrow.c
+@@ -6,6 +6,7 @@
+ /* Contains code for 't' (throw) */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ staticfn int throw_obj(struct obj *, int);
+ staticfn boolean ok_to_throw(int *);
+@@ -1655,6 +1656,7 @@
+     /* NOTE:  No early returns after this point or returning_missile
+        will be left with a stale pointer. */
+ 
++    clay_throw(&gy.youmonst);
+     if (u.uswallow) {
+         if (obj == uball) {
+             uball->ox = uchain->ox = u.ux;
+@@ -2585,6 +2587,8 @@
+         return (erode_obj(obj, armor_simple_name(obj), ERODE_CRACK,
+                           EF_DESTROY | EF_VERBOSE) == ER_DESTROYED);
+ 
++    if (obj->otyp != BOULDER && obj->otyp != STATUE)
++        clay_missile(obj, (struct monst *) 0, x, y, TRUE);
+     switch (obj->oclass == POTION_CLASS ? POT_WATER : obj->otyp) {
+     case MIRROR:
+         if (hero_caused)
+@@ -2798,6 +2802,7 @@
+             gb.bhitpos.x = u.ux;
+             gb.bhitpos.y = u.uy;
+         } else {
++            clay_throw(&gy.youmonst);
+             mon = bhit(u.dx, u.dy, range, THROWN_WEAPON,
+                        (int (*)(MONST_P, OBJ_P)) 0,
+                        (int (*)(OBJ_P, OBJ_P)) 0, &obj);
 --- a/src/dungeon.c
 +++ b/src/dungeon.c
 @@ -3614,7 +3614,7 @@
@@ -339,6 +380,52 @@
      if (mtmp->mleashed)
          m_unleash(mtmp, FALSE);
  
+--- a/src/mthrowu.c
++++ b/src/mthrowu.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ staticfn int monmulti(struct monst *, struct obj *, struct obj *);
+ staticfn void monshoot(struct monst *, struct obj *, struct obj *);
+@@ -175,6 +176,10 @@
+     }
+ 
+     if (broken) {
++        /* an arrow that is used up is just gone */
++        if (obj->otyp == CREAM_PIE || obj->oclass == VENOM_CLASS
++            || obj->otyp == EGG)
++            clay_missile(obj, (struct monst *) 0, x, y, TRUE);
+         delobj(obj);
+     } else {
+         if (down_gate(x, y) != -1)
+@@ -380,6 +385,7 @@
+         if (ismimic)
+             seemimic(mtmp);
+         mtmp->msleeping = 0;
++        clay_missile(otmp, mtmp, gb.bhitpos.x, gb.bhitpos.y, FALSE);
+         Soundeffect(se_splat_egg, 35);
+         if (vis) {
+             if (otmp->otyp == EGG) {
+@@ -589,6 +595,7 @@
+     gb.bhitpos.x = x;
+     gb.bhitpos.y = y;
+     gn.notonhead = FALSE; /* reset potentially stale value */
++    clay_throw(mon);
+ 
+     if (obj->quan == 1L) {
+         /*
+@@ -742,6 +749,8 @@
+                     hitu = thitu(hitv, dam, &singleobj, (char *) 0);
+                 }
+             }
++            if (hitu)
++                clay_missile(singleobj, &gy.youmonst, u.ux, u.uy, FALSE);
+             if (hitu && singleobj->opoisoned && is_poisonable(singleobj)) {
+                 char onmbuf[BUFSZ], knmbuf[BUFSZ];
+ 
 --- a/src/pickup.c
 +++ b/src/pickup.c
 @@ -8,6 +8,7 @@
@@ -358,6 +445,25 @@
      obj = pick_obj(obj);
  
      if (uwep && uwep == obj)
+--- a/src/potion.c
++++ b/src/potion.c
+@@ -4,6 +4,7 @@
+ /* NetHack may be freely redistributed.  See license for details. */
+ 
+ #include "hack.h"
++#include "clayevent.h"
+ 
+ staticfn long itimeout(long);
+ staticfn long itimeout_incr(long, int);
+@@ -1641,6 +1642,8 @@
+     struct obj *saddle = (struct obj *) 0;
+     boolean hit_saddle = FALSE, your_fault = (how <= POTHIT_HERO_THROW);
+ 
++    clay_missile(obj, mon, isyou ? u.ux : mon->mx, isyou ? u.uy : mon->my,
++                 TRUE);
+     if (isyou) {
+         tx = u.ux, ty = u.uy;
+         distance = 0;
 --- a/src/sounds.c
 +++ b/src/sounds.c
 @@ -1737,6 +1737,9 @@
@@ -398,7 +504,18 @@
          malive = hmon(mon, weapon, HMON_MELEE, dieroll);
          if (malive) {
              /* monster still alive */
-@@ -4868,6 +4870,7 @@
+@@ -825,6 +827,10 @@
+ 
+     anger_guards = (mon->mpeaceful
+                     && (mon->ispriest || mon->isshk || is_watch(mon->data)));
++    if (obj && (obj == gt.thrownobj || obj == gk.kickedobj))
++        clay_missile(obj, mon, gb.bhitpos.x, gb.bhitpos.y,
++                     (boolean) (obj->otyp == EGG || obj->otyp == CREAM_PIE
++                                || obj->oclass == VENOM_CLASS));
+     result = hmon_hitmon(mon, obj, thrown, dieroll);
+     if (mon->ispriest && !rn2(2))
+         ghod_hitsu(mon);
+@@ -4868,6 +4874,7 @@
          return M_ATTK_MISS;
      }
  
@@ -406,7 +523,7 @@
      mhitm_adtyping(&gy.youmonst, mattk, mdef, &mhm);
  
      if (mhm.done)
-@@ -5217,6 +5220,7 @@
+@@ -5217,6 +5224,7 @@
      struct attack *mattk,
      boolean wouldhavehit)
  {
@@ -552,7 +669,7 @@
  }
  
  void shim_player_selection() {
-@@ -202,13 +207,617 @@
+@@ -202,13 +207,683 @@
      "viip",
      A2P window, A2P request, P2V wri)
  #endif
@@ -670,6 +787,50 @@
 +              (int) glyphmap[glyph].customcolor);
 +}
 +
++/* called as somebody lets go of what they throw or shoot: 'w' who, and
++   whether they shoot it with what is in their hands */
++void
++clay_throw(struct monst *mon)
++{
++    int id = clay_id(mon);
++
++    if (!id || u.uswallow)
++        return;
++    flush_screen(1); /* what they threw before this has landed */
++    clay_emit('w', id, gm.m_shot.s ? 1 : 0, 0);
++}
++
++/*
++ * Something thrown, shot or kicked has hit a creature, or anything at all is
++ * about to come apart on a square the hero can see: 'm' its glyph, colour and
++ * square, as in clay_pickup(), and above those whether it breaks (17th bit)
++ * and whether the hero has just thrown it (18th), and the player's own colour
++ * for it.  Then 'M', the creature that it hit.  While hallucinating the glyph
++ * is -1: it is whatever was seen in the air.
++ */
++void
++clay_missile(struct obj *obj, struct monst *mdef, coordxy x, coordxy y,
++             boolean broke)
++{
++    int glyph = Hallucination ? -1 : obj_to_glyph(obj, newsym_rn2),
++        color = 0, custom = 0;
++
++    if (u.uswallow || Blind || !cansee(x, y) || glyph >= MAX_GLYPH)
++        return;
++    flush_screen(1); /* it has come this far */
++    if (glyph >= 0) {
++        color = glyphmap[glyph].sym.color;
++        custom = (int) glyphmap[glyph].customcolor;
++    }
++    clay_emit('m', glyph,
++              color | (x << 5) | (y << 12) | (broke ? 1 << 17 : 0)
++                  | ((obj == gt.thrownobj && !svc.context.mon_moving)
++                     ? 1 << 18 : 0),
++              custom);
++    if (mdef)
++        clay_emit('M', clay_id(mdef), 0, 0);
++}
++
 +/* how the characters of the symbol set in use are to be read: enum symset_handling_types */
 +EMSCRIPTEN_KEEPALIVE int
 +clay_handling(void)
@@ -733,6 +894,28 @@
 +              | (Upolyd ? 128 : 0), 0);
 +    clay_emit('g', 23, (int) ledger_no(&u.uz),
 +              (u.uswallow || (Underwater && !Is_waterlevel(&u.uz))) ? 1 : 0);
++}
++
++/*
++ * Which level the map is of, asked for as it is cleared: its place in
++ * NetHack's ledger, and above its eight bits the kind of wall it is built
++ * with, in the order of enum level_walls (include/display.h).  A wall says
++ * this too, but there may be none in sight where the hero arrives.  0 while
++ * there is no level yet.
++ */
++EMSCRIPTEN_KEEPALIVE int
++clay_level(void)
++{
++    int walls;
++
++    if (!u.uz.dlevel)
++        return 0;
++    walls = In_mines(&u.uz) ? mines_walls
++            : In_hell(&u.uz) ? gehennom_walls
++              : Is_knox(&u.uz) ? knox_walls
++                : In_sokoban(&u.uz) ? sokoban_walls
++                  : main_walls;
++    return (int) ledger_no(&u.uz) | (walls << 8);
 +}
 +
 +/*
@@ -859,7 +1042,7 @@
 +                         nazgul: 32 times its number, and how many */
 +    CLAY_RULES = 12   /* whose rules to build by, see clay_rules */
 +};
-+
+ 
 +/*
 + * A link somebody has shared holds the number of their game and those facts,
 + * not the levels, and has to go on working when the way levels are made is no
@@ -955,7 +1138,7 @@
 +/*
 + * The level is there.  When it is being built again (or tested), tell all that
 + * there is to see of it: its name, 'q' every square, 't' the traps, 'T' the
-+ * top one of the things that lie on each square, 'm' the creatures.  Squares
++ * top one of the things that lie on each square, 'C' the creatures.  Squares
 + * are x, then y from the 8th bit.
 + */
 +void
@@ -993,7 +1176,7 @@
 +        clay_emit('t', t->tx | (t->ty << 7), trap_to_defsym(t->ttyp), 0);
 +    for (mon = fmon; mon; mon = mon->nmon)
 +        if (!DEADMONSTER(mon))
-+            clay_emit('m', mon->mx | (mon->my << 7), (int) monsndx(mon->data),
++            clay_emit('C', mon->mx | (mon->my << 7), (int) monsndx(mon->data),
 +                      0);
 +    HHallucination = dizzy;
 +}
@@ -1088,7 +1271,7 @@
 +        break;
 +    }
 +}
- 
++
 +/*
 + * Make this level by the facts that clay_be() has been told.  The game cannot
 + * go on after this: it is only for looking.
@@ -1171,7 +1354,7 @@
       | WC_COLOR | WC_HILITE_PET | WC_INVERSE | WC_EIGHT_BIT_IN),
      (0
  #if defined(SELECTSAVED)
-@@ -218,7 +827,8 @@
+@@ -218,7 +893,8 @@
       | WC2_HILITE_STATUS | WC2_HITPOINTBAR | WC2_FLUSH_STATUS
       | WC2_RESET_STATUS
  #endif
@@ -1181,7 +1364,7 @@
      {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},   /* color availability */
      shim_init_nhwindows, shim_player_selection, shim_askname, shim_get_nh_event,
      shim_exit_nhwindows, shim_suspend_nhwindows, shim_resume_nhwindows,
-@@ -248,7 +858,7 @@
+@@ -248,7 +924,7 @@
      shim_preference_update,
      shim_getmsghistory, shim_putmsghistory,
      shim_status_init,
@@ -1190,7 +1373,7 @@
  #ifdef STATUS_HILITES
      shim_status_update,
  #else
-@@ -262,6 +872,8 @@
+@@ -262,6 +938,8 @@
  #ifdef __EMSCRIPTEN__
  /* convert the C callback to a JavaScript callback */
  EM_JS(void, local_callback, (const char *cb_name, const char *shim_name, void *ret_ptr, const char *fmt_str, void *args), {
@@ -1199,7 +1382,7 @@
      // Asyncify.handleAsync() is the more logical choice here; however, the stack unrolling in Asyncify is performed by
      // function call analysis during compilation. Since we are using an indirect callback (cb_name), it can't predict the stack
      // unrolling and it crashes. Thus we use Asyncify.handleSleep() and wakeUp() to make sure that async doesn't break
-@@ -292,16 +904,24 @@
+@@ -292,16 +970,24 @@
  
          // do the callback
          let userCallback = globalThis[cbName];

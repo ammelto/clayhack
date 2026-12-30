@@ -2,7 +2,6 @@
 //   const t = await import('/test/browser-tower.js'); await t.climb(['2', '4', 'oracle', 'minetn', 'soko4'])
 // The preview pane may draw only a few frames a second, so give it a moment before looking.
 import * as d from './browser-debug.js';
-import { find } from '../src/game/atlas.js';
 const nap = (ms) => new Promise((r) => setTimeout(r, ms)), g = () => window.clayhack;
 async function settle() { for (let i = 0; i < 200 && !g().session?.ask; i++) await nap(15); return g().session.ask; }
 async function answer(a) { await settle(); g().session.answer(a); g().dialogs.close(); await nap(15); return settle(); }
@@ -31,15 +30,16 @@ export async function branch(tries = 12) {
   }
   return { log, joins: m.plan.joins };
 }
-// Shows the way from one level to another, both of which this game has been to, and holds it still: then shot(t) draws it as it is after t seconds, and
-// sheet([times]) lays some of them side by side over the page. first: as if it were the first time. free() puts an end to it.
-export async function trip(from, to, first = false) {
-  await calm(); g().dialogs.close(); const c = g(), m = c.map; m.warm(); let ask = await answer({ key: 'm' }); if (!ask.tower) { c.session.answer({ key: '\x0f' }); ask = await settle(); } const all = find(c.atlas.get(from), 'down', 'up', 'branch down'), s = all[0] || { x: 40, y: 10, kind: 'floor' };
-  for (const n of ['hand-hold', 'hand-pinch']) await c.shelf.want({ kind: 'prop', name: n }); const { items } = ask; ask = { items: items.map((i) => ({ ...i })) }; await answer({ picks: null }); await calm(); if (m.box) m.close(); if (ask.items) for (const i of ask.items) i.text = i.text.replace(/ <- You are here\./, ''); const it = ask.items.find((i) => i.level === to); it.text += ' <- You are here.'; m.travel(ask, { from, to, was: { level: from, ...s }, first }, document.getElementById('game'), () => {}, c.stage.back); const v = m.view; v.on = false; v.wake = () => {}; for (let i = 0; i < 40 && v.stock(v.journey.fine); i++) await nap(10); return { end: v.journey.end, floors: v.plan.floors.length };
+// Goes to some stairs of this level by magic, which debug mode has, and takes them, and holds what is shown then still (view/passage.js): shot(t) draws it as
+// it is after t seconds, and sheet([times]) lays some of them side by side over the page, between the game just before and just after. free() lets it end.
+let before = null, live = null; const copy = () => g().stage.still();
+export async function trip(way = '>') {
+  await calm(); const c = g(), s = c.stage, p = c.map.passage; for (let i = 0; i < 8; i++) { const { x, y } = c.state.cursor, sym = c.state.cell(x, y)?.terrain.sym || ''; if ((way === '>' ? /dn(stair|ladder)/ : /up(stair|ladder)/).test(sym)) break; await answer({ key: '\x14' }); for (const k of [way, '.', ',']) if ((await settle()).kind === 'position') await answer({ key: k }); await calm(); }
+  await nap(900); live ||= s.hidden; const from = c.state.here.level; for (let i = 0; i < 40; i++) s.tick(0.1); before = copy(); c.press(way); for (let i = 0; i < 400 && !p.on; i++) await nap(5); s.hidden = () => true; if (!p.on) { free(); return { from, now: c.state.here.level, sorry: 'nothing to show' }; } for (let i = 0; i < 60; i++) { p.view.stock(p.journey.fine); await nap(5); } return { from, to: c.state.here.level, first: p.trip.first, end: p.journey.end };
 }
-export function shot(t) { const v = g().map.view, j = v.journey; v.on = false; j.pose = -1; v.time = t; j.frame(t); v.look(v.tilt, v.yaw); v.renderer.render(v.scene, v.camera); return { t, calls: v.renderer.info.render.calls, tris: v.renderer.info.render.triangles }; }
+export function shot(t) { const { stage: s, map } = g(), p = map.passage, j = p.journey, r = s.renderer.info; j.pose = -1; j.t = t; j.frame(t); p.move(); s.stale = true; r.autoReset = false; r.reset(); const at = performance.now(); s.tick(0); s.renderer.getContext().finish(); const out = { t, ms: +(performance.now() - at).toFixed(1), calls: r.render.calls, tris: r.render.triangles }; r.autoReset = true; return out; }
 export function sheet(times = [], wide = 640, cols = 3) {
-  document.getElementById('sheet')?.remove(); if (!times.length) return; const from = g().map.view.canvas, c = document.createElement('canvas'), x = c.getContext('2d'), high = Math.round((wide * from.height) / from.width); c.width = wide * cols; c.height = high * Math.ceil(times.length / cols); x.font = '22px sans-serif'; x.fillStyle = '#fff';
-  times.forEach((t, i) => { shot(t); const at = [(i % cols) * wide, Math.floor(i / cols) * high]; x.drawImage(from, ...at, wide, high); x.fillText(t.toFixed(2), at[0] + 8, at[1] + 24); }); c.id = 'sheet'; c.style = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99;background:#000'; document.body.append(c);
+  document.getElementById('sheet')?.remove(); if (!times.length) return null; const from = g().stage.renderer.domElement, c = document.createElement('canvas'), x = c.getContext('2d'), high = Math.round((wide * from.height) / from.width), n = times.length + 1, stats = []; c.width = wide * cols; c.height = high * Math.ceil(n / cols); x.font = '22px sans-serif'; x.fillStyle = '#fff';
+  [before, ...times].forEach((t, i) => { const at = [(i % cols) * wide, Math.floor(i / cols) * high]; if (typeof t === 'number') { stats.push(shot(t)); t = copy(); } x.drawImage(t, ...at, wide, high); x.fillText(i ? times[i - 1].toFixed(2) : 'the game', at[0] + 8, at[1] + 24); }); c.id = 'sheet'; c.style = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:99;background:#000'; document.body.append(c); return stats;
 }
-export function free() { sheet(); delete g().map.view.wake; g().map.clear(); }
+export function free() { sheet(); if (live) g().stage.hidden = live; live = null; g().map.clear(); }

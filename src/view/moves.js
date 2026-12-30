@@ -48,6 +48,9 @@ const POSES = {
   engulf: (p) => ({ reach: path(p, [0, 0], [0.24, -0.1], [HIT, 0.72], [0.7, 0.7], [1, 0]), y: path(p, [0, 0], [0.24, 0], [0.36, 0.3], [HIT, 0.1], [0.6, 0], [1, 0]), grow: 1 + path(p, [0, 0], [0.24, 0.05], [HIT, 0.5], [0.7, 0.45], [1, 0]), s: 1 + path(p, [0, 0], [0.24, -0.2], [0.36, 0.2], [HIT, -0.3], [0.7, -0.25], [1, 0]) }),
   burst: (p) => ({ reach: blow(p, 0, 0.25), grow: 1 + path(p, [0, 0], [HIT, 0.42], [0.6, -0.1], [1, 0]), roll: 0.1 * Math.sin(p * 60) * (p < HIT ? 1 : 0) }),
   gaze: (p) => ({ y: blow(p, 0.03, 0.1), lean: blow(p, -0.1, 0.14), grow: 1 + blow(p, -0.05, 0.16), s: 1 + blow(p, -0.06, 0.08) }),
+  // Letting go of something, at HIT: over the shoulder with the arm on that side, or off a string.
+  throw: (p, side) => { const arm = [path(p, [0, 0], [0.24, -2.7], [HIT, -1.25], [0.64, 0.55], [1, 0]), side * blow(p, 0.25, -0.2), 0], other = [blow(p, -1.0, 0.45), 0, 0]; return { reach: blow(p, -0.12, 0.14), lean: blow(p, -0.24, 0.26, 0.3), turn: side * blow(p, 0.5, -0.45), s: 1 + blow(p, -0.08, 0.07), right: side > 0 ? arm : other, left: side > 0 ? other : arm }; },
+  shoot: (p) => ({ reach: blow(p, -0.05, -0.1, -0.05), lean: blow(p, 0.04, -0.12), turn: blow(p, 0.55, 0.4), right: [path(p, [0, 0], [0.24, -1.4], [HIT, -1.4], [0.75, -1.2], [1, 0]), blow(p, 0.6, 0.2), 0], left: [path(p, [0, 0], [0.24, -1.5], [HIT, -1.5], [0.75, -1.4], [1, 0]), 0, 0] }),
   cast: (p) => ({ y: blow(p, 0, 0.12, 0.05), lean: blow(p, 0.12, -0.08), s: 1 + blow(p, -0.1, 0.1), right: [blow(p, -0.6, -2.3, -2.0), 0, 0], left: [blow(p, -0.6, -2.3, -2.0), 0, 0], head: [blow(p, 0.1, -0.25), 0, 0] }),
 };
 export const STYLES = Object.keys(POSES);

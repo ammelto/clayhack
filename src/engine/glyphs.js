@@ -19,7 +19,8 @@ export function decode(glyph) {
   return { kind: KINDS[kind], index: kind ? first + glyph - start : 0 };
 }
 // NetHack has five sets of its eleven wall pieces, one after another, straight after solid stone (include/display.h).
-const STONE = tables.runs.find((r) => r[1] === 0)[0], PLACES = ['main', 'mines', 'gehennom', 'ludios', 'sokoban'];
+const STONE = tables.runs.find((r) => r[1] === 0)[0];
+export const PLACES = ['main', 'mines', 'gehennom', 'ludios', 'sokoban'];      // in the order of NetHack's enum level_walls
 export const wallStyle = (glyph) => PLACES[Math.floor((glyph - STONE - 1) / 11)];
 export const symbolName = (i) => symbolNames.get(i) || 'S_stone';
 export const monster = (i) => monsters[i] || { name: 'creature', letter: '?', color: 7, size: 2 };

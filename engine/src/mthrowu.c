@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#include "clayevent.h"
 
 staticfn int monmulti(struct monst *, struct obj *, struct obj *);
 staticfn void monshoot(struct monst *, struct obj *, struct obj *);
@@ -175,6 +176,10 @@ drop_throw(
     }
 
     if (broken) {
+        /* an arrow that is used up is just gone */
+        if (obj->otyp == CREAM_PIE || obj->oclass == VENOM_CLASS
+            || obj->otyp == EGG)
+            clay_missile(obj, (struct monst *) 0, x, y, TRUE);
         delobj(obj);
     } else {
         if (down_gate(x, y) != -1)
@@ -380,6 +385,7 @@ ohitmon(
         if (ismimic)
             seemimic(mtmp);
         mtmp->msleeping = 0;
+        clay_missile(otmp, mtmp, gb.bhitpos.x, gb.bhitpos.y, FALSE);
         Soundeffect(se_splat_egg, 35);
         if (vis) {
             if (otmp->otyp == EGG) {
@@ -589,6 +595,7 @@ m_throw(
     gb.bhitpos.x = x;
     gb.bhitpos.y = y;
     gn.notonhead = FALSE; /* reset potentially stale value */
+    clay_throw(mon);
 
     if (obj->quan == 1L) {
         /*
@@ -742,6 +749,8 @@ m_throw(
                     hitu = thitu(hitv, dam, &singleobj, (char *) 0);
                 }
             }
+            if (hitu)
+                clay_missile(singleobj, &gy.youmonst, u.ux, u.uy, FALSE);
             if (hitu && singleobj->opoisoned && is_poisonable(singleobj)) {
                 char onmbuf[BUFSZ], knmbuf[BUFSZ];
 

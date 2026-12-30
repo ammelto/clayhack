@@ -8,7 +8,7 @@
 //   hold, off                         what is in each hand: ['sword', blade, hilt]; off is the left hand
 //   wings: [kind, colour], horns: [kind, colour], tail: [kind, colour], cape, collar, armor, sash, paint, arms
 //   real                              what of this is only on while it is really worn (outfit.js)
-import { dressed, drape } from './outfit.js';
+import { dressed, drape, folds, girth } from './outfit.js';
 import { bench } from './tools.js';
 
 const STEEL = 0xc4ccd6, WOOD = 0x8a5a36, GOLD = 0xf2c23c, BONE = 0xf6ecd6;
@@ -90,7 +90,10 @@ function hat(F, [kind, a, b], H, R) {
   }
 }
 
-function hairdo(F, [style, color], H, R) {
+// Hats that sit down over the hair, and how far the brim is above (or below) where a hat sits. Hair stops there, or it would come out through the top.
+const BRIM = { helm: -0.02, horned: -0.02, winged: 0, lamp: -0.02, cone: -0.03, pot: -0.03, wizard: 0, fedora: -0.02, straw: -0.05, kabuto: -0.04, robin: -0.015, bobby: -0.03, cap: 0 };
+
+function hairdo(F, [style, color], H, R, tuck) {
   const { ball, box, rod, coil, cut, put, both } = F, r = R / 0.19;
   const shell = (low = 0) => cut(ball(0, H + 0.02 * r, -0.03 * r, R * 1.15, R * 1.09, R * 1.08), box(0, H - 0.07 * r - low, 0.17 * r, 0.155 * r, 0.17 * r, 0.12 * r, 0.07 * r), 0.03);
   const parts = {
@@ -98,14 +101,14 @@ function hairdo(F, [style, color], H, R) {
     long: () => [shell(), rod([0, H - 0.02, -0.12 * r], [0, H - 0.27 * r, -0.14 * r], 0.15 * r, 0.11 * r), ...both((s) => rod([s * 0.17 * r, H, -0.02], [s * 0.18 * r, H - 0.22 * r, 0.01], 0.055 * r, 0.04 * r))],
     bun: () => [shell(), ball(0, H + 0.19 * r, -0.08 * r, 0.075 * r)],
     tail: () => [shell(), coil([[0, H + 0.15 * r, -0.14 * r], [0, H + 0.17 * r, -0.26 * r], [0.02, H - 0.02, -0.31 * r], [0.04, H - 0.17 * r, -0.27 * r]], 0.06 * r, 0.025)],
-    braids: () => [shell(), ...both((s) => [0, 1, 2, 3].map((i) => ball(s * (0.21 + i * 0.012) * r, H - 0.07 - i * 0.085, 0.04 + i * 0.012, 0.062 - i * 0.007)))],
+    braids: () => [shell(), ...both((s) => [0, 1, 2, 3].map((i) => ball(s * (0.2 + i * 0.004) * r, H - 0.07 - i * 0.085, 0.04 + i * 0.012, 0.062 - i * 0.007)))],
     mohawk: () => [0, 1, 2, 3, 4].map((i) => { const a = -0.6 + i * 0.55; return ball(0, H + Math.cos(a) * R * 1.12, -Math.sin(a) * R * 1.05 + 0.02, 0.04 * r, 0.075 * r, 0.06 * r); }),
     wild: () => [shell(), ...F.round(9, (c, s, i) => rod([c * R * 0.7, H + 0.07, s * R * 0.6 - 0.03], [c * R * 1.4, H + R * (0.7 + 0.35 * (i % 3)), s * R * 1.1 - 0.06], 0.06 * r, 0.018))],
     fringe: () => [...both((s) => ball(s * R * 0.95, H - 0.01, -0.03, 0.05 * r, 0.07 * r, 0.1 * r)), ball(0, H - 0.01, -R * 0.92, 0.13 * r, 0.075 * r, 0.05 * r)],
     curls: () => [shell(), ...F.round(8, (c, s, i) => ball(c * R * 0.98, H + R * (s > 0.5 ? 0.78 : 0.55) + 0.02 * (i % 2), s * R * (s > 0.5 ? 0.72 : 0.9) - 0.02, 0.06 * r)), ...both((s) => ball(s * R * 1.08, H - 0.04, 0, 0.066 * r)), ball(0, H + R, 0, 0.075 * r)],
     flame: () => [shell(), ...F.many(5, (i) => rod([(i - 2) * 0.055 * r, H + 0.13 * r, 0], [(i - 2) * 0.09 * r, H + (0.32 - Math.abs(i - 2) * 0.05) * r, -0.05], 0.06 * r, 0.014))],
   }[style];
-  put(color, parts(), { k: style === 'curls' || style === 'braids' ? 0.02 : 0.035 });
+  const k = style === 'curls' || style === 'braids' ? 0.02 : 0.035; put(color, tuck ? [tuck(F.melt(k, ...parts().flat()))] : parts(), { k });
 }
 
 export function biped(K, o) {
@@ -138,11 +141,14 @@ export function biped(K, o) {
     put(sleeve, sleeves, { k: 0.04, ...cloth }); put(glove, fists, { k: 0.02, ...(glove === skin && look) });
     if (o.claws) put(o.claws, [-1, 0, 1].map((i) => rod([hands[s][0] + i * 0.028, hands[s][1], hands[s][2] + 0.02], [hands[s][0] + i * 0.036, hands[s][1] - 0.03, hands[s][2] + 0.1], 0.014, 0.005)), { k: 0.004, d: 60 });
   });
-  if (o.belt) put(o.belt, [ring(0, 0.29, 0, 0.185 * W + fat * 0.02, 0.03)]); if (o.belt && o.buckle) put(o.buckle, [ball(0, 0.29, 0.21 * W + fat * 0.03, 0.04)], { shine: 0.9 });
+  const waist = o.over ? girth(o, { top, mid, W }) : null, stout = waist && (fat || o.over.vest);      // a belt goes round whatever the hero has on
+  if (o.belt) put(o.belt, [stout ? coil(F.many(25, (i) => { const a = (i / 24) * Math.PI * 2, c = Math.cos(a); return [[Math.sin(a) * waist.side, 0.29, c * (c > 0 ? waist.front : waist.back)]]; }), 0.03) : ring(0, 0.29, 0, 0.185 * W + fat * 0.02, 0.03)]);
+  if (o.belt && o.buckle) put(o.buckle, [ball(0, 0.29, stout ? waist.front + 0.025 : 0.21 * W + fat * 0.03, 0.04)], { shine: 0.9 });
   if (o.sash) put(o.sash, [coil([[-0.14 * W, top, 0.07], [0, mid + 0.02, 0.18 * W], [0.17 * W, 0.22, 0.12]], 0.032)]);
   if (o.armor) { put(o.armor, [ball(0, mid + 0.03, 0.03, 0.17 * W, 0.15, 0.15 * W), ...both((s) => ball(s * 0.17 * W, top - 0.02, 0, 0.085, 0.07, 0.08))], { k: 0.02, shine: 0.9 }); }
   if (o.badge) put(o.badge, [ball(0.07 * W, mid + 0.07, 0.165 * W, 0.032)], { shine: 0.9 });
-  if (o.cape) put(o.cape, [at(sheet([[-0.13 * W, top - 0.04], [0.13 * W, top - 0.04], [0.27 * W, 0.05], [0.09, 0.03], [0, 0.06], [-0.09, 0.03], [-0.27 * W, 0.05]], 0.016), [0, 0, -0.16], { x: 0.12 })]);
+  if (o.cape && o.hero) put(o.cape, [F.keep(F.cut(cone(0, 0.04, -0.03, (robe ? 0.345 : 0.32) * W, 0.155 * W, top, 0.05), cone(0, -0.02, -0.03, (robe ? 0.3 : 0.275) * W, 0.13 * W, top - 0.07, 0.03), 0.01), box(0, 0.4, -0.55, 0.6, 0.6, 0.49, 0.02))], { k: 0.03, paint: folds(o.cape, top - 0.1) });      // it hangs round the back, not through it
+  else if (o.cape) put(o.cape, [at(sheet([[-0.13 * W, top - 0.04], [0.13 * W, top - 0.04], [0.27 * W, 0.05], [0.09, 0.03], [0, 0.06], [-0.09, 0.03], [-0.27 * W, 0.05]], 0.016), [0, 0, -0.16], { x: 0.12 })]);
   if (o.collar) put(o.collar, both((s) => at(sheet([[0, 0], [s * 0.15, 0.03], [s * 0.22, 0.22], [s * 0.05, 0.13]], 0.012), [s * 0.04, top - 0.03, -0.07], { y: s * 0.5 })), { k: 0.02 });
 
   // The head.
@@ -159,7 +165,9 @@ export function biped(K, o) {
   const E = { white: face.white, pupil: face.pupil, size: face.size ?? 0.6 }, ex = (face.x ?? 0.075) * r, ey = H + 0.035 * r, er = (face.eye ?? 0.047) * r, n = face.eyes ?? 2;
   if (n === 1) F.eye(0, ey + 0.01, z - 0.03, er * 1.75, E); else if (n === 2) { F.eyes(ex, ey, front(ex, ey) - er * 0.3, er, E); } else if (n === 3) { F.eyes(ex, ey - 0.02, front(ex, ey) - er * 0.3, er, E); F.eye(0, ey + 0.07 * r, front(0, ey + 0.07) - er * 0.3, er, E); }
   if (face.patch) put(0x2a2230, [ball(ex, ey, front(ex, ey) + er * 0.35, er * 1.05, er, er * 0.5), at(ring(0, 0, 0, R * 0.98, 0.012), [0, ey, 0], { z: -0.3 })], { k: 0.01 });
-  if (face.glasses) put(face.glasses === true ? 0x3a3040 : face.glasses, both((s) => at(ring(0, 0, 0, er * 1.25, 0.011 * r), [s * ex, ey, front(ex, ey) + er * 0.45], { x: Math.PI / 2 })), { k: 0.01, d: 66 });
+  // Glasses slide down the nose a little under a brim, and the hat is pushed back a little; they go over a headband.
+  const brim = BRIM[o.hat?.[0]], push = face.glasses && brim !== undefined ? 0.035 * r : 0;
+  if (face.glasses) put(face.glasses === true ? 0x3a3040 : face.glasses, both((s) => at(ring(0, 0, 0, er * (push ? 1.08 : 1.25), 0.011 * r), [s * ex, ey - push * 0.5, front(ex, ey) + er * 0.45 + (o.hat?.[0] === 'band' ? 0.034 : 0)], { x: Math.PI / 2 })), { k: 0.01, d: 66 });
   if (face.brow) put(typeof face.brow === 'number' ? face.brow : o.hair?.[1] ?? 0x3a2a26, both((s) => rod([s * 0.025 * r, ey + 0.05 * r, front(0, ey + 0.05) + 0.02], [s * 0.125 * r, ey + 0.085 * r, front(0.12 * r, ey + 0.07 * r) + 0.02], 0.019 * r, 0.013 * r)), { k: 0.005, d: 60 });
   const my = H - 0.092 * r, mz = nose === 'snout' ? 0.245 * r : front(0, my) + (face.jaw ? 0.075 * r : 0.004), mouth = face.mouth;
   if (mouth === 'smile' || mouth === 'fangs' || mouth === 'frown' || mouth === 'grin') put(0x5a2430, [coil([[-0.062 * r, my + (mouth === 'frown' ? -0.015 : 0.02) * r, mz - 0.018 * r], [0, my + (mouth === 'frown' ? 0.01 : 0) * r, mz], [0.062 * r, my + (mouth === 'frown' ? -0.015 : 0.02) * r, mz - 0.018 * r]], (mouth === 'grin' ? 0.022 : 0.012) * r)], { d: 66, lumps: 0.3 });
@@ -167,18 +175,19 @@ export function biped(K, o) {
   if (mouth === 'tusks') put(BONE, both((s) => at(cone(0, 0, 0, 0.02 * r, 0.004, 0.085 * r, 0.006), [s * 0.066 * r, my - 0.01, mz - 0.006], { z: s * 0.12 })), { k: 0.002, d: 66, lumps: 0.3 });
   if (o.beard) { const [L, c] = o.beard, h = H; put(c, [ball(0, h - 0.13 * r, 0.12 * r, 0.155 * r, 0.095 * r, 0.075 * r), rod([0, h - 0.15 * r, 0.14 * r], [0, h - (0.17 + L * 0.14) * r, 0.17 * r], 0.095 * r, 0.03 * r), ...both((s) => rod([s * 0.03 * r, h - 0.072 * r, 0.185 * r], [s * 0.13 * r, h - 0.095 * r, 0.155 * r], 0.033 * r, 0.018 * r))]); }
   if (o.stache) put(o.stache, both((s) => rod([s * 0.02 * r, H - 0.068 * r, z + 0.02], [s * 0.12 * r, H - 0.1 * r, front(0.12 * r, H - 0.1 * r) + 0.02], 0.032 * r, 0.012)), { k: 0.01, d: 60 });
-  if (o.hair) hairdo(F, o.hair, H, R); if (o.hat) hat(F, o.hat, H, R); if (o.hat2) hat(F, o.hat2, H, R); if (o.horns) horns(F, o.horns, H, R);
+  const tuck = brim !== undefined ? (s) => F.cut(s, box(0, H + R * 0.6 + brim * r + push + 0.5, 0, 1, 0.5, 1, 0.01), 0.015) : o.over && o.hat?.[0] === 'hood' ? (s) => F.keep(s, ball(0, H + 0.01, -0.02, R * 1.17, R * 1.19, R * 1.13)) : null;
+  if (o.hair) hairdo(F, o.hair, H, R, tuck); if (o.hat) hat(F, o.hat, H + push, R); if (o.hat2) hat(F, o.hat2, H, R); if (o.horns) horns(F, o.horns, H, R);
 
   if (o.wings) wings(F, o.wings, top - 0.03, -0.12);
   if (o.tail) { const [kind, c = skin] = o.tail, pts = [[0, 0.2, -0.13], [0.06, 0.1, -0.27], [0.19, 0.09, -0.34], [0.29, 0.17, -0.31]]; put(c, [coil(pts, kind === 'thick' ? 0.085 : 0.045, 0.018), kind === 'spade' && at(sheet([[0, -0.05], [0.07, 0], [0, 0.11], [-0.07, 0]], 0.012), [0.3, 0.2, -0.31], { z: -0.6 }), kind === 'tuft' && ball(0.3, 0.18, -0.31, 0.055)], { k: 0.02 }); }
   if (o.pack) { put(o.pack, [box(0, mid + 0.04, -0.2, 0.13, 0.13, 0.07, 0.05), rod([-0.14, mid + 0.19, -0.2], [0.14, mid + 0.19, -0.2], 0.05)], { k: 0.02 }); }
-  if (o.quiver) { put(o.quiver, [rod([-0.05, mid - 0.08, -0.17], [0.09, top + 0.02, -0.17], 0.055)]); put(0xf6ecd6, F.many(3, (i) => rod([0.08 + i * 0.03, top + 0.02, -0.17 - 0.02 * (i % 2)], [0.13 + i * 0.03, top + 0.14, -0.18], 0.014)), { k: 0.004 }); }
+  if (o.quiver) { const b = o.cape && o.hero ? 0.05 : 0; put(o.quiver, [rod([-0.05, mid - 0.08, -0.17 - b * 2], [0.09, top + 0.02, -0.17 - b], 0.055)]); put(0xf6ecd6, F.many(3, (i) => rod([0.08 + i * 0.03, top + 0.02, -0.17 - b - 0.02 * (i % 2)], [0.13 + i * 0.03, top + 0.14, -0.18 - b], 0.014)), { k: 0.004 }); }
   if (o.chain) put(o.chain, [ring(0, top - 0.01, 0.01, 0.14 * W, 0.022), ball(0, top - 0.09, 0.15 * W, 0.045, 0.045, 0.025)], { shine: 0.9 });
   const give = (what, s, name) => { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else if (['shield', 'kite'].includes(what[0])) { h.position.x -= 0.03; h.rotation.y = -0.45; } else h.rotation.set(0.4, 0, 0.3); tool(F, what, h, Math.min(0.3, (hands[s][1] - 0.03) / 0.88)); return h; };
   if (o.hold) give(o.hold, 1, 'weapon'); if (o.off) give(o.off, -1, ['shield', 'kite'].includes(o.off[0]) ? 'shield' : 'off');
   // A hero without a weapon still has hands, for the sack to put things in.
   if (o.hero) for (const [s, name] of [[1, 'weapon'], [-1, 'shield']]) if (!F.g.getObjectByName(name)) { const h = group(...hands[s], joints[s]); h.name = name; if (s > 0) h.rotation.set(0.45, 0, -0.3); else { h.position.x -= 0.03; h.rotation.y = -0.45; } }
-  if (o.over) drape(F, o, { H, R, r, top, mid, W, hands, joints, shins });
+  if (o.over) drape(F, o, { H, R, r, top, mid, W, hands, joints, shins, waist });
   if (o.more && !o.over?.covered) o.more(F, { H, R, r, top, mid, W, hands });
   return F.g;
 }

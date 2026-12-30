@@ -1,0 +1,94 @@
+// The way from one level to another, when the hero takes some stairs. journey.js says what happens: the camera draws back until the sculptors' table and the
+// tower behind it are in the picture, their hands put the next slab down and carry the hero over, and it comes in again. All of it happens on the stage of the
+// game (stage.js): the two slabs are the levels themselves, as they were and as they will be (Ground in terrain.js), under the same lamps, in the same dark.
+// So nothing changes its looks between the last moment on the one level and the first on the other.
+import * as THREE from 'three';
+import * as shelf from '../models/shelf.js';
+import { HERO } from '../protocol.js';
+import { HANDS } from './journey.js';
+import { SIZE, SQUARE, flat } from './tablet.js';
+import { hang } from './slab.js';
+import { TowerView } from './tower.js';
+
+const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15)), LIFE = 1 / 3;      // the tower is made of small slabs: BIG makes one of them as big as a level. LIFE: see journey.js
+const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
+const mix = (a, b, t) => a + (b - a) * t, V = () => new THREE.Vector3(), turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+
+export class Passage {
+  constructor(stage, terrain, actors) { Object.assign(this, { stage, terrain, actors, on: false, waiting: false, run: 0, lit: V(), mid: V(), look: V(), night: new THREE.Color() }); }
+  // Have everything that does not depend on the way made, and known to the graphics card, before it is needed.
+  warm() {
+    if (this.view) return; const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } }); for (const name of HANDS) shelf.get({ kind: 'prop', name });
+    v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); v.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, V()); v.tower.visible = false; s.scene.add(v.tower);
+    const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
+  }
+  // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
+  leave() { this.end(); this.stage.see(false); this.terrain.keeping = true; }
+
+  // Shows the way from one level to another. plan: from game/tower.js. trip: from game/stairs.js. done() is called when it is over, unless end() was.
+  // Returns false when there is nothing to show.
+  start(plan, atlas, trip, { sound, done }) {
+    this.actors.finish(); const { stage: s, terrain: T } = this, kept = T.kept; if (!kept?.hero || !this.actors.all.get(HERO) || s.calm) { this.end(); return false; } this.warm(); T.hurry();
+    this.waiting = true; const run = ++this.run, since = performance.now(), begin = () => {
+      if (this.run !== run) return; if (shelf.busy() && performance.now() - since < 350) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
+      this.waiting = false; if (!this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
+    }; begin(); return true;
+  }
+  begin(plan, atlas, trip, kept, sound, done) {
+    const { stage: s, terrain: T, actors: A, view: v } = this, c = s.renderer.domElement, w = c.clientWidth, h = c.clientHeight, a = kept.hero, b = A.all.get(HERO); if (!a || !b) return false;
+    Object.assign(this, { on: true, trip, kept, posed: null, back: s.back, dark: s.scene.fog.color.clone(), key: s.set.key.position.clone(), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });
+    // Where the hero was on the one, and will be on the other, as they stand in the game.
+    const at = (x, y, z) => { const [fx, fz] = flat(x, z); return new THREE.Vector3(fx, y * SQUARE, fz); }, spot = b.spot(T.under(b.to.x, b.to.y)), left = at(a.group.position.x, a.group.position.y, a.group.position.z), came = at(spot.x, A.footing(b), spot.z);
+    v.spotOn = () => left; v.spot = { x: b.to.x, y: b.to.y, at: came }; v.table = T.slab.table; v.hero.clear(); v.hero.visible = true; this.dress(a, b); this.floor = v.table.getObjectByName('below'); if (this.floor) this.floor.visible = false;
+    if (!v.travel(plan, atlas, trip, { sound, back: s.back, done })) { this.on = false; return false; } const j = this.journey = v.journey, o = at(0, 0, 0);
+    // One square of the slab they are going to is where it is in the game, and all the rest is round about it.
+    v.tower.scale.setScalar(BIG); v.tower.position.copy(j.near).add(o).multiplyScalar(-BIG); v.tower.visible = true; v.tower.updateMatrixWorld(true); v.shop.u.uHome.value.copy(v.tower.matrixWorld).invert();
+    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = Math.atan2(10.2 * s.back - 0.2, 8.6 * s.back); this.close = Math.hypot(10.2 * s.back - 0.2, 8.6 * s.back); this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
+    for (const g of [kept.ground, T.ground]) g.slab.bare = true; A.hidden = new Set([HERO, ...this.train.map((f) => f.key)]); s.heat.strength = 0; s.reach = 99; s.shot = this; j.pose = -1; j.frame(0); this.move(); s.stale = true; return true;
+  }
+  world(p) { return p.applyMatrix4(this.view.tower.matrixWorld); }
+  // The figure the hands carry is the hero as they are, with whoever goes along with them.
+  dress(a, b) {
+    const add = (from, x0, z0, y0, x1, z1, y1, yaw) => { const g = new THREE.Group(), body = from.body.clone(); g.add(body); g.rotation.y = from.group.rotation.y; g.scale.copy(from.group.scale); this.view.hero.add(this.train[this.train.push({ key: from.who.key, g, from: [x0, y0, z0], to: [x1, y1, z1], yaw: [from.group.rotation.y, yaw] }) - 1].g); }, A = this.actors, p = a.group.position, q = b.spot(this.terrain.under(b.to.x, b.to.y));
+    this.view.hero.clear(); this.train = []; add(a, 0, 0, 0, 0, 0, 0, b.yaw);
+    for (const f of this.kept.actors) { const t = f !== a && A.all.get(f.who.key); if (!t || !f.who.key || !f.me) continue; const e = t.spot(this.terrain.under(t.to.x, t.to.y)), o = f.group.position; add(f, o.x - p.x, o.z - p.z, o.y - p.y, e.x - q.x, e.z - q.z, A.footing(t) - A.footing(b), t.yaw); }
+    for (const f of this.kept.actors) if (this.train.some((o) => o.key === f.who.key)) f.group.visible = false;
+  }
+
+  // ---- for the stage, whose camera and lamps these are ----
+  step(dt) { if (!this.on) return false; this.journey.tick(dt); if (this.on && this.journey.pose !== this.posed) this.move(); return true; }
+  // The next pose of whatever is being carried.
+  move() {
+    const { journey: j, terrain: T, kept, view: v, stage: s } = this, place = (ground, slab) => { ground.group.position.copy(slab.g.position).sub(j.near).multiplyScalar(BIG); ground.group.visible = slab.g.visible; ground.bend(slab.much * BIG); };
+    this.posed = j.pose; place(kept.ground, j.a); place(T.ground, j.b); for (const a of kept.actors) { a.rest ??= a.group.position.y; a.group.position.y = a.rest - kept.ground.sag * hang(a.group.position.x); }
+    const k = j.carried; for (const { g, from, to, yaw } of this.train) { g.position.set(...from.map((p, i) => mix(p, to[i], k) * SQUARE * 3)); g.rotation.y = turnTo(yaw[0], yaw[1], k); g.scale.setScalar(SQUARE * 3); }
+    this.world(this.lit.copy(v.hero.position)); s.renderer.shadowMap.needsUpdate = true;
+  }
+  // Every flame of both levels, where it is now.
+  get fires() { const on = (map, g) => (g.visible ? [...map.values()].flat().map((f) => ({ ...f, x: f.x + g.position.x, y: f.y + g.position.y, z: f.z + g.position.z })) : []); return [...on(this.kept.fires, this.kept.ground.group), ...on(this.stage.fires, this.terrain.scene)]; }
+  // Twelve times a second, once everybody is in their next pose. The torch goes with the hero, and lights as much around them as they are big.
+  light(frame) {
+    const { stage: s, far, view: v } = this, big = mix(LIFE, 1, far) / LIFE, g = this.terrain.ground, t = s.torch, l = s.lamps.at(-1), key = s.set.key, cam = key.shadow.camera, span = Math.max(10, 10 * (this.dist / this.close));
+    t.position.set(this.lit.x, this.lit.y + 2.1 * big, this.lit.z + 0.9 * big); t.distance = 9 * big; t.intensity *= big ** 1.6; if (g.sag) for (const a of this.actors.all.values()) a.group.position.y -= g.sag * hang(a.group.position.x);
+    if (far > 0.4) { l.position.copy(this.world(v.shop.room.fire.clone())); l.distance = GLOW; l.intensity = FIRE * (far - 0.4) / 0.6 * (1 + 0.1 * Math.sin(frame * 1.9) + 0.07 * Math.sin(frame * 0.8 + 2)); } else { l.distance = 4.6; l.intensity *= 1 - far / 0.4; }
+    if (Math.abs(cam.right - span) > 0.02 * span) { const k = span / 10; Object.assign(cam, { left: -span, right: span, top: span, bottom: -span, far: 84 * k }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02 * k; key.position.copy(this.key).multiplyScalar(k); }
+    this.shade();
+  }
+  // The dark of the one part of the dungeon turns into that of the other.
+  shade() { const j = this.journey, c = this.night.copy(this.kept.night).lerp(this.dark, Math.min(1, j.t / j.end)); this.stage.scene.fog.color.copy(c); this.stage.scene.background.copy(c); }
+  place(c) {
+    const { stage: s, journey: j, back } = this, far = this.far = j.o * (1 - j.i), tilt = mix(this.tilt, j.wideTilt, far), d = this.dist = Math.exp(mix(Math.log(this.close), Math.log(this.off), far)), at = this.look.copy(j.i > 0 ? this.to : this.from).lerp(this.wide, (d - this.close) / (this.off - this.close)); this.mid.copy(at);      // it looks aside only as fast as it draws back, so that the hero stays in the picture
+    c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    s.reach = 99; s.scene.fog.near = mix(13 * back + 3, d + 60, far); s.scene.fog.far = mix(13 * back + 15, d + 450, far); this.view.shop.face(this.view.tower.worldToLocal(c.position.clone())); const lens = s.rig.lens; s.lens.set(Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, mix(lens[k], v, far)])));
+  }
+
+  // It is over, or is cut short. What was last seen fades into the game, which has been waiting.
+  end(fade = true) {
+    this.run++; this.waiting = false; const { stage: s, terrain: T, actors: A, view: v } = this; T.keeping = false; if (!this.on) { T.drop(); return; }
+    if (fade) this.fade(); this.on = false; v.close(); v.hero.clear(); v.hero.removeFromParent(); v.tower.visible = false; v.table = null; if (this.floor) this.floor.visible = true; T.slab.table.scale.setScalar(1); T.slab.table.position.set(0, 0, 0); T.slab.root.add(T.slab.table);
+    for (const g of [this.kept.ground, T.ground]) g.slab.bare = false; T.ground.bend(0); T.scene.position.set(0, 0, 0); T.scene.visible = true; T.drop(); A.hidden = null; this.train = []; this.kept = this.journey = null;
+    const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; key.position.copy(this.key); s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
+    s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
+  }
+  fade() { const p = this.stage.still(); p.className = 'fading'; p.setAttribute('aria-hidden', 'true'); this.stage.renderer.domElement.after(p); setTimeout(() => p.remove(), 260); }
+}

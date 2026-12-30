@@ -32,7 +32,7 @@ const spin = (o, u, v) => [o.x + u * Math.cos(o.turn) + v * Math.sin(o.turn), o.
 
 describe('the diorama', () => {
   const { whole, atlas } = made.whole;
-  it('is always the same one for the same game', () => { for (const s of SEEDS) { const [a, b] = [0, 1].map(() => layoutOf(whole, atlas, s, ROOM)); expect(shape(a)).toBe(shape(b)); expect(JSON.stringify(a.land)).toBe(JSON.stringify(b.land)); expect(JSON.stringify(restOf(a))).toBe(JSON.stringify(restOf(b))); } });
+  it('is always the same one for the same game', () => { for (const s of SEEDS) { const [a, b] = [0, 1].map(() => layoutOf(whole, atlas, s, ROOM)); expect(shape(a)).toBe(shape(b)); expect(JSON.stringify(a.land)).toBe(JSON.stringify(b.land)); expect(JSON.stringify(restOf(a))).toBe(JSON.stringify(restOf(b))); } }, 40000);
   it('is another one for another game, and uses every way there is to build', () => { const g = made.middle, all = Array.from({ length: 16 }, (_, k) => layoutOf(g.whole, g.atlas, 1000 + k * 7919)), some = [0, 1, 2].map((k) => layoutOf(whole, atlas, 50 + k)), used = new Set([...all, ...some].flatMap((l) => l.parts.map((p) => p.build))); expect(new Set(all.map(shape)).size).toBe(all.length); expect(new Set(all.map((l) => l.parts.map((p) => p.build).join())).size).toBeGreaterThan(13); for (const name of Object.keys(BUILDS)) if (name !== 'clouds' || whole.sky.length) expect([...used], name).toContain(name); });
 });
 

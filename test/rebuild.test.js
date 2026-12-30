@@ -1,5 +1,6 @@
 // A level is made of the game's number, its place in the dungeon and a few facts about the hero who first came to it (clay_arrive in winshim.c),
 // so it can be built again long after the game. These games jump about the whole dungeon in every order, as heroes who have done all sorts of things.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { seedOf } from '../src/engine/host.js';
 import { Atlas, KINDS } from '../src/game/atlas.js';
@@ -63,5 +64,8 @@ describe('levels that are built again', () => {
     const fight = () => play(hunter(200, ((r) => () => r(1000) / 1000)(dice(5))), { number: 42 }), [c, d] = await Promise.all([fight(), fight()]); expect(JSON.stringify(c.events)).not.toBe(JSON.stringify(d.events));
   });
   // Links hold the number of a game. If this ever fails, put the old way back: every link would show another dungeon.
+  it('are told of in letters that mean nothing else', () => {
+    const host = readFileSync('src/engine/host.js', 'utf8'), part = host.slice(host.indexOf("if (kind === 'c')"), host.indexOf("else if (kind === 'v')")), letters = [...part.matchAll(/kind === '(\w)'/g)].map((m) => m[1]); expect(letters.length).toBeGreaterThan(15); expect(new Set(letters).size).toBe(letters.length);
+  });
   it('have the seeds they always had', () => { expect([seedOf(1, 0, 0), seedOf(1, 0, 1), seedOf(123456789, 27, 0), seedOf(999999999, 79, 1)]).toEqual([-397090373, -2127682683, -1886979478, 695823849]); });
 });

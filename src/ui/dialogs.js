@@ -19,6 +19,7 @@ export class Dialogs {
   show(ask) {
     const before = this.last, hand = this.hand, near = this.near; this.near = null; this.last = ask; this.hand = null; this.close();
     if (hand && ask.kind === 'key' && ask.choices === 'rl') { this.send({ key: hand }); return true; }      // the ring was dropped on that hand
+    if (this.pouch?.takes(ask)) return this.tossing(ask);
     if (ask.bag && ask.how !== 'any' && this.bag?.warm()) return this.sack(ask, before);
     if (ask.tower && this.map?.warm()) return this.tower(ask);
     if (isChoice(ask) && this.book?.warm()) return this.spells(ask);
@@ -60,6 +61,11 @@ export class Dialogs {
   spread(panel, now) {
     this.close(); this.root.className = 'open'; const e = panel.show(now); this.root.append(e); panel.lay(); e.focus({ preventScroll: true });
     this.open = { pile: true, walks: !now.asked, keeps: { leave: (f) => panel.put(f) }, own: (a) => panel.own(a), key: (k) => panel.key(k), arrow: (n) => panel.arrow(n), gone: () => panel.close() }; panel.asks = () => { this.open.walks = false; }; return true;
+  }
+  // Everything there is to throw that is not on the belt, in the pouch that hangs there.
+  tossing(ask) {
+    this.root.className = 'open'; const e = this.pouch.show(ask, (a) => this.answer(a)); this.root.append(e); e.focus({ preventScroll: true });
+    this.open = { bag: true, key: (k) => this.pouch.key(k), arrow: (n) => this.pouch.arrow(n), click: () => this.pouch.leave(), gone: () => this.pouch.close() }; return true;
   }
   // What the hero owes in a shop, on the counter.
   bill(ask) {

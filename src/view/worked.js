@@ -7,13 +7,15 @@ import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { KINDS, damp } from './memory.js';
 
-const FINE = 40, ROUGH = 20;      // points to a square, of the dents and of the colours
+const FINE = 40, ROUGH = 32;      // points to a square, of the dents and of the colours
 export const TOOLS = ['none', 'thumb', 'brush', 'comb', 'pick', 'wire', 'claw'];
 const wet = new Float32Array(COLS * ROWS * 2), floats = (data, w, h, format) => { const t = new THREE.DataTexture(data, w, h, format, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-const half = new Uint16Array(wet.length), nothing = floats(new Uint16Array(4), 1, 1, THREE.RGBAFormat);
-export const worked = { uDents: { value: nothing }, uStains: { value: nothing }, uDamp: { value: floats(half, COLS, ROWS, THREE.RGFormat) }, uTool: { value: 0 } };
-export const useTool = (name) => { worked.uTool.value = Math.max(0, TOOLS.indexOf(name)); };
-export function soak(cells) { damp(cells, COLS, ROWS, wet); for (let i = 0; i < wet.length; i++) half[i] = THREE.DataUtils.toHalfFloat(wet[i]); worked.uDamp.value.needsUpdate = true; }
+const nothing = floats(new Uint16Array(4), 1, 1, THREE.RGBAFormat);
+// All of it for one level. While the hero is on the stairs there are two to be seen (Ground in terrain.js), and each has its own.
+export const wear = () => ({ uDents: { value: nothing }, uStains: { value: nothing }, uDamp: { value: floats(new Uint16Array(wet.length), COLS, ROWS, THREE.RGFormat) }, uTool: { value: 0 } });
+export const worked = wear();
+export const useTool = (name, u = worked) => { u.uTool.value = Math.max(0, TOOLS.indexOf(name)); };
+export function soak(cells, u = worked) { const t = u.uDamp.value, half = t.image.data; damp(cells, COLS, ROWS, wet); for (let i = 0; i < wet.length; i++) half[i] = THREE.DataUtils.toHalfFloat(wet[i]); t.needsUpdate = true; }
 
 // ---- The pictures.
 const NOISE = /* glsl */`
@@ -39,6 +41,13 @@ float far(vec2 p){
   if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) return abs(p.x + 0.16 * wNoise(vec2(p.y * 1.7, seed))) - 1.0;
   if (kind < 3.5) return length(vec2(p.x * (1.35 + 0.35 * p.y), p.y)) - 1.0;
   float a = atan(p.y, p.x), r = length(p); vec2 way = vec2(cos(a), sin(a));
+  if (kind > 10.5) return length(vec2(p.x * (1.3 + 0.6 * p.y), p.y)) - 1.0;
+  if (kind > 9.5) {      // a splash: ragged, with tongues, and drops that went further
+    float wet = r / (0.64 + 0.15 * wNoise(way * 1.5 + seed) + 0.17 * wNoise(way * 4.5 + seed)) - 1.0;
+    for (int i = 0; i < 8; i++) { float t = float(i) * 0.785 + 0.5 * wHash(vec2(seed, float(i))) + seed; wet = min(wet, length(p - vec2(cos(t), sin(t)) * (0.95 + 0.42 * wHash(vec2(t, 1.0)))) / (0.07 + 0.11 * wHash(vec2(t, 2.0))) - 1.0); }
+    return wet;
+  }
+  if (kind > 8.5) return r / (0.92 + 0.13 * wNoise(way * 1.9 + seed)) - 1.0;
   if (kind > 6.5) return r / (kind < 7.5 ? 0.95 + 0.07 * wNoise(way * 1.8 + seed) : 0.94 + 0.12 * wNoise(way * 2.6 + seed)) - 1.0;
   if (kind < 5.5) return r / (0.78 + 0.2 * wNoise(way * 2.2 + seed) + 0.08 * wNoise(way * 6.0 + seed)) - 1.0;
   float blot = r / (0.62 + 0.3 * wNoise(way * 1.6 + seed) + 0.12 * wNoise(way * 4.0 - seed)) - 1.0;
@@ -47,9 +56,9 @@ float far(vec2 p){
 }`;
 const DENT = /* glsl */`${FAR}
 void main(){
-  float d = far(vP), kind = vLook.y, blot = step(5.5, kind) * step(kind, 6.5), ends = (kind > 1.5 && kind < 2.5) || (kind > 3.5 && kind < 4.5) ? smoothstep(1.25, 0.9, abs(vP.y)) : 1.0;
+  float d = far(vP), kind = vLook.y, blot = max(step(5.5, kind) * step(kind, 6.5), step(9.5, kind) * step(kind, 10.5)), ends = (kind > 1.5 && kind < 2.5) || (kind > 3.5 && kind < 4.5) ? smoothstep(1.25, 0.9, abs(vP.y)) : 1.0;
   float in_ = 1.0 - smoothstep(kind > 4.5 ? -0.9 : -0.55, 0.05, d), rim = exp(-pow((d - 0.2) / 0.17, 2.0));
-  if (kind > 2.5 && kind < 3.5) rim *= 0.6 + 1.1 * smoothstep(-0.2, 0.9, vP.y);      // a heel piles the clay up in front of it
+  if ((kind > 2.5 && kind < 3.5) || (kind > 8.5 && kind < 9.5)) rim *= 0.6 + 1.1 * smoothstep(-0.2, 0.9, vP.y);      // a heel, or a stone, piles the clay up in front of it
   float h = (-in_ + (blot > 0.5 ? 0.15 : 0.42) * rim) * vLook.z, cover = (1.0 - smoothstep(0.25, 0.5, d)) * ends;
   if (blot > 0.5) cover *= 0.75;
   gl_FragColor = vec4(h * cover, 0.0, 0.0, cover);
@@ -61,7 +70,7 @@ void main(){
 }`;
 
 export class Pictures {
-  constructor(renderer, most) {
+  constructor(renderer, most, u = worked) {
     this.renderer = renderer; const max = Math.min(4096, renderer.capabilities.maxTextureSize), fit = (n, format, type) => { const k = Math.min(n, max / COLS), t = new THREE.WebGLRenderTarget(Math.floor(COLS * k), Math.floor(ROWS * k), { format, type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); return t; };
     this.dents = fit(FINE, THREE.RGBAFormat, THREE.HalfFloatType); this.stains = fit(ROUGH, THREE.RGBAFormat, THREE.HalfFloatType);
     const g = this.shape = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -69,7 +78,7 @@ export class Pictures {
     // Whoever treads on a mark presses their own over it: what comes later covers what was there.
     const over = (fragmentShader) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.dent = over(DENT); this.stain = over(STAIN); this.mesh = new THREE.Mesh(g, this.dent); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.camera = new THREE.Camera(); this.seen = -1;
-    worked.uDents.value = this.dents.texture; worked.uStains.value = this.stains.texture;
+    u.uDents.value = this.dents.texture; u.uStains.value = this.stains.texture;
   }
   // Draws them again if anything has changed. Says whether it had to.
   draw(memory) {
@@ -142,4 +151,8 @@ export function work(material, sort = 'plain') {
     put('fragmentShader', 'normal, clayH);', 'normal, clayH * (1.0 - 0.6 * workedWet) + workedH);');
   };
   material.customProgramCacheKey = () => key.call(material) + sort;
+}
+// The same clay on another level: a copy that looks up what has been done to it there.
+export function elsewhere(material, sort, u) {
+  work(material, sort); if (u === worked || !LOOK[sort]) return material; const m = material.clone(); m.onBeforeCompile = (s, r) => { material.onBeforeCompile(s, r); Object.assign(s.uniforms, u); }; m.customProgramCacheKey = material.customProgramCacheKey; return m;
 }

@@ -51,11 +51,13 @@ export default [
 
   // A slip of clay for a few words, on two cords that come down between the tongues.
   one('belt-sign', (F, { cols = 5 }) => { const x = LOOP * (cols % 2 ? 1.5 : 2); for (const s of [-1, 1]) F.put(THREAD, [F.rod([s * x, 2.75, -0.08], [s * x, -0.1, 0.05], 0.045)], { d: 34, lumps: 0.4 }); F.put(SUEDE, [F.box(0, -0.52, 0.05, 2.75, 0.54, 0.1, 0.1)], { d: 18, lumps: 0.8, shine: 0.15 }); for (const s of [-1, 1]) F.put(GOLD, [F.ball(s * x, -0.1, 0.17, 0.07)], { d: 50, shine: 0.9 }); }),
-  // The last place: a ring of rope with nothing in it yet, for whatever else the hero would throw.
+  // The last place: a pouch for everything else the hero carries, tied up, with some of it sticking out.
   one('belt-else', (F) => {
-    F.put(DARK, [F.box(0, -0.1, 0.06, 0.2, 0.5, 0.07, 0.07)], { d: 28, lumps: 0.8, shine: 0.25 }); F.put(GOLD, [F.ball(0, 0.17, 0.15, 0.09, 0.09, 0.07)], { d: 50, shine: 0.9 });
-    F.put(THREAD, [F.at(F.ring(0, 0, 0, 0.36, 0.075), [0, -0.95, 0.12], { x: Math.PI / 2 })], { d: 34, lumps: 0.5, paint: (x, y) => (Math.sin(Math.atan2(y + 0.95, x) * 14) > 0.55 ? 0xcdb98a : THREAD) });
-    F.put(THREAD, F.many(3, (i) => F.ball((i - 1) * 0.2, -0.95, 0.12, 0.07)), { k: 0.001, d: 50, lumps: 0.4 });
+    F.put(DARK, [F.box(0, -0.12, 0.04, 0.2, 0.52, 0.07, 0.07)], { d: 28, lumps: 0.8, shine: 0.25 }); F.put(GOLD, [F.ball(0, 0.17, 0.13, 0.09, 0.09, 0.07)], { d: 50, shine: 0.9 });
+    F.put(0xd1483f, [F.ball(-0.17, -0.56, 0.24, 0.17)], { d: 40, shine: 0.6 }); F.put(DARK, [F.rod([-0.17, -0.42, 0.25], [-0.13, -0.3, 0.27], 0.025)], { d: 60 });      // an apple
+    F.put(CREAM, [F.rod([0.13, -0.8, 0.2], [0.27, -0.3, 0.24], 0.1)], { d: 40, lumps: 0.4 }); F.put(0x4a72c4, [F.at(F.ring(0, 0, 0, 0.1, 0.035), [0.225, -0.46, 0.226], { z: -0.27 })], { d: 50 });
+    F.put(LEATHER, [F.melt(0.2, F.ball(0, -1.6, 0.2, 0.55, 0.56, 0.42), F.cone(0, -1.25, 0.2, 0.42, 0.2, 0.45, 0.08)), ...F.round(9, (c, s) => F.rod([c * 0.2, -0.88, 0.2 + s * 0.16], [c * 0.36, -0.66, 0.2 + s * 0.24], 0.085, 0.1))], { k: 0.09, d: 26, lumps: 0.9, shine: 0.25 });
+    F.put(THREAD, [F.at(F.ring(0, 0, 0, 0.27, 0.055), [0, -0.9, 0.2]), F.ball(0.1, -0.92, 0.47, 0.085), F.coil([[0.1, -0.92, 0.47], [0.0, -1.1, 0.58], [0.04, -1.28, 0.63]], 0.04), F.coil([[0.1, -0.92, 0.47], [0.24, -1.08, 0.56], [0.22, -1.22, 0.6]], 0.04), F.ball(0.04, -1.31, 0.63, 0.065), F.ball(0.22, -1.25, 0.6, 0.065)], { d: 34, lumps: 0.4 });
   }),
 
   // Missiles one at a time, standing up, with the middle at 0. Arrows, bolts and darts have their feathers at the top.

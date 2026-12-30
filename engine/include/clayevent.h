@@ -3,7 +3,8 @@
 
 /*
  * Tells the 3D view which creature is which, who attacked or killed whom,
- * and what the hero takes off the floor.
+ * what the hero takes off the floor, who throws something, and what that hit
+ * or whether it came apart.
  * It only ever reports creatures the hero can already perceive, and it makes
  * no difference to the rules or to the game's random numbers.
  *
@@ -26,6 +27,9 @@ extern void clay_arrive(void);
 extern void clay_arrived(void);
 extern int clay_fork(void);
 extern void clay_join(int);
+extern void clay_throw(struct monst *);
+extern void clay_missile(struct obj *, struct monst *, coordxy, coordxy,
+                         boolean);
 #else
 #define clay_cell(x, y, glyph)
 #define clay_attack(magr, mdef, hit)
@@ -35,6 +39,8 @@ extern void clay_join(int);
 #define clay_arrived()
 #define clay_fork() 0
 #define clay_join(next) (void) (next)
+#define clay_throw(mon)
+#define clay_missile(obj, mdef, x, y, broke)
 #endif
 
 #endif /* CLAYEVENT_H */
