@@ -4,7 +4,7 @@ import './softness.js';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
 import { onTable } from './daylight.js';
-import { Dream } from './dream.js';
+import { Dream, LAMP } from './dream.js';
 import { EIGHTH, RIGS, facingOf } from './rigs.js';
 import { Heat } from './heat.js';
 
@@ -55,7 +55,7 @@ export class Stage {
     this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
   // In the imagination the lamps are other ones too: the sun is lower, the hero's own light is stronger, and the light from behind draws the edges (dream.js).
-  dim() { const { key, fill, rim } = this.set, k = this.dream.amount * (this.day ? 0.4 : 1), l = this.sun; key.intensity = this.bright * (1 - 0.2 * k); fill.intensity = l.soft * (1 - 0.18 * k); rim.intensity = l.rim * (1 + 0.6 * k); }
+  dim() { const { key, fill, rim } = this.set, k = this.dream.amount * (this.day ? 0.4 : 1), l = this.sun; key.intensity = this.bright * (1 - 0.2 * k); fill.intensity = l.soft * (1 - 0.18 * k); rim.intensity = l.rim * (1 + 0.3 * k); }
   // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
   tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.
@@ -90,7 +90,7 @@ export class Stage {
       this.frame = frame; boil(this.shot?.dry ? 0 : frame);      // clay that nobody is working on, and that is not alive, keeps its fingerprints
       // `stale`: the clay changed all at once (terrain.js), so what was posed before it is posed again. No picture is ever half one level and half the next.
       for (let n = 0; n < 2; n++) { this.stale = false; for (const f of this.onPose) f(frame / FPS, frame); if (!this.stale) break; }
-      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + (this.first ? 0 : 0.3) * this.dream.amount);      // with a wall right before one's eyes it would be too much
+      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + (this.first ? 0 : LAMP) * this.dream.amount);      // with a wall right before one's eyes it would be too much
       this.light(frame); this.shot?.light?.(frame);
       if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }
       const mid = this.shot?.mid || this.at; this.set.root.position.set(Math.round(mid.x), 0, Math.round(mid.z));
