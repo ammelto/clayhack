@@ -8,7 +8,7 @@ import { HANDS } from '../src/view/journey.js';
 import { ROUND } from '../src/view/person.js';
 import { handOf, hired } from '../src/view/sculptor.js';
 
-const ALL = ['hold', 'pinch', 'set', 'smooth', 'fork', 'brush', 'rib', 'wire'].map((n) => `hand-${n}`), THICK = 0.52;      // THICK: how thick view/arms.js takes an arm to be, when it keeps them off the hero
+const ALL = ['hold', 'pinch', 'set', 'smooth', 'fork', 'brush', 'rib', 'wire'].map((n) => `hand-${n}`), THICK = 0.52;      // THICK: the thickest that an arm may be
 const meshes = (o) => { const out = []; o.updateMatrixWorld(true); o.traverse((m) => { if (m.isMesh) out.push(m); }); return out; };
 const colours = (o) => { const n = new Map(); for (const m of meshes(o)) { const c = m.geometry.attributes.color; if (c) for (let i = 0; i < c.count; i++) { const k = [c.getX(i), c.getY(i), c.getZ(i)].map((v) => Math.round(v * 5)).join(); n.set(k, (n.get(k) || 0) + 1); } else { const k = m.material.color.getHexString(); n.set(k, (n.get(k) || 0) + 1); } } return [...n.keys()].sort().join(' '); };
 afterEach(() => hired(() => null));

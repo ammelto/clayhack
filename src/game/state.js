@@ -63,6 +63,7 @@ export class State {
         const pk = key(prev.x, prev.y); if (this.at.get(pk) === id) this.at.delete(pk);
         out.moved = { from: { x: prev.x, y: prev.y }, who: now };
       } else if (!prev) out.came = now; else out.changed = now;
+      if (prev && prev.name !== who.name) out.was = prev.name;
       this.creatures.set(id, now); this.at.set(k, id);
     } else if (before !== undefined && thing?.kind !== 'effect') this.leave(before, k, out);      // a beam passes over; whoever is there still is
     return out;

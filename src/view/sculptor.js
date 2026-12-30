@@ -1,4 +1,4 @@
-// Whose hands are at work. Each hero there is to be has a sculptor (models/props/hands.js), and all the hands of a game are theirs: those that build on the slab (crew.js), put the next one on
+// Whose hands are at work. Each hero there is to be has a sculptor (models/props/hands.js), and all the hands there are to be seen are theirs. In the dungeon there are none: those are for the real world, where they put the next slab on
 // the table (journey.js) and see to the hero when it is over (ending.js).
 import { SCULPTORS } from '../models/props/hands.js';
 let who = () => null;

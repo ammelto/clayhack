@@ -1,5 +1,5 @@
-// The world on the clay (diorama.js), made small enough for the map: what stands on a little slab (tower.js) for every building, path and wild thing that hands
-// have set down on the big one. From so far off a house is a lump with a pointed lump on it, so that is all it is: four shapes, some clay for each, and nothing
+// The world on the clay (diorama.js), made small enough for the map: what stands on a little slab (tower.js) for every building, path and wild thing that
+// has come up on the big one. From so far off a house is a lump with a pointed lump on it, so that is all it is: four shapes, some clay for each, and nothing
 // that is as bright as a room or a floor. On the slab that is being studied from close by they are the real pieces instead. There is no three.js here.
 import { BITS, LOTS, sizeOf, wide, workOf } from './diorama.js';
 import { hash } from './themes.js';

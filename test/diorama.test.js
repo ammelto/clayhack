@@ -4,7 +4,7 @@ import { COLS, ROWS } from '../src/protocol.js';
 import { readFileSync } from 'node:fs';
 import { Atlas, KINDS, kindOf } from '../src/game/atlas.js';
 import { decorNamed, sceneryNamed } from '../src/models/registry.js';
-import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isTrim, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, strokes, styleOf, survey, towns, trimsLeft, wide, wildRoom, workOf } from '../src/view/diorama.js';
+import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isTrim, isWild, lieOf, liftAt, modelsOf, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, styleOf, survey, towns, trimsLeft, wide, wildRoom, workOf } from '../src/view/diorama.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
 import { worldOf } from '../src/view/sculpture/world.js';
 import { seen } from '../src/view/tablet.js';
@@ -134,14 +134,6 @@ describe('the world on the clay', () => {
   it('is made as a potter would: scored, slipped, pressed down, the seam worked in, and then the parts', () => {
     const w = workOf({ id: 1, name: 'stairtower', x: 5, z: 5, turn: 0, n: -1 }, theme), seen = []; let clay = 0, on = 0; for (let t = 0; t <= setAt(w.parts.length) + 0.1; t += 1 / 24) { const s = progress(w, t); if (seen.at(-1) !== s.doing) seen.push(s.doing); expect(s.clay).toBeGreaterThanOrEqual(clay); expect(s.on).toBeGreaterThanOrEqual(on); if (s.doing === 'score') expect(s.on).toBe(0); clay = s.clay; on = s.on; }
     expect(seen).toEqual(['score', 'slip', 'press', 'seam', 'set', null]); expect(clay).toBe(3); expect(on).toBe(w.parts.length + 1);
-  });
-  it('is moved as a potter would: cut loose, lifted, the scar ribbed smooth, and joined on again', () => {
-    const m = moveTimes(), seen = []; let was = moving(0, m); expect(was).toMatchObject({ cut: 0, up: 0, go: 0, smooth: 0, join: null }); for (let t = 0; t <= m.end; t += 1 / 24) { const s = moving(t, m); if (s.up) expect(s.cut).toBe(1); if (s.go) expect(s.up).toBe(1); if (s.smooth) expect(s.up).toBe(1); if (s.join) expect([s.smooth, s.go]).toEqual([1, 1]); for (const k of ['cut', 'up', 'go', 'smooth']) expect(s[k]).toBeGreaterThanOrEqual(was[k]); if (s.join && seen.at(-1) !== s.join.doing) seen.push(s.join.doing); was = s; } expect(seen).toEqual(['score', 'slip', 'press', 'seam']);
-    const bare = moveTimes({ joined: false, to: false }); expect(moving(0.5, bare)).toMatchObject({ cut: 0, up: 0, go: 0, join: null }); expect(moving(bare.end, bare).smooth).toBe(1); expect(moveTimes({ wipe: false }).end).toBeLessThan(m.end);
-  });
-  it('smooths a scar all over, but not where the clay is gone', () => {
-    const scar = { x: 10, z: 10, r: 1.6 }, all = strokes(scar, () => true); for (let i = 1; i < all.length; i++) expect(all[i][2]).toBeGreaterThanOrEqual(all[i - 1][2]); for (let a = 0; a < 6.28; a += 0.3) for (const q of [0, 0.8, 1.5]) expect(Math.min(...all.map(([x, z]) => Math.hypot(x - 10 - Math.cos(a) * q, z - 10 - Math.sin(a) * q)))).toBeLessThan(0.45);
-    const half = strokes(scar, (x) => x < 10); expect(half.length).toBeGreaterThan(10); expect(half.every(([x]) => x < 10)).toBe(true); expect(strokes(scar, () => false)).toEqual([]);
   });
   it('goes on with the next part after it was moved half done', () => { const w = workOf({ id: 1, name: 'stairtower', x: 5, z: 5, turn: 0, n: -1 }, theme); for (const n of [0, 1]) expect(progress(w, setAt(n))).toMatchObject({ doing: 'set', on: n + 1 }); });
   it('builds each level in one of three styles, and all three turn up', () => { const all = new Set(); for (let n = 1; n < 30; n++) all.add(styleOf(themeFor('main', `Dlvl:${n}`), 7)); expect([...all].sort()).toEqual([0, 1, 2]); });

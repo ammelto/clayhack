@@ -1,4 +1,4 @@
-// The hands of the sculptor, who puts the slab of each level on the table (src/view/journey.js) who builds on it while the game goes on (crew.js), and puts all of it together when it is over (ending.js). Whose they are goes by who the hero is
+// The hands of the sculptor, who puts the slab of each level on the table (src/view/journey.js) and puts all of it together when it is over (ending.js). Whose they are goes by who the hero is
 // (view/sculptor.js). Each is a left hand whose arm comes in
 // from the left, or from the front; the right one is the same, mirrored. Sizes are the map's: a level is 8 wide.
 // Those at the table when the hero takes some stairs belong to somebody who is standing there (view/person.js). They end at the wrist, and the arm is two pieces with an elbow between them.
@@ -95,7 +95,7 @@ export default [
   one('hand-carry', (F, W) => { pinch(F, W); W.wrist(WRIST['hand-carry']); }),
   // The arm that goes with those two that end at the wrist.
   one('arm-fore', (F, W) => W.limb(0, FORE)), one('arm-upper', (F, W) => W.limb(FORE, FORE + UPPER)),
-  // The four that build on the slab while the game is played (view/crew.js). Their arms go up and out of the picture, past the camera.
+  // At work on a slab, each with its tool, and an arm that goes up and out of the picture, past the camera. None of them is seen in the dungeon: there the clay does it by itself (view/crew.js).
   // On the left side of a piece that is being set down, which begins at x = 0: palm on its side, fingers away from us, the least of them at y = 0.
   one('hand-set', (F, W) => {
     W.glove([F.ball(-0.2, 0.42, 0.14, 0.17, 0.36, 0.32), ...F.many(4, (i) => digit(F, [[-0.19, 0.12 + i * 0.2, 0.02], [-0.14, 0.11 + i * 0.2, -0.3], [-0.02, 0.1 + i * 0.2, -0.56 + Math.abs(i - 2) * 0.05]], 0.115, 0.1)), digit(F, [[-0.16, 0.66, 0.28], [0.02, 0.6, 0.38], [0.13, 0.5, 0.3]], 0.12, 0.1)], (x, y, z) => z < -0.34);
