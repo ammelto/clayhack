@@ -33,8 +33,8 @@ import { tones } from './tablet.js';
 import { handOf } from './sculptor.js';
 import { hash } from './themes.js';
 
-const ENTER = 0.4, FIRST = 5, REST = 9, STILL = 6, HOLD = 6, SETTLED = 40, BREATH = 2.5;      // seconds: how long hands take to come in and to go, before the first visit to a level, how long a pair stays away between two visits, how long nothing may have been found near a new place, how long they wait after a blow, and how long nothing may have been found at all before the towns count as done and wild land comes right up to them, and how long it is between two visits at least when there is clay to trim in the picture
-const NEAR = 2.4, BACK = 0.5, PAIRS = 9, STEP = 0.34, SETTLE = 0.62, RUB = 0.14, GROOM = 1.7, SWELL = 0.055;      // how far from the hero hands stay, how long it takes to take back what is in a hand, how many pairs there are for when several places must move at once, how long a step of a path takes to lay, how long a crag or a tree does, how long a step takes to rub out, how long it takes to work the ground of a stretch, and how far that moves at each pose
+const ENTER = 0.4, FIRST = 5, REST = 9, STILL = 6, HOLD = 6, SETTLED = 40, BREATH = 0.3, AGAIN = 0.35;      // seconds: how long hands take to come in and to go, before the first visit to a level, how long a pair stays away between two visits, how long nothing may have been found near a new place, how long they wait after a blow, and how long nothing may have been found at all before the towns count as done and wild land comes right up to them, how long it is between two visits at least when there is clay to trim in the picture, and how soon they look again if there was no way to get at it
+const NEAR = 2.4, BACK = 0.5, PAIRS = 9, STEP = 0.34, SETTLE = 0.62, RUB = 0.14, GROOM = 1.7, SWELL = 0.055, BESIDE = 1.1, GOING = 0.6;      // how far from the hero hands stay, how long it takes to take back what is in a hand, how many pairs there are for when several places must move at once, how long a step of a path takes to lay, how long a crag or a tree does, how long a step takes to rub out, how long it takes to work the ground of a stretch, how far that moves at each pose, and how near the hero they come to trim clay, as long as no arm covers them, and for how long after a step they count as walking on
 const TELL = 9, FINE = 2, SOME = 6, TOOMUCH = 8, TURN = 0.17, SHOWN = 2, ROOM = 12, PAUSE = 5, WIDE = 0.42, DROP = 2.6;      // after how many poses the map is told of what is new, how much of the floors an arm may cover when it comes in, how much if it is to trim clay that has floors all round it (two of them at the most, and never one beside the hero), and when it has to go, how fast an arm swings over, how many pairs may be in the picture at once, how much floor found at one go is a room, for how long nobody comes in then, what is so wide that it takes two hands, and from how high up a part comes down
 const PATCH = 5, ACROSS = 17, DEEP = 5, patch = (x, z) => Math.max(0, Math.min(DEEP - 1, Math.floor((z + 2) / PATCH))) * ACROSS + Math.max(0, Math.min(ACROSS - 1, Math.floor((x + 2) / PATCH)));      // the squares in which it is kept when something was last found
 const HANDS = ['hand-fork', 'hand-brush', 'hand-set', 'hand-smooth', 'hand-pinch', 'hand-rib', 'hand-wire'], V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -42,6 +42,8 @@ const specOf = (name) => ({ kind: sceneryNamed(name) ? 'scenery' : 'decor', name
 const M = new THREE.Matrix4(), O = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler();
 const NONE = [0, 0, 0], HOLDS = { y: 1.7, z: -1.9 };      // where a piece is held while its new place is made ready: over it, and behind
 
+// How long it takes to work the ground of a stretch, and to set one thing down there: on clay that is trimmed they are quick, for the player has just come round it and is about to go on.
+const groomOf = (w) => (isTrim(w) ? 0.9 : GROOM), settleOf = (w) => (isTrim(w) ? 0.36 : SETTLE);
 // Where on the map a piece of work is, a building or a road: a stretch may have nothing on it but its ground.
 const spotOf = (w) => { if (!w.steps) return w; if (w.steps[0]) return { x: w.steps[0][0], z: w.steps[0][1] }; if (w.cut) return centreOf(w.cut); if (w.at) { const [x, z] = middleOf(w.at); return { x, z }; } return { x: 0, z: 0 }; };
 // How far out the foot of a model goes, all the way round, in 32 directions from +x towards +z. The coil goes round just that.
@@ -56,7 +58,7 @@ const LOWEST = TOP + 1.25, SHADE = new THREE.MeshDepthMaterial({ depthPacking: T
 SHADE.onBeforeCompile = (s) => { s.vertexShader = `varying float vHigh;\n${s.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;'); s.fragmentShader = `varying float vHigh;\n${s.fragmentShader}`.replace('void main() {', `void main() {\n  if (vHigh > ${LOWEST.toFixed(2)}) discard;`); };
 // One pair of hands, with a tool of each kind to hand.
 class Pair {
-  constructor(root) { this.root = root; this.held = new Map(); this.job = null; this.rest = 0; this.lean = new THREE.Quaternion(); this.to = this.lean.clone(); this.cost = 0; this.arms = []; this.last = []; }      // arms: those that are shown now, as armOf() has them, and those that were shown last
+  constructor(root) { this.root = root; this.held = new Map(); this.job = null; this.rest = 0; this.lean = new THREE.Quaternion(); this.to = this.lean.clone(); this.cost = 0; this.arms = []; this.last = []; }      // arms: those that are shown now, as armOf() has them, and those that were shown last. kept: the last hand shown, and where
   // How far the arm leans over: so much higher must a hand on the side of something be, or its own arm would be in the clay.
   get over() { return 0.02 + 0.3 * Math.sin(this.lean.angleTo(LEANS[0])); }
   // Shows one hand with its fingertips at x, y, z. side: which way its arm goes, 1 is right. How it leans is up to the crew (steer).
@@ -64,7 +66,7 @@ class Pair {
   show(name, x, y, z, { side = 1, off = 0, turn = 0, key = name, out = side } = {}) {
     const hand = handOf(name), own = `${key} ${hand.by || ''}`; let g = this.held.get(own); if (!g) { g = new THREE.Group(); this.held.set(own, g); this.root.add(g); const add = (m) => { const o = m.clone(); o.traverse((q) => { if (q.isMesh) q.customDepthMaterial = SHADE; }); g.add(o); }, m = shelf.get(hand, add); if (m) add(m); }
     // hand-set is a left hand, so that its own arm goes left.
-    const flip = name === 'hand-set' ? -side : side; g.scale.x = flip; g.quaternion.setFromAxisAngle(UP, turn).premultiply(this.lean); g.position.set(x, y, z).addScaledVector(wayOut(out, this.lean, V), off); g.visible = true; this.arms.push(armOf(name, x, y, z, side, turn));
+    const flip = name === 'hand-set' ? -side : side; g.scale.x = flip; g.quaternion.setFromAxisAngle(UP, turn).premultiply(this.lean); g.position.set(x, y, z).addScaledVector(wayOut(out, this.lean, V), off); g.visible = true; this.kept = { name, x, y, z, turn }; this.arms.push(armOf(name, x, y, z, side, turn));
   }
   // The wire between two toggles.
   wire(a, b, y, z) { let w = this.held.get('wire'); if (!w) { w = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9dee6, metalness: 0.6, roughness: 0.35 })); this.held.set('wire', w); this.root.add(w); } w.position.set((a + b) / 2, y, z); w.scale.x = b - a; w.visible = true; }
@@ -73,7 +75,7 @@ class Pair {
 
 export class Crew {
   constructor(terrain) {
-    this.terrain = terrain; this.stage = terrain.stage; this.works = new Map(); this.roads = new Map(); this.root = new THREE.Group(); terrain.slab.root.add(this.root); this.pairs = Array.from({ length: PAIRS }, () => new Pair(this.root)); this.jobs = []; this.feet = new Map(); this.touched = true; this.now = 0; this.wait = 0; this.asked = null; this.visits = 0;
+    this.terrain = terrain; this.stage = terrain.stage; this.works = new Map(); this.roads = new Map(); this.root = new THREE.Group(); terrain.slab.root.add(this.root); this.pairs = Array.from({ length: PAIRS }, () => new Pair(this.root)); this.jobs = []; this.feet = new Map(); this.touched = true; this.now = 0; this.wait = 0; this.halt = 0; this.asked = null; this.visits = 0;
     this.budget = 0; this.idle = false; this.retry = 0; this.land = null; this.counts = new Uint16Array(ACROSS * DEEP); this.stirred = new Float32Array(ACROSS * DEEP).fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = 0; this.loose = 0; this.beat = 0; this.floors = null; this.low = new Map(); this.high = new Float32Array(GROUND.w * GROUND.h); this.worn = new Float32Array(GROUND.w * GROUND.h); this.lie = null; this.uneven = true;
     this.book = () => null;      // the world on this level, kept with the game. main.js says
     this.game = () => 0;      // the game's own number
@@ -83,7 +85,7 @@ export class Crew {
   get world() { return this.book() || this.spare; }
   touch() { this.touched = true; }
   // There was a blow: nobody wants a hand in the picture now.
-  hold(s = HOLD) { this.wait = Math.max(this.wait, this.now + s); }
+  hold(s = HOLD) { this.halt = this.wait = Math.max(this.wait, this.now + s); }
   // Another level, or another way of looking at this one.
   reset() { for (const w of this.works.values()) this.strip(w); for (const r of this.roads.values()) this.lift(r); this.works.clear(); this.roads.clear(); for (const j of [...this.jobs]) this.leave(j); this.touched = true; this.asked = null; this.floors = null; this.view = null; this.from = null; this.counts.fill(0); this.stirred.fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = -99; this.low.clear(); this.high.fill(0); this.worn.fill(0); this.lie = null; this.uneven = this.fast = true; this.seenOf = null; this.terrain.slab.ground(this.high, this.worn); for (const p of this.pairs) p.rest = 0; this.wait = this.now + FIRST; }
   // Nothing is still on its way: whoever is at work lets go, and all that has been built stands where it belongs. The level may be about to be carried off (Terrain.leave).
@@ -100,7 +102,7 @@ export class Crew {
     const dt = Math.min(0.25, Math.max(0, t - this.now)); this.now = t; if (!this.stage.renderer) return; if (this.stage.shot) { if (!this.terrain.kept) { this.root.visible = false; return; } this.hold(FIRST); }      // on the way to another level what has been built there is set out, and nobody works
     if (this.root.visible !== this.on) { this.root.visible = this.on; for (const w of this.works.values()) this.place(w); for (const r of this.roads.values()) this.pave(r); this.stage.dirty = true; } if (!this.on) return;
     if (this.touched) { const first = !this.budget; this.plan(); this.fast ||= first; } if (!this.budget) return; this.fetch(); this.duck(); this.grade();
-    for (const r of this.roads.values()) if (r.sink) this.sink(r, dt); for (const j of [...this.jobs]) { j.a.hide(); j.b?.hide(); this.stage.dirty = true; for (const p of [j.a, j.b]) if (p) { this.steer(p, j); if (p.cost > TOOMUCH) this.withdraw(j); } this[j.kind === 'move' ? 'carry' : j.kind](j, dt); } for (const w of [...this.works.values()]) if (w.sunk !== undefined) this.sinkIn(w, dt); this.beat++; this.give();
+    for (const r of this.roads.values()) if (r.sink) this.sink(r, dt); for (const j of [...this.jobs]) { j.a.hide(); j.b?.hide(); this.stage.dirty = true; for (const p of [j.a, j.b]) if (p) { this.steer(p, j); if (p.cost > TOOMUCH) this.withdraw(j); } this[j.kind === 'move' ? 'carry' : j.kind](j, dt); if (isTrim(j.w) && this.jobs.includes(j) && j.a.arms.some((arm) => covers(arm, j.a.lean, this.picture, this.stage.camera, NEVER - 1) >= NEVER)) this.vanish(j); } for (const w of [...this.works.values()]) if (w.sunk !== undefined) this.sinkIn(w, dt); this.beat++; this.give();
     if (this.beat % TELL === 0 && this.onChange) { const { mark } = this.standing(this.world); if (mark !== this.toldOf) { this.toldOf = mark; this.onChange(); } }
   }
   // What stands on this level at this moment, and not what is still to be set down or is in a hand. Of another one: all that it has.
@@ -110,7 +112,7 @@ export class Crew {
   }
   // Takes in what is known by now: how much more may be built, and what stands where it may not stay.
   plan() {
-    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!this.out(spotOf(j.w))) this.withdraw(j); } this.floors = known.floors;
+    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!isTrim(j.w) && !this.out(spotOf(j.w))) this.withdraw(j); } this.floors = known.floors;
     if (T.known.size) this.asked ||= [...modelsOf(theme, styleOf(theme, game))];
     for (const list of [known.floors, known.walls]) for (const [x, y] of list) counts[patch(x, y)]++; const news = !this.counts.some((n) => n); counts.forEach((n, k) => { if (n !== this.counts[k] && !news) this.stirred[k] = this.news = this.now; }); this.counts = counts;
     for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && workOf(k, theme, game); if (w) this.add(w); else world.plots.delete(id); }
@@ -134,7 +136,7 @@ export class Crew {
   quiet(x, z) { const cell = patch(x, z), a = cell % ACROSS, b = Math.floor(cell / ACROSS); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (a + i >= 0 && a + i < ACROSS && b + j >= 0 && b + j < DEEP && this.now - this.stirred[(b + j) * ACROSS + a + i] < STILL) return false; return true; }
   // The ground moves to where it should be by now, and what stands on it goes with it.
   grade() {
-    if (this.uneven) { this.uneven = false; const { world } = this; this.lie = lieOf(world, this.land ||= survey(this.terrain.cell), this.terrain.theme, [...this.roads.values()].filter((r) => !(r.job?.kind === 'lay' && r.job.t < -GROOM))); }
+    if (this.uneven) { this.uneven = false; const { world } = this; this.lie = lieOf(world, this.land ||= survey(this.terrain.cell), this.terrain.theme, [...this.roads.values()].filter((r) => !(r.job?.kind === 'lay' && r.job.t < -groomOf(r)))); }
     if (!this.lie) return; const { high, worn } = this, { high: H, worn: W } = this.lie, { w, x0, z0, step } = GROUND, by = this.fast || this.stage.calm ? 9 : SWELL, box = [1e9, 1e9, -1e9, -1e9]; this.fast = false; let more = false;
     for (let k = 0; k < high.length; k++) { const a = H[k] - high[k], b = W[k] - worn[k]; if (!a && !b) continue; high[k] = Math.abs(a) <= by ? H[k] : high[k] + Math.sign(a) * by; worn[k] = Math.abs(b) <= by * 2 ? W[k] : worn[k] + Math.sign(b) * by * 2; more = true; const i = k % w, j = Math.floor(k / w); box[0] = Math.min(box[0], i); box[1] = Math.min(box[1], j); box[2] = Math.max(box[2], i); box[3] = Math.max(box[3], j); }
     if (!more) { this.lie = null; return; } const [a, b, c, d] = box.map((v, i) => (i % 2 ? z0 : x0) + v * step + (i < 2 ? -1 : 1)); this.terrain.slab.ground(high, worn, [a, b, c, d]); const in_ = (x, z) => x > a - 1 && x < c + 1 && z > b - 1 && z < d + 1;
@@ -152,15 +154,20 @@ export class Crew {
   aim(w) { const { goal } = this.stage; w.side = Math.abs(w.x - goal.x) < 1 ? (hash(w.id, 3, 5) < 0.5 ? -1 : 1) : Math.sign(w.x - goal.x); return w; }
 
   // ---- Keeping out of the way: an arm never lies over the hero, nor over the floors round them, if there is any way for it to lean (arms.js), and if there is none the hand is not there.
+  // Where the hero is about to be, if they are walking: the next squares that way, so that nobody reaches in just where they are going.
+  get ahead() {
+    const { x, z } = this.stage.goal, was = this.trod; if (!was || was.x !== x || was.z !== z) { const dx = x - (was?.x ?? x), dz = z - (was?.z ?? z), one = Math.max(Math.abs(dx), Math.abs(dz)); this.trod = { x, z, at: this.now, dx: one <= 2 ? Math.sign(dx) : 0, dz: one <= 2 ? Math.sign(dz) : 0 }; }
+    const { at, dx, dz } = this.trod; return (dx || dz) && this.now - at < GOING ? [1, 2].map((n) => ({ x: x + n * dx, z: z + n * dz })) : [];
+  }
   // What must be seen, as it is in the picture now.
   get picture() {
     if (this.drawn === this.now && this.view) return this.view; this.drawn = this.now; const { goal, camera } = this.stage, near = (x, y) => Math.hypot(x - goal.x, y - goal.z); camera.updateMatrixWorld();
-    return this.view = inPicture([{ x: goal.x, y: 0.6, z: goal.z, r: 1.25, cost: NEVER }, ...(this.floors || []).map(([x, y]) => { const d = near(x, y); return { x, y: 0.2, z: y, r: 0.4, cost: d < 2.6 ? 12 : d < 9 ? 3 : 0.5 }; })], camera);
+    return this.view = inPicture([{ x: goal.x, y: 0.6, z: goal.z, r: 1.25, cost: NEVER }, ...this.ahead.map(({ x, z }) => ({ x, y: 0.6, z, r: 0.8, cost: 12 })), ...(this.floors || []).map(([x, y]) => { const d = near(x, y); return { x, y: 0.2, z: y, r: 0.4, cost: d < 2.6 ? 12 : d < 9 ? 3 : 0.5 }; })], camera);
   }
   // Whether hands can get at a spot without that. two: for something this wide it takes both. Kept for a patch of clay at a time, for as long as the hero stays where they are.
   // most: how much of the floors may be covered for it.
   reachable(x, z, two = 0, most = FINE) {
-    const { goal, zoom } = this.stage, here = `${Math.round(goal.x)},${Math.round(goal.z)},${zoom.toFixed(1)},${this.floors?.length}`; if (here !== this.from) { this.from = here; this.ways = new Map(); } const a = Math.floor(x / 1.5), b = Math.floor(z / 1.5), key = `${a},${b},${two > WIDE ? Math.round(two * 2) : 0}`; let cost = this.ways.get(key);
+    const { goal, zoom } = this.stage, here = `${Math.round(goal.x)},${Math.round(goal.z)},${zoom.toFixed(1)},${this.floors?.length},${this.ahead.map((p) => `${p.x} ${p.z}`)}`; if (here !== this.from) { this.from = here; this.ways = new Map(); } const a = Math.floor(x / 1.5), b = Math.floor(z / 1.5), key = `${a},${b},${two > WIDE ? Math.round(two * 2) : 0}`; let cost = this.ways.get(key);
     if (cost === undefined) { const u = (a + 0.5) * 1.5, v = (b + 0.5) * 1.5; ({ cost } = leanFor(this.gripped(u, TOP, v, two, Math.sign(u - goal.x) || 1), this.picture, this.stage.camera, null, FINE)); this.ways.set(key, cost); } return cost <= most;
   }
   // Nobody can get at this spot after all, as long as the hero stays where they are.
@@ -179,22 +186,24 @@ export class Crew {
   needs(pair, j, all) {
     const { w } = j, out = [...pair.last]; if (j.kind === 'build') { for (let n = w.n + 1; n <= Math.min(j.until, all ? 99 : w.n + 1); n++) { const { x, y, z, h, r } = this.size(w, n); out.push(...this.gripped(x, y + (r > WIDE ? 0 : h * 0.86), z, r, w.side)); } }
     else if (all && j.kind === 'move') for (const o of j.to ? [j.scar, w] : [j.scar]) out.push(...this.gripped(o.x, TOP, o.z, pair === j.a ? w.r : 0, j.scar.side));
-    else if (j.kind === 'lay' && isTrim(w)) { const n = Math.floor(Math.max(0, j.t) / SETTLE), k = Math.max(0, Math.floor((1 + j.t / GROOM) * j.way.length)); for (const [x, z] of j.t < 0 && j.way.length ? [...j.way.slice(k, k + 6), ...w.steps.slice(0, 1)] : w.steps.slice(n, n + 2)) out.push(this.finger(x, z, j.side)); }
+    else if (j.kind === 'lay' && isTrim(w)) { const n = Math.floor(Math.max(0, j.t) / settleOf(w)), k = Math.max(0, Math.floor((1 + j.t / groomOf(w)) * j.way.length)); for (const [x, z] of j.t < 0 && j.way.length ? [...j.way.slice(k, k + 6), ...w.steps.slice(0, 1)] : w.steps.slice(n, n + 2)) out.push(this.finger(x, z, j.side)); }
     if (!out.length) { const { x, z } = spotOf(w); out.push(...this.gripped(x, TOP, z, 0, j.side ?? w.side ?? 1)); } return out;
   }
   steer(pair, j, first = false) {
-    if (j.lean) { if (first) { pair.to = j.lean; pair.cost = 0; } else if (this.beat % 2 === 0) { const best = leanFor(this.needs(pair, j, false), this.picture, this.stage.camera, pair.to, SOME); pair.to = best.q; pair.cost = best.cost; } } else if (first || (this.beat + this.pairs.indexOf(pair)) % 4 === 0) { const best = leanFor(this.needs(pair, j, first), this.picture, this.stage.camera, first ? null : pair.to, first ? 0 : FINE); pair.to = best.q; pair.cost = best.cost; }
+    if (j.lean) { if (first) { pair.to = j.lean; pair.cost = 0; } else { const best = leanFor(this.needs(pair, j, false), this.picture, this.stage.camera, pair.to, SOME); pair.to = best.q; pair.cost = best.cost; } } else if (first || (this.beat + this.pairs.indexOf(pair)) % 4 === 0) { const best = leanFor(this.needs(pair, j, first), this.picture, this.stage.camera, first ? null : pair.to, first ? 0 : FINE); pair.to = best.q; pair.cost = best.cost; }
     if (first) pair.lean.copy(pair.to); else pair.lean.rotateTowards(pair.to, TURN);
   }
   // It finishes what it is just putting down and goes.
   withdraw(j) {
     if (j.quit) return; j.quit = true; const { w } = j; if (j.kind === 'build') { const s = progress(w, w.t); j.until = Math.min(j.until, s.doing === 'set' ? s.on : s.doing ? 0 : j.until); }
-    else if (j.kind === 'lay' && isWild(w) && w.a !== 'rails') { const n = Math.max(0, Math.floor(j.t / SETTLE) + 1); if (n < w.steps.length) { for (let i = n; i < w.steps.length; i++) if (w.put.has(i)) this.unstep(w, i); w.steps = w.steps.slice(0, n); const kept = this.world.roads.get(w.id); if (kept) kept.steps = w.steps; } }
+    else if (j.kind === 'lay' && isWild(w) && w.a !== 'rails') { const trim = isTrim(w), n = trim && j.t < 0 ? 0 : Math.max(0, Math.floor(j.t / settleOf(w)) + 1); if (trim) { j.away = 0; this.uneven = true; } if (n < w.steps.length) { for (let i = n; i < w.steps.length; i++) if (w.put.has(i)) this.unstep(w, i); w.steps = w.steps.slice(0, n); const kept = this.world.roads.get(w.id); if (kept) kept.steps = w.steps; } }
   }
+  // An arm that trims would be over the hero: it is not there any more, before anybody has seen it there. What it was setting down is down.
+  vanish(j) { this.withdraw(j); this.fillRoad(j.w); this.leave(j); }
 
   // ---- Who does what
   get free() { return this.pairs.filter((p) => !p.job); }
-  start(kind, w, more = {}) { const { free } = this, a = free.sort((p, q) => p.rest - q.rest)[0], j = { kind, w, a, ...more }; j.a.job = j; if (kind === 'move') { j.b = free[1]; j.b.job = j; } w.job = j; this.jobs.push(j); for (const p of [j.a, j.b]) if (p) { p.arms = []; p.last = []; this.steer(p, j, true); } return j; }
+  start(kind, w, more = {}) { const { free } = this, a = free.sort((p, q) => p.rest - q.rest)[0], j = { kind, w, a, ...more }; j.a.job = j; if (kind === 'move') { j.b = free[1]; j.b.job = j; } w.job = j; this.jobs.push(j); for (const p of [j.a, j.b]) if (p) { p.arms = []; p.last = []; p.kept = null; this.steer(p, j, true); } return j; }
   leave(j) { for (const p of [j.a, j.b]) if (p) { p.job = null; p.hide(); if (j.kind === 'build' || j.kind === 'lay') p.rest = this.now + REST * (this.left > 36 ? 0.5 : 1) * (0.7 + 0.6 * hash(this.visits++, 7, 3)); } j.w.job = null; this.jobs = this.jobs.filter((o) => o !== j); if (j.kind === 'lay' && !j.w.steps.length && !j.w.at && !j.w.cut) { this.roads.delete(j.w.id); this.world.roads.delete(j.w.id); } this.idle = false; this.stale = true; this.went = this.now; }
   // How much there is still to do that nobody is at.
   get left() { let n = owing(this.world, this.land ||= survey(this.terrain.cell), this.terrain.theme, this.game(), this.budget); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
@@ -207,21 +216,21 @@ export class Crew {
   give() {
     const { calm } = this.stage, { terrain: T, world } = this;
     for (const w of [...this.works.values()]) { if (w.job) continue; if (w.sunk !== undefined) continue; if (w.lost) { if (this.mending && w.put.size) { w.lost = false; w.sunk = 0; } else this.move(w); } else if (!w.put.size) this.fill(w); } for (const r of [...this.roads.values()]) { if (r.job) continue; if (r.lost) this.unmake(r); else if (!r.loose && r.put.size < r.steps.length) this.fillRoad(r); }
-    if ((this.idle && this.now < this.retry) || (!calm && (this.now < this.wait || !this.equipped))) return;
+    if ((this.idle && this.now < this.retry) || (!calm && (this.now < this.halt || !this.equipped))) return; const early = !calm && this.now < this.wait;
     for (let i = calm ? 20 : 1; i--;) {
       // One pair is enough as a rule, and it rests between visits, but there are more when a great deal has been found. What is hardly worth coming for waits until there is more of it.
-      const avoid = [...this.jobs.filter((j) => j.scar).map((j) => j.scar), ...[...this.roads.values()].filter((r) => r.spot).map((r) => r.spot)], left = this.left, at = this.jobs.filter((j) => j.kind === 'build' || j.kind === 'lay').length, busy = at + this.free.filter((p) => p.rest > this.now).length; const shown = this.jobs.filter((j) => !this.out(spotOf(j.w))).length >= SHOWN; const more = this.wildLeft(avoid), trim = !at && !this.mending && this.now - (this.went ?? -99) > BREATH && this.trims.some((c) => this.seen(c)); const tired = !calm && busy >= handsFor(Math.max(0, left) + more + 6 * at); if (!calm && ((tired && !trim) || !this.free.length)) return;      // tired: they only get up to trim
+      const avoid = [...this.jobs.filter((j) => j.scar).map((j) => j.scar), ...[...this.roads.values()].filter((r) => r.spot).map((r) => r.spot)], left = this.left, at = this.jobs.filter((j) => j.kind === 'build' || j.kind === 'lay').length, busy = at + this.free.filter((p) => p.rest > this.now).length; const shown = this.jobs.filter((j) => !this.out(spotOf(j.w))).length >= SHOWN; const more = this.wildLeft(avoid), trim = at < SHOWN && !this.mending && this.now - (this.went ?? -99) > BREATH && this.trims.some((c) => this.seen(c)); const tired = !calm && busy >= handsFor(Math.max(0, left) + more + 6 * at); const only = tired || early; if (!calm && ((only && !trim) || !this.free.length)) return;      // only: they get up to trim and for nothing else
       const { goal } = this.stage, away = (x, z) => Math.hypot(x - goal.x, z - goal.z), known = [...this.works.values()].filter((w) => w.job || w.lost || !w.put.size);
-      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { paid: this.budget, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), quiet: (x, z) => calm || this.quiet(x, z), may: (x, z, r, two = false, trim = false) => calm || (away(x, z) > NEAR + r && (!shown || this.out({ x, z })) && this.reachable(x, z, two ? r : 0, trim ? SOME : FINE)) }); if (!task || (tired && !(task.road && isTrim(task.road)))) { this.idle = true; this.retry = this.now + 3; return; } this.stale = true;
+      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { paid: this.budget, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), only, quiet: (x, z) => calm || this.land.shut(x, z) || this.quiet(x, z), may: (x, z, r, two = false, trim = false) => calm || (away(x, z) > (trim ? BESIDE : NEAR) + r && (!shown || this.out({ x, z })) && this.reachable(x, z, two ? r : 0, trim ? SOME : FINE)) }); if (!task) { this.idle = true; this.retry = this.now + (trim ? AGAIN : only ? 0 : 3); return; } this.stale = true;
       if (task.kind !== 'grow' && !(task.road && isWild(task.road) && task.road.a !== 'rails')) {
         const list = this.hindrance(spotsOf(task)); if (!list) return; if (list.length) { if (task.kind === 'plot' && !this.ready(workOf(task.plot, T.theme, this.game()))) return; const { plot } = task, spot = plot && { ...plot, r: workOf(plot, T.theme, this.game()).r }; this.unmake(this.apart(list, plot && (() => this.begin(plot)), spot)); if (calm) continue; return; }
       }
       if (task.kind === 'road') { const r = { ...task.road, put: new Map() }; if (!this.paved(r)) return;
         const { x, z } = r.cut || !r.at ? spotOf({ ...r, steps: r.cut ? [] : r.steps }) : spotOf({ ...r, steps: [] }), own = r.cut && new Set(r.cut), ground = r.at || r.cut, side = Math.sign(x - goal.x) || 1, whole = own ? (a, b) => own.has(Math.round(b) * COLS + Math.round(a)) : (a, b) => this.land.wild[Math.round((b - GROUND.z0) / GROUND.step) * GROUND.w + Math.round((a - GROUND.x0) / GROUND.step)] > 0;
-        let lean = null, way = ground && !calm ? strokes({ x, z, r: own ? Math.max(...r.cut.map((q) => Math.hypot(q % COLS - x, Math.floor(q / COLS) - z))) + 0.4 : GROUND.wide * 0.42 }, (a, b) => away(a, b) > NEAR && whole(a, b)) : [];
+        let lean = null, way = ground && !calm ? strokes({ x, z, r: own ? Math.max(...r.cut.map((q) => Math.hypot(q % COLS - x, Math.floor(q / COLS) - z))) + 0.4 : GROUND.wide * 0.42 }, (a, b) => away(a, b) > (own ? BESIDE : NEAR) && whole(a, b)) : [];
         if (isTrim(r) && !calm) { const all = [...way, ...r.steps], how = this.leanOver(all.length ? all : [[x, z]], side); if (!how) { for (const [a, b] of [[x, z], ...r.steps]) this.shun(a, b); this.stale = true; return; } lean = how.q; way = way.filter(([a, b]) => how.ok(a, b)); r.steps = task.road.steps = r.steps.filter(([a, b]) => how.ok(a, b)); }
         world.next = r.id + 1; if (task.yard) world.plots.get(task.yard).yard = true; if (!r.steps.length && !r.at && !r.cut) continue; world.roads.set(r.id, task.road); this.roads.set(r.id, r); if (r.at || r.cut) this.uneven = true; if (calm) { this.fillRoad(r); continue; }
-        this.start('lay', r, { t: -ENTER - (ground ? GROOM : 0), way, side, lean }); continue; }
+        this.start('lay', r, { t: -ENTER - (ground ? groomOf(r) : 0), way, side, lean }); continue; }
       let w = this.works.get(task.id); if (task.kind === 'plot') { const probe = workOf(task.plot, T.theme, this.game()); if (!this.ready(probe)) return; this.begin(task.plot); continue; }
       if (!this.ready(w)) return; const until = w.parts.length; if (calm) { w.n = until; w.t = setAt(until); this.save(w); this.fill(w); } else this.start('build', this.aim(w), { into: ENTER, until });
     }
@@ -340,9 +349,11 @@ export class Crew {
   fillRoad(r) { if (this.paved(r)) for (let i = 0; i < r.steps.length; i++) if (!r.put.has(i)) this.step(r, i); }
   // Pebbles are pressed in one handful after another, and then what stands in the yard is set down.
   lay(j, dt) {
-    const pace = isWild(j.w) && j.w.a !== 'rails' ? SETTLE : STEP, ground = j.w.at || j.w.cut, { w: r, a, side, way } = j, was = j.t; j.t += dt; if (ground && was < -GROOM && j.t >= -GROOM) this.uneven = true; const k = Math.floor(Math.max(0, j.t) / pace), p = Math.max(0, j.t) / pace - k, n = r.steps.length; if (r.lost) { this.leave(j); const i = Math.min(n - 1, k); this.unmake(r, r.put.has(i) && p < 0.5 && j.t < n * pace ? i : -1, side); return; }
+    const pace = isWild(j.w) && j.w.a !== 'rails' ? settleOf(j.w) : STEP, groom = groomOf(j.w), ground = j.w.at || j.w.cut, { w: r, a, side, way } = j, was = j.t; j.t += dt; if (ground && was < -groom && j.t >= -groom) this.uneven = true; const k = Math.floor(Math.max(0, j.t) / pace), p = Math.max(0, j.t) / pace - k, n = r.steps.length; if (r.lost) { this.leave(j); const i = Math.min(n - 1, k); this.unmake(r, r.put.has(i) && p < 0.5 && j.t < n * pace ? i : -1, side); return; }
+    // Somebody is about to walk under the arm that trims there: it lets go of what it has and is gone. Whatever is left to do is done on another visit.
+    if (j.away !== undefined) { for (let i = 0; i < n; i++) if (!r.put.has(i) || r.put.get(i)[0]) this.step(r, i); const q = a.kept; j.away += dt / (ENTER / 2); if (j.away >= 1 || !q) this.leave(j); else a.show(q.name, q.x, q.y, q.z, { side, off: j.away * 5, turn: q.turn }); return; }
     // First the ground: a rib goes over it, and it comes up or goes down under that.
-    if (j.t < 0 && ground) { if (way.length) { const q = way[Math.max(0, Math.min(way.length - 1, Math.floor((1 + j.t / GROOM) * way.length)))], off = Math.max(0, -j.t - GROOM) / ENTER; a.show('hand-rib', q[0], this.top(q[0], q[1]) + 0.02, q[1], { side, off: off * off, turn: -0.7 }); } return; }
+    if (j.t < 0 && ground) { if (way.length) { const q = way[Math.max(0, Math.min(way.length - 1, Math.floor((1 + j.t / groom) * way.length)))], off = Math.max(0, -j.t - groom) / ENTER; a.show('hand-rib', q[0], this.top(q[0], q[1]) + 0.02, q[1], { side, off: off * off, turn: -0.7 }); } return; }
     if (!n) { this.leave(j); return; }
     for (let i = 0; i < Math.min(k, n); i++) if (!r.put.has(i) || r.put.get(i)[0]) this.step(r, i);
     const i = Math.min(k, n - 1), over = j.t >= n * pace, up = over ? 0 : (1 - ease(p / 0.55)) * 0.55, off = j.t < 0 ? (j.t / ENTER) ** 2 : over ? ((j.t - n * pace) / ENTER) ** 2 : 0, [x, z] = r.steps[i]; if (!over) this.step(r, i, up); if (off < 1) a.show('hand-pinch', x, this.sits(r, i) + up + this.held(r, i), z, { side, off }); if (j.t >= n * pace + ENTER) this.leave(j);
