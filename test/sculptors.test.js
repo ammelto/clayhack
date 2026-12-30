@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROLES } from '../src/game/roles.js';
-import { SCULPTORS } from '../src/models/props/hands.js';
+import { FORE, SCULPTORS, UPPER } from '../src/models/props/hands.js';
 import { build, modelKey } from '../src/models/registry.js';
 import { HANDS } from '../src/view/journey.js';
+import { ROUND } from '../src/view/person.js';
 import { handOf, hired } from '../src/view/sculptor.js';
 import { TitleSet } from '../src/view/title.js';
 
@@ -24,6 +25,10 @@ describe('the sculptors', () => {
       for (const m of meshes(o)) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.y < 2.6 || p.y > 24) continue; const k = Math.floor(p.y / 0.4), r = rings.get(k) || [1e9, -1e9]; r[0] = Math.min(r[0], p.x - p.y * 0.17); r[1] = Math.max(r[1], p.x - p.y * 0.17); rings.set(k, r); } }
       for (const [k, [a, b]] of rings) expect((b - a) / 2, `${name} at ${(k * 0.4).toFixed(1)}`).toBeLessThan(THICK + 0.1);
     }
+  }, 60000);
+  it('have arms in two pieces, as long as they are said to be, no thicker than is allowed for, and alike where they meet', () => {
+    for (const { model } of ROLES) { const size = (name) => { const b = new THREE.Box3().setFromObject(build(handOf(name, model))); return b; }, fore = size('arm-fore'), upper = size('arm-upper'); expect(meshes(build(handOf('hand-carry', model))).length, model).toBeGreaterThan(1);
+      for (const [b, long] of [[fore, FORE], [upper, UPPER]]) { expect(b.max.y, model).toBeGreaterThan(long); expect(b.max.y, model).toBeLessThan(long + ROUND + 0.1); } expect(upper.max.x, model).toBeLessThan(ROUND + 0.08); expect(upper.max.x, model).toBeGreaterThan(0.25); }
   }, 60000);
   it('are told apart by the shelf, which keeps one of each', () => { const keys = ROLES.flatMap((r) => ALL.map((n) => modelKey(handOf(n, r.model)))); expect(new Set(keys).size).toBe(ROLES.length * ALL.length); });
 });

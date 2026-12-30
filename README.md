@@ -139,9 +139,11 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Each game has its own, from a number kept in its atlas. `src/models/props/meadow.js` has what stands on it and `src/models/bodies/lawn.js` is the grass.
 - `src/view/journey.js` is what happens when the hero takes some stairs, and `src/view/passage.js` shows it on the stage of the game itself: the slabs are the two
   levels as they are played on, in the same light, so nothing changes its looks on the way. For that `src/view/terrain.js` keeps the level the hero leaves
-  while it makes the next one beside it, and puts it away afterwards. The first time they come to a level, the sculptor's hands put a new slab on the
-  table. After that they take its slab from the tower. One hand carries the hero over, and the other two put the old slab away in its place. `test/journey.test.js`
-  goes through every pose, so that no slab, hand or hero goes through anything else. Any key skips it,
+  while it makes the next one beside it, and puts it away afterwards. The first time they come to a level, the sculptor puts a new slab on the
+  table. After that somebody else from the class, who stands beside the tower, takes its slab out of it and hands it over. Then the sculptor carries the hero across, and the other one puts the old slab away in its place.
+  - Nobody is ever seen but for their arms and the shadow they throw. `src/view/person.js` has what makes them people all the same: both arms come from one pair of shoulders, are three hands long, bend at the elbow, and whoever
+    cannot reach something leans over or takes a step. The camera moves over a little when they do, so that no shoulder comes into the picture.
+  - `test/journey.test.js` goes through every pose, on every shape of screen, so that no slab, arm or hero goes through anything else and nobody is seen. `shoulders()` in `test/browser-tower.js` looks for them in the real page. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
@@ -206,7 +208,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/crew.js` is the sculptors at work: while the game is played, hands come in and build a world on the clay nobody walks on, the way potters join
   clay to a slab. They score the foot of a piece with a fork, brush on slip, press it down, work a coil into the seam, and set the small parts on it. Those are the only
   marks there are on the slab. With reduced motion the pieces are just there.
-  - Every hero was made by a different sculptor, and theirs are the hands that build while that hero is played, that put the next level on the table, and that see to them at the end. Thirteen pairs of
+  - Every hero was made by a different sculptor, and theirs are the hands that build while that hero is played, that put the next level on the table, and that see to them at the end. Only whoever helps at the tower is one of the others. Thirteen pairs of
     arms are in `src/models/props/hands.js`: a flowered shirt and a watch, a tattoo and nothing else, a robe with stars. `src/view/sculptor.js` knows whose turn it is. `gallery.html?show=sculptors` has all of them.
   - `src/view/diorama.js` has the rules: what is built in each part of the dungeon, where, and what comes next. One home becomes a hamlet, a village, a town and a city, or whatever a level's own
     creatures have instead, with wild land round it. Every floor that is found pays for a little more. The ground rises and dips, and `finish()` fills in what is left for the finished sculpture, so that no slab has bare clay. `test/diorama.test.js` keeps it so.
