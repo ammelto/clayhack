@@ -41,7 +41,8 @@ export class Person {
   // The elbow is down and out, but not in the table.
   bend(a) {
     const u = a.shoulder.clone().sub(a.wrist), d = Math.min(u.length(), REACH * 0.999); u.normalize(); const x = (FORE * FORE - UPPER * UPPER + d * d) / (2 * d), h = Math.sqrt(Math.max(0, FORE * FORE - x * x));
-    for (const low of [-0.8, -0.4, 0, 0.4, 0.9, 2]) { const p = (a.to.out || this.across.clone().multiplyScalar(a.s)).clone().multiplyScalar(0.8).addScaledVector(UP, low); p.addScaledVector(u, -p.dot(u)).normalize(); a.elbow.copy(a.wrist).addScaledVector(u, x).addScaledVector(p, h); if (a.elbow.y > this.floor) break; }
+    const side = this.across.clone().multiplyScalar(a.s), ways = [...[-0.8, -0.4, 0, 0.4].map((low) => [a.to.out || side, low]), ...[-0.8, -0.4, 0, 0.4, 0.9, 2].map((low) => [side, low])];      // where it should go, or to the side, and over the shoulder only when there is nothing else
+    for (const [way, low] of ways) { const p = way.clone().multiplyScalar(0.8).addScaledVector(UP, low); p.addScaledVector(u, -p.dot(u)).normalize(); a.elbow.copy(a.wrist).addScaledVector(u, x).addScaledVector(p, h); if (a.elbow.y > this.floor) break; }
   }
   // A hand goes along with its arm as far as a wrist lets it, and as what it holds does.
   turn(a) {
