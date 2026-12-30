@@ -8,8 +8,8 @@ import { propNamed } from '../src/models/registry.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { FRONT, STOREY, WING, placeOf, rackOf } from '../src/view/rack.js';
 import { BROAD, REACH } from '../src/view/person.js';
-import { mateOf } from '../src/view/sculptor.js';
-import { SIZE, tablet } from '../src/view/tablet.js';
+import { matesOf } from '../src/view/sculptor.js';
+import { SIZE, SQUARE, tablet } from '../src/view/tablet.js';
 import { themeFor } from '../src/view/themes.js';
 
 let TowerView, HANDS;
@@ -57,20 +57,25 @@ describe('the tower', () => {
   it('is made of the same slabs as the map in the corner', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
 });
 
-// Whether a shoulder of somebody is in the picture, when the camera is as far out as it goes.
-const seenBy = (j, who) => { const c = j.lens(); c.position.add(j.rise); c.updateMatrixWorld(); return who.arms.some((o) => { const { up, aside } = j.over_(c, o); return up > 1e-6 && aside > 1e-6; }); };
+// Whether a shoulder of somebody is in the picture. The camera is that of view/passage.js on its way out and in again, in the sizes of the tower.
+const BIG = 1 / SQUARE, CLOSE = Math.hypot(10, 8.6) / BIG, STEEP = Math.atan2(10, 8.6);
+const inView = (j, [w, h]) => {      // for a place: whether something that is so thick would be seen there
+  const far = j.o * (1 - j.i), off = j.span / (w / h) / 2 / Math.tan(Math.PI / 12), d = Math.exp(Math.log(CLOSE) * (1 - far) + Math.log(off) * far), tilt = STEEP + (j.wideTilt - STEEP) * far, at = (j.i > 0 ? j.came : j.left).clone().lerp(j.mid, (d - CLOSE) / (off - CLOSE)).addScaledVector(j.rise, far);
+  const c = new THREE.PerspectiveCamera(30, w / h, 0.05, 400), t = Math.tan(Math.PI / 12); c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.updateMatrixWorld();
+  return (place, thick) => { const p = place.clone().applyMatrix4(c.matrixWorldInverse), y = (t * -p.z) / (1 + (j.zoom - 1) * far); return p.z < 0 && Math.abs(p.x) < (y * w) / h + thick && Math.abs(p.y) < y + thick; };
+};
 // Every pose of the way from one level to another, with what is in the picture.
 function film(p, from, to, first, [w, h] = [1440, 900], left = { x: 12, y: 8 }, spot = 10) {
   const v = new TowerView({ picture: false }), was = { level: from, ...left, kind: 'down' }; Object.assign(v, { w, h, cx: w / 2, cy: h / 2 }); v.stand(who, spot, 6, 'floor'); let over = 0; expect(v.travel(p, atlas, { from, to, was, first }, { done: () => { over++; } })).toBe(true);
-  const j = v.journey, poses = []; for (let t = 0; !over && t < 9; t += 1 / 12) { while (v.stock(j.fine)); j.pose = -1; j.t = t; j.frame(t); poses.push({ t, a: boxOf(j.a), b: j.b.g.visible ? boxOf(j.b) : null, others: [...v.slabs.values()].filter((s) => s !== j.a && s !== j.b && s.g.visible).map((s) => boxOf(s)), hero: v.hero.position.clone(), far: j.o * (1 - j.i), rise: j.rise, people: [['the sculptor', j.sculptor], ['the other one', j.mate]].filter(([, q]) => q.g.visible).map(([name, q]) => ({ name, middle: q.middle.clone(), seen: seenBy(j, q), arms: q.arms.map((o) => ({ palm: o.to.at.clone().add(new THREE.Vector3(0, 0.1, 0.4).applyQuaternion(o.turn)), carry: o.to.name === 'carry', wrist: o.wrist.clone(), elbow: o.elbow.clone(), shoulder: o.shoulder.clone() })) })) }); j.t = t; if (t >= j.end) j.finish(); }
+  const j = v.journey, poses = []; for (let t = 0; !over && t < 9; t += 1 / 12) { while (v.stock(j.fine)); j.pose = -1; j.t = t; j.frame(t); poses.push({ t, a: boxOf(j.a), b: j.b.g.visible ? boxOf(j.b) : null, others: [...v.slabs.values()].filter((s) => s !== j.a && s !== j.b && s.g.visible).map((s) => boxOf(s)), hero: v.hero.position.clone(), far: j.o * (1 - j.i), rise: j.rise, people: [['the sculptor', j.sculptor], ['the one on the left', j.mates[0]], ['the one on the right', j.mates[1]]].filter(([, q]) => q.g.visible).map(([name, q]) => ({ name, middle: q.middle.clone(), seen: q.arms.some((o) => inView(j, [w, h])(o.shoulder, 0.4)), stray: q.arms.some((o) => inView(j, [w, h])(o.elbow, 0.1) && !inView(j, [w, h])(o.wrist, 0.4)), arms: q.arms.map((o) => ({ palm: o.to.at.clone().add(new THREE.Vector3(0, 0.1, 0.4).applyQuaternion(o.turn)), carry: o.to.name === 'carry', wrist: o.wrist.clone(), elbow: o.elbow.clone(), shoulder: o.shoulder.clone() })) })) }); j.t = t; if (t >= j.end) j.finish(); }
   return { v, j, poses, over };
 }
-const WAYS = { 'a new level': [plan(4, 4), 3, 4, true], 'back up': [plan(4, 3), 4, 3, false], 'back down': [plan(5, 3), 2, 3, false], 'a new branch': [plan(4, 54, [4]), 3, 54, true], 'back from a branch': [plan(5, 3, [4, 5]), 54, 3, false], 'the top of it': [plan(3, 1), 2, 1, false] };
+const WAYS = { 'a new level': [plan(4, 4), 3, 4, true], 'back up': [plan(4, 3), 4, 3, false], 'back down': [plan(5, 3), 2, 3, false], 'a new branch': [plan(4, 54, [4]), 3, 54, true], 'back from a branch': [plan(5, 3, [4, 5]), 54, 3, false], 'back into a branch': [plan(5, 54, [4, 5]), 3, 54, false], 'the top of it': [plan(3, 1), 2, 1, false] };
 describe('taking some stairs', () => {
   for (const [name, args] of Object.entries(WAYS)) it(`${name}: puts one slab on the table and the other away`, () => {
     const { v, j, poses, over } = film(...args), end = poses.at(-1), start = poses[0]; expect(over).toBe(1); expect(start.a).toEqual(new THREE.Box3(new THREE.Vector3(SIZE.x0, SIZE.y0, SIZE.z0), new THREE.Vector3(SIZE.x1, SIZE.y1, SIZE.z1)).translate(v.work));
     expect(j.a.g.position.distanceTo(placeOf(j.from))).toBeLessThan(1e-6); expect(j.b.g.position.y + SIZE.y0).toBeCloseTo(v.rack.desk); expect(j.b.g.position.z).toBeGreaterThan(v.work.z + 2); expect(end.hero.distanceTo(j.came)).toBeLessThan(1e-6); expect(start.hero.distanceTo(j.left)).toBeLessThan(1e-6); expect(end.people).toEqual([]);
-    if (args[3]) expect(start.b).toBeNull(); else expect(start.b.min.z).toBeCloseTo(SIZE.z0);      // a new one was nowhere before; an old one comes from its place
+    if (args[3]) expect(start.b).toBeNull(); else if (args[2] < 50) expect(start.b.min.z).toBeCloseTo(SIZE.z0); else expect(start.b.min.z).toBeGreaterThan(SIZE.z1);      // a new one was nowhere before; an old one comes from its place, and has been taken out already if that is in another column
   });
   for (const [name, args] of Object.entries(WAYS)) it(`${name}: nothing goes through anything else`, () => {
     const { v, poses } = film(...args), slack = 0.02; const hits = (p, q) => p.clone().expandByScalar(-slack).intersectsBox(q);
@@ -88,12 +93,24 @@ describe('taking some stairs', () => {
   });
   const SCREENS = { desktop: [1440, 900], square: [1000, 1000], 'an old one': [1024, 768], 'a wide one': [1920, 1080], 'a very wide one': [2560, 1080], 'a phone': [390, 844], 'a phone on its side': [844, 390] }, SPOTS = [[{ x: 3, y: 1 }, 70], [{ x: 40, y: 1 }, 40], [{ x: 76, y: 1 }, 5], [{ x: 40, y: 20 }, 74]];
   for (const [screen, size] of Object.entries(SCREENS)) it(`shows nobody on ${screen}, and only arms that are as long as arms are`, () => {
-    for (const [name, args] of Object.entries(WAYS)) for (const [left, spot] of SPOTS) for (const { t, far, people } of film(...args, size, left, spot).poses) for (const q of people) {
-      const at = `${name}, ${q.name}, from ${left.x} ${left.y} to ${spot}, ${t.toFixed(2)}`; expect(q.arms[0].shoulder.distanceTo(q.arms[1].shoulder), at).toBeCloseTo(2 * BROAD); if (far > 0.95) expect(q.seen, `a shoulder: ${at}`).toBe(false);
+    for (const [name, args] of Object.entries(WAYS)) for (const [left, spot] of SPOTS) for (const { t, people } of film(...args, size, left, spot).poses) for (const q of people) {
+      const at = `${name}, ${q.name}, from ${left.x} ${left.y} to ${spot}, ${t.toFixed(2)}`; expect(q.arms[0].shoulder.distanceTo(q.arms[1].shoulder), at).toBeCloseTo(2 * BROAD); expect(q.seen, `a shoulder: ${at}`).toBe(false); if (q.name === 'the sculptor') expect(q.stray, `an elbow and no hand: ${at}`).toBe(false);
       for (const o of q.arms) expect(o.wrist.distanceTo(o.shoulder), at).toBeLessThan(REACH * 1.02);
     }
   }, 60000);
-  it('has two people, in different sleeves', () => { for (const r of [...ROLES.map((o) => o.model), undefined]) { expect(mateOf(r)).not.toBe(r); expect(SCULPTORS[mateOf(r)]).toBeTruthy(); } });
+  // A slab falls that is held on one side only. There have to be hands, or bars of the tower, under it on both sides of its middle, whichever way one looks.
+  for (const [name, args] of Object.entries(WAYS)) it(`${name}: no slab is ever held up on one side only`, () => {
+    const { v, j, poses } = film(...args); let up = 0;
+    for (const { t, a, b, people } of poses) for (const [what, m, home] of [['the old slab', a, placeOf(j.from)], ['the new slab', b, placeOf(j.to)]]) {
+      if (!m || m.min.y - v.rack.desk < 1e-6) continue; const mid = m.getCenter(new THREE.Vector3()), low = home.y + SIZE.y0, at = `${what}, ${t.toFixed(2)}`, on = [];
+      if (Math.abs(mid.x - home.x) < 0.01 && Math.abs(m.min.y - low) < 0.04) { const z0 = Math.max(m.min.z, SIZE.z0), z1 = Math.min(m.max.z, SIZE.z1 - 0.22); if (z1 > z0) for (const x of [m.min.x, m.max.x]) on.push([x, z0], [x, z1]); if (z0 < mid.z && z1 > mid.z) continue; }
+      up++; for (const q of people) if (q.name !== 'the sculptor') for (const o of q.arms) if (m.distanceToPoint(o.palm) < 0.45) on.push([o.palm.x, o.palm.z]);
+      if (b === m && m.min.y - v.rack.desk < 0.25 && !on.length) continue;      // it is let go of from no higher than that
+      const x = on.map((o) => o[0]), z = on.map((o) => o[1]); expect(Math.min(...x), `left: ${at}`).toBeLessThan(mid.x - 3); expect(Math.max(...x), `right: ${at}`).toBeGreaterThan(mid.x + 3); expect(Math.min(...z), `behind: ${at}`).toBeLessThan(mid.z - 0.1); expect(Math.max(...z), `in front: ${at}`).toBeGreaterThan(mid.z + 0.1);
+    }
+    expect(up).toBeGreaterThan(8);
+  });
+  it('has three people, in different sleeves', () => { for (const r of [...ROLES.map((o) => o.model), undefined]) { const all = [r, ...matesOf(r)]; expect(all.length).toBe(3); expect(new Set(all).size, r).toBe(3); for (const m of matesOf(r)) expect(SCULPTORS[m]).toBeTruthy(); } });
   it('is over sooner when the slab was made long ago', () => { const { j } = film(...WAYS['back up']); expect(j.end).toBeLessThan(film(...WAYS['a new level']).j.end); });
   it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
   it('has its hands', () => { for (const n of HANDS) expect(propNamed(n), n).toBeTruthy(); });

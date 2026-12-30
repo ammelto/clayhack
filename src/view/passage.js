@@ -9,7 +9,7 @@ import { HANDS } from './journey.js';
 import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
-import { handOf, mateOf } from './sculptor.js';
+import { handOf, matesOf } from './sculptor.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15)), LIFE = 1 / 3;      // the tower is made of small slabs: BIG makes one of them as big as a level. LIFE: see journey.js
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
@@ -19,7 +19,7 @@ export class Passage {
   constructor(stage, terrain, actors) { Object.assign(this, { stage, terrain, actors, on: false, waiting: false, run: 0, lit: V(), mid: V(), look: V(), night: new THREE.Color() }); }
   // Have everything that does not depend on the way made, and known to the graphics card, before it is needed.
   warm() {
-    for (const name of HANDS) for (const by of [undefined, mateOf()]) shelf.get(handOf(name, by));      // for each game anew: they may be somebody else's
+    for (const name of HANDS) for (const by of [undefined, ...matesOf()]) shelf.get(handOf(name, by));      // for each game anew: they may be somebody else's
     if (this.view) return; const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } });
     v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); v.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, V()); v.tower.visible = false; s.scene.add(v.tower);
     const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
@@ -80,7 +80,7 @@ export class Passage {
   shade() { const j = this.journey, c = this.night.copy(this.kept.night).lerp(this.dark, Math.min(1, j.t / j.end)); this.stage.scene.fog.color.copy(c); this.stage.scene.background.copy(c); }
   place(c) {
     const { stage: s, journey: j, back } = this, far = this.far = j.o * (1 - j.i), tilt = mix(this.tilt, j.wideTilt, far), d = this.dist = Math.exp(mix(Math.log(this.close), Math.log(this.off), far)), at = this.look.copy(j.i > 0 ? this.to : this.from).lerp(this.wide, (d - this.close) / (this.off - this.close)); this.mid.copy(at); at.addScaledVector(j.rise, BIG * far);      // it looks aside only as fast as it draws back, so that the hero stays in the picture
-    c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.zoom = mix(1, j.zoom, far); c.updateProjectionMatrix(); c.updateMatrixWorld();
     s.reach = 99; s.scene.fog.near = mix(13 * back + 3, d + 60, far); s.scene.fog.far = mix(13 * back + 15, d + 450, far); this.view.shop.face(this.view.tower.worldToLocal(c.position.clone())); const lens = s.rig.lens; s.lens.set(Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, mix(lens[k], v, far)])));
   }
 
@@ -90,7 +90,7 @@ export class Passage {
     if (fade) this.fade(); this.on = false; v.close(); v.hero.clear(); v.hero.removeFromParent(); v.tower.visible = false; v.table = null; if (this.floor) this.floor.visible = true; T.slab.table.scale.setScalar(1); T.slab.table.position.set(0, 0, 0); T.slab.root.add(T.slab.table);
     for (const g of [this.kept.ground, T.ground]) g.slab.bare = false; T.ground.bend(0); T.scene.position.set(0, 0, 0); T.scene.visible = true; T.drop(); A.hidden = null; this.train = []; this.kept = this.journey = null;
     const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; key.position.copy(this.key); s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
-    s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
+    s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.zoom = 1; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
   }
   fade() { const p = this.stage.still(); p.className = 'fading'; p.setAttribute('aria-hidden', 'true'); this.stage.renderer.domElement.after(p); setTimeout(() => p.remove(), 260); }
 }
