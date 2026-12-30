@@ -11,11 +11,11 @@ import { engine, hunter, play } from './player.mjs';
 
 const ROLES = ['Archeologist', 'Barbarian', 'Caveman', 'Healer', 'Knight', 'Monk', 'Priest', 'Rogue', 'Ranger', 'Samurai', 'Tourist', 'Valkyrie', 'Wizard'], RECORD = '5.0.1 1000 0 1 1 10 10 0 20260101 20260101 501 Val Hum Fem Neu Zed,killed by a newt\n';
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), dice = (r) => (n) => { r = (r * 16807) % 2147483647; return r % n; };
-// Does odd things between the levels: other levels of experience, genocide, artifacts, luck, seeing invisible, annoying everybody.
+// Does odd things between the levels: other levels of experience, other shapes, genocide, artifacts, luck, seeing invisible, annoying everybody.
 async function tour(g) {
   const rnd = dice(g * 7919), options = { role: ROLES[g % 13], race: 'human', playmode: 'debug', pettype: 'none' }; let todo = [], now = [], places = null, last = null;
   const WISH = ['blessed scroll of genocide', 'Excalibur', 'Grayswandir', 'Mjollnir', 'potion of see invisible', 'blessed luckstone', 'cursed luckstone', 'ring of aggravate monster', 'ring of protection from shape changers'], use = { scroll: 'r', potion: 'q', ring: 'P' };
-  const odd = () => { const k = rnd(9); if (k < 3) return [['#', 'levelchange', String(1 + rnd(30))]]; if (k < 6) { const w = WISH[rnd(WISH.length)], how = Object.keys(use).find((u) => w.includes(u)); return [['\x17', w], ...(how ? [[use[how], w]] : [])]; } return [['hjkls'[rnd(5)]]]; };
+  const SHAPES = ['red dragon', 'newt', 'vampire', 'xorn', 'new man'], odd = () => { const k = rnd(11); if (k > 8) return [['#', 'polyself', SHAPES[rnd(SHAPES.length)]]]; if (k < 3) return [['#', 'levelchange', String(1 + rnd(30))]]; if (k < 6) { const w = WISH[rnd(WISH.length)], how = Object.keys(use).find((u) => w.includes(u)); return [['\x17', w], ...(how ? [[use[how], w]] : [])]; } return [['hjkls'[rnd(5)]]]; };
   const log = await play((ask) => {
     if (ask.kind === 'command') { if (!todo.length) { if (places && !places.length) return null; last = places?.shift(); todo = [...odd(), ['\x16', typeof last === 'string' ? last : '?']]; } now = todo.shift(); return { key: now[0] }; }
     if (ask.kind === 'extended') return { name: now[1] }; if (ask.kind === 'position') return { key: '\x1b' };
