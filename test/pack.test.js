@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
-import { SLOTS, fits, handFor, inTheWay, intent, pack, slotBox, slotOf, taken, wornOn } from '../src/game/pack.js';
+import { SLOTS, fits, handFor, inTheWay, intent, pack, slotBox, slotOf, swapFor, taken, wornOn } from '../src/game/pack.js';
 import { play } from './player.mjs';
 
 const thing = (name, cls) => ({ kind: 'object', name, cls, color: 7 }), item = (key, text, name, cls) => ({ index: key.charCodeAt(0), key, text, thing: thing(name, cls) });
@@ -67,6 +67,50 @@ describe('the sack', () => {
       return { key: '\x1b' };
     }, { seed: 7 });
     expect(log.crash).toBeNull(); expect(seen.map((s) => [s.worn.weapon, s.worn.shield, s.loose.join('')])).toEqual([['a', 'c', 'd'], ['a', undefined, 'cd'], ['a', 'c', 'd'], ['b', 'c', expect.stringMatching(/^a?d$/)], ['b', 'c', expect.not.stringMatching(/d/)]]);
+  });
+  // Wishes for things (they come as e, f, g...), puts the first ones on, then lets go of the last on a place that is taken, as the sack does it.
+  const swapped = async (wishes, slot) => {
+    const did = [], left = [...wishes]; let on = 0, job = null, now = null, start = null, end = null;
+    const log = await play((ask) => {
+      if (ask.kind === 'command') return left.length ? { key: '\x17' } : { key: 'i' };
+      if (ask.kind === 'line') return { text: left.shift() };
+      if (ask.bag) {
+        const p = pack(ask.items, 10), nth = (n) => ask.items.find((i) => i.key === 'efgh'[n]);
+        if (on < wishes.length - 1) { const it = nth(on++); now = { item: it, keys: intent('sack', wornOn(it.thing), it.thing), hand: null }; } else {
+          const wornNow = Object.fromEntries([...p.worn].map(([s, i]) => [s, i.key]));
+          if (!start) { start = wornNow; job = swapFor('sack', slot, nth(wishes.length - 1), p.worn); expect(job).toBeTruthy(); }
+          now = job.next(p); if (!now) { end = wornNow; return null; } did.push(now.item.key); if (did.length > 9) return null;
+        }
+        return { picks: [{ index: now.item.index }] };
+      }
+      if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return { picks: [{ index: now.keys.map((k) => ask.items.find((i) => i.key === k)).find(Boolean).index }] };
+      if (ask.kind === 'key' && ask.choices === 'rl') return { key: now.hand || 'l' };
+      return { key: '\x1b' };
+    }, { seed: 7, options: { playmode: 'debug', role: 'Valkyrie' } });
+    expect(log.crash).toBeNull(); expect(end).toBeTruthy(); return { start, end, steps: did.length };
+  };
+  it('swaps what is worn for what is dropped on it', async () => {
+    const mails = ['uncursed ring mail', 'uncursed plate mail'], rings = ['uncursed ring of adornment', 'uncursed ring of protection'];
+    for (const [wishes, to, slot] of [[mails, 'body', 'body'], [mails, 'hero', 'body'], [rings, 'ring1', 'ring1'], [['uncursed amulet of ESP', 'uncursed amulet of life saving'], 'amulet', 'amulet'], [['uncursed blindfold', 'uncursed lenses'], 'eyes', 'eyes']]) {
+      const r = await swapped(wishes, to); expect([r.start[slot], r.end[slot], r.steps]).toEqual(['e', 'f', 2]); expect(r.end.ring2).toBe(undefined); expect(r.end.shield).toBe('c');
+    }
+  }, 60000);
+  it('takes off what covers the place first, and puts it back after', async () => {
+    const r = await swapped(['uncursed Hawaiian shirt', 'uncursed ring mail', 'uncursed leather cloak', 'uncursed T-shirt'], 'shirt');
+    expect(r.start).toMatchObject({ shirt: 'e', body: 'f', cloak: 'g' }); expect(r.end).toMatchObject({ shirt: 'h', body: 'f', cloak: 'g' }); expect(r.steps).toBe(6);
+  }, 60000);
+  it('puts a two-handed weapon away for a shield', () => {
+    const sword = item('a', 'a two-handed sword (weapon in hands)', 'two-handed sword', 'weapon'), shield = item('b', 'a small shield', 'small shield', 'armor'), job = swapFor('sack', 'shield', shield, pack([sword, shield], 10).worn);
+    expect(job.next(pack([sword, shield], 10))).toMatchObject({ item: sword, keys: ['-', 'T', 'R'] }); const bare = pack([{ ...sword, text: 'a two-handed sword' }, shield], 10); expect(job.next(bare)).toMatchObject({ item: shield, keys: ['W'] });
+    expect(job.next(pack([{ ...sword, text: 'a two-handed sword' }, { ...shield, text: 'a small shield (being worn)' }], 10))).toBe(null);
+  });
+  it('gives up on a swap when something cursed stays on, and leaves the hero dressed', async () => {
+    const r = await swapped(['cursed ring mail', 'uncursed leather cloak', 'uncursed plate mail'], 'body'); expect(r.end).toMatchObject({ body: 'e', cloak: 'f' }); expect(r.steps).toBe(3);
+    const c = await swapped(['uncursed ring mail', 'cursed leather cloak', 'uncursed plate mail'], 'body'); expect(c.end).toMatchObject({ body: 'e', cloak: 'f' }); expect(c.steps).toBe(1);
+  }, 60000);
+  it('leaves the rest to plain drags', () => {
+    const on = new Map([['body', item('a', 'a ring mail (being worn)', 'ring mail', 'armor')]]), mail = item('b', 'a plate mail', 'plate mail', 'armor');
+    for (const to of ['out', 'sack', 'weapon', 'quiver']) expect(swapFor('sack', to, mail, on)).toBe(null); expect(swapFor('sack', 'body', mail, new Map())).toBe(null); expect(swapFor('body', 'hero', mail, on)).toBe(null); expect(swapFor('sack', 'helmet', item('c', 'a helmet', 'helmet', 'armor'), on)).toBe(null);
   });
   it('is only for what the hero carries, not for piles on the floor', async () => {
     const menus = [], keys = ['D', ',', 'i']; await play((ask) => { if (ask.kind === 'command') return keys.length ? { key: keys.shift() } : null; if (ask.kind !== 'menu') return { key: '\x1b' }; menus.push([ask.title, ask.bag]); if (/what type/i.test(ask.title)) return { picks: [{ index: ask.items.find((i) => /All types/.test(i.text)).index }] }; return { picks: /drop/i.test(ask.title) ? ask.items.filter((i) => /dagger|food/.test(i.text)).map((i) => ({ index: i.index })) : null }; }, { seed: 7 });

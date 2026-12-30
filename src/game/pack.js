@@ -66,7 +66,7 @@ export function pack(items, cols, places = new Map(), least = 4) {
 
 // The slots a thing can be dragged to, to light them up: where NetHack would take it, as far as the player can tell. It
 // lets anything be wielded, but what is made to be worn lights only its own place. What is already worn has to come off
-// first, and so does whatever covers the place: then the place is `taken`, and `inTheWay` says by what.
+// first, and so does whatever covers the place: then the place is `taken`, `inTheWay` says by what, and `swapFor` sees to it.
 const isRing = (thing) => thing.kind === 'object' && wornOn(thing) === 'ring';
 const HANDS = ['weapon', 'alt', 'quiver'], COVER = { body: ['cloak'], shirt: ['cloak', 'body'] };
 const placesOf = (thing) => (isRing(thing) ? ['ring1', 'ring2'] : thing.kind === 'object' && (/^(armor|amulet)$/.test(thing.cls) || /^(blindfold|towel|lenses)$/.test(thing.name)) ? [wornOn(thing)] : []);
@@ -82,6 +82,31 @@ export function fits(from, thing, worn) {
   return out;
 }
 export const taken = (from, thing, worn) => (loose(from) ? placesOf(thing).filter((id) => inTheWay(id, worn).length) : []);
+// Letting go on a place that is taken swaps: whatever is in the way comes off, outermost first, the new thing goes on, and
+// what only covered the place goes back over it. Each is an action of NetHack's own and takes the time NetHack says.
+// next(p) looks at the sack as it is now and says what to do: { item, keys, hand }, or null when there is no more to do.
+// Nothing is tried twice, so a cursed thing that stays on ends it, once what covered it is back in place.
+export function swapFor(from, to, item, worn) {
+  if (!loose(from) || /^(out|sack|weapon|quiver)$/.test(to)) return null;
+  const places = placesOf(item.thing), id = places.includes(to) ? to : /^(armor|amulet)$/.test(item.thing.cls) ? places[0] : null;
+  return id && inTheWay(id, worn).length ? new Swap(id, item, handFor(id, item.thing)) : null;
+}
+const OUTER = ['cloak', 'body'];
+class Swap {
+  constructor(id, item, hand) { this.id = id; this.item = item; this.hand = hand; this.tried = new Set(); this.back = []; }
+  next({ worn, loose: rest }) {
+    const free = (it) => rest.find((l) => l.item.key === it.key && l.item.thing.name === it.thing.name)?.item || [...worn].find(([s, w]) => HANDS.includes(s) && w.key === it.key)?.[1];
+    if (!this.over && worn.get(this.id)?.key !== this.item.key) {
+      const way = inTheWay(this.id, worn), top = OUTER.find((s) => way.includes(s)) || way[0], it = top ? worn.get(top) : free(this.item);
+      if (it && !this.tried.has(it.key)) {
+        this.tried.add(it.key); if (!top) return { item: it, keys: intent('sack', this.id, it.thing), hand: this.hand };
+        if (top !== this.id && COVER[this.id]) this.back.push(it); return { item: it, keys: intent(top, 'sack', it.thing), hand: null };
+      }
+    }
+    this.over = true;
+    while (this.back.length) { const it = free(this.back.pop()); if (it) return { item: it, keys: ['W'], hand: null }; } return null;
+  }
+}
 // NetHack asks which hand a ring goes on, if both are free. The slot it was dropped on has already said.
 export const handFor = (to, thing) => (isRing(thing) && { ring1: 'l', ring2: 'r' }[to]) || null;
 

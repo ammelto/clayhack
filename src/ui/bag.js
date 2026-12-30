@@ -4,7 +4,7 @@ import { arrows } from './focus.js';
 import { hot } from './hot.js';
 import { paint } from './paint.js';
 import { other } from './controls/pointer.js';
-import { HERO_ROWS, SLOTS, fits, handFor, inTheWay, intent, pack, sizeOf, slotBox, taken } from '../game/pack.js';
+import { HERO_ROWS, SLOTS, fits, handFor, inTheWay, intent, pack, sizeOf, slotBox, swapFor, taken } from '../game/pack.js';
 import { SackView } from '../view/sack.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -62,7 +62,7 @@ export class Bag {
         dragged = this.held = true; b.classList.add('held'); this.view.carry(item.key, m.clientX, m.clientY);
         const to = this.over(m.clientX, m.clientY); for (const [id, e2] of this.slots) e2.classList.toggle('over', id === to); this.box.classList.toggle('out', to === 'out');
         const first = this.slots.get(to)?.classList.contains('taken') && inTheWay(to, this.packed.worn).map((id) => this.packed.worn.get(id).text.replace(/ \([^()]*\)$/, '')).join(' and ');
-        this.label.textContent = to === 'out' ? 'Let go to drop it' : first ? `In the way: ${first}` : item.text;
+        this.label.textContent = to === 'out' ? 'Let go to drop it' : first ? `Let go to swap. First off: ${first}` : item.text;
       };
       const stop = (m) => {
         b.onpointermove = b.onpointerup = b.onpointercancel = null; this.view.carry(null); this.held = false; b.classList.remove('held'); this.box?.classList.remove('out'); for (const e2 of this.slots.values()) e2.classList.remove('over', 'fits', 'taken');
@@ -83,12 +83,18 @@ export class Bag {
       const at = this.view.square('grid', px, py), x = Math.max(0, Math.min(this.packed.cols - loose.w, Math.round(loose.x + at.x - grab.x))), y = Math.max(0, Math.round(loose.y + at.y - grab.y));
       if (y + loose.h <= this.packed.rows) { this.places.delete(item.key); this.places.set(item.key, { x, y }); } this.draw(true); this.buttons.get(item.key)?.focus({ preventScroll: true }); return;
     }
+    const swap = swapFor(from, to, item, this.packed.worn), first = swap?.next(this.packed); if (first) { this.pick(first.item, first.keys, first.hand); this.swap = swap; return; }
     const keys = intent(from, to, item.thing), hand = handFor(to, item.thing); if (!keys || (hand && this.packed.worn.has(to))) return;      // NetHack would put it on the other hand
     if (to === 'sack') { const at = this.view.square('grid', px, py), [w, h] = sizeOf(item.thing), at0 = (v, size, most) => Math.max(0, Math.min(most - size, Math.round(v - size / 2))); this.places.set(item.key, { x: at0(at.x, w, this.packed.cols), y: at0(at.y, h, this.packed.rows) }); }
     this.pick(item, keys, hand);
   }
+  // Halfway through a swap, the next thing to do is picked before the sack is even drawn. Says whether it was.
+  swapping(ask, answer) {
+    const swap = this.swap, p = swap && pack(ask.items, 10), next = swap?.next(p); if (!next) { this.swap = null; return false; }
+    Object.assign(this, { ask, answer, title: '', count: '' }); this.pick(next.item, next.keys, next.hand); this.swap = swap; return true;
+  }
   pick(item, keys = null, hand = null) {
-    this.wanted = this.title ? null : { keys, item, hand }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
+    this.swap = null; this.wanted = this.title ? null : { keys, item, hand }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
     this.answer({ picks: [{ index: item.index, count: this.count ? +this.count : -1 }] });
   }
   cancel() { this.answer({ picks: null }); }
