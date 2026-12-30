@@ -34,7 +34,8 @@ describe('traps and liquids', () => {
     expect(traps.length).toBeGreaterThan(20);
     for (const sym of traps) {
       const def = terrainFor(sym), o = build({ kind: 'terrain', sym, color: 1 }), have = new Map(), part = (n) => { if (!have.has(n)) { const p = o.getObjectByName(n); if (p) p.rest = p.position.clone(); have.set(n, p); } return have.get(n); }; expect(def.move, sym).toBeTypeOf('function');
-      const at = (t, go) => { def.move(part, t, go); o.updateMatrixWorld(true); const m = []; o.traverse((q) => m.push(...q.matrixWorld.elements)); expect(m.every(Number.isFinite), sym).toBe(true); return m; }, still = at(1, 0); let idle = false, sprung = false;
+      const at = (t, go) => { def.move(part, t, go); o.updateMatrixWorld(true); const m = []; o.traverse((q) => m.push(q.visible ? 1 : 0, ...q.matrixWorld.elements));      // what is on show counts: water and fire are one take after another
+      expect(m.every(Number.isFinite), sym).toBe(true); return m; }, still = at(1, 0); let idle = false, sprung = false;
       for (let t = 0; t < 5; t += 0.21) idle ||= at(t, 0).some((v, i) => Math.abs(v - still[i]) > 0.004); for (let go = 0.05; go < 1; go += 0.1) { sprung ||= at(1, go).some((v, i) => Math.abs(v - still[i]) > 0.03); const b = new THREE.Box3().setFromObject(o); expect(Math.max(b.max.x, b.max.z, -b.min.x, -b.min.z), sym).toBeLessThan(0.75); expect(b.max.y, sym).toBeLessThan(1.7); }
       expect([sym, idle, sprung]).toEqual([sym, true, true]);
     }
