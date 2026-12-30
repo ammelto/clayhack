@@ -6,13 +6,11 @@ const STEEL = 0xc4ccd6, GOLD = 0xf2c23c, INK = 0x2f2a3a, LEATHER = 0x8a5a3a, WHI
 const orc = (name, skin, o) => one(name, { skin, head: 0.62, big: 0.19, wide: 1.12, coat: 0x7a5a3a, legs: 0x5a4430, boots: 0x3a2c22, belt: 0x3a2c22, face: { nose: 'pig', ears: 'point', mouth: 'tusks', jaw: true, brow: INK, white: 0xfff0b0 }, hold: ['saber', 0x9a9ca4], ...o });
 const nymph = (name, skin, dress, hair, o) => one(name, { skin, coat: dress, robe: dress, big: 0.18, wide: 0.85, arm: 0.045, hair: ['long', hair], face: { eye: 0.052, mouth: 'smile', ears: 'point' }, ...o });
 const imp = (name, skin, o) => one(name, { skin, bare: true, head: 0.5, big: 0.185, wide: 0.82, arm: 0.045, face: { nose: 'long', ears: 'big', mouth: 'grin', white: 0xffe89a, eye: 0.054 }, tail: ['spade'], horns: ['small', BONE], pose: 'up', ...o });
-const mind = (name, robe, o) => one(name, { skin: 0xb88ad0, coat: robe, robe, face: { nose: 'tentacles', beak: 0xa070c0, ears: 'none', white: 0xf4f0d0, pupil: 0x5a2f7a, eye: 0.05 }, collar: 0x5a2f6a, belt: GOLD, pose: 'out', ...o });
 
 export default [
   one('hobbit', { skin: 0xf2bf94, head: 0.5, big: 0.19, coat: 0x5fa04a, legs: 0x8a5a34, boots: 0xe0a878, fat: 0.6, hair: ['curls', 0x7a4a2a], face: { mouth: 'smile', ears: 'point' }, hold: ['dagger'], pack: 0xb8864a }),
   one('bugbear', { skin: 0xa8703c, bare: true, wide: 1.25, head: 0.66, big: 0.2, face: { nose: 'muzzle', ears: 'up', brow: 0x5a3820, mouth: 'fangs' }, hair: ['wild', 0x8a5a30], belt: INK, hold: ['mace'] }),
   one('dwarf ruler', { skin: 0xf0b088, head: 0.54, big: 0.2, wide: 1.25, coat: 0xa03ac0, legs: 0x5a4a70, boots: INK, armor: GOLD, belt: GOLD, beard: [1.2, 0xd8783c], hat: ['crown'], cape: 0xb8342e, face: { nose: 'big', brow: true }, hair: ['short', 0xd8783c], hold: ['pick', GOLD], off: ['hatchet'] }),
-  mind('mind flayer', 0x7a3a9a), mind('master mind flayer', 0x4a2470, { skin: 0xa070c8, hat: ['crown'], collar: 0xd04a9a, cape: 0x2f1848, chain: GOLD, horns: ['long', 0xc8a0e0] }),
 
   imp('manes', 0xd1583f, { horns: undefined, face: { nose: 'none', mouth: 'fangs', white: 0xffffff, ears: 'none', eye: 0.056 }, claws: BONE, tail: undefined }), imp('homunculus', 0x6fb85a, { wings: ['bat', 0x4f9a40, 0.7], horns: undefined, tail: ['thin'] }), imp('imp', 0xd8402c, { wings: ['bat', 0xa02c20, 0.65] }),
   imp('lemure', 0xc89080, { float: true, horns: undefined, tail: undefined, wide: 1.2, face: { nose: 'none', mouth: 'frown', ears: 'none', eye: 0.045 } }), imp('quasit', 0x4b6fd0, { horns: ['up', BONE], claws: BONE, tail: ['spade'] }),

@@ -12,6 +12,7 @@ export const IDENTITY = {
   newt: is('lizard', 'part', 'crest'),
   gnome: is('small folk', 'hat', 'folded cap'),
   'mind flayer': is('robed folk', 'face', 'tentacles'),
+  'master mind flayer': is('robed folk', 'hat', 'crown over tentacles'),
   tourist: is('hero', 'held', 'camera'),
   ...Object.fromEntries(['gray', 'gold', 'silver', 'red', 'white', 'orange', 'black', 'blue', 'green', 'yellow'].map((c) => [`${c} dragon`, is('dragon', 'colour', c)])),
 };

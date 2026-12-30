@@ -4,19 +4,21 @@ import * as THREE from 'three';
 import * as kit from 'claymation/kit';
 import tables from '../src/data/tables.json';
 import { seen } from '../src/models/bodies/outfit.js';
+import { unsculpted } from '../src/models/form/figure.js';
 import { build, creatures } from '../src/models/registry.js';
 import { CLASS_NAMES } from '../src/protocol.js';
 import { clear } from '../src/view/hands.js';
 
-const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'];
+const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'tourist:14', 'tourist:30', 'valkyrie', 'wizard'];      // with their level, for those who grow
 const HELMETS = ['helmet', 'orcish helm', 'dwarvish iron helm', 'elven leather helm', 'fedora', 'cornuthaum', 'dented pot'], SUITS = [null, 'plate mail', 'dwarvish mithril-coat', 'red dragon scale mail', 'leather armor'];
 const HAT = 0x010101, CLOAK = 0x020202, SUIT = 0x030303, GEM = 0x040404, LENSES = 0x050505, SPOTS = 0x9ccb4f, TINTS = { helmet: HAT, cloak: CLOAK, body: SUIT, amulet: GEM, eyes: LENSES };
 
 // The hero's clay before it is sculpted: shapes, where they are and their colours. Every worn thing has a colour of its own, to know it by.
-function wearing(role, names) {
+function wearing(who, names) {
+  const [role, level = 1] = who.split(':');
   const wears = seen(Object.fromEntries(Object.entries(names).filter(([, name]) => name).map(([slot, name]) => [slot, { name, color: 7, tint: TINTS[slot] }]))), list = [];
   const piece = (f, bounds, color) => { const o = new THREE.Object3D(); o.clay = { f, bounds, color }; return o; }, K = { THREE, kit, sd: kit.sd, op: kit.op, piece, eye: () => new THREE.Object3D(), bead: kit.bead, clay: kit.clay, wears };
-  const g = creatures.find((d) => [].concat(d.name).includes(role)).make(K, { color: 0xffffff }); g.updateMatrixWorld(true);
+  const g = unsculpted(() => creatures.find((d) => [].concat(d.name).includes(role)).make(K, { color: 0xffffff, level: +level })); g.updateMatrixWorld(true);
   g.traverse((o) => { if (!o.clay) return; let limb = false; for (let p = o; p; p = p.parent) if (/^(weapon|shield|off|arm-left|arm-right)$/.test(p.name)) limb = true; list.push({ ...o.clay, limb, to: o.matrixWorld.clone().invert(), box: new THREE.Box3(new THREE.Vector3(...o.clay.bounds.slice(0, 3)), new THREE.Vector3(...o.clay.bounds.slice(3))).applyMatrix4(o.matrixWorld) }); });
   return list;
 }

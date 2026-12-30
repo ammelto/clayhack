@@ -201,7 +201,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
 - `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
-  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. So far the gnome (`creatures/gnome.js`) and the grown dragons (`bodies/drake.js`) are.
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. So far the gnome (`creatures/gnome.js`), the grown dragons (`bodies/drake.js`), the mind flayers and the Tourist are.
+  `bodies/person.js` is the new two-legged body, beside the old `biped.js`: one trunk, and all that is worn is that trunk a little bigger, so it fits whoever wears it (`bodies/hats.js` has the hats).
+- The hero grows with their level: one with `grows: true` has a shape for each of NetHack's nine rank titles (`gallery.html?show=ranks&hero=tourist`). The director says `grow` when the level changes.
+  A link does not hold the level, since NetHack's own last line does.
   A creature has to stay under 20,000 points, since it is sculpted while you play (`test/form.test.js`).
 - `src/models/identity.js` says whose outline a creature has and the one thing that tells it from the rest of its family. No two may share both.
   - `src/view/boulder.js` is how a boulder lies and turns over. Where nothing has been dug yet it shoves the clay up before it (`shoving` in `stir.js`, drawn by `slab.js`).

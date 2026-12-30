@@ -19,6 +19,10 @@ describe('the room a game earns', () => {
     for (const [type, text] of ALL) expect(earned(won([text])).rooms.map((r) => r.type)).toEqual([type]); expect(earned(won(ALL.map((a) => a[1]))).rooms.length).toBe(8); expect(earned(won(['You entered Sokoban.', 'You entered the Gnomish Mines.', 'You entered a shop.'])).rooms).toEqual([]);
     const source = fs.readFileSync('engine/src/insight.c', 'utf8'); for (const w of ['completed Sokoban', 'completed the Gnomish Mines', 'defeated Medusa', 'the Bell of Opening', 'entered Gehennom', 'the Candelabrum of Invocation', 'the Book of the Dead', 'You ascended!', 'faithfully nudist', 'without any armor', 'without food', 'strict vegan diet', 'vegetarian', 'a pacifist', 'illiterate']) expect(source).toContain(w);
   });
+  it('shows the hero as far as they had come, which NetHack says itself, so that a link need not', () => {
+    const who = { name: 'tourist', letter: '@', color: 15, level: 3 }, e = earned({ ...won([], [], { xl: 18 }), who }); expect([e.xl, e.hero.level]).toEqual([18, 18]);
+    const { atlas } = won([]), going = (w) => earned({ m: {}, atlas, who: w }).hero.level; expect(going(who)).toBe(3); expect(going({ ...who, level: undefined })).toBe(1);
+  });
   it('has the same look for the same game', () => { const a = earned(won([ALL[0][1]])), b = earned(won([ALL[0][1]])); expect(a.rooms).toEqual(b.rooms); expect([0, 1, 2]).toContain(a.rooms[0].k); });
   it('knows the four vows, and leaves those that were broken to the hero', () => {
     const e = earned(won([], ['You were vegetarian.', 'You were a pacifist.', 'You were illiterate.', 'You were faithfully nudist.', 'You were an atheist.', 'You used 2 wishes.'])); expect([...e.vowed].sort()).toEqual(['illiterate', 'nudist', 'pacifist', 'vegetarian']); expect(e.rosettes.length).toBe(5); expect(e.treasures.get('hero').lines.at(-1).text).toBe('You used 2 wishes.');

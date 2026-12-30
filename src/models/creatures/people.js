@@ -30,7 +30,6 @@ const heroes = [
   person('ranger', { ...LOOK.ran, real: { cloak: { cape: undefined } }, face: smile, hat: ['robin', 0x3f8a4a], hold: ['dagger'], off: ['bow'] }),
   person('rogue', { ...LOOK.rog, face: { mouth: 'grin' }, hold: ['dagger'], off: ['dagger'] }),
   person('samurai', { ...LOOK.sam, real: { body: { armor: undefined } }, face: { brow: INK }, hold: ['saber'], off: undefined }),
-  person('tourist', { ...LOOK.tou, face: { mouth: 'grin', glasses: 0x2f2a3a }, hat: ['straw'], off: ['camera'], more: (F) => F.put(0xffe27a, [[-0.1, 0.42], [0.09, 0.45], [0, 0.3], [-0.13, 0.27], [0.13, 0.29]].map(([x, y]) => F.ball(x, y, 0.2 - Math.abs(x) * 0.35 - (y > 0.38 ? 0.04 : 0), 0.034, 0.034, 0.02)), { k: 0.002 }) }),
   person('wizard', { ...LOOK.wiz, hold: ['staff'], more: (F) => F.put(GOLD, [[-0.09, 0.3], [0.1, 0.38], [0.05, 0.16], [-0.14, 0.12]].map(([x, y]) => F.ball(x, y, 0.27 - y * 0.32 - Math.abs(x) * 0.3, 0.026)), { k: 0.002, shine: 0.9 }) }),
 ];
 

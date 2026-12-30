@@ -28,6 +28,10 @@ describe('the director', () => {
     expect(acts(start().take([cell(6, 5, who(1, 'valkyrie')), cell(5, 5), { t: 'attack', attacker: 1, target: 9, hit: true }, { t: 'death', id: 9 }, cell(7, 5), { t: 'message', text: 'You kill the newt!' }]))).toEqual(['move:1', 'attack:1', 'die:9']);
   });
   it('only leaves, and does not die, when it walks out of sight', () => { expect(acts(start().take([cell(7, 5)]))).toEqual(['exit:9']); });
+  it('lets the hero grow with their level, and shrink, but only when it changes', () => {
+    const level = (value) => ({ t: 'status', field: 'level', value: String(value) }), d = new Director(), grows = (e) => d.take(e).steps.flat().filter((c) => c.do === 'grow').map((c) => c.level);
+    expect(d.take([{ t: 'clear' }, cell(5, 5, who(1, 'tourist')), level(14)]).steps[0]).toEqual([{ do: 'grow', level: 14 }]); expect(grows([level(14)])).toEqual([]); expect(grows([level(15)])).toEqual([15]); expect(grows([level(13)])).toEqual([13]);
+  });
   it('flinches when the hero is hurt', () => { const d = start(); d.take([{ t: 'status', field: 'hp', value: '16' }]); expect(acts(d.take([{ t: 'status', field: 'hp', value: '12' }]))).toEqual(['hurt:1']); });
   it('jumps rather than walks across the map', () => { expect(start().take([cell(5, 5), cell(20, 9, who(1, 'valkyrie'))]).steps.flat().find((c) => c.do === 'move').far).toBe(true); });
   it('starts afresh on a new level', () => { const d = start(); expect(d.take([{ t: 'clear' }, cell(30, 3, who(1, 'valkyrie'))]).steps[0][0].do).toBe('reset'); expect(d.state.creatures.size).toBe(1); });
