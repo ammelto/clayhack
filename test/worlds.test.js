@@ -1,5 +1,6 @@
 // The worlds the sculptors built, on the finished sculpture (view/sculpture/world.js, wilds.js): what is on the floors, on the ground between them and over the towers, and what a link brings back of it.
 import { describe, expect, it } from 'vitest';
+import { Atlas } from '../src/game/atlas.js';
 import { MOST, open, seal } from '../src/game/run.js';
 import { dungeonOf } from '../src/game/whole.js';
 import { BITS, LOTS } from '../src/view/diorama.js';
@@ -16,7 +17,7 @@ import { GAMES, dungeon } from './dungeon.js';
 import { madeUp } from './madeup.mjs';
 import { engine } from './player.mjs';
 
-const ROOM = { high: 4.5, front: 2.6, wide: 5.6 }, make = (how) => { const g = dungeon(how); return layoutOf(dungeonOf(g), g.atlas, g.atlas.seed, ROOM); }, middle = make(GAMES.middle), floors = middle.storeys.filter((s) => s.world && !s.raw), hills = restOf(middle).filter((j) => j.what === 'hill');
+const ROOM = { high: 4.5, front: 2.6, wide: 5.6 }, make = (how) => { const g = dungeon(how); return layoutOf(dungeonOf(g), g.atlas, g.atlas.seed, ROOM); }, middle = make(GAMES.middle), floors = middle.storeys.filter((s) => s.world), hills = restOf(middle).filter((j) => j.what === 'hill');
 
 describe('the worlds on the finished floors', () => {
   it('are all there but for what is in the way of the sculpture, and never on anything that was dug', () => {
@@ -25,6 +26,10 @@ describe('the worlds on the finished floors', () => {
       for (const { t, u, v, y } of [...w.homes, ...w.rest]) { expect(dug(s, u, v)).toBe(false); expect(onLane(s.lanes, u, v)).toBeGreaterThan(0.075); expect(Number.isFinite(y)).toBe(true); if (t.name) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) expect(dug(s, u + a * LOTS[t.name].r * SQUARE, v + b * LOTS[t.name].r * SQUARE), t.name).toBe(false); }
     } expect(homes / of).toBeGreaterThan(0.7); expect(rest / all).toBeGreaterThan(0.6);
   }, 30000);
+  it('are on every level, and on no plain clay that only holds a tower up', () => {
+    const g = dungeon(GAMES.middle), few = new Atlas({ seed: 5, levels: [...g.atlas.levels.values()].filter((l) => l.style === 'mines') }), small = layoutOf(dungeonOf(g), few, 5, ROOM), all = [...middle.storeys, ...small.storeys]; expect(all.some((s) => s.raw)).toBe(true);
+    for (const s of all) if (s.raw) expect(s.world).toBeFalsy(); else if (s.world) expect((s.half ? s.whole : s.squares).length).toBe(1680);
+  });
   it('are made of what there are models for, and as many numbers as pieces', () => { const s = floors.find((q) => q.open), { things, town } = thingsOf(jobOf(middle, s)); expect(things.names.length).toBeLessThan(256); expect(things.at.length).toBe(things.of.length * 16); expect(things.tint.length).toBe(things.of.length * 3); expect(town.index.length).toBeGreaterThan(300); for (const n of things.names) expect(sceneryNamed(n) || decorNamed(n), n).toBeTruthy(); });
 });
 
