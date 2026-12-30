@@ -10,7 +10,7 @@ const symbolNames = new Map(tables.symbols.map(([i, name]) => [i, name]));
 const LETTERS = '?abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ \'&;:~]';
 const MOVES = ['air', 'feet', 'belly'];      // how a creature gets about: off the floor, on its feet, or on its belly
 export const version = tables.version;
-export const monsters = tables.monsters.map(([name, letter, color, size, fights, moves]) => ({ name, letter: LETTERS[letter] || '?', color, size, fights, moves: MOVES[moves] }));      // fights: its kinds of attack, as monattk.h numbers them
+export const monsters = tables.monsters.map(([name, letter, color, size, fights, moves, difficulty]) => ({ name, letter: LETTERS[letter] || '?', color, size, fights, moves: MOVES[moves], difficulty }));      // fights: its kinds of attack, as monattk.h numbers them. difficulty: how tough NetHack says it is, from 1
 
 export function decode(glyph) {
   let lo = 0, hi = starts.length - 1;
@@ -30,7 +30,7 @@ export const plurals = (name) => (ODD[name] ? [ODD[name]] : [name, `${name}s`, `
 const single = new Map(), many = new Map(); for (const m of monsters) { if (!single.has(m.name)) single.set(m.name, m); for (const p of plurals(m.name)) if (!many.has(p)) many.set(p, m); }
 export function creatureIn(line) {
   const t = line.trim().replace(/ \((extinct|\w+|\d+ times)\)$/, ''), n = /^(\d+) (.*)$/.exec(t), name = (n ? n[2] : t).replace(/^(an?|the) /, ''), m = n ? many.get(name) : single.get(name) || many.get(name); if (!m) return null;
-  const times = /\((once|twice|thrice|(\d+) times)\)$/.exec(line), count = n ? +n[1] : times ? { once: 1, twice: 2, thrice: 3 }[times[1]] ?? +times[2] : 1, { fights, moves, ...who } = m; return { ...who, count };
+  const times = /\((once|twice|thrice|(\d+) times)\)$/.exec(line), count = n ? +n[1] : times ? { once: 1, twice: 2, thrice: 3 }[times[1]] ?? +times[2] : 1, { fights, moves, difficulty, ...who } = m; return { ...who, count };
 }
 export const soundName = (i) => tables.sounds[i - 1] || 'thud';
 export const objectName = (i) => tables.objects[i]?.[0] || 'strange object';

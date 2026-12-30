@@ -133,7 +133,7 @@ main(void)
             if (mons[i].mattk[k].aatyp != AT_NONE
                 && mons[i].mattk[k].aatyp != AT_BOOM)
                 printf("%s%d", g++ ? "," : "", (int) mons[i].mattk[k].aatyp);
-        printf("],%d]", gait_of(&mons[i]));
+        printf("],%d,%d]", gait_of(&mons[i]), (int) mons[i].difficulty);
     }
     printf("],\n\"objects\":[");
     for (i = 0; i < NUM_OBJECTS; i++) {
