@@ -20,7 +20,7 @@ const inside = (f, x, y, z, r) => { f.within = [x, y, z, r]; return f; };
 const round2 = (list) => { if (!list.every((f) => f.within)) return null; const b = [0, 1, 2].map((k) => [min(...list.map((f) => f.within[k] - f.within[3])), max(...list.map((f) => f.within[k] + f.within[3]))]), c = b.map(([a, z]) => (a + z) / 2); return [...c, max(...list.map((f) => hypot(f.within[0] - c[0], f.within[1] - c[1], f.within[2] - c[2]) + f.within[3]))]; };
 // Pressed together, and the join rubbed over with a thumb. k: how wide the rub is.
 export function join(k, ...parts) {
-  const all = parts.flat(2), n = all.length, W = new Float64Array(n * 4).fill(Infinity); all.forEach((f, i) => { if (f.within) W.set(f.within, i * 4); });
+  const all = parts.flat(2).filter(Boolean), n = all.length, W = new Float64Array(n * 4).fill(Infinity); all.forEach((f, i) => { if (f.within) W.set(f.within, i * 4); });
   const f = (x, y, z, most = FAR) => { let d = 9, left = false; for (let i = 0; i < n; i++) { const j = i * 4, r = W[j + 3]; if (r !== Infinity) { const a = x - W[j], b = y - W[j + 1], c = z - W[j + 2], far = min(d + k, most) + r; if (far <= 0 || a * a + b * b + c * c >= far * far) { left = true; continue; } } const e = all[i](x, y, z, min(d + k, most)), h = max(k - abs(d - e), 0) / k; d = min(d, e) - h * h * k * 0.25; } return left && d > most ? most : d; };
   f.within = round2(all); return f;
 }

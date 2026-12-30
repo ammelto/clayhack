@@ -133,7 +133,7 @@ export class TowerView {
   // Who the hero is, and where. They stand on whichever slab is theirs.
   stand(who, x, y, kind) {
     if (!who) { this.hero.visible = false; return; } this.hero.visible = true; this.spot = { x, y, at: this.spotOn(x, y, kind) }; this.hero.position.copy(this.spot.at); this.dirty = true;
-    const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
+    const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, level: who.level, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
     const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(); o.scale.setScalar(SQUARE * 3); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }
   // Where on a slab somebody at a square of it stands.

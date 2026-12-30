@@ -57,7 +57,7 @@ export const FURNITURE = {
   // A light that hangs from the ceiling, w long. Nobody ever sees the ceiling.
   lamp({ w }) { const x = w / 2, out = [[lump(-x, x, 0.1, 0.42, -0.42, 0.42, 0.1, S), 'white'], ...[-0.2, 0.2].map((z) => [lump(-x + 0.2, x - 0.2, -0.08, 0.14, z - 0.1, z + 0.1, 0.09, S), 'tube'])]; for (const a of [-1, 1]) out.push([lump(a * (x - 0.6) - 0.04, a * (x - 0.6) + 0.04, 0.4, 24, -0.04, 0.04, 0.03, { step: 6 }), 'wire']); return out; },
 };
-export const specOf = (t) => (t.statue ? { kind: 'statue', name: t.statue, letter: '?', color: 7 } : t.creature ? { kind: 'creature', name: t.creature, letter: '@', color: 7 } : t.object ? { kind: 'object', name: t.object, cls: t.cls || 'tool', color: t.color ?? 6 } : t.sym ? { kind: 'terrain', sym: t.sym, color: 7, variant: t.variant || 0 } : { kind: 'prop', name: t.name });
+export const specOf = (t) => (t.statue ? { kind: 'statue', name: t.statue, letter: '?', color: 7 } : t.creature ? { kind: 'creature', name: t.creature, letter: '@', color: 7, ...(t.level && { level: t.level }) } : t.object ? { kind: 'object', name: t.object, cls: t.cls || 'tool', color: t.color ?? 6 } : t.sym ? { kind: 'terrain', sym: t.sym, color: 7, variant: t.variant || 0 } : { kind: 'prop', name: t.name });
 // Have all of it made, before anyone comes to look.
 export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(specOf(t)); }
 

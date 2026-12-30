@@ -7,9 +7,9 @@ import { seen } from '../src/models/bodies/outfit.js';
 import { build, modelKey, objects } from '../src/models/registry.js';
 import { CLASS_NAMES } from '../src/protocol.js';
 
-const thing = (name, color = 3, cls = 'armor') => ({ kind: 'object', name, cls, color }), hero = (name, wears) => ({ kind: 'creature', name, letter: '@', color: 15, ...(wears && { wears }) });
+const thing = (name, color = 3, cls = 'armor') => ({ kind: 'object', name, cls, color }), hero = (who, wears) => ({ kind: 'creature', name: who.split(':')[0], level: +who.split(':')[1] || 1, letter: '@', color: 15, ...(wears && { wears }) });
 const armor = tables.objects.filter(([n, c]) => CLASS_NAMES[c] === 'armor' && !/shield|^generic/.test(n)).map(([n]) => n);
-const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'];
+const HEROES = [...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'].flatMap((n) => [n, `${n}:30`]), 'tourist:14'];
 // Everything about the shape and its colours that a player could see, as one number.
 const look = (spec) => { let h = 7; const add = (x) => { h = (Math.imul(h, 31) + Math.round(x * 1e4)) | 0; }; build(spec).traverse((m) => { if (!m.isMesh) return; for (const k of ['position', 'color']) { const a = m.geometry.attributes[k]?.array; if (a) for (let i = 0; i < a.length; i += 7) add(a[i]); } if (m.material.color) add(m.material.color.getHex() / 1e4); }); return h; };
 
@@ -39,6 +39,12 @@ describe('what the hero wears', () => {
     for (const name of ['archeologist', 'knight', 'monk', 'cleric', 'ranger', 'samurai']) expect([name, look(hero(name, {})) === look(hero(name))]).toEqual([name, false]);
     for (const name of ['barbarian', 'cave dweller', 'healer', 'rogue', 'tourist', 'valkyrie', 'wizard']) expect([name, look(hero(name, {})) === look(hero(name))]).toEqual([name, true]);
   }, 60000);
+  it('lets a hero keep the look of what NetHack starts them in', () => {
+    const top = (who) => new THREE.Box3().setFromObject(build(who).getObjectByName('head')).max.y;
+    for (const [name, cloak] of [['ranger', 'cloak of displacement'], ['wizard', 'cloak of magic resistance'], ['monk', 'robe']]) for (const who of [name, `${name}:30`]) { const plain = build(hero(who)), worn = build(hero(who, { cloak: thing(cloak) })), size = (o) => { const n = {}; o.traverse((m) => { if (m.isMesh && !/^(head|arm)/.test(m.parent.name)) n[m.geometry.attributes.position.count] = 1; }); return Object.keys(n).length; }; expect([who, size(worn)]).toEqual([who, size(plain)]); }
+    expect(top(hero('knight', { helmet: thing('helmet') }))).toBeCloseTo(top(hero('knight')), 2); expect(top(hero('knight', { helmet: thing('orcish helm') }))).not.toBeCloseTo(top(hero('knight')), 2);
+  }, 60000);
+  it('shows the Tourist in the shirt that NetHack gives them, whatever their rank', () => { for (const who of ['tourist', 'tourist:14', 'tourist:30']) { const shirt = thing('Hawaiian shirt'); expect([who, look(hero(who, { shirt })) === look(hero(who))]).toEqual([who, true]); expect([who, look(hero(who, { shirt: thing('T-shirt') })) === look(hero(who))]).toEqual([who, false]); } });
   it('wears the player’s own colours', () => { const mine = { ...thing('leather cloak'), tint: 0xff00ff }; expect(modelKey(hero('valkyrie', { cloak: mine }))).not.toBe(modelKey(hero('valkyrie', { cloak: thing('leather cloak') }))); expect(look(hero('valkyrie', { cloak: mine }))).not.toBe(look(hero('valkyrie', { cloak: thing('leather cloak') }))); });
   it('knows every suit, hat and cloak by the name NetHack gives it', () => { const real = new Set(tables.objects.map(([n]) => n)); for (const d of objects) for (const n of [].concat(d.name ?? [])) expect(real.has(n), n).toBe(true); });
 });

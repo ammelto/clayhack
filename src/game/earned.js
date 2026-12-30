@@ -31,12 +31,12 @@ const calling = (lines) => { for (const l of lines) for (const [re, model] of CA
 export function earned({ m, atlas, who = null, scores = [] }) {
   const { text = [], pages = [], events = [] } = m, last = [ending({ text: [text].flat(), pages })].flat().filter((l) => l !== undefined), all = new Map(), heads = new Map();
   const put = (key, title, line, head = null) => { if (!line.trim()) return; if (!all.has(key)) all.set(key, { key, title, lines: [] }); const t = all.get(key); if (head && heads.get(key) !== head) t.lines.push({ text: head, head: true }); heads.set(key, head); t.lines.push({ text: line.trim() }); };
-  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], prizes: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
+  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], prizes: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, level: who.level || 1, ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
 
   // ---- how it ended ----
   if (last.some((l) => l.trim())) {
     const { words, after } = grave(last), mark = after.map((l) => LEVEL.exec(l)).find(Boolean), told = after.join(' '), did = mark?.[3]; out.how = { quit: 'quit', escaped: 'escaped', ascended: 'ascended' }[did] || 'died';
-    if (mark) { out.xl = +mark[1]; out.hp = Math.max(0, +mark[2]); } out.points = num(/ with (-?[\d,]+) points?/.exec(told)?.[1] || 0); out.gold = num(/([\d,]+) pieces? of gold/.exec(told)?.[1] || 0); out.turns = num(/after ([\d,]+) moves?/.exec(told)?.[1] || 0);
+    if (mark) { out.xl = +mark[1]; out.hp = Math.max(0, +mark[2]); if (out.hero) out.hero.level = out.xl; } out.points = num(/ with (-?[\d,]+) points?/.exec(told)?.[1] || 0); out.gold = num(/([\d,]+) pieces? of gold/.exec(told)?.[1] || 0); out.turns = num(/after ([\d,]+) moves?/.exec(told)?.[1] || 0);
     out.name = words[0] || /^\S+ (.+?)(?: the .+)?\.\.\.$/.exec(after[0] || '')?.[1] || ''; out.fate = { quit: 'gave it up', escaped: 'got out alive', ascended: 'ascended' }[out.how] || words.slice(1).filter((w) => !/^-?\d+ Au$|^\d{4}$/.test(w)).join(' ') || 'died';
     for (const w of words) put('plate', 'How it ended', w); for (const l of after) put('plate', 'How it ended', l);
   }

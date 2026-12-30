@@ -3,7 +3,7 @@
 import { TAU, abs, cl, cos, cross, dot, hypot, land, max, min, sin, sm, sub, unit } from './shapes.js';
 
 const deepest = (all) => { const n = all.length; return (x, y, z) => { let d = 0; for (let i = 0; i < n; i++) d = max(d, all[i](x, y, z)); return d; }; };
-export const also = (...f) => deepest(f);
+export const also = (...f) => deepest(f.filter(Boolean));
 // One press of a thumb on a form, looked for from a point outside it going `way`. size: half as wide as the thumb. turn: which way the tip points. It is deeper at the tip.
 export function thumb(form, from, way, size, { turn = 0, deep = 1 } = {}) {
   const { at, way: n } = land(form, from, way), a = unit(cross(abs(n[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0], n)), b = cross(n, a), c = cos(turn), s = sin(turn), u = a.map((v, i) => v * c + b[i] * s), v = a.map((q, i) => -q * s + b[i] * c), reach = size * 1.5;
@@ -30,3 +30,12 @@ export const strokes = (f, list, w = 0.02, deep = 0.4) => deepest(list.map((line
 export const round = (list, x = 0, z = 0) => list.map(([a, y]) => [[x + sin(a) * 0.8, y, z + cos(a) * 0.8], [-sin(a), 0, -cos(a)]]);
 // Set lower down, or higher up: a form, or what is carved into it.
 export const sunk = (f, dy) => { const g = (x, y, z) => f(x, y + dy, z); if (f.within) g.within = [f.within[0], f.within[1] - dy, f.within[2], f.within[3]]; return g; };
+
+// What a suit is made of, pressed in row by row: `u` runs round the body and `v` along it, in squares. Nothing in it is smaller than a fingertip.
+const part = (x) => x - Math.floor(x), groove = (t, w) => { const d = Math.min(t, 1 - t) / w; return d < 1 ? (1 - d * d) ** 2 : 0; }, dent = (u, v, w, h, r) => { const row = Math.floor(v / h), x = (part(u / w + (row % 2 ? 0.5 : 0)) - 0.5) * w, y = (part(v / h) - 0.5) * h; return hypot(x, y) / r; };
+export const WEAVE = {
+  bands: (u, v) => 0.012 * groove(part(v / 0.085), 0.2), strips: (u) => 0.012 * groove(part(u / 0.1), 0.18), wraps: (u, v) => 0.012 * groove(part((v + u * 0.16) / 0.075), 0.22),
+  // Each row hangs over the one below it, with a groove drawn round its lower edge.
+  scales: (u, v) => { const w = 0.112, h = 0.072; let deep = 0; for (const up of [1, 0]) { const row = Math.floor(v / h) + up, x = (part(u / w + (row & 1 ? 0.5 : 0)) - 0.5) * 2, y = max(0, ((row + 1) * h - v) / h - 0.55) / 1.05, q = hypot(x, y), t = abs(q - 1) / 0.36; if (t < 1) deep = max(deep, (1 - t * t) ** 2); if (q < 1) break; } return 0.013 * deep; },
+  links: (u, v) => { const d = dent(u, v, 0.062, 0.05, 0.026); return d < 1 ? 0.012 * (1 - d * d) : 0; },
+};

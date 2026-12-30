@@ -5,7 +5,7 @@ const person = (name, o) => ({ name, make: (K) => biped(K, { hero: true, ...o })
 const FAIR = 0xf5c9a0, TAN = 0xe0a878, BROWN = 0xa86f48, DEEP = 0x7a4c32, PALE = 0xf3dcc8, STEEL = 0xc4ccd6, GOLD = 0xf2c23c, INK = 0x2f2a3a, GREY = 0xd8d4dc, LEATHER = 0x8a5a3a, WHITE = 0xfdf6e8;
 const smile = { mouth: 'smile' }, cross = { brow: true, mouth: 'frown' };
 
-const LOOK = {      // the thirteen heroes; their followers and teachers dress alike
+const LOOK = {      // as the heroes dress (heroes.js), so do their followers and teachers
   arc: { skin: FAIR, coat: 0xc9a26a, legs: 0x8a6a48, boots: 0x5a3c2a, belt: 0x5a3c2a, buckle: GOLD, hat: ['fedora', 0x8a5a3a], hair: ['short', 0x6a4028] },
   bar: { skin: TAN, bare: true, legs: 0x7a5238, boots: 0x5a3c2a, belt: 0x5a3c2a, buckle: STEEL, wide: 1.2, arm: 0.068, hair: ['long', 0x2f2630] },
   cav: { skin: BROWN, coat: 0xd8943c, legs: BROWN, boots: BROWN, hair: ['wild', 0x4a3024] },
@@ -19,20 +19,6 @@ const LOOK = {      // the thirteen heroes; their followers and teachers dress a
   tou: { skin: 0xf6b59a, coat: 0xf06a5a, legs: 0xe8d8b0, boots: 0x8a6a4a, hair: ['short', 0xc8883c], fat: 0.7 },
   wiz: { skin: PALE, coat: 0x5b4bb8, robe: 0x5b4bb8, belt: GOLD, hat: ['wizard', 0x4a3aa8], beard: [1.3, WHITE] },
 };
-const heroes = [
-  person('archeologist', { ...LOOK.arc, real: { helmet: { hat: undefined } }, face: smile, hold: ['pick'], off: ['whip'] }),
-  person('barbarian', { ...LOOK.bar, face: { brow: true, jaw: true, mouth: 'smile' }, hat: ['band', 0xd1483f], hold: ['big sword'] }),
-  person('cave dweller', { ...LOOK.cav, face: { nose: 'big', brow: true, jaw: true }, beard: [0.7, 0x4a3024], hold: ['club'], more: (F) => F.put(0x6a4428, [F.ball(-0.1, 0.36, 0.13, 0.036), F.ball(0.08, 0.27, 0.16, 0.042), F.ball(-0.03, 0.2, 0.185, 0.032), F.ball(0.13, 0.4, 0.08, 0.03)], { k: 0.005 }) }),
-  person('healer', { ...LOOK.hea, face: smile, hat: ['band', 0xffffff], hold: ['wand', 0xe8d8b0, 0x7fe0b0], more: (F) => F.put(0x4a4a58, [F.coil([[-0.1, 0.5, 0.08], [-0.07, 0.38, 0.17], [0.02, 0.32, 0.2], [0.08, 0.38, 0.17]], 0.014), F.ball(0.08, 0.37, 0.18, 0.03)], { k: 0.01 }) }),
-  person('knight', { ...LOOK.kni, real: { helmet: { hat: undefined, hair: ['short', 0xc89048] }, body: { armor: undefined, coat: 0x4b6fc4, legs: 0x6a5a50, boots: LEATHER, belt: LEATHER }, gloves: { gloves: undefined } }, hat: ['great', STEEL, 0xd1483f], hold: ['sword'], off: ['kite', 0x4b6fc4], cape: 0x4b6fc4 }),
-  person('monk', { ...LOOK.mon, real: { cloak: { robe: undefined } }, face: { brow: 0x2f2a3a }, pose: 'fists', hat: ['band', 0xb8402a] }),
-  person('cleric', { ...LOOK.pri, real: { cloak: { robe: undefined, sash: undefined }, amulet: { chain: undefined } }, face: smile, hat: ['mitre', WHITE], hold: ['mace'], chain: GOLD }),
-  person('ranger', { ...LOOK.ran, real: { cloak: { cape: undefined } }, face: smile, hat: ['robin', 0x3f8a4a], hold: ['dagger'], off: ['bow'] }),
-  person('rogue', { ...LOOK.rog, face: { mouth: 'grin' }, hold: ['dagger'], off: ['dagger'] }),
-  person('samurai', { ...LOOK.sam, real: { body: { armor: undefined } }, face: { brow: INK }, hold: ['saber'], off: undefined }),
-  person('tourist', { ...LOOK.tou, face: { mouth: 'grin', glasses: 0x2f2a3a }, hat: ['straw'], off: ['camera'], more: (F) => F.put(0xffe27a, [[-0.1, 0.42], [0.09, 0.45], [0, 0.3], [-0.13, 0.27], [0.13, 0.29]].map(([x, y]) => F.ball(x, y, 0.2 - Math.abs(x) * 0.35 - (y > 0.38 ? 0.04 : 0), 0.034, 0.034, 0.02)), { k: 0.002 }) }),
-  person('wizard', { ...LOOK.wiz, hold: ['staff'], more: (F) => F.put(GOLD, [[-0.09, 0.3], [0.1, 0.38], [0.05, 0.16], [-0.14, 0.12]].map(([x, y]) => F.ball(x, y, 0.27 - y * 0.32 - Math.abs(x) * 0.3, 0.026)), { k: 0.002, shine: 0.9 }) }),
-];
 
 const teachers = [
   person('Lord Carnarvon', { ...LOOK.arc, coat: 0x7a5a48, legs: 0x5a4438, hat: ['fedora', 0x5a4a40, 0x8a2f3a], stache: 0x9a9098, hair: ['short', 0x9a9098], face: { glasses: GOLD }, hold: ['staff', GOLD] }),
@@ -77,7 +63,7 @@ const elf = (name, coat, hair, more) => person(name, { skin: PALE, face: { ears:
 const army = (name, more) => person(name, { skin: TAN, coat: 0x6f7f4a, legs: 0x5a6a3c, boots: INK, belt: INK, buckle: GOLD, face: cross, hat: ['helm', 0x7f8f5a], ...more });
 const kop = (name, more) => person(name, { skin: 0xf6b59a, coat: 0x2f4f9c, legs: 0x2a4488, boots: INK, belt: INK, buckle: GOLD, badge: GOLD, face: { nose: 'big', mouth: 'frown' }, stache: INK, hat: ['bobby', 0x2f4f9c], hold: ['club', 0x4a3a30], fat: 0.5, ...more });
 export default [
-  ...heroes, ...teachers, ...foes, ...pupils,
+  ...teachers, ...foes, ...pupils,
   person('human', { skin: FAIR, coat: 0xe8e0d0, legs: 0x7a6a5a, boots: LEATHER, hair: ['short', 0x7a5038], face: smile }),
   person('wererat@', { skin: 0xd8b8a0, coat: 0x7a5a48, legs: 0x5a4438, hair: ['wild', 0x6a5a58], face: { nose: 'long', white: 0xffd0c0, mouth: 'fangs', ears: 'point' }, pose: 'up' }),
   person('werejackal@', { skin: TAN, coat: 0xb8503c, legs: 0x5a4438, hair: ['wild', 0xb98b52], face: { white: 0xffe9a0, mouth: 'fangs', brow: true, ears: 'point' }, pose: 'up' }),

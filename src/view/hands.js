@@ -6,7 +6,8 @@ import { tint } from './tint.js';
 // `thing(slot)` is what that hand holds. When `sure` is false and it is empty, whatever the sculptor put there stays.
 export function arm(body, thing, sure, changed) {
   for (const [slot, flip, size] of [['weapon', -Math.PI / 2, 0.8], ['shield', Math.PI / 2, 0.62]]) {
-    const hand = body.getObjectByName(slot), t = thing(slot); if (!hand || (!t && !sure)) continue;
+    const hand = body.getObjectByName(slot), t = thing(slot), off = slot === 'shield' && body.getObjectByName('off'); if (off) off.visible = !t;      // a hand with a shield on it lets go of what the sculptor gave it
+    if (!hand || (!t && !sure)) continue;
     hand.clear(); if (!t) { changed?.(); continue; }
     const hold = (m) => {
       if (hand.userData.holding !== t) return; hand.clear();

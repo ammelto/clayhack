@@ -1,4 +1,5 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | sculptors | class | spells, or ?name=newt
+// ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
 import { SCULPTORS } from './models/props/hands.js';
 import * as THREE from 'three';
@@ -13,6 +14,8 @@ const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, sp
 const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
 const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], ['low boots']], [['red dragon scale mail'], ['cloak of protection', 13], ['dwarvish iron helm'], ['x amulet', 6]], [['robe', 1], ['cornuthaum'], ['speed boots'], ['x ring', 1, 'ring1'], ['x ring', 4, 'ring2']], [['Hawaiian shirt'], ['alchemy smock', 15], ['fedora'], ['blindfold']]];
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
+  : show === 'ranks' ? [1, 3, 6, 10, 14, 18, 22, 26, 30].map((level) => ({ kind: 'creature', name: q.get('hero') || 'tourist', letter: '@', color: 15, level, label: `Level ${level}` }))
+  : show === 'heroes' ? (q.get('levels') || '1,14,30').split(',').flatMap((level) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, level: +level, label: `${name} ${level}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) })))
   : q.get('names') ? q.get('names').split(',').map((name) => ({ kind: q.get('kind') || 'creature', name, letter: '?', color: +q.get('color') || 7 }))
   : q.get('file') ? creatures.filter((d) => d.file === q.get('file')).map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }))
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))

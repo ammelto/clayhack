@@ -1,0 +1,26 @@
+// What a figure holds, in the new shapes. The grip is at the origin, and a thing points up from there. In play a hero holds the models of what they really have (view/hands.js).
+import { round, strokes } from '../form/marks.js';
+import { PI, both, ball, join, keep, limb, moved, press, pull, roll, sd, side, tri } from '../form/shapes.js';
+
+const STEEL = 0xc4ccd6, WOOD = 0x80532f, GOLD = 0xe0ac3a, BONE = 0xf0e2c0, METAL = { detail: 46, melt: 0.014, shine: 0.5 }, SMALL = { detail: 45, melt: 0.014 };
+const grip = (P, c, up = 0.03, down = 0.09) => P.add(c, [-0.05, -down - 0.05, -0.05, 0.05, up + 0.05, 0.05], join(0.01, roll([[0, up, 0, 0.026], [0, -down, 0, 0.025]]), ball(0, -down - 0.01, 0, 0.034)), SMALL);
+const blade = (P, c, w, high, low = 0.04) => P.add(c, [-w - 0.03, low - 0.01, -0.045, w + 0.03, high + 0.03, 0.045], pull([0, low, 0], [0, high, 0], w, { flat: 0.42, side: [1, 0, 0], tip: 0.42 }), METAL);
+
+export function held(P, [kind, a, b]) {
+  switch (kind) {
+    case 'dagger': blade(P, a ?? STEEL, 0.042, 0.22); grip(P, b ?? WOOD, 0.03, 0.05); break;
+    case 'sword': case 'big sword': { const big = kind !== 'sword'; blade(P, a ?? STEEL, big ? 0.068 : 0.05, big ? 0.6 : 0.42); grip(P, WOOD); P.add(b ?? GOLD, [-0.15, 0.01, -0.05, 0.15, 0.09, 0.05], roll([[-0.095, 0.055, 0, 0.028], [0, 0.045, 0, 0.026], [0.095, 0.055, 0, 0.028]]), METAL); break; }
+    case 'saber': { const f = limb([[0, 0.05, 0, 0.034], [0.01, 0.2, 0, 0.034], [0.05, 0.35, 0, 0.03], [0.11, 0.465, 0, 0.018]]); P.add(a ?? STEEL, [-0.06, 0.02, -0.04, 0.17, 0.52, 0.04], (x, y, z) => f(x, y, z * 1.5) * 0.8, METAL); grip(P, b ?? 0x35333d); P.add(GOLD, [-0.08, 0, -0.08, 0.08, 0.07, 0.08], ball(0, 0.036, 0, 0.055, 0.018, 0.055), METAL); break; }
+    case 'pick': P.add(WOOD, [-0.05, -0.16, -0.05, 0.05, 0.4, 0.05], roll([[0, -0.11, 0, 0.03], [0, 0.1, 0, 0.026], [0, 0.34, 0, 0.032]]), SMALL); P.add(a ?? STEEL, [-0.26, 0.17, -0.06, 0.26, 0.38, 0.06], limb([[-0.22, 0.2, 0, 0.0175], [-0.1, 0.3, 0, 0.036], [0, 0.32, 0, 0.044], [0.1, 0.3, 0, 0.036], [0.22, 0.2, 0, 0.0175]]), METAL); break;
+    case 'club': { const f = roll([[0, -0.09, 0, 0.032], [0, 0.08, 0, 0.042], [0.01, 0.22, 0, 0.075], [0, 0.32, 0, 0.066]]); P.add(a ?? WOOD, [-0.12, -0.14, -0.12, 0.13, 0.42, 0.12], join(0.012, f, ball(0.066, 0.23, 0.02, 0.03), ball(-0.05, 0.31, 0.04, 0.03)), { ...SMALL, fine: () => strokes(f, [-0.6, 0.5, 1.7, 2.9, 4.2].map((t) => round([[t, 0.3], [t, 0.18], [t, 0.04]])), 0.02, 0.5) }); break; }
+    case 'mace': P.add(b ?? WOOD, [-0.05, -0.16, -0.05, 0.05, 0.3, 0.05], roll([[0, -0.11, 0, 0.029], [0, 0.26, 0, 0.026]]), SMALL); P.add(a ?? STEEL, [-0.13, 0.19, -0.13, 0.13, 0.45, 0.13], join(0.012, ball(0, 0.32, 0, 0.072), [0, 1, 2, 3, 4].map((i) => ball(Math.sin(i * 1.2566) * 0.072, 0.32, Math.cos(i * 1.2566) * 0.072, 0.03)), ball(0, 0.4, 0, 0.03)), METAL); break;
+    case 'whip': P.add(a ?? 0x5a3a2a, [-0.17, -0.24, -0.07, 0.09, 0.1, 0.12], join(0.008, roll([[0, 0.05, 0, 0.028], [0, -0.06, 0, 0.026]]), [0, 1].map((i) => moved(sd.torus(0, 0, 0, 0.078 - i * 0.01, 0.019), [-0.04, -0.12 + i * 0.012, 0.015 + i * 0.03], { x: PI / 2 }))), SMALL); break;      // wound up
+    case 'staff': P.add(b ?? WOOD, [-0.07, -0.19, -0.07, 0.07, 0.5, 0.07], join(0.01, roll([[0, -0.14, 0, 0.032], [0.008, 0.1, 0, 0.028], [0, 0.42, 0, 0.034]]), both(limb([[0.02, 0.4, 0, 0.02], [0.058, 0.44, 0, 0.0185], [0.05, 0.49, 0, 0.0175]]))), SMALL); P.add(a ?? 0x7fd0f0, [-0.09, 0.4, -0.09, 0.09, 0.58, 0.09], ball(0, 0.49, 0, 0.06), METAL); break;
+    case 'wand': P.add(a ?? WOOD, [-0.05, -0.1, -0.05, 0.05, 0.27, 0.05], roll([[0, -0.07, 0, 0.026], [0, 0.22, 0, 0.0185]]), SMALL); P.add(b ?? GOLD, [-0.06, 0.18, -0.06, 0.06, 0.31, 0.06], ball(0, 0.245, 0, 0.038), METAL); break;
+    case 'spear': P.add(WOOD, [-0.05, -0.18, -0.05, 0.05, 0.48, 0.05], roll([[0, -0.13, 0, 0.026], [0, 0.44, 0, 0.026]]), SMALL); P.add(a ?? STEEL, [-0.08, 0.38, -0.05, 0.08, 0.64, 0.05], pull([0, 0.42, 0], [0, 0.6, 0], 0.055, { flat: 0.45, tip: 0.3 }), METAL); break;
+    case 'bow': P.add(a ?? WOOD, [-0.15, -0.36, -0.05, 0.08, 0.38, 0.05], limb([[0.03, 0.33, 0, 0.0185], [-0.055, 0.22, 0, 0.026], [-0.085, 0.01, 0, 0.031], [-0.055, -0.2, 0, 0.026], [0.03, -0.3, 0, 0.0185]]), SMALL); P.add(BONE, [-0.01, -0.33, -0.03, 0.06, 0.36, 0.03], limb([[0.03, 0.32, 0, 0.0125], [0.03, -0.29, 0, 0.0125]]), SMALL); break;
+    case 'shield': { const disc = press([0, 0, 0.02], [0, 0, 1], 0.17, 0.04); P.add(a ?? 0xc23a2e, [-0.21, -0.21, -0.04, 0.21, 0.21, 0.09], disc, SMALL); P.add(b ?? STEEL, [-0.21, -0.21, -0.04, 0.21, 0.21, 0.13], join(0.004, moved(sd.torus(0, 0, 0, 0.165, 0.024), [0, 0, 0.022], { x: PI / 2 }), press([0, 0, 0.055], [0, 0, 1], 0.052, 0.04)), METAL); break; }
+    case 'kite': { const f = keep(0.03, join(0.01, tri([-0.15, 0.14, 0.02], [0.15, 0.14, 0.02], [0, -0.24, 0.02], 0.024), tri([-0.15, 0.14, 0.02], [0.15, 0.14, 0.02], [0, 0.2, 0.02], 0.024)), side([0, 0.21, 0], [0, 1, 0])); P.add(a ?? 0x4b6fc4, [-0.2, -0.29, -0.03, 0.2, 0.24, 0.07], f, SMALL); P.add(b ?? GOLD, [-0.12, -0.17, 0, 0.12, 0.19, 0.09], join(0.006, roll([[0, 0.14, 0.047, 0.021], [0, -0.13, 0.047, 0.021]]), roll([[-0.075, 0.05, 0.047, 0.021], [0.075, 0.05, 0.047, 0.021]])), METAL); break; }
+    default: throw new Error(`nothing called ${kind} to hold in the new shapes`);
+  }
+}
