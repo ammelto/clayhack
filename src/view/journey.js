@@ -12,7 +12,7 @@ import { matesOf } from './sculptor.js';
 export { HANDS };
 export const GAP = 0.4;      // between the two slabs on the table: no more than that, or nobody could reach over the one to the other
 const POSES = 12, ABOVE = 4, LENS = 30, GRIP = 2.3, CLEAR = 2.85, LIFTED = 0.03, SAG = 0.13;      // ABOVE: how many storeys over the two levels are worth making. GRIP: how far from the middle the sculptor holds a slab. CLEAR: how far in front of its place one is clear of the tower
-const WIDE = 0.6, FILLS = 0.93, LIFE = 1 / 3, TALL = 2.7, SAT = 1.8, ASIDE = 7.6, SOON = 3;      // how far down the camera looks from further off. FILLS: how much of the picture they take up. LIFE: what makes the hero, and whatever stands on a slab, as big as they are in the game: on the tower they are bigger, to be seen. TALL: how high shoulders are above the table, and SAT those of whoever sits at it. ASIDE: how far from the middle of a slab whoever carries it stands. SOON: for how many poses before and after it is needed the camera looks further up
+const WIDE = 0.6, FILLS = 0.93, LIFE = 1 / 3, TALL = 2.7, SAT = 1.8, ASIDE = 7.6, SOON = 3;      // how far down the camera looks from further off. FILLS: how much of the picture they take up. LIFE: what makes the hero, and whatever stands on a slab, as big as they are in the game, all the way: on the tower they are bigger, to be seen, but here the slabs are the levels themselves, and nobody grows. TALL: how high shoulders are above the table, and SAT those of whoever sits at it. ASIDE: how far from the middle of a slab whoever carries it stands. SOON: for how many poses before and after it is needed the camera looks further up
 // When each thing happens, in seconds. What comes after the new slab is down is LATER when that had to be fetched from the tower, but then it all goes FASTER.
 const OUT = [0, 0.85], BRING = [0.3, 1.2], REACH = [0.3, 0.7], PULL = [0.75, 1.15], LOWER = [1.15, 1.65], MEET = [1.2, 1.55], DROP = 0.1, LATER = 0.45, FASTER = 1.2;
 const COME = [1.35, 1.7], CARRY = [1.75, 2.35], LEAVE = [2.45, 2.95], TAKE = [1.55, 1.95], LIFT = [2, 2.55], PUSH = [2.55, 3], STOWED = 3.1, OFF = [3.12, 3.5], IN = [2.95, 3.8], END = 3.95;
@@ -83,8 +83,8 @@ export class Journey {
   get end() { return this.fetched ? (END + LATER) / FASTER : END; }
   finish() { if (this.over) return; this.over = true; this.done(); }
   frame(t) {
-    const v = this.view, now = (s) => (this.fetched ? s * FASTER : s), { late } = this, T = now(t), o = this.o = ease(part(T, OUT)), i = this.i = ease(part(T - late, IN)), far = o * (1 - i);
-    const pose = Math.floor(now(t) * POSES + 1e-6); if (pose === this.pose) return; this.pose = pose; this.size = mix(LIFE, 1, far); v.stock(this.fine); this.act(pose / POSES, pose / POSES - late);
+    const v = this.view, now = (s) => (this.fetched ? s * FASTER : s), { late } = this, T = now(t), o = this.o = ease(part(T, OUT)), i = this.i = ease(part(T - late, IN));
+    const pose = Math.floor(now(t) * POSES + 1e-6); if (pose === this.pose) return; this.pose = pose; v.stock(this.fine); this.act(pose / POSES, pose / POSES - late);
   }
   // t: from the beginning. s: the same, for all that comes after the new slab is down.
   act(t, s) {
@@ -96,13 +96,13 @@ export class Journey {
     // The old one goes up in front of its place, in, and down on the bars. If that is in another column, they stand there with it until we are close to the hero again.
     const up = ease(part(s, LIFT)), there = s >= IN[1], into = far ? 0 : ease(part(s, PUSH)), set = far ? 0 : part(s, [PUSH[1], STOWED]) ** 2, pa = work.clone().lerp(V(0, home.y + LIFTED, CLEAR), up).lerp(V(home.x, home.y + LIFTED, home.z), into); pa.y -= LIFTED * set; if (far && there) pa.copy(home); a.g.position.copy(pa); a.g.visible = true; this.sag(a, s > LIFT[0] && s < (far ? IN[1] : STOWED), s - LIFT[0], s - (far ? IN[1] : STOWED));
     // The hero goes over to where they have come to.
-    const k = this.carried = ease(part(s, CARRY)), go = ease(part(s, LEAVE)), hero = this.view.hero; hero.position.copy(this.left).lerp(this.came, k); hero.position.y += 1.1 * Math.sin(k * Math.PI); const squeezed = s > COME[1] && s < LEAVE[0]; hero.scale.set(squeezed ? 0.9 : 1, squeezed ? 1.08 : s >= LEAVE[0] && s < LEAVE[0] + 0.09 ? 0.86 : 1, 1).multiplyScalar(this.size); hero.rotation.z = squeezed ? 0.16 * Math.sin(k * Math.PI * 2) : 0;
+    const k = this.carried = ease(part(s, CARRY)), go = ease(part(s, LEAVE)), hero = this.view.hero; hero.position.copy(this.left).lerp(this.came, k); hero.position.y += 1.1 * Math.sin(k * Math.PI); const squeezed = s > COME[1] && s < LEAVE[0]; hero.scale.set(squeezed ? 0.9 : 1, squeezed ? 1.08 : s >= LEAVE[0] && s < LEAVE[0] + 0.09 ? 0.86 : 1, 1).multiplyScalar(LIFE); hero.rotation.z = squeezed ? 0.16 * Math.sin(k * Math.PI * 2) : 0;
     // The sculptor's hands lie on the edge of the table until there is something to do. They steady the front edge of the new slab as it comes down, and then one of them sees to the hero.
     const y = work.y, away = ease(part(s, LEAVE)), help = this.fetched ? ease(part(t, MEET)) : 1, let_ = ease(part(t, [land, land + 0.3])), come = ease(part(s, COME)), along = 0.75 * hero.position.x * come * (1 - go);
     this.sculptor.pose(V(0, y + SAT, Math.max(front + 3.3, pb.z + SIZE.z1 + 3.1)), [-1, 1].map((n, i) => {
       const lies = V(n * 1.7 + (i === this.right ? 0 : along), y + 0.27, front + 0.8), holds = V(pb.x + n * GRIP, pb.y, pb.z + SIZE.z1 + 0.02), at = lies.clone().lerp(holds, help * (1 - let_)), off = V(n * 1.5, y + 0.6, front + 5.5); at.y += 0.25 * Math.sin(help * Math.PI) * (1 - let_);
       if (i !== this.right) return { at: at.lerp(off, away), out: V(n * (1 - come), 0, 1.4 * come) };      // whoever leans over has the other elbow behind them
-      const grips = hero.position.clone().add(V(0, 0.24, 0)); at.lerp(grips, come); at.y += 0.9 * Math.sin(come * Math.PI); at.lerp(off, go); at.y += 0.7 * Math.sin(go * Math.PI); return { at, name: come > 0.2 && go < 0.8 ? 'carry' : 'hold' };
+      const grips = hero.position.clone().add(V(0, 0.24 * LIFE, 0)); at.lerp(grips, come); at.y += 0.9 * Math.sin(come * Math.PI); at.lerp(off, go); at.y += 0.7 * Math.sin(go * Math.PI); return { at, name: come > 0.2 && go < 0.8 ? 'carry' : 'hold' };
     })); this.sculptor.g.visible = t >= BRING[0] && away < 1;
     // The others have a slab by its ends, all the time that it is not lying on anything. When the new one is down they step back to the old one.
     const reach = this.fetched && !held ? ease(part(t, REACH)) : 1, left = ease(part(t, [land, land + 0.25])), take = ease(part(s, TAKE)), gone = far ? 0 : ease(part(s, OFF)), walk = ease(part(t, [land + 0.1, TAKE[1] + this.late])), by = pb.clone().lerp(pa, walk), first = take === 0, slab = first ? pb : pa, hold = first ? reach * (1 - left) : take * (1 - gone), behind = part(slab.z, BARS);
@@ -113,7 +113,7 @@ export class Journey {
     this.hear('swoosh', 40, t, OUT[0] + 0.1); if (this.fetched && !held) this.hear('scratching', 40, t, PULL[0]); this.hear('thud', 90, t, land); this.hear('squelch', 65, t, land); this.hear('squeak', 25, s, CARRY[0]); this.hear('squelch', 30, s, LEAVE[0]); if (!far) { this.hear('scratching', 35, s, PUSH[0] + 0.1); this.hear('thud', 45, s, STOWED); }
   }
   // It hangs through while it is held, a little too far at first, and gives when it is put down. since: how long it has been up, or down.
-  sag(slab, held, since, after) { const n = Math.round(after * POSES), much = held ? SAG * (1 + 0.6 * Math.cos(since * 9) * Math.exp(-since * 3)) * Math.min(1, since * 6) : after >= 0 ? [-0.045, 0.02, -0.008][n] ?? 0 : 0; const now = `${much},${this.size}`; if (!this.quiet && now !== slab.bent) { slab.bend(much, this.size); slab.bent = now; } }
+  sag(slab, held, since, after) { const n = Math.round(after * POSES), much = held ? SAG * (1 + 0.6 * Math.cos(since * 9) * Math.exp(-since * 3)) * Math.min(1, since * 6) : after >= 0 ? [-0.045, 0.02, -0.008][n] ?? 0 : 0; if (!this.quiet && much !== slab.bent) { slab.bend(much, LIFE); slab.bent = much; } }
   // Leave nothing behind but the slabs, flat again.
   clear() { this.over = true; const v = this.view; for (const s of [this.a, this.b]) { s.bend(0); s.bent = null; } v.hero.scale.setScalar(1); v.hero.rotation.set(0, 0, 0); if (this.loop) this.loop.visible = true; this.sculptor.clear(); for (const m of this.mates) m.clear(); }
 }

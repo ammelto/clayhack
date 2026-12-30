@@ -11,7 +11,7 @@ import { hang } from './slab.js';
 import { TowerView } from './tower.js';
 import { handOf, matesOf } from './sculptor.js';
 
-const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15)), LIFE = 1 / 3;      // the tower is made of small slabs: BIG makes one of them as big as a level. LIFE: see journey.js
+const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
 const mix = (a, b, t) => a + (b - a) * t, V = () => new THREE.Vector3(), turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
@@ -68,10 +68,10 @@ export class Passage {
   }
   // Every flame of both levels, where it is now.
   get fires() { const on = (map, g) => (g.visible ? [...map.values()].flat().map((f) => ({ ...f, x: f.x + g.position.x, y: f.y + g.position.y, z: f.z + g.position.z })) : []); return [...on(this.kept.fires, this.kept.ground.group), ...on(this.stage.fires, this.terrain.scene)]; }
-  // Twelve times a second, once everybody is in their next pose. The torch goes with the hero, and lights as much around them as they are big.
+  // Twelve times a second, once everybody is in their next pose. The torch goes with the hero, and lights as much around them as in the game.
   light(frame) {
-    const { stage: s, far, view: v } = this, big = mix(LIFE, 1, far) / LIFE, g = this.terrain.ground, t = s.torch, l = s.lamps.at(-1), key = s.set.key, cam = key.shadow.camera, span = Math.max(10, 10 * (this.dist / this.close));
-    t.position.set(this.lit.x, this.lit.y + 2.1 * big, this.lit.z + 0.9 * big); t.distance = 9 * big; t.intensity *= big ** 1.6; if (g.sag) for (const a of this.actors.all.values()) a.group.position.y -= g.sag * hang(a.group.position.x);
+    const { stage: s, far, view: v } = this, g = this.terrain.ground, t = s.torch, l = s.lamps.at(-1), key = s.set.key, cam = key.shadow.camera, span = Math.max(10, 10 * (this.dist / this.close));
+    t.position.set(this.lit.x, this.lit.y + 2.1, this.lit.z + 0.9); t.distance = 9; if (g.sag) for (const a of this.actors.all.values()) a.group.position.y -= g.sag * hang(a.group.position.x);
     if (far > 0.4) { l.position.copy(this.world(v.shop.room.fire.clone())); l.distance = GLOW; l.intensity = FIRE * (far - 0.4) / 0.6 * (1 + 0.1 * Math.sin(frame * 1.9) + 0.07 * Math.sin(frame * 0.8 + 2)); } else { l.distance = 4.6; l.intensity *= 1 - far / 0.4; }
     if (Math.abs(cam.right - span) > 0.02 * span) { const k = span / 10; Object.assign(cam, { left: -span, right: span, top: span, bottom: -span, far: 84 * k }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02 * k; key.position.copy(this.key).multiplyScalar(k); }
     this.shade();
