@@ -15,6 +15,8 @@ import { HARD } from '../src/view/sculpture/room/worth.js';
 import { blank, jpeg, lay, readJpeg, readPng } from '../server/picture.js';
 import { share } from '../server/share.js';
 import { hunter, play } from './player.mjs';
+import { saysOf } from '../src/view/sculpture/portrait.js';
+import { SKY } from '../src/game/tower.js';
 
 const art = (name) => readFile(new URL(`../server/art/${name}`, import.meta.url)), seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // How big a creature is and how it fights are not in a link, and nothing in the treasure room depends on them.
@@ -88,4 +90,13 @@ describe('the card of a run', () => {
 describe('pictures', () => {
   it('reads what a browser wrote, and lays one thing over another', async () => { const p = await readPng(await art('cup.png')); expect(p.w * p.h * 4).toBe(p.data.length); expect(p.data[3]).toBe(0); const to = blank(8, 8), dot = blank(4, 4); dot.data.fill(255); lay(to, dot, 2, 2, 4, 4, { tint: 0x804020 }); expect([...to.data.slice((3 * 8 + 3) * 4, (3 * 8 + 3) * 4 + 3)]).toEqual([128, 64, 32]); expect(to.data[3]).toBe(0); });
   it('writes a whole JPEG, whatever its size', () => { for (const [w, h] of [[8, 8], [13, 5], [1, 1]]) { const p = blank(w, h); p.data.fill(200); const b = jpeg(p); expect([b[0], b[1], b.at(-1)]).toEqual([0xff, 0xd8, 0xd9]); } });
+});
+
+describe('the slab under the hero in the picture of a shared dungeon', () => {
+  const f = { name: 'Ann', title: 'Knight', how: 'died', end: 'Killed by a newt', points: 1234, turns: 56, level: 3, wings: [{ name: 'The Dungeons of Doom', from: 1, to: 4 }] };
+  it('says who it was, what became of them and how far they got', () => { expect(saysOf(f)).toEqual({ who: ['Ann the Knight'], end: ['Killed by a newt'], rows: [['Depth', '4'], ['Level', '3'], ['Points', '1,234'], ['Turns', '56']] }); expect(saysOf({ ...f, wings: [...f.wings, { name: SKY, from: 0, to: 1 }] }).rows[0]).toEqual(['Depth', 'the Planes']); });
+  it('is short, whatever there is to say, and leaves out what is not known', () => {
+    const long = saysOf({ ...f, name: 'Bartholomew', title: 'Archeologist', end: 'Killed by a hallucinogen-distorted giant soldier ant, while praying to a very angry god' }); expect(long.who).toEqual(['Bartholomew', 'the Archeologist']); expect(long.end.length).toBe(3); expect(long.end[2]).toMatch(/\w\.\.\.$/);
+    expect(saysOf({ ...f, title: '', end: '', points: null, turns: null, level: null, wings: [] })).toEqual({ who: ['Ann'], end: [], rows: [] }); expect(saysOf({ ...f, points: 0 }).rows[2]).toEqual(['Points', '0']);
+  });
 });

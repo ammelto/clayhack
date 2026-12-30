@@ -7,6 +7,7 @@ import { closing } from '../../game/clock.js';
 import { about } from '../../game/closing.js';
 import { nameOf } from '../../game/tower.js';
 import { RAWS, setClock } from '../../models/props/classroom.js';
+import * as shelf from '../../models/shelf.js';
 import { daylight, paned } from '../daylight.js';
 import { Lamps } from '../lamps.js';
 import { plinthOf } from '../plinth.js';
@@ -16,10 +17,11 @@ import { tint } from '../tint.js';
 import { FORGET, HOLD } from '../zoom.js';
 import { hallOf } from './halls/index.js';
 import { Path } from './path.js';
+import { portrait, slabOf } from './portrait.js';
 import { Trophy } from './trophy.js';
 
 const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, RUNS = 700, BESIDE = 10, V = new THREE.Vector3();      // RUNS: how long a wheel that runs on by itself, in milliseconds, is stopped at each stop. BESIDE: how many dots beside a treasure still are a click on it
-const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1, UNLIT = 0.2;      // the tablet: how many lines go on it, how long they are, how far from the camera it is held at the least, and how much more it glows beside a level, where the lamps of the treasure do not fall on it
+const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1, UNLIT = 0.2, SEEN = { turn: 0.2, tilt: 0.44, off: 0.9, up: 0.01, part: 0.3 };      // SEEN: from where the picture for others is taken, and how much of it is the hero's. the tablet: how many lines go on it, how long they are, how far from the camera it is held at the least, and how much more it glows beside a level, where the lamps of the treasure do not fall on it
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // What is still to be painted is the colour of its clay.
 const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
@@ -133,7 +135,7 @@ export class View {
     const it = this.under(...this.middle), far = (i) => this.viewOf(stops[i], null, 0).far, half = (i, out) => g.far < Math.sqrt(far(i) * out); let i = it && stops[it.index] ? it.index : index; if (stops[i].kind === 'treasure' && !half(i, far(home + 1))) i = home + 1; if (stops[i].kind === 'treasure') return i; return by ? index : i !== home && half(i, all) ? i : home;
   }
   // How far the picture is shifted, in dots, so that the tablet covers nothing, and up a little, for the buttons.
-  get offset() { const { clientWidth: W, clientHeight: H } = this.stage.renderer.domElement, a = this.aside, down = 0.035 * H; return this.wide ? [0.215 * W * a, down] : [0, down - 0.24 * H * a]; }
+  get offset() { if (this.dots) return [0, this.dots[1] * SEEN.up]; const { clientWidth: W, clientHeight: H } = this.stage.renderer.domElement, a = this.aside, down = 0.035 * H; return this.wide ? [0.215 * W * a, down] : [0, down - 0.24 * H * a]; }
   // Where in the window is what the camera looks at.
   get middle() { const r = this.stage.renderer.domElement.getBoundingClientRect(), [x, y] = this.offset; return [r.left + r.width / 2 - x, r.top + r.height / 2 - y]; }
   // Which stop a point of the window belongs to. Whatever is seen there counts, and not what is hidden behind it: a treasure, the treasure room, or a level. The land between them, and all that stands
@@ -151,12 +153,14 @@ export class View {
   }
 
   // ---- the tablet ----
+  // The clay of it. unlit: the lamps of the treasure do not fall on it.
+  page(unlit) { this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); this.paper.emissive.set(PAPER); this.paper.emissiveIntensity = this.day.page + (unlit ? UNLIT * this.day.show : 0); return this.paper; }
   // With the keys: the next page of what this treasure says, and after the last back to the room.
   read() { if (this.held && this.leaf < this.leaves.length - 1) { this.leaf++; this.holdUp(this.leaf); this.tell(); } else if (this.held) this.back(); else { this.holdUp(); this.visit(this.index); } }
   holdUp(leaf = 0) {
     const t = this.taleOf(this.stops[this.index]); this.putDown(true); this.held = true; this.asideGoal = 1; this.shows = this.index; this.leaf = leaf; this.leaves = leavesOf(t.lines);
-    const g = (this.tablet = new THREE.Group()), rows = this.leaves[leaf], many = this.leaves.length, w = 3.2, h = 0.62 + Math.max(4, many > 1 ? ROWS : rows.length) * 0.19 + (many > 1 ? 0.3 : 0), r = 0.14, S = new THREE.Shape(); S.moveTo(-w / 2 + r, -h / 2); for (const [x, y, a] of [[w / 2 - r, -h / 2 + r, -Math.PI / 2], [w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, Math.PI / 2], [-w / 2 + r, -h / 2 + r, Math.PI]]) S.absarc(x, y, r, a, a + Math.PI / 2);
-    this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); this.paper.emissive.set(PAPER); this.paper.emissiveIntensity = this.day.page + (this.key ? 0 : UNLIT * this.day.show); const body = new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: 0.1, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 5, curveSegments: 10 }), this.paper); body.position.z = -0.151; g.add(body); g.userData = { w: w + 0.1, h: h + 0.1 };
+    const g = (this.tablet = new THREE.Group()), rows = this.leaves[leaf], many = this.leaves.length, w = 3.2, h = 0.62 + Math.max(4, many > 1 ? ROWS : rows.length) * 0.19 + (many > 1 ? 0.3 : 0);
+    g.add(slabOf(w, h, this.page(!this.key))); g.userData = { w: w + 0.1, h: h + 0.1 };
     const put = (list, y, high, how) => { const p = plaque(list, w - 0.24, high, { size: 0.15, ...how }); p.receiveShadow = false; p.position.set(0, y, 0.004); p.renderOrder = 2; g.add(p); }; put(fold(t.title, 24), h / 2 - 0.26, 0.36, { size: 0.25, align: 'center', middle: true, bold: true }); if (rows.length) put(rows, h / 2 - 0.5 - (rows.length * 0.19) / 2, rows.length * 0.19 + 0.03, { size: 0.142, middle: true }); if (many > 1) { put([{ text: `${leaf + 1} of ${many}` }], -h / 2 + 0.17, 0.2, { size: 0.15, align: 'center', middle: true, ink: '#8a6a50' }); if (leaf) put([{ text: '<' }], -h / 2 + 0.17, 0.3, { size: 0.26, bold: true, middle: true }); if (leaf < many - 1) put([{ text: '>' }], -h / 2 + 0.17, 0.3, { size: 0.26, align: 'right', bold: true, middle: true }); }
     this.camera.add(g); this.stage.dirty = true;
   }
@@ -167,6 +171,17 @@ export class View {
   get frame() { const c = this.stage.renderer.domElement, W = c.clientWidth, H = c.clientHeight, { w, h } = this.tablet.userData, most = this.wide ? [W * 0.42, H * 0.76] : [W * 0.94, H * 0.44], k = Math.min(most[0] / w, most[1] / h, 190); return this.wide ? [W * 0.965 - w * k, (H * 0.9 - h * k) / 2, w * k, h * k] : [(W - w * k) / 2, H * 0.03, w * k, h * k]; }
   onTablet(x, y) { if (!this.tablet) return false; const r = this.stage.renderer.domElement.getBoundingClientRect(), [l, t, w, h] = this.frame; x -= r.left + l; y -= r.top + t; return x > 0 && y > 0 && x < w && y < h; }
 
+  // ---- the picture of it, for whoever gets the link ----
+  // On the left the hero, and what became of them (portrait.js), and on the right all of the sculpture: a canvas so many dots wide and high. Whoever is looking round notices nothing, as everything is
+  // put back before the window is drawn again. Null: there is nothing to see yet.
+  async photo(facts, [w, h] = [1200, 630]) {
+    const { trophy, stage: st } = this, ready = () => this.on && this.over && trophy && this.trophy === trophy; if (!ready()) return null; const spec = trophy.won.hero, hero = spec && (await shelf.want(spec).catch(() => null))?.clone(); if (!ready()) return null;
+    const { tablet, at, aside } = this, own = Math.round(w * SEEN.part), out = document.createElement('canvas'), x = out.getContext('2d'), who = portrait(facts, hero || null, own / h); out.width = w; out.height = h; if (tablet) tablet.visible = false; Object.assign(this, { over: false, tablet: null, aside: 0, dots: [w - own, h] });
+    try {
+      x.drawImage(st.photo(w - own, h, () => { this.at = { ...this.far(SEEN.turn, SEEN.tilt) }; this.at.far *= SEEN.off; this.place(); }), own, 0); x.drawImage(st.photo(own, h, null, who), 0, 0); return out;
+    } finally { who.done(); if (tablet) tablet.visible = true; Object.assign(this, { at, aside, tablet, dots: null }); st.resize(); this.over = true; st.host(0); }
+  }
+
   // ---- for the stage ----
   // It says whether there is anything new to see.
   step(dt) {
@@ -176,7 +191,7 @@ export class View {
   pose(t) { return this.posed?.(t) || false; }
   resized(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.over && this.stops.length) this.visit(this.index, true); }
   place() {
-    const { camera: c, at: v, set, light } = this, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight, a = this.aside; c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z); const g = this.class.g.position; this.class.face({ x: (c.position.x - g.x) / this.k, z: (c.position.z - g.z) / this.k }, false, 4);
+    const { camera: c, at: v, set, light } = this, el = this.stage.renderer.domElement, [W, H] = this.dots || [el.clientWidth, el.clientHeight], a = this.aside; c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z); const g = this.class.g.position; this.class.face({ x: (c.position.x - g.x) / this.k, z: (c.position.z - g.z) / this.k }, false, 4);
     const [ox, oy] = this.offset; this.scene.fog.near = v.far + this.reach * 1.2; this.scene.fog.far = v.far + this.reach * 4.2; c.near = nearest(v.far); c.far = v.far + Math.max(150, this.reach * 5); c.setViewOffset(W, H, ox, oy, W, H);
     // What comes in at the windows falls on all of the sculpture. The sharp shadows are those of the lamps, around what is looked at. At the kiln (away) there are no lamps.
     const r = clamp(v.far * 0.26 + 1.5, 3, 42), all = this.away ? r : this.reach + 1, to = set.key.target.position, s = set.key.shadow.camera; Object.assign(s, { left: -all, right: all, top: all, bottom: -all, near: 1, far: 260 }); s.updateProjectionMatrix(); if (this.away) to.set(v.x, v.y, v.z); else this.whole.getCenter(to);

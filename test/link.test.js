@@ -8,7 +8,7 @@ import { facts } from '../src/game/facts.js';
 import { MOST, open, pack, seal, unpack } from '../src/game/run.js';
 import { LAST, lost, open2, pack2 } from '../src/game/run2.js';
 import { State } from '../src/game/state.js';
-import { linkTo, share } from '../src/ui/share.js';
+import { linkTo, nameOf, share } from '../src/ui/share.js';
 import { compare, links, print } from './linker.mjs';
 import { madeUp } from './madeup.mjs';
 import { engine, hunter, play } from './player.mjs';
@@ -36,7 +36,7 @@ describe('a whole dungeon in a link', () => {
     const { run } = await madeUp(5, { levels: 20 }), all2 = (most) => pack2(run.atlas, () => 'Few words', 0, most, engine), free = await all2(1e6); expect(free.step).toBe(0); let last = 0;
     for (let bytes = Math.ceil((free.code.length * 3) / 4); ; ) { const r = await all2(bytes); if (!r) { expect(last).toBeGreaterThan(5); break; } expect(r.step).toBeGreaterThanOrEqual(last); last = r.step; if (last === LAST) break; bytes = Math.floor((r.code.length * 3) / 4) - 1; } expect(lost(LAST).length).toBe(ORDER.length);
   }, 60000);
-  it('is quickly made', async () => { const { run } = await madeUp(3, { levels: 50 }); await seal(run, MOST, engine); const at = performance.now(); const { url } = await linkTo(run, 'https://clay.test/play/index.html?a=1#b', engine); expect(performance.now() - at).toBeLessThan(5000); expect(url).toMatch(/^https:\/\/clay\.test\/play\/trophies\?run=2/); expect(url.length).toBeLessThan(1951); }, 30000);
+  it('is quickly made', async () => { const { run } = await madeUp(3, { levels: 50 }); await seal(run, MOST, engine); const at = performance.now(); const { url, named } = await linkTo(run, 'https://clay.test/play/index.html?a=1#b', engine); expect(performance.now() - at).toBeLessThan(5000); expect(url).toMatch(/^https:\/\/clay\.test\/play\/trophies\?run=2/); expect(named.length).toBeLessThan(1951); expect(named.endsWith(`](${url})`)).toBe(true); }, 30000);
 });
 
 describe('a real game in a link', () => {
@@ -71,16 +71,26 @@ const KEPT = [
 describe('the share button', () => {
   // A page with nothing on it but what share() needs. There is no engine in it, so the link is of the old kind.
   const page = ({ phone = false, write = async () => {}, writeText = async () => {}, sheet } = {}) => {
-    const els = {}, el = (id) => (els[id] ||= { textContent: '', value: '', shown: false, showModal() { this.shown = true; }, select() {} }); vi.stubGlobal('document', { getElementById: el }); vi.stubGlobal('location', { href: 'https://clay.test/play/' }); vi.stubGlobal('matchMedia', () => ({ matches: phone }));
+    const els = {}, el = (id) => (els[id] ||= { textContent: '', value: '', shown: false, hidden: true, showModal() { this.shown = true; }, select() {} }); vi.stubGlobal('document', { getElementById: el }); vi.stubGlobal('location', { href: 'https://clay.test/play/' }); vi.stubGlobal('matchMedia', () => ({ matches: phone }));
     vi.stubGlobal('ClipboardItem', class { constructor(o) { this.o = o; } }); vi.stubGlobal('navigator', { clipboard: { write, writeText }, ...(sheet && { share: sheet }) }); vi.spyOn(console, 'warn').mockImplementation(() => {}); return el;
   }, run = async (seed) => (await madeUp(seed, { levels: 2 })).run;
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-  it('asks to copy before the link is made, while the browser still lets it', async () => { let got = null; const r = await run(11), el = page({ write: async ([i]) => { got = i.o['text/plain']; await got; } }), done = share(r); expect(got).toBeInstanceOf(Promise); expect(el('shareNote').textContent).toBe('Making the link…'); await done; expect(await (await got).text()).toMatch(/^https:\/\/clay\.test\/play\/trophies\?run=/); expect(el('shareNote').textContent).toMatch(/^Link copied\./); });
+  it('asks to copy before the link is made, while the browser still lets it', async () => { let got = null; const r = await run(11), el = page({ write: async ([i]) => { got = i.o['text/plain']; await got; } }), done = share(r); expect(got).toBeInstanceOf(Promise); expect(el('shareNote').textContent).toBe('Making the link…'); await done; expect(await (await got).text()).toMatch(/^\[[^[\]()]+\]\(https:\/\/clay\.test\/play\/trophies\?run=[\w-]+\)$/); expect(el('shareNote').textContent).toMatch(/^Link copied\./); });
   it('copies the plain way, or shows the link, where that is not allowed', async () => {
     const no = async () => { throw new Error('no'); }, r = await run(12), texts = []; let el = page({ write: no, writeText: async (t) => { texts.push(t); } }); await share(r); expect(texts.length).toBe(1); expect(el('linkCard').shown).toBe(false);
     el = page({ write: no, writeText: no }); await share(r); expect(el('linkCard').shown).toBe(true); expect(el('link').value).toBe(texts[0]);
   });
-  it('uses the list of places on a phone', async () => { const sent = [], write = vi.fn(async () => {}), el = page({ phone: true, write, sheet: async (o) => { sent.push(o.url); } }); await share(await run(13)); expect(sent.length).toBe(1); expect(write).not.toHaveBeenCalled(); expect(el('linkCard').shown).toBe(false); });
+  it('uses the list of places on a phone', async () => { const sent = [], write = vi.fn(async () => {}), el = page({ phone: true, write, sheet: async (o) => { sent.push(o.url); } }); await share(await run(13)); expect(sent.length).toBe(1); expect(write).not.toHaveBeenCalled(); expect(el('linkCard').shown).toBe(false); expect(sent[0]).toMatch(/^https:/); const b = el('shareOther'); expect([b.hidden, b.textContent]).toEqual([false, 'Copy for Discord']); await b.onclick(); expect(await (await write.mock.calls[0][0][0].o['text/plain']).text()).toMatch(new RegExp(`^\\[.+\\]\\(${sent[0].replace(/[?.]/g, '\\$&')}\\)$`)); });
+  it('sends a picture along before the link is there, and goes without if that fails', async () => {
+    const canvas = { toBlob: (ok) => ok('the picture') }, r = await run(15), sent = [], el = page(); vi.stubGlobal('fetch', async (url, o) => { expect(el('shareNote').textContent).toBe('Making the link…'); sent.push([url, o.method, o.body]); return {}; }); const names = [], photo = async (f) => { names.push(f.name); return canvas; };
+    await share(r, photo); expect(sent.length).toBe(1); expect(sent[0][0]).toMatch(/^https:\/\/clay\.test\/play\/trophies\.jpg\?run=[\w-]+$/); expect(sent[0].slice(1)).toEqual(['POST', 'the picture']); expect(names).toEqual([facts(r).name]); await share(r, photo); expect(sent.length).toBe(1);      // once is enough
+    for (const [seed, bad] of [[16, async () => { throw new Error('no'); }], [17, async () => null]]) { const el2 = page(); await share(await run(seed), bad); expect(el2('shareNote').textContent).toMatch(/^Link copied\./); } expect(sent.length).toBe(1);
+  });
+  it('has the bare link too, for places that do not know such names', async () => { const got = [], el = page({ write: async ([i]) => { got.push(await (await i.o['text/plain']).text()); } }); await share(await run(14)); const b = el('shareOther'); expect(b.hidden).toBe(false); await b.onclick(); expect(got[1]).toMatch(/^https:\/\/clay\.test\/play\/trophies\?run=[\w-]+$/); expect(got[0].endsWith(`](${got[1]})`)).toBe(true); expect(b.hidden).toBe(true); });
+  it('names it with nothing that Discord would read as its own', () => {
+    expect(nameOf('Zoë the Man-at-arms reached dungeon level 3')).toBe('Zoë the Man-at-arms reached dungeon level 3'); expect(nameOf('](x) @everyone <@1> :a: **b** `c` ~~d~~ ||e|| http://f.com \\ # ascended')).toBe('x everyone 1 a b c d e http f com ascended');
+    expect(nameOf('[]')).toBe('A dungeon in ClayHack'); const long = nameOf(`${'word '.repeat(40)}end`); expect(long.length).toBeLessThan(91); expect(long.endsWith('word')).toBe(true);
+  });
 });
 
 describe('links for ever', () => {

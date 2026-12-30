@@ -17,15 +17,16 @@ export async function readPng(file) {
 }
 
 // ---- reading a JPEG, the plain kind that browsers write: whole rows one after the other, with colour as coarse as it likes ----
-export function readJpeg(file) {
+// only: { w, h } if it may be of no other, for one that a stranger sent: it is looked at before there is any room made for it.
+export function readJpeg(file, only = null) {
   const b = file instanceof Uint8Array ? file : new Uint8Array(file), wrong = () => { throw new Error('Not a JPEG that can be read'); }; if (b[0] !== 0xff || b[1] !== 0xd8) wrong(); const tables = [], trees = {}; let w, h, parts, i = 2;
   const word = (o) => (b[o] << 8) | b[o + 1];
   for (;;) {
     if (b[i] !== 0xff) wrong(); const mark = b[i + 1], size = word(i + 2), end = i + 2 + size; let o = i + 4;
     if (mark === 0xdb) while (o < end) { const id = b[o++]; if (id >> 4) wrong(); const t = (tables[id] = new Float64Array(64)); for (let k = 0; k < 64; k++) t[ZIG[k]] = b[o++]; }
     else if (mark === 0xc4) while (o < end) { const id = b[o++], sizes = b.subarray(o, o + 16); o += 16; const first = new Int32Array(17), last = new Int32Array(17).fill(-1), from = new Int32Array(17); let code = 0, k = 0; for (let n = 1; n <= 16; n++) { first[n] = code; from[n] = k; code += sizes[n - 1]; k += sizes[n - 1]; if (sizes[n - 1]) last[n] = code - 1; code <<= 1; } trees[id] = { first, last, from, list: b.subarray(o, o + k) }; o += k; }
-    else if (mark === 0xc0 || mark === 0xc1) { h = word(o + 1); w = word(o + 3); parts = Array.from({ length: b[o + 5] }, (_, k) => { const q = o + 6 + k * 3; return { id: b[q], across: b[q + 1] >> 4, down: b[q + 1] & 15, table: b[q + 2], last: 0 }; }); if (parts.length !== 3) wrong(); }
-    else if (mark === 0xda) { for (let k = 0; k < b[o]; k++) { const p = parts.find((q) => q.id === b[o + 1 + k * 2]), t = b[o + 2 + k * 2]; p.dc = trees[t >> 4]; p.ac = trees[16 | (t & 15)]; } i = end; break; }
+    else if (mark === 0xc0 || mark === 0xc1) { h = word(o + 1); w = word(o + 3); parts = Array.from({ length: b[o + 5] }, (_, k) => { const q = o + 6 + k * 3; return { id: b[q], across: b[q + 1] >> 4, down: b[q + 1] & 15, table: b[q + 2], last: 0 }; }); if (parts.length !== 3 || !w || !h || (only && (only.w !== w || only.h !== h)) || parts.some((p) => ![1, 2, 4].includes(p.across) || ![1, 2, 4].includes(p.down))) wrong(); }
+    else if (mark === 0xda) { if (!parts) wrong(); for (let k = 0; k < b[o]; k++) { const p = parts.find((q) => q.id === b[o + 1 + k * 2]), t = b[o + 2 + k * 2]; p.dc = trees[t >> 4]; p.ac = trees[16 | (t & 15)]; } i = end; break; }
     else if ((mark > 0xc1 && mark < 0xd0) || mark === 0xdd) wrong(); i = end;
   }
   let bits = 0, left = 0; const bit = () => { if (!left) { bits = b[i++]; if (bits === 0xff) { if (b[i] === 0) i++; else { i--; bits = 0; } } left = 8; } return (bits >> --left) & 1; };
