@@ -37,7 +37,7 @@ export function geometry({ position, normal, color, index }) {
 export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
-    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0, grown: 1 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
+    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
     const plain = ({ on, ...job }) => job, pile = (s) => [s.body + REACH + 0.5, (FRONT - BACK) / 2 + 0.8]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : pile(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 + (job.what === 'turret' ? TURRET.spire + 0.3 : job.what === 'crag' ? 0.8 : 0) }))];
     for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /deck|crag|turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
     this.furnish(); this.grow(); this.slay();
@@ -54,9 +54,7 @@ export class Cave {
   // The finest cut there is of a piece, up to the one that is wanted.
   show(p) { let q = -1; for (let k = 0; k <= Math.max(0, p.goal ?? 0); k++) if (p.cuts[k]) q = k; if (q < 0 && p.cuts.some(Boolean)) q = p.cuts.findIndex(Boolean); if (q === p.shown) return; p.shown = q; this.shut(p); }
   // Which of its meshes are to be seen: those of one cut, and the lumps its town is from far off as long as the real pieces are not there.
-  shut(p) { p.cuts.forEach((c, k) => c?.forEach((m) => { m.visible = k === p.shown; })); this.raise(p); }
-  // A town comes up out of the ground, or goes down in it.
-  raise(p, how = p.how) { p.how = how; const { grown } = this, m = p.town; if (!m) return; m.visible = !p.built && grown > 0 && !(how && how[1] < 1); if (!m.visible) return; m.matrix.copy(p.at); if (grown < 1) m.matrix.multiply(M.makeScale(1, grown, 1).setPosition(0, p.y0 * (1 - grown), 0)); m.matrixWorldNeedsUpdate = true; }
+  shut(p) { p.cuts.forEach((c, k) => c?.forEach((m) => { m.visible = k === p.shown; })); if (p.town) p.town.visible = !p.built; }
   // How fine each piece should be for this camera. high: how many dots the picture is high. It says whether anything changed.
   look(camera, high, now = performance.now()) {
     this.root.updateMatrixWorld(); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const scale = this.root.matrixWorld.getMaxScaleOnAxis(), eye = P.setFromMatrixPosition(camera.matrixWorld).clone(), lens = (high * scale) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), near = [];
@@ -66,14 +64,9 @@ export class Cave {
     for (const q of [1, 2]) { const have = this.pieces.filter((p) => p.cuts[q] && p.shown !== q).sort((a, b) => a.used - b.used); for (let n = this.pieces.filter((p) => p.cuts[q]).length; n > KEEP[q] && have.length; n--) this.raze(have.shift(), q); }
     const built = this.towns.look(); return this.dress() || built || moved;
   }
-  // While it is being put together (ending.js). f(piece, skin) says how far a part of a piece has come: [how high over its place it is held, how much of it has been pulled up from its foot], or null once
-  // it is there. grown: how big what grows on it is by now, 0 to 1. Without f all of it is there.
-  form(f = null, grown = 1) {
-    if (grown !== this.grown) { this.grown = grown; this.worn = null; }
-    for (const p of this.pieces) { p.cuts.forEach((c, q) => c?.forEach((m) => { const how = f?.(p, m.userData.skin); m.matrix.copy(p.at); m.visible = q === p.shown && !(how && how[1] <= 0); if (how) m.matrix.multiply(M.makeScale(1, Math.max(0.001, how[1]), 1).setPosition(0, p.y0 * (1 - how[1]) + how[0], 0)); m.matrixWorldNeedsUpdate = true; })); this.raise(p, f?.(p, 'clay') || null); }
-    if (this.lawn) this.lawn.visible = grown > 0;
-  }
   raze(p, q) { for (const m of p.cuts[q] || []) { m.geometry.dispose(); m.removeFromParent(); } p.cuts[q] = null; }
+  // Whether what was built on it is there too.
+  get built() { return this.pieces.every((p) => p.world || !(p.job.world || /^(hill|crag)$/.test(p.job.what))); }
   get fine() { return this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
 
   // ---- what stands on the floors ----
@@ -81,10 +74,10 @@ export class Cave {
   // A model that stands on a floor: [x, y, z, as it is in that section, how big, colour, turn]. It is drawn only while that floor is near enough to see it.
   put(spec, piece, spot) { const key = shelf.keyOf(spec); let set = this.sets.get(key); if (!set) { set = { spec, spots: [], meshes: null, count: -1 }; this.sets.set(key, set); const add = (model) => { if (this.gone) return; set.model = model; this.worn = null; this.changed(); }, m = shelf.get(spec, add); if (m) set.model = m; } set.spots.push({ piece, spot }); }
   dress() {
-    const key = this.pieces.map((p) => (p.dots > SEEN ? 1 : 0)).join(''); if (key === this.worn) return false; this.worn = key; for (const f of this.slain) if (f.mesh) f.mesh.visible = f.piece.dots > SEEN && this.grown > 0;
+    const key = this.pieces.map((p) => (p.dots > SEEN ? 1 : 0)).join(''); if (key === this.worn) return false; this.worn = key; for (const f of this.slain) if (f.mesh) f.mesh.visible = f.piece.dots > SEEN;
     for (const set of this.sets.values()) {
       if (!set.model) continue; if (!set.meshes) { set.meshes = []; set.model.updateMatrixWorld(true); set.model.traverse((m) => { if (!m.isMesh || !m.visible) return; const many = new THREE.InstancedMesh(m.geometry, m.material, set.spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false; many.userData.was = m.matrixWorld.clone(); set.meshes.push(many); this.stuff.add(many); }); }
-      let n = 0; for (const { piece, spot: [x, y, z, s, color, turn = 0] } of set.spots) { if (!(piece.dots > SEEN)) continue; for (const m of set.meshes) { m.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s * Math.max(0.001, this.grown))).premultiply(piece.at).multiply(m.userData.was)); if (color !== undefined) m.setColorAt(n, new THREE.Color(color)); } n++; }
+      let n = 0; for (const { piece, spot: [x, y, z, s, color, turn = 0] } of set.spots) { if (!(piece.dots > SEEN)) continue; for (const m of set.meshes) { m.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s)).premultiply(piece.at).multiply(m.userData.was)); if (color !== undefined) m.setColorAt(n, new THREE.Color(color)); } n++; }
       for (const m of set.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     } return true;
   }

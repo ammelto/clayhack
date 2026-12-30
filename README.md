@@ -37,7 +37,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
-- An ending in clay: the hero goes into the kiln, and every level they saw comes together as one diorama that belongs to that game alone, with the marks of their fights on it.
+- An ending in clay: the hero goes into the kiln, and then into the treasure room of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands in the light of the hour it is for you, with its own lamps lit at night.
 - A treasure room in front of it, to be earned anew each game. NetHack's great deeds give it its kind, several make a hybrid with seams in the clay, and all eight make a rainbow. Vows kept change that one further. Everything NetHack says at the end is on some treasure in it.
 - `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of the treasure room.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
@@ -144,10 +144,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   goes through every pose, so that no slab, hand or hero goes through anything else. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
-  A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. Then the diorama is put together, and they, or what is
-  left of them, are set in the middle of the treasure room. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
+  A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
+  shown finished, and the hand drops them, or what is left of them, into the treasure room. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
+- `src/view/daylight.js` is the light on it: night, dawn, morning, noon, golden hour or dusk, by the clock of whoever is looking and the time of year, with every step in between. It also sets the clock
+  on the wall of the class and what is seen in its windows, and says how bright the diorama's own lamps are. To see another hour: `clayhack.finale.clock = () => new Date(2026, 11, 29, 21)` before the end of
+  the game. `test/daylight.test.js` keeps it moody but never too dark.
 - `src/view/sculpture/` is the finished piece, all of it made from the game's own number and what happened in it, so it comes out the same for whoever opens a link.
   `layout.js` says where everything stands: the levels are built together in several ways (`builds.js`: towers, castles with two wings, terraces, halls, slabs laid into the hills), never more than eight high, with a way from
   every stairs to where they lead (`route.js`). So that no tower looks like trays in a rack, `halves.js` cuts each level in it in two, between the way in and the way out where it can, and what was cut through goes on by a turret. `scenes.js` gives each stretch of land a fairytale, which is also why its clay has another colour, and `marks.js` what stands in the

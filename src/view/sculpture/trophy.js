@@ -18,6 +18,11 @@ export class Trophy {
   // Everything cut coarse, and all that stands in the room. The room comes first, since that is what one looks at first.
   start() { const room = this.room.start(); this.ready = Promise.all([room, this.cave?.start(this.plan.tall)]).then(() => this); this.first = room; return this.ready; }
   look(camera, high) { const a = this.cave?.look(camera, high), b = this.room.look(camera, high); return a || b; }
+  // How bright the lamps are, on every floor and in the treasure room: they show in the dark (view/daylight.js).
+  lamps(much) {
+    for (const m of [...Object.values(this.room.skins), ...(this.cave ? [...Object.values(this.cave.skins), this.cave.towns.clay] : [])]) { const { warm } = m.userData; warm.full ||= warm.value.clone(); warm.value.copy(warm.full).multiplyScalar(much); }
+    this.room.root.traverse((l) => { if (l.isPointLight) l.intensity = (l.userData.full ??= l.intensity) * (0.55 + 0.45 * much); });
+  }
   get fine() { return this.room.fine && (this.cave?.fine ?? true); }
   done() { this.gone = true; this.room.done(); this.cave?.done(); this.root.removeFromParent(); }
 }

@@ -1,39 +1,44 @@
 // Looking at the finished sculpture (trophy.js). It has a scene of its own, and the stage lends it the picture. One can turn it, come closer and go along it, and there are stops: the whole of it in
 // the middle, on one side the treasure room and every treasure in it, on the other every level from the top down. A treasure that is looked at is lifted a little, and what it has to tell is
-// cut into a tablet, which is held up beside it. The end of a game (ending.js) builds the sculpture up in here; somebody who opens a link finds it done.
+// cut into a tablet, which is held up beside it. The light is that of the time of day it is for whoever is looking (daylight.js). The end of a game (ending.js) shows it in here, and sets the hero in it.
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
 import { nameOf } from '../../game/tower.js';
-import { RAWS } from '../../models/props/classroom.js';
+import { RAWS, setClock } from '../../models/props/classroom.js';
+import { daylight } from '../daylight.js';
 import { plinthOf } from '../plinth.js';
 import { fold, plaque, wipe } from '../plaque.js';
 import { BENCH, Room } from '../room.js';
 import { tint } from '../tint.js';
 import { Trophy } from './trophy.js';
 
-const FOV = 24, NIGHT = 0x3a2740, LIGHT = [0xffe6c6, 1.75, [-3, 5, 9], 0xe2dcff, 0xb09490, 0.85, 0xffd9a8, 0.6, 1.08], TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1;      // the tablet: how many lines go on it, how long they are, and how far from the camera it is held
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // What is still to be painted is the colour of its clay.
-export const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
+const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
+// A room with what there is to see in its windows at some hour (daylight.js).
+export const paned = (room, pane) => { for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
 // An angle as near to another as it can be.
 export const near = (a, b) => { const d = (b - a) % (2 * Math.PI); return a + (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d); };
 
 export class View {
-  constructor(stage) { this.stage = stage; this.on = false; this.onMove = this.onOpen = () => {}; }
+  constructor(stage) { this.stage = stage; this.on = false; this.clock = () => new Date(); this.onMove = this.onOpen = () => {}; }
 
   // ---- open and shut ----
   // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely.
   open(game) {
-    this.close(); const st = this.stage, scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(NIGHT); scene.add(camera);
-    const set = (this.set = claySet(scene, { light: LIGHT, size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.power = { key: set.key.intensity };
-    Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: 0.32 }, exposure: LIGHT.at(-1), light: 1 });
+    this.close(); const st = this.stage, day = (this.day = daylight(this.clock())), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
+    const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.power = { key: set.key.intensity };
+    Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
     this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.zA - 0.6), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
-    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(room, dry); scene.add(place.g); scene.fog = new THREE.Fog(NIGHT, 100, 200);
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); scene.fog = new THREE.Fog(day.dark, 100, 200);
     st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
-    return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; this.stopsOf(); return t; });
+    return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; t.lamps(day.lamps); this.stopsOf(); return t; });
   }
+  // Things in the room as they are at this hour: what is not painted yet, and the clock.
+  placed(o, t) { dry(o, t); if (t.name === 'class-clock') setClock(o, this.day.hour); }
   close() { if (!this.on) return; this.on = false; this.putDown(true); this.class.clear(); this.trophy.done(); this.trophy = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
@@ -82,7 +87,7 @@ export class View {
   holdUp(leaf = 0) {
     const t = this.trophy.room.treasures.get(this.key); this.putDown(true); this.held = true; this.asideGoal = 1; this.leaf = leaf; const lines = t.lines.flatMap(({ text, head }) => fold(text, LETTERS).map((l, i) => ({ ...l, head, in: head ? 0 : i ? 1.6 : 0.4 }))); this.leaves = []; for (let i = 0; i < Math.max(1, lines.length); i += ROWS) this.leaves.push(lines.slice(i, i + ROWS));
     const g = (this.tablet = new THREE.Group()), rows = this.leaves[leaf], many = this.leaves.length, w = 3.2, h = 0.62 + Math.max(4, many > 1 ? ROWS : rows.length) * 0.19 + (many > 1 ? 0.2 : 0), r = 0.14, S = new THREE.Shape(); S.moveTo(-w / 2 + r, -h / 2); for (const [x, y, a] of [[w / 2 - r, -h / 2 + r, -Math.PI / 2], [w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, Math.PI / 2], [-w / 2 + r, -h / 2 + r, Math.PI]]) S.absarc(x, y, r, a, a + Math.PI / 2);
-    this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); const body = new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: 0.1, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 5, curveSegments: 10 }), this.paper); body.position.z = -0.151; g.add(body); g.userData = { w: w + 0.1, h: h + 0.1 };
+    this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); this.paper.emissive.set(PAPER); this.paper.emissiveIntensity = this.day.page; const body = new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: 0.1, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 5, curveSegments: 10 }), this.paper); body.position.z = -0.151; g.add(body); g.userData = { w: w + 0.1, h: h + 0.1 };
     const put = (list, y, high, how) => { const p = plaque(list, w - 0.24, high, { size: 0.15, ...how }); p.receiveShadow = false; p.position.set(0, y, 0.004); p.renderOrder = 2; g.add(p); }; put(fold(t.title, 24), h / 2 - 0.26, 0.36, { size: 0.25, align: 'center', middle: true, bold: true }); if (rows.length) put(rows, h / 2 - 0.5 - (rows.length * 0.19) / 2, rows.length * 0.19 + 0.03, { size: 0.142, middle: true }); if (many > 1) put([{ text: `${leaf + 1} of ${many}` }], -h / 2 + 0.12, 0.17, { size: 0.12, align: 'center', middle: true, ink: '#8a6a50' });
     this.camera.add(g); this.stage.dirty = true;
   }
@@ -105,6 +110,6 @@ export class View {
     const down = 0.035 * H, [ox, oy] = this.wide ? [0.215 * W * a, down] : [0, down - 0.24 * H * a]; this.scene.fog.near = v.far + this.reach * 1.2; this.scene.fog.far = v.far + this.reach * 4.2; c.near = clamp(v.far * 0.02, 0.1, 6); if (v.far > 90) c.near = v.far * 0.2; c.far = v.far + Math.max(150, this.reach * 5); c.setViewOffset(W, H, ox, oy, W, H);
     const r = clamp(v.far * 0.26 + 1.5, 3, 42), s = set.key.shadow.camera; Object.assign(s, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); s.updateProjectionMatrix(); set.key.target.position.set(v.x, v.y, v.z); set.key.position.copy(this.beam).applyAxisAngle(UP, v.turn * 0.6).multiplyScalar(110).add(set.key.target.position); set.key.target.updateMatrixWorld(); set.key.intensity = this.power.key * light;
     if (this.tablet) { const [l, t, w] = this.frame, k = (2 * tan * FAR) / H, g = this.tablet, { w: tw, h: th } = g.userData, size = (w / tw) * k, rise = this.stage.calm ? 0 : (1 - a) * 0.5; g.scale.setScalar(size); g.position.set((l + w / 2 + ox - W / 2) * k, -(t + (th * w) / tw / 2 + oy - H / 2) * k - rise * (this.wide ? 1 : -1), -FAR); g.rotation.set(-0.05, this.wide ? -0.1 : 0, 0); }
-    this.trophy.look(c, el.height);
+    this.trophy.look(this.ahead?.() || c, el.height);
   }
 }
