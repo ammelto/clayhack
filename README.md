@@ -179,6 +179,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
   The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
   `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
+  `path.js` is the zoom: one motion from all of it to the level or the trophy room under the pointer, on to a figure, and back out. There are no buttons for
+  it: a level has its tablet held up whenever one is there, a click on a figure holds up its own, one on the tablet turns its pages, and zooming out puts it down. `test/closer.test.js` checks it.
 - `src/view/sculpture/halls/` has the building of each class, a file to each, at nine stages: a ruin, and one for every great deed. `index.js` says what such a file gives: its shapes, and where the slain, the prizes,
   the hero and the name have their places. `raise.js` makes clay of it, and `places.js` finds room on its ledges. `test/browser-halls.js` shows any of them. How far the land of the class spreads is in `scenes.js`.
 - `src/view/sculpture/room/` is what stands there. `plan.js` says what goes where, `cut.js` cuts the clay, `furnish.js` and `hoard.js` put in the treasure, `vows.js` what each kept vow brings, and `pose.js` measures how a
