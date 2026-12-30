@@ -1,5 +1,5 @@
 // The page behind scripts/card-art.mjs: photographs the clay that server/card.js makes its cards of, and sends the pictures back. ?only=halls,heroes does no more than that, and
-// ?only=halls&who=wizard is for trying: it leaves the list of places as it is.
+// ?only=halls&who=wizard,knight only the buildings of those classes.
 //
 // There is a picture of the building of every class at every stage (hall-wizard-3.jpg), with nobody in it, and one more of the best there is, for whoever kept all four vows (hall-wizard-vows.jpg).
 // What differs from game to game is photographed by itself and laid over it: the hero, what they slew, the prizes, and the words.
@@ -17,7 +17,7 @@ import { Room } from '../src/view/sculpture/room/room.js';
 import { Bench } from '../src/view/sculpture/room/tools.js';
 import { looksOf } from '../src/view/sculpture/room/types.js';
 
-const K = { THREE, kit, sd: kit.sd, op: kit.op, piece: kit.piece, eye: kit.eye, bead: kit.bead, clay: kit.clay }, prop = (name) => ({ kind: 'prop', name }), WIDE = 1200, HIGH = 630, asked = new URLSearchParams(location.search), only = asked.get('only')?.split(','), who = asked.get('who');
+const K = { THREE, kit, sd: kit.sd, op: kit.op, piece: kit.piece, eye: kit.eye, bead: kit.bead, clay: kit.clay }, prop = (name) => ({ kind: 'prop', name }), WIDE = 1200, HIGH = 630, asked = new URLSearchParams(location.search), only = asked.get('only')?.split(','), who = asked.get('who')?.split(',');
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setClearColor(0, 0);
 const post = (name, body) => fetch(`/card-art/${name}`, { method: 'POST', body }).then((a) => { if (!a.ok) throw new Error(`${name} was not taken`); });
 const send = async (name, canvas) => { const blob = await new Promise((ok) => canvas.toBlob(ok, /jpg$/.test(name) ? 'image/jpeg' : 'image/png', 0.84)); await post(name, blob); const i = new Image(); i.src = URL.createObjectURL(blob); i.title = name; document.body.append(i); document.getElementById('note').textContent = name; };
@@ -64,9 +64,9 @@ function places(p) {
 }
 const hex = (c) => `#${new THREE.Color(c).getHexString()}`;
 async function halls() {
-  const all = {}, one = (name, won) => inside(won, async (room, plan) => { shot(); await send(`${name}.jpg`, small(WIDE, HIGH)); all[name] = { ...places(plan), statue: hex(room.looks.statue) }; });
-  for (const { model } of ROLES) { if (who && who !== model) continue; const id = `hall-${model.replace(' ', '-')}`; for (let deeds = 0; deeds <= DEEDS; deeds++) await one(`${id}-${deeds}`, game({ role: model, deeds })); await one(`${id}-vows`, game({ role: model, deeds: DEEDS, vows: ['pacifist', 'vegetarian', 'nudist', 'illiterate'] })); }
-  if (!who) await post('halls.json', JSON.stringify(all));
+  const all = who ? await (await fetch('/server/art/halls.json')).json() : {}, one = (name, won) => inside(won, async (room, plan) => { shot(); await send(`${name}.jpg`, small(WIDE, HIGH)); all[name] = { ...places(plan), statue: hex(room.looks.statue) }; });
+  for (const { model } of ROLES) { if (who && !who.includes(model)) continue; const id = `hall-${model.replace(' ', '-')}`; for (let deeds = 0; deeds <= DEEDS; deeds++) await one(`${id}-${deeds}`, game({ role: model, deeds })); await one(`${id}-vows`, game({ role: model, deeds: DEEDS, vows: ['pacifist', 'vegetarian', 'nudist', 'illiterate'] })); }
+  await post('halls.json', JSON.stringify(all));
 }
 
 // ---- by themselves ----
