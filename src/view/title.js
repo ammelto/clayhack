@@ -35,7 +35,7 @@ export class TitleSet {
     this.set.raise(paned(classOf(), daylight(OPENING).pane), (o, t) => {
       if (t.name === 'class-clock') setClock(o, OPENING);
       if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]);
-      if (t.hero !== undefined) Object.assign(this.heroes[t.hero], { o, x: t.x, y: t.y, z: t.z, size: t.size });
+      if (t.hero !== undefined) { const h = Object.assign(this.heroes[t.hero], { o, x: t.x, y: t.y, z: t.z, size: t.size }); if (h.kin) this.remake(t.hero, t.creature, h.kin); }
     });
   }
   stand(o, x, y, z, turn, size) { const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(size); this.root.add(g); return g; }
@@ -44,7 +44,12 @@ export class TitleSet {
   // ---- what is looked at ----
   show() { const cold = !this.on; this.open(); if (cold || this.seat !== null) this.go(null, cold); this.stage.aside(0); this.stage.stale = true; }
   // One hero, close by. Straight there when nothing was being looked at before.
-  choose(name) { const n = ROLES.findIndex((r) => r.model === name); if (n < 0) return; const cold = !this.on; this.open(); if (this.seat !== n) this.go(n, cold); }
+  // who: their race, gender and alignment. The figure on the board is changed for one like that, as soon as there is one, and keeps the place.
+  choose(name, who) { const n = ROLES.findIndex((r) => r.model === name); if (n < 0) return; const cold = !this.on; this.open(); if (this.seat !== n) this.go(n, cold); if (who) this.remake(n, name, who); }
+  async remake(n, name, kin) {
+    const h = this.heroes[n]; h.kin = kin; const m = (this.wanted = shelf.want({ kind: 'creature', name, letter: '@', color: 7, level: 1, kin })), now = (await m).clone(); if (this.wanted !== m || !h.o) return;
+    now.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); now.position.copy(h.o.position); now.rotation.copy(h.o.rotation); now.scale.multiplyScalar(h.size ?? 1); h.o.parent.add(now); h.o.removeFromParent(); const at = this.set.things.find((t) => t[0] === h.o); if (at) at[0] = now; h.o = now; this.stage.dirty = true;
+  }
   open() { if (this.on) return; this.on = true; this.since = null; this.furnish(); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);

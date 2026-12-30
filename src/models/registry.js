@@ -13,6 +13,7 @@ import { textShape } from 'claymation/text';
 import { letterMonster, letterShape } from './letters.js';
 import { rankOf } from './late.js';
 import { laid, pale } from './bodies/laid.js';
+import { kinKey } from './bodies/kin.js';
 import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
 
@@ -46,6 +47,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
 //   { kind: 'creature', ..., wears: { helmet: object, ... } }         the hero, in what is really worn (game/pack.js has the slots)
 //   { kind: 'creature', ..., level }                                  the hero, at that level of experience: those with `grows` have a shape for each rank title
+//   { kind: 'creature', ..., kin: { race, gender, align } }           the hero, as the player chose them (bodies/kin.js)
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
@@ -55,7 +57,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
 export function modelKey(s) {
   switch (s.kind) {
-    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.level && creatureNames.get(creatureKey(s))?.grows ? `^${rankOf(s.level)}` : ''}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
+    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.level && creatureNames.get(creatureKey(s))?.grows ? `^${rankOf(s.level)}` : ''}${s.kin && creatureNames.get(creatureKey(s))?.grows ? `~${kinKey(s.kin)}` : ''}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': case 'scenery': return `${s.kind}:${s.name}`;

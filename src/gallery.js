@@ -1,5 +1,6 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | sculptors | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
+// ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
 // ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
@@ -10,6 +11,7 @@ import { MARKS } from './models/bodies/marks.js';
 import { FLOORS } from './models/form/floor.js';
 import { WALLS } from './models/form/wall.js';
 import { wornOn } from './game/pack.js';
+import { everyone, roleOf } from './game/roles.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 import { THEME_NAMES, themeFor } from './view/themes.js';
@@ -22,6 +24,7 @@ const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], [
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
   : show === 'ranks' ? [1, 3, 6, 10, 14, 18, 22, 26, 30].map((level) => ({ kind: 'creature', name: q.get('hero') || 'tourist', letter: '@', color: 15, level, label: `Level ${level}` }))
   : show === 'heroes' ? (q.get('levels') || '1,14,30').split(',').flatMap((level) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, level: +level, label: `${name} ${level}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) })))
+  : show === 'kin' ? everyone().filter((k) => !q.get('hero') || q.get('hero').split(',').includes(roleOf(k.role).model)).filter((k) => !q.get('race') || q.get('race') === k.race).map(({ role, ...kin }) => ({ kind: 'creature', name: roleOf(role).model, letter: '@', color: 15, level: +q.get('level') || 1, kin, label: `${roleOf(role).model} ${kin.race} ${kin.gender} ${kin.align}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) }))
   : q.get('names') ? q.get('names').split(',').map((name) => ({ kind: q.get('kind') || 'creature', name, letter: '?', color: +q.get('color') || 7 }))
   : q.get('file') ? creatures.filter((d) => d.file === q.get('file')).map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }))
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))

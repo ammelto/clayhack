@@ -18,6 +18,9 @@ export function decode(glyph) {
   const [start, kind, first] = tables.runs[lo];
   return { kind: KINDS[kind], index: kind ? first + glyph - start : 0 };
 }
+// Every creature has a glyph for each gender: first all the male ones, then all the female.
+const FEMALE = tables.runs.filter((r) => r[1] === 1)[1][0];
+export const isFemale = (glyph) => glyph >= FEMALE;
 // NetHack has five sets of its eleven wall pieces, one after another, straight after solid stone (include/display.h).
 const STONE = tables.runs.find((r) => r[1] === 0)[0];
 export const PLACES = ['main', 'mines', 'gehennom', 'ludios', 'sokoban'];      // in the order of NetHack's enum level_walls

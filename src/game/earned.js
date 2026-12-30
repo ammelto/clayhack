@@ -11,7 +11,7 @@
 //   treasures Map of key -> { key, title, lines: [{ text, head? }] }
 //            hero health power hourglass gold gems shield plate words scores score seats odds, and with a number after them: urn cup rosette statue gone item chest clay find
 import { KINDS } from './atlas.js';
-import { ROLES } from './roles.js';
+import { ROLES, kinOf } from './roles.js';
 import { SKY, nameOf } from './tower.js';
 import { ending, grave, sections, strength, tell, together } from './closing.js';
 import { dungeonOf } from './whole.js';
@@ -27,11 +27,13 @@ const many = (text) => +(/^\s*(\d+) /.exec(text)?.[1] || 1), num = (s) => +Strin
 const CALLED = ROLES.flatMap(({ role, model }) => [role, { Caveman: 'Cavewoman', Priest: 'Priestess' }[role]].filter(Boolean).map((name) => [new RegExp(`( the ${name}\\.\\.\\.|, an? .*\\b${name}\\.)$`), model]));
 const calling = (lines) => { for (const l of lines) for (const [re, model] of CALLED) if (re.test(l.trim())) return model; return null; };
 
+// Their race, gender and alignment: as they were on the first day, which a link knows too (run2.js), so that whoever opens it sees the same hero.
+const whoWas = (atlas, who) => (atlas.begun ? kinOf({ status: {} }, atlas.begun) : who.kin);
 // m: what the engine gave when the game was over (or the list of levels, for one that goes on). who: the hero as last seen. scores: the list on this computer, for this screen only.
 export function earned({ m, atlas, who = null, scores = [] }) {
   const { text = [], pages = [], events = [] } = m, last = [ending({ text: [text].flat(), pages })].flat().filter((l) => l !== undefined), all = new Map(), heads = new Map();
   const put = (key, title, line, head = null) => { if (!line.trim()) return; if (!all.has(key)) all.set(key, { key, title, lines: [] }); const t = all.get(key); if (head && heads.get(key) !== head) t.lines.push({ text: head, head: true }); heads.set(key, head); t.lines.push({ text: line.trim() }); };
-  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], prizes: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, level: who.level || 1, ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
+  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], prizes: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, level: who.level || 1, ...(whoWas(atlas, who) && { kin: whoWas(atlas, who) }), ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
 
   // ---- how it ended ----
   if (last.some((l) => l.trim())) {
