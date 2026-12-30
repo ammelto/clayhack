@@ -9,12 +9,11 @@ export async function boxer() {
   return (t) => { const key = t.make || t.sign ? JSON.stringify([t.make, t.sign, t.w, t.d, t.h, t.high, t.boards]) : JSON.stringify(specOf(t)); if (!made.has(key)) made.set(key, model(t)); const o = made.get(key).clone(); o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn; o.scale.multiplyScalar(t.size); return new THREE.Box3().setFromObject(o, true); };
 }
 export const called = (t) => t.name || t.statue || t.creature || t.object || t.make || t.sign[0].text;
-const student = (t) => /^student-/.test(t.name || ''), seat = (t) => t.name === 'shop-stool';
-// Whether two things may share a place: what stands on a table or a rack does with it, a card hangs on the front of its rack, and whoever sits at a table
-// has their legs under it, their stool under them, and their arms round what they are making.
+const seat = (t) => t.name === 'shop-stool';
+// Whether two things may share a place: what stands on a table or a rack does with it, a card hangs on the front of its rack, a stool goes under a table, and a cardigan is thrown over a stool.
 export function together(t, u) {
   for (const [a, b] of [[t, u], [u, t]]) {
-    if (a.make && a.make !== 'lamp' && (b.sign || student(b) || seat(b) || b.y > a.y && (!b.make || b.make === 'board'))) return true;
-    if (a.statue && b.name === 'shop-shelf-bare' || a.sign && !b.make) return true; if (student(a) && !student(b) && (seat(b) || b.creature || b.object || /^class-/.test(b.name || ''))) return true;
+    if (a.make && a.make !== 'lamp' && (b.sign || seat(b) || b.y > a.y && (!b.make || b.make === 'board'))) return true;
+    if (a.statue && b.name === 'shop-shelf-bare' || a.sign && !b.make) return true; if (seat(a) && b.name === 'class-cardigan') return true;
   } return false;
 }

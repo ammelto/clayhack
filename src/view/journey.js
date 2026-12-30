@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import * as shelf from '../models/shelf.js';
 import { STOREY, airy, placeOf } from './rack.js';
 import { SIZE } from './tablet.js';
+import { handOf } from './sculptor.js';
 
 export const HANDS = ['hand-hold', 'hand-pinch'];
 export const GAP = 1.4;      // between the two slabs on the table
@@ -46,7 +47,7 @@ export class Journey {
     }
   }
   // flip: -1 for the other hand.
-  hand(name, flip) { const g = new THREE.Group(), in_ = new THREE.Group(), add = (m) => { if (!this.over) in_.add(m.clone()); }; in_.scale.x = flip; g.add(in_); g.visible = false; this.view.tower.add(g); const m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); return g; }
+  hand(name, flip) { const g = new THREE.Group(), in_ = new THREE.Group(), add = (m) => { if (!this.over) in_.add(m.clone()); }; in_.scale.x = flip; g.add(in_); g.visible = false; this.view.tower.add(g); const m = shelf.get(handOf(name), add); if (m) add(m); return g; }
   hear(name, volume, t, at) { if (t >= at && !this.heard.has(name + at)) { this.heard.add(name + at); this.sound(name, volume); } }
 
   // Each time it is drawn. The camera is smooth; everything else keeps to twelve poses a second.

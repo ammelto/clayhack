@@ -26,6 +26,7 @@ import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
 import { LEANS, NEVER, armOf, inPicture, leanFor, wayOut } from './arms.js';
 import { tones } from './tablet.js';
+import { handOf } from './sculptor.js';
 import { hash } from './themes.js';
 
 const ENTER = 0.4, FIRST = 5, REST = 9, STILL = 6, HOLD = 6, SETTLED = 40;      // seconds: how long hands take to come in and to go, before the first visit to a level, how long a pair stays away between two visits, how long nothing may have been found near a new place, how long they wait after a blow, and how long nothing may have been found at all before the towns count as done and wild land comes right up to them
@@ -55,7 +56,7 @@ class Pair {
   // Shows one hand with its fingertips at x, y, z. side: which way its arm goes, 1 is right. How it leans is up to the crew (steer).
   // off: how far it still is from there, and out: which way that is, as for wayOut.
   show(name, x, y, z, { side = 1, off = 0, turn = 0, key = name, out = side } = {}) {
-    let g = this.held.get(key); if (!g) { g = new THREE.Group(); this.held.set(key, g); this.root.add(g); const add = (m) => { const o = m.clone(); o.traverse((q) => { if (q.isMesh) q.customDepthMaterial = SHADE; }); g.add(o); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
+    const hand = handOf(name), own = `${key} ${hand.by || ''}`; let g = this.held.get(own); if (!g) { g = new THREE.Group(); this.held.set(own, g); this.root.add(g); const add = (m) => { const o = m.clone(); o.traverse((q) => { if (q.isMesh) q.customDepthMaterial = SHADE; }); g.add(o); }, m = shelf.get(hand, add); if (m) add(m); }
     // hand-set is a left hand, so that its own arm goes left.
     const flip = name === 'hand-set' ? -side : side; g.scale.x = flip; g.quaternion.setFromAxisAngle(UP, turn).premultiply(this.lean); g.position.set(x, y, z).addScaledVector(wayOut(out, this.lean, V), off); g.visible = true; this.arms.push(armOf(name, x, y, z, side, turn));
   }
@@ -66,7 +67,7 @@ class Pair {
 
 export class Crew {
   constructor(terrain) {
-    this.terrain = terrain; this.stage = terrain.stage; this.works = new Map(); this.roads = new Map(); this.root = new THREE.Group(); terrain.slab.root.add(this.root); this.pairs = Array.from({ length: PAIRS }, () => new Pair(this.root)); this.jobs = []; this.feet = new Map(); this.touched = true; this.now = 0; this.wait = 0; this.asked = null; this.tools = 0; this.visits = 0;
+    this.terrain = terrain; this.stage = terrain.stage; this.works = new Map(); this.roads = new Map(); this.root = new THREE.Group(); terrain.slab.root.add(this.root); this.pairs = Array.from({ length: PAIRS }, () => new Pair(this.root)); this.jobs = []; this.feet = new Map(); this.touched = true; this.now = 0; this.wait = 0; this.asked = null; this.visits = 0;
     this.budget = 0; this.idle = false; this.retry = 0; this.land = null; this.counts = new Uint16Array(ACROSS * DEEP); this.stirred = new Float32Array(ACROSS * DEEP).fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = 0; this.loose = 0; this.beat = 0; this.floors = null; this.low = new Map(); this.high = new Float32Array(GROUND.w * GROUND.h); this.worn = new Float32Array(GROUND.w * GROUND.h); this.lie = null; this.uneven = true;
     this.book = () => null;      // the world on this level, kept with the game. main.js says
     this.game = () => 0;      // the game's own number
@@ -134,9 +135,9 @@ export class Crew {
     for (const o of this.works.values()) if (in_(o.x, o.z)) this.place(o); for (const r of this.roads.values()) for (const [i, [up, thin, far]] of r.put) if (in_(r.steps[i][0], r.steps[i][1])) this.step(r, i, up, thin, far);
   }
   // Models are made one at a time, and only when nothing the game itself needs is waiting.
-  fetch() { if (this.asked?.length && !shelf.busy()) { shelf.get(specOf(this.asked.shift())); } else if (this.asked && !this.asked.length && this.tools < HANDS.length && !shelf.busy()) shelf.get({ kind: 'prop', name: HANDS[this.tools++] }); }
+  fetch() { if (this.asked?.length && !shelf.busy()) { shelf.get(specOf(this.asked.shift())); } else if (this.asked && !this.asked.length && !shelf.busy()) HANDS.every((name) => shelf.get(handOf(name))); }
   ready(w) { return [w.base, ...w.parts.map((p) => p.model)].every((n) => shelf.get(specOf(n))); }
-  get equipped() { return HANDS.every((name) => shelf.get({ kind: 'prop', name })); }
+  get equipped() { return HANDS.every((name) => shelf.get(handOf(name))); }
   // Whether a place is in the picture, so that work there can be followed, and whether it is so far out of it that nothing of it shows.
   seen(w) { V.set(w.x, TOP, w.z).project(this.stage.camera); return Math.abs(V.x) < 0.9 && V.y < 0.88 && V.y > -0.8; }
   out(w) { V.set(w.x, TOP, w.z).project(this.stage.camera); return Math.abs(V.x) > 1.3 || V.y > 1.35 || V.y < -1.5; }

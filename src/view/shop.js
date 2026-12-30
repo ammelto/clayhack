@@ -1,8 +1,8 @@
 // The sculptors' workshop. The tower (rack.js) stands on its floor, against the back wall, and their table (table.js) in front of that. The old kiln is on the left,
-// and their clay, pots and tools are all round. On the right the clay class is at work (classroom.js). It is as wide as the tower needs it to be, and as high.
+// and their clay, pots and tools are all round. On the right is a table of the clay class (classroom.js), who have just left it. It is as wide as the tower needs it to be, and as high.
 // What it is built of, and what a wall is, is in room.js.
 import * as THREE from 'three';
-import { EDGE, SEAT, WORK } from '../models/bodies/student.js';
+import { PUSHED } from './classroom.js';
 import { BOARD } from './rack.js';
 import { BENCH, Room, prepare } from './room.js';
 import { DESK } from './table.js';
@@ -12,8 +12,9 @@ const BEHIND = 4.2, ROOM = 29, BEFORE = 13, LEAST = 32, OVER = 14, DUSK = 12, ST
 const LOW = [[['bags', -2.45, 0.05, 0.95], ['block', 1.6, -0.12, 0.85], ['bucket-glaze', 3.4, 2.4, 0.72]], [['bucket-slip', -3.35, 0.6, 0.72], ['block', -1.25, 0.1, 0.85], ['bags', 1.5, -0.05, 0.95]]];      // which, how far from the middle, how it is turned and how big
 const FIGURES = ['kitten', 'gnome leader', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
 
-// Who of the class comes here, with what they are making, and what else lies on their table.
-const CLASS = [[11, 'dwarf'], [1, 'red dragon'], [6, 'white unicorn']], BITS = [['class-window', -0.6, 1.9], ['class-coils', -0.5, 2.1], ['class-roller', -0.9, 2.2]], APART = 4.6, RACKED = ['gnome', 'kitten', 'cockatrice', 'floating eye'], STOOL = 2.28;
+// What the class has left on its table here, half done: [what, from the middle of the table, along it, turned, size]. Nobody is there: their stools are pushed back, and one has a cardigan over it.
+const LEFT = [[{ creature: 'dwarf' }, -0.9, -4.6, 0, 1.4], [{ creature: 'red dragon' }, -0.9, 0, 0, 1.4], [{ creature: 'white unicorn' }, -0.9, 4.4, 0, 1.4], [{ name: 'class-window' }, 1, -2.6, 0.4, 0.75], [{ name: 'class-coils' }, 0.9, 1.7, 1.3, 0.75], [{ name: 'class-mug' }, -1.3, -2.4, 2, 0.9], [{ name: 'class-specs' }, -1.1, 2.2, 1.2, 0.9], [{ name: 'class-sketch' }, 0.9, -4.9, 0.3, 0.85], [{ name: 'class-roller' }, 1, 5, 0.9, 0.75]];
+const STOOLS = [[2.1, -4.9, 0.4], [3, 0.5, 1.7], [1.9, 4.2, 2.6]], LONG = 13.8, RACKED = ['gnome', 'kitten', 'cockatrice', 'floating eye'];
 // Where the table is, in the sizes of the small slabs: [x0, x1, z0, z1].
 export function deskAt(work) { const [x, z] = flat(0, 0); return [work.x + x + DESK.x0 * SQUARE, work.x + x + DESK.x1 * SQUARE, work.z + z + DESK.z0 * SQUARE, work.z + z + DESK.z1 * SQUARE]; }
 // How big the room is, and what is where in it. Each thing: which model, where, how it is turned, how big, and the walls it goes with. A wall in
@@ -29,9 +30,9 @@ export function shopOf(rack, work) {
   const rx = right - 11.4, rz = z0 + 1.6, more = (o, ...walls) => things.push({ turn: 0, size: 1, walls, ...o, y: y0 + o.y }), boards = [2.6, 5.4, 8.2]; more({ make: 'rack', x: rx, y: 0, z: rz, w: 8.4, d: 2.5, high: 11.2, boards }, 'back');
   more({ name: 'class-bricks', x: rx - 2, y: boards[0], z: rz }, 'back'); more({ name: 'class-cylinder', x: rx + 1.4, y: boards[0], z: rz }, 'back'); more({ name: 'class-cylinder', x: rx + 3, y: boards[0], z: rz, turn: 1, size: 0.8 }, 'back'); more({ name: 'class-whoops', x: rx, y: boards[1], z: rz }, 'back');
   RACKED.forEach((name, i) => more({ creature: name, x: rx + (i - 1.5) * 1.95, y: boards[2], z: rz, turn: 0.2 - i * 0.12, size: 1.4 }, 'back')); more({ sign: [{ text: 'WHOOPS SHELF', head: true }], w: 3.4, h: 0.8, x: rx, y: boards[1] - 0.45, z: rz + 1.42, tilt: 0.03 }, 'back'); more({ sign: [{ text: 'LEAVE TO DRY', head: true }], w: 3.4, h: 0.8, x: rx - 0.4, y: boards[2] - 0.45, z: rz + 1.42, tilt: -0.03 }, 'back');
-  // The class, along one side of a table of their own, so that nobody is between them and whoever looks.
-  const cx = d1 + SCHOOL + DEEP / 2, cz = work.z + 2.2, long = APART * CLASS.length; more({ make: 'table', x: cx, y: 0, z: cz, turn: L, w: long, d: DEEP });
-  CLASS.forEach(([n, name], i) => { const sx = cx + DEEP / 2 + EDGE, sz = cz + (i - (CLASS.length - 1) / 2) * APART, [bit, bx, bz] = BITS[i]; more({ name: `student-${n}`, x: sx, y: 0, z: sz, turn: -L }); more({ name: 'shop-stool', x: sx, y: 0, z: sz, size: SEAT / STOOL }); more({ creature: name, x: sx - WORK, y: BENCH, z: sz, turn: -L, size: 1.4 }); more({ name: bit, x: sx - WORK + bx, y: BENCH, z: sz + bz * 0.9, turn: i * 1.3, size: 0.75 }); });
+  // The table of the class, as they left it.
+  const cx = d1 + SCHOOL + DEEP / 2, cz = work.z + 2.2; more({ make: 'table', x: cx, y: 0, z: cz, turn: L, w: LONG, d: DEEP }); for (const [what, dx, dz, turn, size] of LEFT) more({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn: turn - L, size });
+  STOOLS.forEach(([dx, dz, turn], i) => { const at = { x: cx + DEEP / 2 + dx, z: cz + dz, turn }; more({ name: 'shop-stool', y: 0, size: PUSHED, ...at }); if (i === 1) more({ name: 'class-cardigan', y: 2.28 * PUSHED, ...at }); });
   // The wheel, where whoever sits at it has the light from the window, and stools at it and at the table.
   put('wheel', x1 - 6, 0, work.z + 2.6, -0.5, 1.15); put('stool', x1 - 7.8, 0, work.z + 6.3, 0.5, 1.05); put('stool', d0 + 3.4, 0, d3 + 1.9, 1.3, 1.05); put('bucket-slip', x1 - 1.6, 0, work.z + 5.4, 2, 0.8, 'right');
   put('window', x0, 9.2, mid + 1, L, 1.35, 'left'); put('apron', x0, 6, mid + 8, L, 1.15, 'left'); put('broom', x0 + 0.1, 0, mid + 11.6, L, 1.15, 'left'); put('window', x1, 9.2, mid + 1, -L, 1.35, 'right'); put('shelf-bare', x1, 5.8, mid - 7.5, -L, 1, 'right'); more({ name: 'class-clock', x: right - 5.6, y: 14.4, z: z0, size: 1.3 }, 'back');

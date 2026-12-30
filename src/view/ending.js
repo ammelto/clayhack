@@ -10,8 +10,9 @@ import { Room, prepare } from './room.js';
 import { BACK, FRONT, HALF } from './sculpture/measures.js';
 import { shatter } from './sculpture/room/remains.js';
 import { View, dry, near } from './sculpture/view.js';
+import { handOf } from './sculptor.js';
 
-const prop = (name) => ({ kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch', set: 'hand-set' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
+const prop = (name) => (/^hand-/.test(name) ? handOf(name) : { kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch', set: 'hand-set' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
 const LAST = 1.08, TAKE = 1.9, SHUT = 2.5, FIRE = 2.4, OPEN = 0.5, SHOW = 1.7, LAND = 1.3, BEAT = 0.46, BEATS = 10, SKIN = 1.4, SET = 1.7;      // how long each part takes, in seconds: out of the dungeon, into the kiln, the fire at least, the door, a look at what came of it, the land, a level, how many such at most, the outside, the hero
 const IN = [0, 1.02, 2.95], TALL = 0.95, DOOR = { off: [-3.6, 0, 2.2, 0.35, 0], on: [0, 0.62, 2.62, 0, 0.22] };      // where one stands in the kiln, and how high they are there; the door: x, y, z, how it is turned, and how it leans
 const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t - from) / long), ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k, over = (k) => (k >= 1 ? 1 : 1 - (1 - k) ** 3 * Math.cos(k * 7));      // over: up a little too far, and back

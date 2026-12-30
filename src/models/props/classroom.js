@@ -1,30 +1,12 @@
-// The clay class (src/view/classroom.js): who takes it, and what lies on their tables. Sizes are those of the workshop (shop.js), whose shelves, stools and
+// The clay class (src/view/classroom.js): what lies on its tables, and what those who take it have left there. Sizes are those of the workshop (shop.js), whose shelves, stools and
 // bags are in here as well. Things stand at y = 0; what hangs on a wall has the wall at z = 0. Raw clay is red earthenware.
-import { student } from '../bodies/student.js';
 import { bench } from '../bodies/tools.js';
 
 export const RAW = 0xa8644a, RAWS = [0xa8644a, 0xb06c50, 0x9c5c44];
 const OAK = 0xc99a62, STEEL = 0xaab4c2, WHITE = 0xf6f1e6, BLUE = 0x3f86cc, YELLOW = 0xf2c230, CREAM = 0xf0dca8, RED = 0xb8443a;
-// One for each hero there is to choose, in the order of game/roles.js.
-export const STUDENTS = [
-  { skin: 0xf0c09a, hair: ['curls', 0x6a4630], top: ['pinstripe', 0xf4efe4, 0x5a6c90], specs: 0xc8925a },
-  { skin: 0x8a5636, hair: ['crop', 0x3a3336], top: ['plain', 0x35497f], sleeves: 'long', specs: 0x9a4a6a },
-  { skin: 0xf2c8a6, hair: ['pony', 0xc8683a], top: ['check', 0xb8443a, 0x4a2c34], sleeves: 'long', tool: OAK },
-  { skin: 0xd99a6a, hair: ['scarf', 0x4fa39a, 0xf4e6c0], top: ['plain', 0xf0e2c8], sleeves: 'long', apron: 0x5a7a9a },
-  { skin: 0xf0c4a0, hair: ['fringe', 0xb8b4b0], beard: 0xc8c4c0, top: ['plain', 0x6a8a5a], apron: 0x8a5a3a, legs: 0x6a6472 },
-  { skin: 0xe8b488, hair: ['short', 0x2c2628], top: ['bands', 0xf6f1e6, 0xd8604c], tool: 0x6a6472 },
-  { skin: 0x6e4630, hair: ['braids', 0x2a2224, YELLOW], top: ['plain', 0xe8a13c], apron: 0x3f6a72 },
-  { skin: 0xf4cdb0, hair: ['cap', 0x6a5aa0, 0x8a5a36], beard: 0x8a5a36, top: ['check', 0x5a8a9a, 0xf0e2c8], sleeves: 'long' },
-  { skin: 0xc98a5c, hair: ['bun', 0x3a2622], top: ['dots', 0x3f7a5c, 0xf4e6c0], apron: 0xe8d8b8, tool: OAK },
-  { skin: 0xf0c8a4, hair: ['bob', 0x2c2628], top: ['plain', 0xd8809c], specs: 0x3a3440 },
-  { skin: 0xa86c46, hair: ['spikes', 0x3aa0a0], top: ['bands', 0x3a3440, 0x8a7ab8], legs: 0x3a3a46 },
-  { skin: 0xf4cba8, hair: ['waves', 0x6e3e28], top: ['plain', 0x38323c], tool: 0xf2c230 },
-  { skin: 0xf0c6a2, hair: ['curls', 0xd9d4cc], top: ['plain', 0x7a62a8], sleeves: 'long', specs: RED, apron: 0xe0c89a },
-];
 
 const one = (name, make) => ({ name: `class-${name}`, make(K) { const F = bench(K); make(F); return F.g; } }), slab = { d: 15, lumps: 1.1, shine: 0.25 };
 export default [
-  ...STUDENTS.map((who, i) => ({ name: `student-${i}`, make(K) { const F = bench(K); student(F, who); return F.g; } })),
   // ---- raw clay, on its way to be something ----
   one('coils', (F) => { F.put(RAW, [F.coil([[-1.3, 0.13, 0.5], [0.4, 0.13, 0.62], [0.95, 0.13, 0.35], [0.7, 0.13, 0.05], [-0.6, 0.13, 0.1], [-1.2, 0.13, -0.05]], 0.13), F.coil([[-0.7, 0.13, -0.62], [0.2, 0.13, -0.5], [1.2, 0.13, -0.7]], 0.13)], { k: 0.01, ...slab }); }),
   one('slab', (F) => { F.put(RAW, [F.sheet([[-1.05, -0.8], [0.95, -0.92], [1.1, 0.78], [0.1, 0.9], [-1.0, 0.82]], 0.05, 0.05)].map((s) => F.at(s, [0, 0.1, 0], { x: -Math.PI / 2 })), slab); }),
@@ -41,6 +23,20 @@ export default [
   one('spray', (F) => { F.put(WHITE, [F.cone(0, 0, 0, 0.38, 0.36, 0.85, 0.1), F.cone(0, 0.8, 0, 0.35, 0.14, 0.4, 0.06)], { k: 0.08, d: 18, shine: 0.9, paint: (_, y) => (y > 0.26 && y < 0.66 ? 0x3a4a5a : WHITE) }); F.put(YELLOW, [F.disc(0, 1.27, 0, 0.17, 0.1, 0.03), F.box(0, 1.46, 0.1, 0.13, 0.12, 0.34, 0.06), F.rod([0, 1.4, 0.32], [0, 1.12, 0.46], 0.06)], { k: 0.04, d: 24, shine: 0.8 }); }),
   one('cup', (F) => { F.put(0x5a9a9a, [F.cut(F.cone(0, 0, 0, 0.36, 0.43, 0.78, 0.06), F.cone(0, 0.12, 0, 0.27, 0.35, 0.9, 0.04))], { d: 22, shine: 0.9 }); for (const [x, z, a, c] of [[-0.12, 0, -0.32, RED], [0.12, 0.1, 0.26, BLUE], [0.02, -0.14, 0.05, YELLOW]]) { F.put(OAK, [F.rod([x, 0.2, z], [x + a, 1.35, z * 1.6], 0.045)], { d: 28 }); F.put(c, [F.ball(x + a * 1.1, 1.45, z * 1.7, 0.09, 0.15, 0.09)], { d: 30 }); } }),
   one('bag', (F) => { F.put(0x8a3a34, [F.melt(0.2, F.box(0, 0.62, 0, 1.0, 0.6, 0.36, 0.26), F.box(0, 0.2, 0, 1.12, 0.2, 0.44, 0.18))], { d: 12, lumps: 1.8, shine: 0.7 }); F.put(0x6e2c2a, F.both((s) => F.coil([[-0.5, 1.1, s * 0.2], [-0.35, 1.8, s * 0.3], [0.35, 1.8, s * 0.3], [0.5, 1.1, s * 0.2]], 0.07)), { d: 20, shine: 0.7 }); }),
+  // ---- what somebody left, who will be back ----
+  one('mug', (F) => { F.put(YELLOW, [F.cut(F.cone(0, 0, 0, 0.42, 0.46, 0.86, 0.07), F.cone(0, 0.12, 0, 0.34, 0.38, 0.9, 0.04)), F.coil([[0.42, 0.68, 0], [0.8, 0.62, 0], [0.78, 0.28, 0], [0.42, 0.2, 0]], 0.08)], { k: 0.04, d: 22, shine: 0.9, paint: (_, y) => (y > 0.3 && y < 0.5 ? WHITE : YELLOW) }); F.put(0x7a4526, [F.disc(0, 0.62, 0, 0.37, 0.04, 0.02)], { d: 22, shine: 1 }); }),
+  one('specs', (F) => { F.put(RED, [...F.both((s) => [F.at(F.ring(0, 0, 0, 0.34, 0.06), [s * 0.44, 0.38, 0], { x: Math.PI / 2 - 0.12 }), F.coil([[s * 0.8, 0.44, 0], [s * 0.78, 0.4, -0.5], [s * 0.5, 0.07, -1.05]], 0.05)]), F.rod([-0.12, 0.44, 0.02], [0.12, 0.44, 0.02], 0.05)], { k: 0.03, d: 26, shine: 0.9 }); }),
+  // Somebody has thought about how a hero is to look.
+  one('sketch', (F) => {
+    const line = (d) => Math.abs(d) < 0.035, limb = (x, y, a, b, c, d) => { const u = c - a, v = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v))); return Math.hypot(x - a - u * t, y - b - v * t) < 0.035; };
+    F.put(WHITE, [F.at(F.sheet([[-0.85, -1.1], [0.85, -1.1], [0.85, 1.1], [-0.85, 1.1]], 0.03, 0.02), [0, 0.05, 0], { x: -Math.PI / 2 })], { d: 34, lumps: 0.5, paint: (x, _, z) => { const y = -z; return line(Math.hypot(x, y - 0.4) - 0.3) || limb(x, y, -0.34, 0.62, 0, 0.98) || limb(x, y, 0, 0.98, 0.34, 0.62) || limb(x, y, -0.22, 0.08, -0.34, -0.5) || limb(x, y, 0.22, 0.08, 0.34, -0.5) || limb(x, y, -0.34, -0.5, 0.34, -0.5) || limb(x, y, 0.26, -0.05, 0.62, 0.2) || limb(x, y, 0.62, -0.3, 0.62, 0.7) || limb(x, y, -0.26, -0.05, -0.55, -0.25) || limb(x, y, -0.14, -0.5, -0.14, -0.8) || limb(x, y, 0.14, -0.5, 0.14, -0.8) ? 0x4a4458 : WHITE; } });
+    F.put(BLUE, [F.rod([0.95, 0.09, -0.5], [1.3, 0.09, 0.7], 0.06)], { d: 26 });
+  }),
+  // Thrown over a stool, whose seat is at y = 0.
+  one('cardigan', (F) => {
+    const wool = 0x6f9a8a, rib = 0x5d8576; F.put(wool, [F.box(0, 0.1, 0, 1.12, 0.13, 0.95, 0.12), F.box(1.12, -0.62, 0.05, 0.14, 0.82, 0.86, 0.12), F.box(-0.15, -0.42, 1.0, 0.8, 0.62, 0.13, 0.12), F.coil([[-0.9, 0.12, 0.6], [-1.2, -0.05, 0.75], [-1.26, -0.8, 0.8], [-1.16, -1.55, 0.72]], 0.25, 0.2)], { k: 0.16, d: 13, lumps: 2.2, paint: (x, y, z) => ((((x + z) * 4.2) % 1 + 1) % 1 < 0.2 || y < -1.32 ? rib : wool) });
+    F.put(CREAM, F.many(3, (i) => F.ball(0.42, -0.1 - i * 0.32, 1.15, 0.08, 0.08, 0.05)), { d: 26 });
+  }),
   // ---- round the room ----
   // A round kiln with a lid, in steel with bands round it, and the box that keeps an eye on it.
   one('kiln', (F) => {
