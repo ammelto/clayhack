@@ -118,8 +118,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/spellbook.js` draws it, only when something in it moves. The squares are in `src/models/props/spellbook.js` and a picture for each spell, by NetHack's
   name for it, in `spells.js` next to it. A spell without one gets a star.
 - `src/ui/tower.js` is the map: this level in the corner, as the slab it is dug into, and the map, which opens
-  looking down on that slab (`Ctrl+O`, the Map button, or a click on the corner). A drag goes round it. From there you go out to the tower, which has the slab of every
-  level so far and which you can turn, and a click on the slab on the table goes back. What is on the tower is NetHack's own `#overview`
+  looking down on that slab (`Ctrl+O`, the Map button, or a click on the corner). A drag goes round it. Zooming in on the hero goes back into the game. Zooming out past the whole slab, or the Slab Rack button, goes out to the rack (the tower, in the code), which has the slab of every
+  level so far and which you can turn. Zooming in from there, or a click on the slab on the table, goes back to that slab. What is on the rack is NetHack's own `#overview`
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name.
@@ -201,6 +201,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
 - `src/view/zoom.js` says how steeply the camera looks down from how far off (36° nearest, 44° as a rule, 66° furthest), and how hard one has to push past an end to get inside the hero's head or to the map.
+- None of these ways is a cut. `src/view/dive.js` flies the camera into the hero's head and out, and the world changes to the one seen from there (high walls, a roof) under a short fade when it is nearly inside. The map opens with
+  the hero as big and in the same place as in the game, and closes the same way; `src/view/veil.js` fades the one picture over the other. The game never waits for it: a key or a click ends the flight, and with reduced motion there is none. `test/browser-moves.js` films them, frame by frame.
 - `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
   roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
 - `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and

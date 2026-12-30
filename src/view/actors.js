@@ -299,8 +299,9 @@ export class Actors {
       if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
       if (a.aloft) y += (0.32 + 0.05 * Math.sin(now * 2.4)) * (1 - (a.down || 0));
       const still = a.fallen ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
-      const first = this.stage.first; a.group.visible = !(first && hero) && !unseen && !this.hidden?.has(a.who.key);
-      a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : Math.sin(a.facing) * 0.4, 0.55);
+      // Whoever comes that close to the hero is on the way into their head: they turn to where they will be looking, so that one gets in from behind.
+      const first = this.stage.first; a.group.visible = !(this.stage.inside && hero) && !unseen && !this.hidden?.has(a.who.key);
+      a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : hero && this.stage.deep > 0.12 ? Math.PI - this.stage.yaw : !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
       this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
       if (hero) { this.stage.torch.position.set(x, first ? 1.15 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }

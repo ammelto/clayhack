@@ -38,17 +38,19 @@ export function duskOf(night, by = VIOLET) { const c = new THREE.Color(night), m
 
 export class Dream extends Pass {
   constructor() {
-    super(); this.enabled = false; this.amount = this.share = 0; this.a = quarter(); this.b = quarter(); const make = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null }, ...uniforms } }), v = (value) => ({ value });
+    super(); this.enabled = false; this.amount = this.share = 0; this.far = 1; this.a = quarter(); this.b = quarter(); const make = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null }, ...uniforms } }), v = (value) => ({ value });
     this.bright = make(BRIGHT, { uPixel: v(new THREE.Vector2()) }); this.smear = make(SMEAR, { uBy: v(new THREE.Vector2()) }); this.wide = 1; this.look = make(LOOK, { tGlow: v(null), uAmount: v(0), uAspect: v(1), uGlow: v(0.3), uDusk: v(1), uMist: v(0.3), uPool: v(1), uMid: v(new THREE.Vector2(0.5, 0.5)), uShade: v(new THREE.Color()), uLamp: v(new THREE.Color(1, 0.9, 0.74)), uHaze: v(new THREE.Color()) });
     this.quad = new FullScreenQuad(this.look); this.air({});
   }
-  // What it is like for the hero there, just now: night: the dark of the place, as a colour. wet: under water. blind, dizzy. day: a place full of light. first: seen with their eyes, where the edge of the picture is not the edge of anything.
-  air({ night = 0x1d1726, wet = false, blind = false, dizzy = false, day = false, first = false }) {
+  // What it is like for the hero there, just now: night: the dark of the place, as a colour. wet: under water. blind, dizzy. day: a place full of light. first: how far it is seen with their eyes, from 0 to 1, where the edge of the picture is not the edge of anything.
+  air({ night = 0x1d1726, wet = false, blind = false, dizzy = false, day = false, first = 0 }) {
     const u = this.look.uniforms, shade = duskOf(night, wet ? new THREE.Color(0x3f8fb0) : VIOLET); u.uShade.value.copy(shade); u.uLamp.value.set(...(wet ? [0.87, 0.97, 1] : [1, 0.9, 0.74])); u.uHaze.value.copy(shade).lerp(WHITE, day ? 0.5 : 0.06).multiplyScalar(day ? 0.7 : 0.3);
-    u.uDusk.value = blind ? 0.4 : day ? 0.5 : 1; u.uGlow.value = (blind ? 0.15 : dizzy ? 0.7 : 0.3) * (first ? 0.35 : 1); u.uPool.value = (first ? 0.55 : 1) * (day ? 0.5 : 1); u.uMist.value = (first ? 0.4 : 1) * (blind ? 0.15 : 0.6);
+    u.uDusk.value = blind ? 0.4 : day ? 0.5 : 1; u.uGlow.value = (blind ? 0.15 : dizzy ? 0.7 : 0.3) * (1 - 0.65 * first); u.uPool.value = (1 - 0.45 * first) * (day ? 0.5 : 1); u.uMist.value = (1 - 0.6 * first) * (blind ? 0.15 : 0.6);
   }
   // Towards the imagination (1) or out of it (0). now: at once. Says whether that changed anything.
-  toward(goal, dt, now = false) { const was = this.share; this.share = now ? goal : was < goal ? Math.min(goal, was + dt / FALL) : Math.max(goal, was - dt / FALL); const k = this.share; this.amount = k * k * (3 - 2 * k); this.enabled = this.amount > 0; return this.share !== was; }
+  toward(goal, dt, now = false) { const was = this.share; this.share = now ? goal : was < goal ? Math.min(goal, was + dt / FALL) : Math.max(goal, was - dt / FALL); this.fade(this.far); return this.share !== was; }
+  // far: how much of it is left from where it is seen (zoom.js).
+  fade(far) { this.far = far; const k = this.share; this.amount = k * k * (3 - 2 * k) * far; this.enabled = this.amount > 0; }
   setSize(w, h) { const a = Math.max(1, w >> 2), b = Math.max(1, h >> 2); this.a.setSize(a, b); this.b.setSize(a, b); this.bright.uniforms.uPixel.value.set(1 / w, 1 / h); this.look.uniforms.uAspect.value = w / h; this.wide = w / h; }
   draw(renderer, material, from, to) { material.uniforms.tDiffuse.value = from; this.quad.material = material; renderer.setRenderTarget(to); this.quad.render(renderer); }
   render(renderer, write, read) {

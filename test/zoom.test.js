@@ -1,25 +1,26 @@
-// How near the camera is, how steeply it looks down from there, and what lies past either end (view/zoom.js).
+// The one dial from the hero's eyes to the slab on the table (view/zoom.js): what goes by it, where it rests, and that nobody leaves the game by accident.
 import { describe, expect, it } from 'vitest';
-import { IN, OUT, PAUSE, Reach, tiltAt } from '../src/view/zoom.js';
+import { Dial, FORGET, HEAD, IN, OUT, SLAB, deepAt, dreamAt, mapAt, tiltAt } from '../src/view/zoom.js';
 
-const deg = (zoom) => (tiltAt(zoom) * 180) / Math.PI, NOTCH = Math.exp(0.12);      // one notch of a mouse wheel
-// Turns the wheel n times, 50 ms apart, from this far off. Stops where that leads somewhere.
-const turn = (r, f, zoom, { first = false, n = 40, every = 50, hold } = {}) => { for (let i = 1; i <= n; i++) { const { to, go } = r.by(f, zoom, first, r.t = (r.t || 0) + every, hold); zoom = to; if (go) return { zoom, go, i }; } return { zoom, go: null, i: n }; };
-describe('how the camera looks down', () => {
-  it('is 44 degrees as a rule, lower from near by and steeper from further off, with no jump', () => {
-    expect(deg(1)).toBeCloseTo(44); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); let was = deg(IN); for (let z = IN; z < OUT; z *= 1.02) { expect(deg(z)).toBeGreaterThanOrEqual(was); expect(deg(z) - was).toBeLessThan(1); was = deg(z); }
-    for (const z of [0.01, 9]) { expect(deg(z)).toBeGreaterThan(z < 1 ? 35 : 65); expect(deg(z)).toBeLessThan(z < 1 ? 45 : 67); }
-  });
+const deg = (z) => (tiltAt(z) * 180) / Math.PI, NOTCH = Math.exp(0.18), LO = HEAD, HI = 8;      // NOTCH: one notch of a mouse wheel
+const at = (z) => { const d = new Dial(); d.set(z); return d; };
+// Turns it n times, so many milliseconds apart.
+const turn = (d, f, n, every = 50) => { d.t ??= 1000; for (let i = 0; i < n; i++) d.by(f, (d.t += every), LO, HI); return d.goal; };
+describe('what goes by the dial', () => {
+  it('looks down 44 degrees as a rule, less from near by and more from further off, with no jump', () => { expect(deg(1)).toBeCloseTo(44); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); expect(deg(SLAB)).toBeCloseTo(70); });
+  it('goes one way only, and never jumps', () => { for (const [f, way, most] of [[deg, 1, 1], [deepAt, -1, 0.04], [mapAt, 1, 0.09], [dreamAt, -1, 0.05]]) for (let z = HEAD, was = f(z); z < 9; z *= 1.02) { const v = f(z); expect((v - was) * way).toBeGreaterThanOrEqual(-1e-9); expect(Math.abs(v - was)).toBeLessThan(most); was = v; } });
+  it('is all a dream in the game as usual, and none of it on the map', () => { expect(dreamAt(1)).toBe(1); expect(dreamAt(SLAB)).toBe(0); expect(mapAt(OUT)).toBe(0); expect(mapAt(SLAB)).toBe(1); expect(deepAt(HEAD)).toBe(1); expect(deepAt(IN)).toBe(0); });
 });
-describe('zooming', () => {
-  it('goes in behind the eyes past the near end, and to the map past the far end', () => { const a = turn(new Reach(), 1 / NOTCH, 1); expect(a.go).toBe('first'); expect(a.zoom).toBe(IN); const b = turn(new Reach(), NOTCH, 1); expect(b.go).toBe('map'); expect(b.zoom).toBe(OUT); });
-  it('holds at an end, so that nobody goes past it by accident', () => {
-    for (const [f, end] of [[1 / NOTCH, IN], [NOTCH, OUT]]) { const r = new Reach(); expect(turn(r, f, end, { n: 2 }).go).toBeNull(); expect(turn(r, f, end, { n: 5 }).i).toBe(1); expect(turn(new Reach(), f, end, { n: 12, every: PAUSE + 50 }).go).toBeNull(); }
-    const r = new Reach(); turn(r, NOTCH, OUT, { n: 2 }); const back = turn(r, 1 / NOTCH, OUT, { n: 1 }); expect(back.zoom).toBeLessThan(OUT); expect(turn(r, NOTCH, OUT, { n: 2 }).go).toBeNull();
-  });
-  it('comes out again as near as it gets, and goes on from there', () => {
-    const r = new Reach(), out = turn(r, NOTCH, 1, { first: true }); expect(out.go).toBe('third'); expect(out.zoom).toBe(IN); expect(out.i).toBeGreaterThan(1); expect(turn(r, NOTCH, out.zoom, { n: 1 }).zoom).toBeCloseTo(IN * NOTCH);
-    expect(turn(new Reach(), 1 / NOTCH, 1, { first: true })).toEqual({ zoom: 1, go: null, i: 40 });      // further in than that there is nothing
-  });
-  it('takes a stick held for about half a second at the end', () => { const { i } = turn(new Reach(), Math.exp(-16 * 0.0015), IN, { every: 16, hold: 0.4, n: 99 }); expect(i * 16).toBeGreaterThan(350); expect(i * 16).toBeLessThan(800); });
+describe('turning it', () => {
+  const ways = [['into the head', IN, 1 / NOTCH], ['out to the map', OUT, NOTCH], ['out of the head', HEAD, NOTCH], ['from the map into the game', SLAB, 1 / NOTCH]];
+  for (const [name, gate, f] of ways) {
+    const way = Math.sign(Math.log(f)), beyond = (z) => way * Math.log(z / gate);
+    it(`holds against one notch, ${name}`, () => { const d = at(gate); expect(beyond(turn(d, f, 1))).toBeGreaterThan(0); expect(beyond(d.goal)).toBeLessThan(0.121); });
+    it(`gives way to whoever goes on, within half a second, ${name}`, () => { const d = at(gate); let n = 0; while (beyond(d.goal) < 0.2 && n < 99) { turn(d, f, 1); n++; } expect(n).toBeGreaterThan(2); expect(n * 50).toBeLessThanOrEqual(500); });
+    it(`does not let a flick through, ${name}`, () => { expect(beyond(turn(at(gate), f ** 3, 4, 16))).toBeLessThan(0.121); });
+    it(`forgets being nudged now and then, ${name}`, () => { const d = at(gate); for (let i = 0; i < 9; i++) { turn(d, f, 1, FORGET + 50); expect(Math.abs(Math.log(d.goal / gate))).toBeLessThan(0.121); d.to(gate); } });
+  }
+  it('turns freely everywhere else, and where nothing is to hold it', () => { expect(turn(at(1), NOTCH, 2)).toBeCloseTo(NOTCH ** 2); expect(turn(at(OUT), 1 / NOTCH, 2)).toBeCloseTo(OUT / NOTCH ** 2); const d = at(SLAB); d.by(0.5, 1000, 1, HI, true); expect(d.goal).toBeCloseTo(SLAB / 2); });
+  it('yields at once to whoever turns back', () => { const d = at(OUT); turn(d, NOTCH, 2); const z = d.goal; expect(turn(d, 1 / NOTCH, 1)).toBeCloseTo(z / NOTCH); });
+  it('gets where it is going, sooner in a hurry, and not in one step', () => { const run = (hurry) => { const d = at(1); d.to(HEAD); d.hurry = hurry; let n = 0, most = 0; while (d.moving && n < 999) { const z = d.z; d.step(1 / 60); most = Math.max(most, Math.abs(Math.log(d.z / z))); n++; } return [n, most]; }, [slow, most] = run(false), [quick] = run(true); expect(slow).toBeLessThan(120); expect(quick).toBeLessThan(slow * 0.7); expect(most).toBeLessThan(0.15); });
 });

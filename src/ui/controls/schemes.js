@@ -22,15 +22,15 @@ export const wasd = (e) => WASD[letter(e)];
 //   { do: 'walk', step, run, pair }   pair: two of these held together make a diagonal
 //   { do: 'turn', by }           look an eighth of a turn round (first person)
 //   { do: 'here' | 'bag' | 'settings' }
-// `now` is { scheme, kind, way, facing, open, half }: the kind of ask, whether it wants a direction, which way the hero looks,
-// whether a dialog is up, and whether a command is half typed.
-export function read(e, { scheme, kind = 'command', way = false, facing = null, open = false, half = false }) {
+// `now` is { scheme, kind, way, facing, eyes, open, half }: the kind of ask, whether it wants a direction, which way is straight ahead,
+// whether that is through the hero's eyes, whether a dialog is up, and whether a command is half typed.
+export function read(e, { scheme, kind = 'command', way = false, facing = null, eyes = facing !== null, open = false, half = false }) {
   if (e.metaKey || e.isComposing) return null;
   const command = kind === 'command' && !open, modern = scheme === 'clayhack', plain = !e.ctrlKey && !e.altKey;
   if (e.key === 'Escape' && command && !half) return { do: 'settings' };
   if (command || way || kind === 'position') {
     if (modern && plain && wasd(e) !== undefined) return { do: 'walk', step: wasd(e), run: e.shiftKey, pair: true };
-    if (facing !== null && plain && !way && command && /^Arrow(Left|Right)$/.test(e.key)) return { do: 'turn', by: e.key === 'ArrowRight' ? 1 : -1 };
+    if (eyes && plain && !way && command && /^Arrow(Left|Right)$/.test(e.key)) return { do: 'turn', by: e.key === 'ArrowRight' ? 1 : -1 };
     if (modern && plain && e.key in ARROWS) return { do: 'walk', step: ARROWS[e.key], run: e.shiftKey, pair: true };
     if (facing !== null && e.ctrlKey && !e.altKey && command && !digitsOn() && RING.includes(letter(e))) return { do: 'key', key: String.fromCharCode(RING[ahead(RING.indexOf(letter(e)), facing)].charCodeAt(0) - 96) };      // NetHack's rush
     if (facing !== null && !e.ctrlKey) {      // what is up the map from above is straight ahead from inside
@@ -63,10 +63,10 @@ export const stepLabel = (step, scheme) => (scheme === 'clayhack' && 'WDSA'[step
 // The short list in the settings: [what, how].
 export function keysFor(scheme, view, touch) {
   const modern = scheme === 'clayhack', first = view === 'first';
-  if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag']] : [['Closer, further', 'Two fingers']])];
+  if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag']] : [['Go round the hero', 'Drag'], ['Closer, further', 'Two fingers']])];
   return [
     ['Walk', modern ? `W A S D${first ? '' : ' or arrows'}, two at once for a diagonal` : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
-    ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle']] : []),
+    ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle']] : [['Go round the hero', 'Drag'], ['Closer, further', 'The wheel']]),
     [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
     ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, or Map'], ['Any command', '#, or More'], ...(modern ? [['NetHack\'s own w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
   ];

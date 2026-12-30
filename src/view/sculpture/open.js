@@ -12,7 +12,7 @@ import { SKIN, bend, swayOf } from './slabs.js';
 import { FINE, HOT, PALE, carve, mossOf, swellOf } from './storey.js';
 
 export function cutOpen(job, q = 0) {
-  const fine = FINE[q], clay = new Dough(), slab = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab }), p = g.attributes.position, c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
+  const fine = FINE[q], clay = new Dough(), slab = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab, tiles: fine.tiles }), p = g.attributes.position, c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
   // The skin is pressed about where nobody dug, and takes the colours of the ground the farther it is from what was dug.
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = job.near[cellOf(x, z)], [X, Z] = bend(k, x, z), free = y > 0.05 ? sm(1.2, 4, n) : 0; let v = y; if (KINDS[job.squares[cellOf(x, z)]] === 'wall' && y > 0) v = y * 0.85; else v += swellOf(job, x, z) + free * (0.02 + 0.025 * n3(x * 2.2, z * 2.6, job.id, 4) + 0.015 * n3(x * 6, z * 6, job.id, 2)); p.setXYZ(i, X, FL + swayOf(s, x, z) + v, Z);

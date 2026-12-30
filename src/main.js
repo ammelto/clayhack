@@ -100,7 +100,7 @@ function aboutThing(item, side, near) {
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); map.game = stage; stage.lead = (dt) => map.drive(dt); map.onBack = () => { stage.heading = false; settings.set('view', 'third'); }; heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -146,7 +146,7 @@ function climb(ask) {
 hired(() => { const role = atlas.begun?.role || playing?.role; return role ? roleOf(role).model : null; });
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   finale.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
   director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
     onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
@@ -225,16 +225,16 @@ function at(sq, right) {
   half = false; dialogs.near = !menu ? null : stage.first ? { x: innerWidth / 2, y: innerHeight / 2 } : stage.pointOf(x, y); session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
 }
 const keyboard = new Keyboard({
-  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
+  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, eyes: stage.first, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
   act, arrow: (k, e) => dialogs.open?.arrow?.(k, e),
 });
 // The wheel, two fingers or the stick. Pushed past the near end it goes in behind the hero's eyes, past the far end up to the map, and from inside back out (view/zoom.js).
-function zoomed(f, hold) {
-  if (!stage || document.body.dataset.screen !== 'play' || map.away) return; const go = stage.zoomBy(f, hold); if (!go) return;
-  if (go !== 'third' && (session?.ask?.kind !== 'command' || dialogs.open || half || trip || card.open)) return; if (go === 'map') openMap(); else settings.set('view', go);
+function zoomed(f) {
+  if (!stage || document.body.dataset.screen !== 'play' || map.away || map.box) return; const go = stage.zoomBy(f, session?.ask?.kind === 'command' && !dialogs.open && !half && !trip && !card.open);
+  if (go === 'map') openMap(); else if (go) settings.set('view', go);
 }
 const pointer = new Pointer($('view'), {
-  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
+  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, look: (dx, dy) => { const s = settings.get('lookSpeed'); if (stage.first) stage.gaze(dx * s, dy * s); else if (document.body.dataset.screen === 'play' && !map.away && !trip) stage.swing(dx * s, dy * s); },
   escaped: () => { if (document.body.dataset.screen !== 'play') return; if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
 });
 // What a point of the window shows. From inside, whoever stands in the way is what you see.
@@ -248,7 +248,7 @@ function prompt() {
   if (!stage.first || dialogs.open) return; const p = prompts(director.state, middle(), settings.get('controls')), sig = JSON.stringify(p); if (sig === prompted) return; prompted = sig;
   $('prompts').replaceChildren(...[p.there, p.here].filter((l) => l.length).map((list) => { const row = document.createElement('div'); if (list === p.here) row.className = 'feet'; row.append(...list.map(([k, what]) => { const s = document.createElement('span'); s.append(cap(k), what); return s; })); return row; }));
 }
-stage?.onPose.push(prompt);
+stage?.onPose.push(prompt); const seen = () => { document.body.dataset.view = stage.first ? 'first' : 'third'; }; stage?.onView.push(seen);
 // "In what direction?" From inside, the way the hero looks. From above, towards the square that was clicked.
 function wayTo(sq) {
   if (stage.first) return stepKey(0, false, stage.facing); const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
@@ -257,8 +257,9 @@ function wayTo(sq) {
 // Which view it is now. Choosing a spot on the map is done from above, and so is everything outside a game.
 function view() {
   // The click that starts a game is what lets the page capture the mouse, so that is when to ask.
-  if (!stage || !session) { stage?.see(false); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position' && !trip && !map.away;
-  stage.see(first); document.body.dataset.view = first ? 'first' : 'third'; pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
+  if (!stage || !session) { stage?.see(false, true); pointer?.want(document.body.dataset.screen === 'loading' && settings.get('view') === 'first'); return; } const ask = session.ask, playing = document.body.dataset.screen === 'play', first = settings.get('view') === 'first' && playing && ask?.kind !== 'position' && !trip && !map.away;
+  const now = !playing || !!trip || map.away; if (now && map.leaving) map.finish(); stage.see(first, now);
+  seen(); pointer.want(first && !card.open && (!dialogs.open || asksWay(ask) || ask?.kind === 'pause'));
 }
 dialogs.facing = () => stage.facing;
 // The gamepad. What it can press is whatever is on top: a card, a screen outside the game, or a dialog.
@@ -271,7 +272,7 @@ const gamepad = new Gamepad({
   },
   ready: () => !!session?.ask || document.body.dataset.screen !== 'play', act, first: () => stage.first, pair: keyboard.pair, wheel: new Wheel($('game')), point: (s) => actors.point(s),
   menu(step) { const me = director.state.cursor; if (!me) return; const [dx, dy] = step === null ? [0, 0] : DELTA[ahead(step, stage.facing)]; at({ x: me.x + dx, y: me.y + dy }, true); },
-  look: (x, y) => { if (stage.first) { const s = settings.get('lookSpeed') * 0.0032; stage.gaze(x * s, -y * s); } else zoomed(Math.exp(y * 0.0015), 0.4); },
+  look: (x, y) => { if (stage.first) { const s = settings.get('lookSpeed') * 0.0032; stage.gaze(x * s, -y * s); } else { if (Math.abs(x) > Math.abs(y)) stage.swing(x * settings.get('lookSpeed') * 0.0032, 0); else zoomed(Math.exp(y * 0.0015)); } },
   move: (way) => { const t = top(); if (t) move(t, way); },
   press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },
   cancel() { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (document.body.dataset.screen === 'play') press('\x1b'); else top()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); },
@@ -281,11 +282,16 @@ for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e)
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('map').onclick = $('mapButton').onclick = openMap;
+// The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
+$('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
+let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('cameraButton').dataset.astray = strayed = stage.astray; }); if (stage) picture($('cameraButton').firstChild, { kind: 'prop', name: 'camera' });
 $('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
 $('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
 $('resume').onclick = () => begin(saved.options || {}, saved);
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
+// The game does not wait for the camera, and the camera hurries when somebody plays on.
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stage?.dial.moving && !map.box) stage.dial.hurry = true; }, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
 if (finale) skipping = tour(finale);

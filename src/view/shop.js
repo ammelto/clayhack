@@ -52,7 +52,9 @@ export function furnish(hour = 8) { prepare(paned(shopOf({ x0: -5, x1: 5, y0: 0,
 export class Shop extends Room {
   constructor(changed) { super(changed); this.key = null; this.fire = new THREE.PointLight(0xff8a3c, 0, 17, 1.4); }      // it is always somewhere: the number of lamps never changes
   // Around a tower and a table, at some hour. It stays as it is when they are no bigger or smaller, and there is nothing else to see in the windows.
-  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); if (key === this.key) return; this.dial = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); }); this.key = key; this.fire.position.copy(room.fire); }
+  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); this.by = work.clone(); this.g.position.set(0, 0, 0); if (this.hearth) this.fire.position.copy(this.hearth); if (key === this.key) return; this.dial = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); }); this.key = key; this.fire.position.copy(this.hearth = room.fire); }
+  // The table is somewhere else now, as the rack has another board: until there is time to fit all of it to that, it goes along as it is, so that its floor is never above the table.
+  along(work) { if (!this.by) return; this.g.position.copy(work).sub(this.by); this.fire.position.copy(this.hearth).add(this.g.position); }
   // The fire in the kiln, at a pose of the clock.
   burn(frame) { this.fire.intensity = 26 * (1 + 0.1 * Math.sin(frame * 1.9) + 0.07 * Math.sin(frame * 0.8 + 2)); }
   clear() { super.clear(); this.key = null; }

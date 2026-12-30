@@ -117,6 +117,6 @@ describe('taking some stairs', () => {
   it('never makes the hero bigger than they are in the game, however far off the camera is', () => {
     for (const [name, args] of Object.entries(WAYS)) { const { poses } = film(...args); expect(Math.max(...poses.map((p) => p.far)), name).toBe(1); for (const { t, wide } of poses) expect(wide, `${name}, ${t.toFixed(2)}`).toBeLessThan(1 / 3 + 1e-6); }
   });
-  it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
+  it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3, tiles: 6 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
   it('has its hands', () => { for (const n of HANDS) expect(propNamed(n), n).toBeTruthy(); });
 });
