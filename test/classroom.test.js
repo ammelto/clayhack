@@ -1,8 +1,9 @@
-// The clay class of the title: every hero there is to be stands on the rack, there is room for all of it, the camera gets from each to each, and nobody of the class is ever seen but for an arm.
+// The clay class of the title: every hero there is to be stands on the rack, there is room for all of it, the camera gets from each to each, and nobody of the class is ever seen: only their shadows are, on the wall.
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ROLES } from '../src/game/roles.js';
 import { build, propNamed } from '../src/models/registry.js';
+import { CAST, CLASS, DAY, LIMBS, STILL, along, arrivals, figure } from '../src/view/arrivals.js';
 import { boxer, called, together } from './placed.js';
 
 let C, TitleSet, all, room;
@@ -37,10 +38,10 @@ describe('the clay class', () => {
     for (const from of spots) for (const to of spots) { if (from === to) continue; const t = title(aspect, low); t.go(from, true); t.go(to); for (let i = 0; i < 60 && t.trip; i++) { t.step(0.04); look(eyeOf(t.at), `${from} to ${to}`); } expect(t.trip).toBe(null); }
     expect([...bad]).toEqual([]);
   });
-  it('has nothing on its shelves that moves by itself, whoever is chosen: only an arm does', () => {
-    const t = title(1.6), root = new THREE.Group(), stand = (x) => { const o = new THREE.Group(); o.position.set(x, 1, 2); o.scale.setScalar(1.3); const eye = new THREE.Group(); eye.userData.pupil = true; o.add(eye); root.add(o); return o; }, look = (l) => JSON.stringify(l.map((o) => { o.updateMatrixWorld(true); return [o.matrixWorld.elements, o.children[0].matrixWorld.elements]; }));
-    Object.assign(t, { root, hands: new Map(), since: null, put: () => {} }); t.heroes.forEach((h, n) => Object.assign(h, { o: stand(n), x: n, y: 1, z: 2, size: 1.3 })); const all = t.heroes.map((h) => h.o), was = look(all); let arms = 0;
-    for (const n of [null, 3, 11]) { t.seat = n; t.since = null; for (let i = 0; i < 12 * 40; i++) { t.pose(i / 12); if ([...t.hands.values()].some((g) => g.visible)) arms++; if (i % 5 === 0) expect(look(all)).toBe(was); } } expect(arms).toBeGreaterThan(20);
+  it('has nothing on its shelves that moves, whoever is chosen and whoever walks past', () => {
+    const t = title(1.6), root = new THREE.Group(), stand = (x) => { const o = new THREE.Group(); o.position.set(x, 1, 2); o.scale.setScalar(1.3); const eye = new THREE.Group(); eye.userData.pupil = true; o.add(eye); root.add(o); return o; }, look = (l) => JSON.stringify(l.map((o) => { o.updateMatrixWorld(true); return [o.matrixWorld.elements, o.children[0].matrixWorld.elements]; })), shown = [];
+    Object.assign(t, { root, since: null, put: () => {}, shadows: { show: (at, big) => { expect(big).toBe(1); shown.push(at); } } }); t.heroes.forEach((h, n) => Object.assign(h, { o: stand(n), x: n, y: 1, z: 2, size: 1.3 })); const all = t.heroes.map((h) => h.o), was = look(all);
+    for (const n of [null, 3, 11]) { t.seat = n; for (let i = 0; i < 12 * 40; i++) { t.pose(i / 12); if (i % 5 === 0) expect(look(all)).toBe(was); } } expect(new Set(shown).size).toBeGreaterThan(100); t.stage.calm = true; shown.length = 0; for (let i = 0; i < 30; i++) t.pose(i / 12); expect(new Set(shown)).toEqual(new Set([STILL]));
   });
 });
 
@@ -49,9 +50,17 @@ describe('those who take the class', () => {
     const { shopOf } = await import('../src/view/shop.js'), { plinthOf } = await import('../src/view/plinth.js'), shop = shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: -10, boards: [0, 0] }, new THREE.Vector3()); for (const t of [...room.things, ...shop.things, ...plinthOf(40, 40).room.things]) expect(t.name || '').not.toMatch(/^student/); expect(propNamed('student-0')).toBeFalsy();
     for (const [where, things] of [['title', room.things], ['workshop', shop.things], ['sculpture', plinthOf(40, 40).room.things]]) for (const left of ['shop-stool', 'class-cardigan', 'class-mug', 'class-specs', 'class-sketch']) expect(things.some((t) => t.name === left), `${left} in the ${where}`).toBe(true);
   });
-  it('put in an arm now and then, for a moment, and all of it comes and goes from outside of the picture', () => {
-    let there = 0, before = null; const n = 12 * 260; for (let i = 0; i < n; i++) { const v = C.visit(i / 12); if (v) { there++; if (!before) expect(v.off).toBe(1); } else if (before) expect(before.off).toBeGreaterThan(0.6); before = v; } expect(C.visit(0)).toBe(null); expect(C.visit(-1)).toBe(null); expect(there / n).toBeGreaterThan(0.15); expect(there / n).toBeLessThan(0.35);
+  // t: seconds. Everything there is to know about the shadows for two rounds of them.
+  const day = (each) => { for (let i = 0; i < 12 * 110; i++) for (const s of arrivals(i / 12)) each(s, i / 12); };
+  it('come in one after another, with some time between them, and are only there now and then', () => { let some = 0, most = 0; const who = new Set(), n = 12 * 108; for (let i = 0; i < n; i++) { const l = arrivals(i / 12); some += l.length > 0; most = Math.max(most, l.length); for (const s of l) who.add(s.who); } expect(arrivals(0)).toEqual([]); expect(who.size).toBe(CLASS.length); expect(most).toBeLessThanOrEqual(3); expect(some / n).toBeLessThan(0.97); for (const inside of [(x) => Math.abs(x) < 7.7, (x) => Math.abs(x) > 9 && Math.abs(x) < 14]) expect(arrivals(STILL).some((s) => inside(s.x))).toBe(true); });
+  it('come and go from out of the picture, and never jump', () => {
+    DAY.forEach((trip, n) => { const list = []; for (let t = 0, s; (s = along(trip, t)); t += 1 / 24) list.push(s); expect(Math.abs(list[0].x), n).toBeGreaterThan(23); expect(Math.abs(list.at(-1).x), n).toBeGreaterThan(23); for (let i = 1; i < list.length; i++) { expect(Math.abs(list[i].x - list[i - 1].x), n).toBeLessThan(0.5 * CLASS[trip.who].tall * CAST / 24 + 1e-6); expect(list[i].gone).toBeGreaterThanOrEqual(list[i - 1].gone - 1e-9); } });
   });
-  it('take turns, so that everybody has been here before anybody comes again', () => { const all = ROLES.map((_, n) => C.whose(n)); expect(new Set(all).size).toBe(ROLES.length); expect(C.whose(ROLES.length)).toBe(all[0]); });
-  it('have something to do at each place', () => { for (const w of C.WORKS) { expect(room.things.some((t) => t.creature === w.creature && t.x === w.x && t.z === w.z && t.raw)).toBe(true); } });
+  it('get ready for the day: each of them stops for something of their own, and none of it is at a figure', () => { const acts = new Set(); day((s) => { if (s.act) acts.add(s.act); }); expect([...acts].sort()).toEqual(['greet', 'heave', 'look', 'sip', 'stretch', 'tie']); });
+  it('are put together like people: nothing gets longer or shorter, and no foot goes through the floor', () => {
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); day((s, t) => { const f = figure(s); for (const l of f.legs) { expect(far(l.hip, l.knee), t).toBeCloseTo(LIMBS.thigh, 3); expect(far(l.knee, l.ankle), t).toBeCloseTo(LIMBS.shin, 3); expect(l.ankle[1], t).toBeGreaterThan(0.03); expect(l.toe[1], t).toBeGreaterThan(0); } for (const a of f.arms) { expect(far(a.shoulder, a.elbow), t).toBeCloseTo(LIMBS.upper, 3); expect(far(a.elbow, a.hand), t).toBeCloseTo(LIMBS.fore, 3); } expect(f.head[1], t).toBeGreaterThan(0.8); });
+  });
+  it('do not slide: a foot that stands stays where it is', () => {
+    const trip = DAY[2], { tall } = CLASS[trip.who]; let stood = 0; for (let i = 24; i < 48; i++) { const a = along(trip, i / 24), b = along(trip, (i + 1) / 24), f = figure({ ...a, who: trip.who }), g = figure({ ...b, who: trip.who }); if (a.near < 1 || b.near < 1) continue; f.legs.forEach((l, n) => { const m = g.legs[n]; if (l.ankle[1] < 0.0401 && m.ankle[1] < 0.0401) { stood++; expect(Math.abs(a.x + a.way * l.ankle[0] * tall * CAST - b.x - b.way * m.ankle[0] * tall * CAST)).toBeLessThan(0.02 * tall); } }); } expect(stood).toBeGreaterThan(5);
+  });
 });

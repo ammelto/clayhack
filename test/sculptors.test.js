@@ -7,7 +7,6 @@ import { build, modelKey } from '../src/models/registry.js';
 import { HANDS } from '../src/view/journey.js';
 import { ROUND } from '../src/view/person.js';
 import { handOf, hired } from '../src/view/sculptor.js';
-import { TitleSet } from '../src/view/title.js';
 
 const ALL = ['hold', 'pinch', 'set', 'smooth', 'fork', 'brush', 'rib', 'wire'].map((n) => `hand-${n}`), THICK = 0.52;      // THICK: how thick view/arms.js takes an arm to be, when it keeps them off the hero
 const meshes = (o) => { const out = []; o.updateMatrixWorld(true); o.traverse((m) => { if (m.isMesh) out.push(m); }); return out; };
@@ -36,10 +35,5 @@ describe('the sculptors', () => {
 describe('the one whose game it is', () => {
   it('is whoever made that hero, and nobody we know when that is not known', () => {
     let role = 'wizard'; hired(() => role); expect(handOf(HANDS[0])).toEqual({ kind: 'prop', name: HANDS[0], by: 'wizard' }); role = 'tourist'; expect(handOf(HANDS[0]).by).toBe('tourist'); role = null; expect(handOf(HANDS[0])).toEqual({ kind: 'prop', name: HANDS[0] }); expect(build(handOf(HANDS[0]))).toBeTruthy();
-  });
-  it('is the one who reaches for that hero on the rack', () => {
-    const asked = [], t = Object.assign(Object.create(TitleSet.prototype), { hands: new Map(), root: new THREE.Group(), trip: null, since: null, put: (s) => asked.push(s), heroes: ROLES.map(() => ({ x: 0, y: 1, z: 0, size: 1, o: new THREE.Group() })) });
-    for (const [n, r] of ROLES.entries()) { t.seat = n; t.since = 0; t.reach(5, false); expect([...t.hands].filter(([, g]) => g.visible).map(([who]) => who)).toEqual([r.model]); expect(asked.at(-1)).toEqual({ kind: 'prop', name: `hand-${SCULPTORS[r.model].tool}`, by: r.model }); }
-    t.reach(5, true); expect([...t.hands.values()].some((g) => g.visible)).toBe(false);
   });
 });

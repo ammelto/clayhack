@@ -3,7 +3,7 @@
 All of NetHack 5.0.1, made of clay, in a browser. The rules are NetHack's own C code compiled to WebAssembly. The
 rest of this repository gives it a face. It is a non-commercial toy, not made or endorsed by the NetHack DevTeam.
 
-![The title screen: a drying rack in a clay class, with the name of the game, all thirteen heroes and some monsters on its shelves, and work left half done on the tables](docs/title.jpg)
+![The title screen: a drying rack in a clay class, with the name of the game, all thirteen heroes and some monsters on its shelves, work left half done on the tables, and the shadows of two people saying hello on the wall](docs/title.jpg)
 
 ![A clay Valkyrie stepping out of a room into a corridor](docs/dungeon.jpg)
 
@@ -37,7 +37,8 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
-- An ending in clay: the hero goes into the kiln, and then into the treasure room of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands in the light of the hour it is for you, with its own lamps lit at night.
+- An ending in clay: the hero goes into the kiln, and then into the treasure room of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands there in the evening, or at night if you got far, with three lamps on it.
+- A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
 - A treasure room in front of it, to be earned anew each game. NetHack's great deeds give it its kind, several make a hybrid with seams in the clay, and all eight make a rainbow. Vows kept change that one further. Everything NetHack says at the end is on some treasure in it.
 - `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of the treasure room.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
@@ -124,9 +125,11 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
 - The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one.
-  This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them, and now and then an arm comes in from outside
-  of the picture: that of the sculptor who made the hero you are looking at, or of anybody in the class. `src/view/classroom.js` says where everything is and when an arm comes, `src/view/title.js` moves the camera and the arm, and `src/models/props/classroom.js` has what
-  lies around. `test/classroom.test.js` checks that every role has a place, and that the camera sees each of them and goes from any to any other through nothing.
+  This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them.
+  It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, walking past with a bag, a coffee or some clay, tying an apron, saying hello. Nobody touches the figures yet.
+  `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, and `src/models/props/classroom.js` has what lies around. `src/view/arrivals.js` says who comes in when, and how they move;
+  `src/view/shadows.js` has the bodies that throw the shadows, which are not drawn themselves. In a tall window they are bigger, so that they go by above the rack. With reduced motion they stand still. `test/classroom.test.js` checks that every role has a place, that the camera sees each
+  of them and goes from any to any other through nothing, and that those who walk past are put together like people.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
   big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
@@ -151,9 +154,11 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   shown finished, and the hand drops them, or what is left of them, into the treasure room. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
-- `src/view/daylight.js` is the light on it: night, dawn, morning, noon, golden hour or dusk, by the clock of whoever is looking and the time of year, with every step in between. It also sets the clock
-  on the wall of the class and what is seen in its windows, and says how bright the diorama's own lamps are. To see another hour: `clayhack.finale.clock = () => new Date(2026, 11, 29, 21)` before the end of
-  the game. `test/daylight.test.js` keeps it moody but never too dark.
+- `src/game/clock.js` says what time it is: a game is one day, whatever the player's own clock says. It is just before seven on the title, eight on the first level, and later with every level further down that the hero
+  has been to. Going back up does not turn it back. When the game is over it is evening, or night for whoever got far. It is worked out from the levels in the atlas, so a shared link shows the same hour to everybody.
+- `src/view/daylight.js` is the light at that hour: night, dawn, morning, noon, golden hour or dusk, with every step in between. It lights the class, the workshop with the tower, and the slab that is played on, which only
+  gets a tint and other shadows, so that it is as easy to see at any hour. It also sets the clock on the wall and what is seen in the windows. `src/view/lamps.js` has the three lamps on the finished diorama once the sun is low:
+  a warm key, a cooler fill, and one behind that draws its edge. They go round with whoever looks. To see another hour: `clayhack.finale.clock = () => 21` before the end of the game. `test/daylight.test.js` keeps all this so.
 - `src/view/sculpture/` is the finished piece, all of it made from the game's own number and what happened in it, so it comes out the same for whoever opens a link.
   `layout.js` says where everything stands: the levels are built together in several ways (`builds.js`: towers, castles with two wings, terraces, halls, slabs laid into the hills), never more than eight high, with a way from
   every stairs to where they lead (`route.js`). So that no tower looks like trays in a rack, `halves.js` cuts each level in it in two, between the way in and the way out where it can, and what was cut through goes on by a turret. `scenes.js` gives each stretch of land a fairytale, which is also why its clay has another colour, and `marks.js` what stands in the

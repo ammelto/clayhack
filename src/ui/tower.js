@@ -4,6 +4,7 @@
 import { ITEMS, KINDS, find } from '../game/atlas.js';
 import { build, nameOf } from '../game/tower.js';
 import { COLS } from '../protocol.js';
+import { hourOf } from '../game/clock.js';
 import { PIPS, TowerView } from '../view/tower.js';
 import { hot } from './hot.js';
 
@@ -21,7 +22,7 @@ export class TowerMap {
   start(atlas) { this.clear(); this.atlas = atlas; this.focus = this.now = null; this.view?.level(null); }
   // The hero has moved, or seen something. `level` is where they are now, as the atlas has it.
   note(level) {
-    this.now = level; if (!this.view || !level) return; const h = this.hero(); this.view.stand(h, h?.x, h?.y, h && KINDS[level.squares[h.y * COLS + h.x]]); this.view.level(level);
+    this.now = level; if (!this.view || !level) return; this.view.light(hourOf(this.atlas)); const h = this.hero(); this.view.stand(h, h?.x, h?.y, h && KINDS[level.squares[h.y * COLS + h.x]]); this.view.level(level);
   }
   // What stands on the slab is not as it was.
   grow() { if (!this.view || !this.now) return; if (this.view.open) { this.view.dirty = true; this.view.wake(); } else this.view.showCorner(); }
