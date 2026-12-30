@@ -3,12 +3,13 @@
 // level in its place, the outside last. At the very end the hero, or what is left of them, is set in the treasure room. Whoever gave up has no statue, so that goes without the kiln.
 // The engine is done by now, so nothing waits for this. Any key puts an end to the acting, and then one can walk round (sculpture/view.js).
 import * as THREE from 'three';
-import { clay } from 'claymation/kit';
 import { earned } from '../game/earned.js';
 import * as shelf from '../models/shelf.js';
+import { kilnCorner } from './plinth.js';
+import { Room, prepare } from './room.js';
 import { BACK, FRONT, HALF } from './sculpture/measures.js';
 import { shatter } from './sculpture/room/remains.js';
-import { View, near } from './sculpture/view.js';
+import { View, dry, near } from './sculpture/view.js';
 
 const prop = (name) => ({ kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch', set: 'hand-set' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
 const LAST = 1.08, TAKE = 1.9, SHUT = 2.5, FIRE = 2.4, OPEN = 0.5, SHOW = 1.7, LAND = 1.3, BEAT = 0.46, BEATS = 10, SKIN = 1.4, SET = 1.7;      // how long each part takes, in seconds: out of the dungeon, into the kiln, the fire at least, the door, a look at what came of it, the land, a level, how many such at most, the outside, the hero
@@ -17,7 +18,7 @@ const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t -
 
 export class Ending extends View {
   constructor(stage) { super(stage); stage.onPose.push(() => this.taking && this.take()); }
-  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette']) shelf.get(prop(n)); }
+  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette']) shelf.get(prop(n)); prepare(kilnCorner()); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
   // the dungeon any more. done: called once the acting is over, or failed, with what went wrong.
@@ -41,7 +42,7 @@ export class Ending extends View {
   }
   leave() { if (!this.taking) return; this.taking.removeFromParent(); this.body?.remove(this.me); this.taking = null; }
 
-  // ---- in the workshop ----
+  // ---- in the clay class (plinth.js) ----
   // If the sculpture can't be made, the player must not be left with nothing to press.
   start(quick) { const { failed } = this, lost = (e) => { this.close(); failed(e); }; try { this.begins(quick)?.catch(lost); } catch (e) { lost(e); } }
   begins(quick) {
@@ -50,8 +51,8 @@ export class Ending extends View {
     this.act = (dt) => this.go_(dt); this.posed = () => { this.draw(); return true; }; return ready;
   }
   build() {
-    const k = (this.shop = new THREE.Group()), skin = (c, shine) => clay(c, { scale: 3, prints: 0.6, shine, boil: 0 }), plane = (w, h, m) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.receiveShadow = true; k.add(o); return o; }, put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); k.add(o); return o; };
-    k.position.set(AWAY, 0, 0); plane(70, 44, skin(0x8a5f45, 0.3)).rotation.x = -Math.PI / 2; plane(70, 34, skin(0x9b7f8e, 0.2)).position.set(0, 14, -4.2); put('kiln', 0, 0, 0); put('logs', 4.9, 0, 0.6, -0.3); this.door = put('door', ...DOOR.off.slice(0, 3)); this.door.rotation.order = 'YXZ'; this.lamp = new THREE.PointLight(0xff7a2a, 14, 7, 1.4); this.lamp.position.set(0, 2.2, 2.6); k.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 9, 1.4); this.glow.position.set(0, 1.4, 4.6); k.add(this.glow);
+    const k = (this.shop = new THREE.Group()), put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); k.add(o); return o; };
+    k.position.set(AWAY, 0, 0); this.corner = new Room(() => { this.stage.dirty = true; }); this.corner.u.uHome.value.makeTranslation(-AWAY, 0, 0); this.corner.raise(kilnCorner(), dry); k.add(this.corner.g); put('kiln', 0, 0, 0); put('logs', 4.9, 0, 0.6, -0.3); this.door = put('door', ...DOOR.off.slice(0, 3)); this.door.rotation.order = 'YXZ'; this.lamp = new THREE.PointLight(0xff7a2a, 14, 7, 1.4); this.lamp.position.set(0, 2.2, 2.6); k.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 9, 1.4); this.glow.position.set(0, 1.4, 4.6); k.add(this.glow);
     this.guest = new THREE.Group(); k.add(this.guest); this.carry = this.hand('pinch', 1, k); this.carry2 = this.hand('pinch', -1, k); this.scene.add(k); if (this.me) { const b = new THREE.Box3().setFromObject(this.me), s = TALL / Math.max(0.2, b.max.y - b.min.y); this.me.scale.multiplyScalar(s); this.me.position.set(0, -b.min.y * s, 0); this.guest.add(this.me); }
     const c = (this.crew = new THREE.Group()); this.pair = [this.hand('set', 1, c, 1.5), this.hand('set', -1, c, 1.5)]; this.setter = this.hand('pinch', 1, c, 1); this.scene.add(c);
   }
@@ -107,6 +108,6 @@ export class Ending extends View {
     s.visible = burst ? t >= 0.75 : t > 0.3; s.position.y = y; h.visible = up < 1 && t > 0.2; h.scale.setScalar(Math.max(0.35, (b.max.y - b.min.y) * 0.75)); h.position.set((b.min.x + b.max.x) / 2, burst ? top + 0.7 + 3 * (1 - ease(part(t, 0.2, 0.5))) + up * 6 : top + y + up * 6, (b.min.z + b.max.z) / 2); this.hear(burst ? 'bone_rattle' : 'thud', 60, t, burst ? 1.02 : 1.14);
   }
   finish() {
-    if (!this.playing) return; this.playing = false; this.act = this.posed = null; this.light = 1; this.exposure = LAST; this.stage.renderer.toneMappingExposure = LAST; this.trophy.cave?.form(); this.shop.removeFromParent(); this.crew.removeFromParent(); this.shop = null; const s = this.trophy.room.things.get('hero'); if (s) { s.visible = true; s.position.y = 0; } this.trophy.first?.catch?.(() => {}); this.sound('clay_end', 70); this.begin(this.home + 1); this.done(); this.stage.dirty = true;
+    if (!this.playing) return; this.playing = false; this.act = this.posed = null; this.light = 1; this.exposure = LAST; this.stage.renderer.toneMappingExposure = LAST; this.trophy.cave?.form(); this.shop.removeFromParent(); this.corner.clear(); this.crew.removeFromParent(); this.shop = null; const s = this.trophy.room.things.get('hero'); if (s) { s.visible = true; s.position.y = 0; } this.trophy.first?.catch?.(() => {}); this.sound('clay_end', 70); this.begin(this.home + 1); this.done(); this.stage.dirty = true;
   }
 }

@@ -1,4 +1,4 @@
-// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | spells, or ?name=newt
+// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | class | spells, or ?name=newt
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
@@ -22,6 +22,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
+  : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^(student|class)-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))
   : show === 'spells' ? props.filter((d) => /^spell:/.test(d.name)).map((d) => ({ kind: 'prop', name: d.name, label: d.name.slice(6), lift: 0.45 }))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'floors' ? Object.keys(MARKS).flatMap((m) => [0, 1, 2].map((variant) => ({ kind: 'terrain', sym: 'S_room', form: `slab/${m}/${q.get('accent') || '4a72c4'}`, variant, name: variant ? '' : m })))
@@ -33,10 +34,10 @@ const cols = +q.get('cols') || Math.ceil(Math.sqrt(specs.length * 1.9)), rows = 
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
 scene.background = new THREE.Color(0x3a3046); const set = claySet(scene, { light: 'studio', size: Math.max(6, cols * 1.3), backdrop: 0x8f82b0, shadowSize: Math.max(cols, rows * 1.5) }); setupRenderer(r, set);
 r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false);
-const wide = cols * 1.25 + 0.2, tall = rows * 1.5, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
+const big = show === 'class' ? +(q.get('big') || 0.16) : 1, wide = cols * 1.25 + 0.2, tall = rows * 1.5, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
 cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); cam.lookAt(0, 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
 specs.forEach(async (s, i) => {
-  const m = (await shelf.want(s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * 1.9; m.position.set(x, s.lift || 0, z); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); scene.add(m);
+  const m = (await shelf.want(s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * 1.9; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); scene.add(m);
   const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + 0.5).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 let f = 0; setInterval(() => { boil(f++); r.render(scene, cam); }, 1000 / 12);

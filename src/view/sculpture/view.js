@@ -4,12 +4,18 @@
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
 import { nameOf } from '../../game/tower.js';
+import { RAWS } from '../../models/props/classroom.js';
+import { plinthOf } from '../plinth.js';
 import { fold, plaque, wipe } from '../plaque.js';
+import { BENCH, Room } from '../room.js';
+import { tint } from '../tint.js';
 import { Trophy } from './trophy.js';
 
 const FOV = 24, NIGHT = 0x3a2740, LIGHT = [0xffe6c6, 1.75, [-3, 5, 9], 0xe2dcff, 0xb09490, 0.85, 0xffd9a8, 0.6, 1.08], TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1;      // the tablet: how many lines go on it, how long they are, and how far from the camera it is held
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+// What is still to be painted is the colour of its clay.
+export const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
 // An angle as near to another as it can be.
 export const near = (a, b) => { const d = (b - a) % (2 * Math.PI); return a + (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d); };
 
@@ -23,12 +29,12 @@ export class View {
     const set = (this.set = claySet(scene, { light: LIGHT, size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: 0.32 }, exposure: LIGHT.at(-1), light: 1 });
     this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.zA - 0.6), new THREE.Vector3(plan.wide, plan.tall, plan.front));
-    // It stands on the sculptors' table, on the round board they turn it on.
-    const c = box.getCenter(new THREE.Vector3()), r = (this.reach = Math.hypot(box.max.x - c.x, box.max.z - c.z)), board = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.05, 0.7, 128, 1), clay(0x76604f, { scale: 1.2, prints: 0.4, detail: 0.8, shine: 0.3, boil: 0 })), table = new THREE.Mesh(new THREE.CircleGeometry(r * 9, 64).rotateX(-Math.PI / 2), clay(0x54424a, { scale: 0.7, prints: 0.4, detail: 0.8, shine: 0.25, boil: 0 })); board.position.set(c.x, box.min.y - 0.36, c.z); table.position.set(c.x, box.min.y - 0.7, c.z); board.castShadow = board.receiveShadow = table.receiveShadow = true; scene.add(board, table); scene.fog = new THREE.Fog(NIGHT, 100, 200);
+    // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(room, dry); scene.add(place.g); scene.fog = new THREE.Fog(NIGHT, 100, 200);
     st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
     return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; this.stopsOf(); return t; });
   }
-  close() { if (!this.on) return; this.on = false; this.putDown(true); this.trophy.done(); this.trophy = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
+  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class.clear(); this.trophy.done(); this.trophy = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {
@@ -94,7 +100,7 @@ export class View {
   pose(t) { return this.posed?.(t) || false; }
   resized(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.over && this.stops.length) this.visit(this.index, true); }
   place() {
-    const { camera: c, at: v, set, light } = this, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight, a = this.aside; c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z);
+    const { camera: c, at: v, set, light } = this, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight, a = this.aside; c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z); const g = this.class.g.position; this.class.face({ x: (c.position.x - g.x) / this.k, z: (c.position.z - g.z) / this.k }, false, 4);
     // The picture is shifted, so that the tablet covers nothing. When there is none it goes up a little, for the buttons.
     const down = 0.035 * H, [ox, oy] = this.wide ? [0.215 * W * a, down] : [0, down - 0.24 * H * a]; this.scene.fog.near = v.far + this.reach * 1.2; this.scene.fog.far = v.far + this.reach * 4.2; c.near = clamp(v.far * 0.02, 0.1, 6); if (v.far > 90) c.near = v.far * 0.2; c.far = v.far + Math.max(150, this.reach * 5); c.setViewOffset(W, H, ox, oy, W, H);
     const r = clamp(v.far * 0.26 + 1.5, 3, 42), s = set.key.shadow.camera; Object.assign(s, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); s.updateProjectionMatrix(); set.key.target.position.set(v.x, v.y, v.z); set.key.position.copy(this.beam).applyAxisAngle(UP, v.turn * 0.6).multiplyScalar(110).add(set.key.target.position); set.key.target.updateMatrixWorld(); set.key.intensity = this.power.key * light;
