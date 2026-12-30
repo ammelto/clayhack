@@ -1,9 +1,9 @@
-// The Settings card: how to play, how to see it, and how loud. Escape opens it during a game.
+// The Settings card: how to play, and how loud. Escape opens it during a game.
 import { arrowsOn, settings } from '../settings.js';
 import * as sound from '../sound/player.js';
 import { keysFor } from './controls/schemes.js';
 import { hot } from './hot.js';
-import { CONTROLS, VIEWS, picker } from './picker.js';
+import { CONTROLS, picker } from './picker.js';
 
 const $ = (id) => document.getElementById(id), touch = matchMedia('(pointer: coarse)');
 const KEYS = { 'ctrl-d': '\x04', map: '\x0f', esc: '\x1b', save: 'S' };      // for the buttons that do not just press one
@@ -11,7 +11,7 @@ const KEYS = { 'ctrl-d': '\x04', map: '\x0f', esc: '\x1b', save: 'S' };      // 
 export class SettingsCard {
   constructor({ onClose }) {
     const card = this.card = $('settings');
-    this.controls = picker('Controls', CONTROLS, (v) => settings.set('controls', v)); this.view = picker('View', VIEWS, (v) => settings.set('view', v)); $('choices').append(this.controls, this.view);
+    this.controls = picker('Controls', CONTROLS, (v) => settings.set('controls', v)); $('choices').append(this.controls);
     $('volume').oninput = (e) => { settings.set('volume', +e.target.value); sound.volume(); }; $('volume').onchange = () => sound.play('canine_yip');
     $('lookSpeed').oninput = (e) => settings.set('lookSpeed', +e.target.value); $('arrows').onchange = (e) => settings.set('arrows', e.target.checked);
     for (const b of document.querySelectorAll('.settings')) b.onclick = () => this.show();
@@ -22,7 +22,7 @@ export class SettingsCard {
   show() { if (!this.open) { this.tell(); this.card.showModal(); this.card.querySelector('.close').focus(); } }
   // Everything on the page that depends on a setting.
   tell() {
-    const scheme = settings.get('controls'), view = settings.get('view'); this.controls.mark(scheme); this.view.mark(view); document.body.dataset.arrows = $('arrows').checked = arrowsOn();
+    const scheme = settings.get('controls'), view = settings.get('view'); this.controls.mark(scheme); document.body.dataset.arrows = $('arrows').checked = arrowsOn();
     $('volume').value = settings.get('volume'); $('lookSpeed').value = settings.get('lookSpeed'); $('lookRow').hidden = view !== 'first';
     $('keyList').replaceChildren(...keysFor(scheme, view, touch.matches).flatMap(([what, how]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = what; d.textContent = how; return [t, d]; }));
     document.body.dataset.hot = view === 'first' && !touch.matches;      // whether buttons say which key does the same (hot.js)

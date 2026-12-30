@@ -6,4 +6,4 @@ export function picker(title, options, choose, now = '') {
   row.mark = (v) => { for (const b of group.children) b.setAttribute('aria-pressed', b.dataset.v === v); };
   for (const [v, text] of options) { const b = chip(text, () => { row.mark(v); choose(v); }); b.dataset.v = v; group.append(b); } row.mark(now); return row;
 }
-export const CONTROLS = [['clayhack', 'ClayHack'], ['classic', 'Classic']], VIEWS = [['third', 'Third person'], ['first', 'First person']];
+export const CONTROLS = [['clayhack', 'ClayHack'], ['classic', 'Classic']];

@@ -33,7 +33,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
+- Two control schemes: pick one for a new game, or press Esc at any time. Zoom to go from a view from above to the hero's own eyes.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).

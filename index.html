@@ -29,7 +29,7 @@
   </main>
   <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1>
     <div class="choices"><div class="starts"><button class="btn main" id="resume" aria-describedby="savedAbout" hidden>Carry on</button><button class="btn main" id="play">Play</button></div><small id="savedAbout"></small><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
-    <p id="titleNote" role="status"></p><p class="tag">All of NetHack, made of clay.</p><p class="keys"><a href="about.html">About</a></p></section>
+    <p id="titleNote" role="status"></p></section>
   <section class="screen" id="heroScreen"></section>
   <section class="screen" id="scoresScreen"><h1>High scores</h1><ol id="scoreList"></ol><button class="btn main home">Back</button></section>
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
@@ -40,7 +40,7 @@
       <label class="field" id="lookRow"><span>Look speed</span><input type="range" id="lookSpeed" min="0.3" max="2.5" step="0.1"></label><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><label class="field"><span>Text map</span><input type="checkbox" id="letters"></label><label class="field"><span>Show the stairs taken</span><input type="checkbox" id="showStairs"></label>
       <dl id="keyList" aria-label="Keys"></dl>
       <p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions. The text map uses NetHack's symset option.</p></div>
-    <div class="foot"><button class="btn main close" type="button">Done</button><button class="btn" id="saveStop" type="button">Save and stop</button></div></dialog>
+    <div class="foot"><button class="btn main close" type="button">Done</button><button class="btn" id="saveStop" type="button">Save and stop</button><a class="btn" id="about" href="about.html">About</a></div></dialog>
   <dialog id="linkCard" class="card" aria-labelledby="linkTitle"><h2 id="linkTitle">Copy this link</h2><input id="link" readonly aria-label="The link"><form method="dialog" class="foot"><button class="btn main">Done</button></form></dialog>
   <dialog id="sure" class="card" aria-labelledby="sureTitle"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><form method="dialog" class="foot"><button class="btn main" value="yes">Start again</button><button class="btn" value="no">Keep it</button></form></dialog>
   <script type="module" src="./src/main.js"></script>
