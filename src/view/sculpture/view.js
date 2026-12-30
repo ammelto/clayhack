@@ -32,7 +32,8 @@ export class View {
     this.close(); const st = this.stage, day = (this.day = daylight(this.clock(game))), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
     const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.away = false; this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
-    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
+    // What is on the shelf already changes it while it is still being made, before there are any lamps.
+    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; if (this.trio) this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
     st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
@@ -40,7 +41,8 @@ export class View {
   }
   // Things in the room as they are at this hour: what is not painted yet, and the clock.
   placed(o, t) { dry(o, t); if (t.name === 'class-clock') setClock(o, this.day.hour); }
-  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class.clear(); this.trophy.done(); this.trophy = null; this.trio.done(); this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
+  // Also when it broke off half way.
+  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class?.clear(); this.trophy?.done(); this.trio?.done(); this.class = this.trophy = this.trio = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {

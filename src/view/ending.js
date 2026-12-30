@@ -47,7 +47,7 @@ export class Ending extends View {
 
   // ---- in the clay class (plinth.js) ----
   // If the sculpture can't be made, the player must not be left with nothing to press.
-  start(quick) { const { failed } = this, lost = (e) => { this.close(); failed(e); }; try { this.begins(quick)?.catch(lost); } catch (e) { lost(e); } }
+  start(quick) { const { failed } = this, lost = (e) => { try { this.close(); } catch (more) { console.error(more); } failed(e); }; try { this.begins(quick)?.catch(lost); } catch (e) { lost(e); } }
   begins(quick) {
     if (!this.run) return null; const run = this.run, { game } = this, ready = this.open(game).then(async (t) => { if (!t || this.run !== run) return; await this.stage.renderer.compileAsync?.(this.scene, this.camera).catch(() => {}); if (this.run === run) this.isReady = true; }); this.isReady = false; this.run = run; this.playing = true; this.clear();
     this.t = this.waited = 0; this.fated = null; this.hurry ||= quick; const { won } = this.trophy, fired = !quick && this.me && won.how !== 'quit' && won.how !== 'going'; this.phase = null; this.fateOf = won.posed ? 'glazed' : won.end; this.build(); if (fired) this.enter('kiln'); else this.enter('wait');
