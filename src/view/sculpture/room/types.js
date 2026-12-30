@@ -1,22 +1,10 @@
-// The kinds of treasure room there are to win, one for each great thing a game can do (game/earned.js). Each has three looks: other walls, other sides, other colours.
+// How the treasure room of a class looks (halls/): the clay of its seats, its steps and its floor. What was won changes the building, and what lies on the floor, never whose it is.
 import { Color } from 'three';
-import { cl, fr, hs, n3, sm, vor } from '../relief.js';
-import { STYLES } from '../styles.js';
+import { hallOf } from '../halls/index.js';
+import { fr, hs, n3, sm, vor } from '../relief.js';
 
-const pick = (k, ...o) => o[k % o.length];
-const SPINES = [0x8c2f2f, 0x2f5a7a, 0x3f6b48, 0xb0803a, 0x5b3f73, 0x7a4a2c, 0xc9b48a, 0x2b3a5c];
-// Shelves of clay books, on every wall.
-const books = (x, y) => { const H = 0.19, W = 0.036, r = Math.floor(y / H), v = y / H - r, q = x / W + hs(r, 1) * 3, c = Math.floor(q), id = hs(c, r, 4), tall = 0.6 + 0.24 * hs(c, r, 8), u = Math.abs(fr(q) - 0.5) * 2; if (v < 0.11) return { d: 0.05, light: 0.35, dark: 0 }; if (v - 0.11 > tall || u > 0.93) return { d: -0.02, dark: 0.62, light: 0 }; const band = Math.abs(v - 0.3) < 0.025 || Math.abs(v - 0.62) < 0.02; return { d: 0.022 + 0.014 * id - 0.012 * u * u, dark: 0.1 * u, light: 0, c: band ? 0xe8b83a : SPINES[Math.floor(id * 7.99)] }; };
-export const TYPES = {
-  mine: { title: 'Crystal mine', feat: "took the luckstone from Mines' End", make: (k) => ({ wall: pick(k, 0x8a6446, 0x6f6a70, 0x7c5a3c), trim: pick(k, 0xc79a6c, 0xb9b2b4, 0xc8a24e), metal: pick(k, 0x9a6238, 0xb87a3c, 0x7d5230), floor: pick(k, [0xa9835a, 0x7c5b3d], [0x99919a, 0x6a636c], [0xa98a4e, 0x74552f]), statue: 0xd9b48c, relief: STYLES.mines[k].w, ground: 'earth', glow: pick(k, 0xd8b8ff, 0xb8ffd8, 0xffd890), finial: 'lantern', spandrel: 'crystals', guard: 'crystals', hang: 'crystals', tint: pick(k, 0x9a5fe0, 0x38c48a, 0xf0b030), timber: true }) },
-  puzzle: { title: 'Puzzle box', feat: 'solved Sokoban', make: (k) => ({ wall: pick(k, 0x5c94ba, 0x9a7fb8, 0x6aa58c), trim: 0xf2e6cf, metal: pick(k, 0xe0a83a, 0xc8503c, 0x3f7fb0), floor: pick(k, [0xf2e6cf, 0x5c94ba], [0xf2e6cf, 0x8a6fae], [0xf2e6cf, 0x5a9a80]), statue: 0xc77a4c, relief: STYLES.sokoban[k].w, ground: 'grid', glow: 0xfff0d8, finial: 'ball', spandrel: 'crest', guard: 'blocks', hang: null }) },
-  grotto: { title: 'Drowned grotto', feat: 'killed Medusa', make: (k) => ({ wall: pick(k, 0x4fa3a8, 0xe59a8c, 0x5f86c4), trim: 0xf6efe2, metal: pick(k, 0xf2c9b8, 0xf6efe2, 0xbfe6ee), floor: pick(k, [0xbfe6e2, 0x3f8fa0], [0xf6dccb, 0x4fa3a8], [0xcfe0f6, 0x3f62a8]), statue: 0x565c66, relief: STYLES.Water[k].w, ground: 'ripple', glow: pick(k, 0xaef4ff, 0xffd8c8, 0xb8d8ff), finial: 'pearl', spandrel: 'scallop', guard: 'scallop', hang: 'pearl' }) },
-  heroes: { title: 'Hall of heroes', feat: 'finished the quest', make: (k) => ({ wall: pick(k, 0xb7a878, 0x9aa4a8, 0xb98a68), trim: 0xf0e2bc, metal: pick(k, 0xd8a030, 0xc8ccd4, 0xc07a3a), floor: pick(k, [0xeadcb4, 0x7a2f2f], [0xdfe2e0, 0x2f4f7a], [0xeed9b8, 0x2f6b4a]), statue: 0xa8623c, relief: STYLES.quest[k].w, ground: 'cross', glow: 0xffe2b0, finial: 'torch', spandrel: 'banner', guard: 'pillar', hang: 'crest', tint: pick(k, 0xa02c3a, 0x2f5fa8, 0x2f7a4a) }) },
-  vampire: { title: "Vampire's crypt", feat: "took Vlad's candelabrum", make: (k) => ({ wall: pick(k, 0x4f4560, 0x5a3440, 0x454b5c), trim: pick(k, 0x8f82a8, 0xa87480, 0x8a96ac), metal: pick(k, 0xb02a3a, 0xd8a840, 0xc8ccd8), floor: pick(k, [0x8f8698, 0x8a1f30], [0x3a2a34, 0xa83040], [0x9aa2b4, 0x33384a]), statue: 0xe8dcc8, relief: STYLES.crypt[pick(k, 1, 2, 1)].w, ground: 'checker', glow: pick(k, 0xffa878, 0xff9a80, 0xb8c8ff), finial: 'candle', spandrel: 'skull', guard: 'candles', hang: 'candle', dim: 0.8 }) },
-  forge: { title: 'Infernal forge', feat: 'walked into Gehennom', make: (k) => ({ wall: pick(k, 0x5c3a38, 0x8c4030, 0x4a4244), trim: pick(k, 0xa0604c, 0xe0a070, 0x86706c), metal: pick(k, 0xf07a28, 0xf0b040, 0xe04a28), floor: pick(k, [0x6a4a44, 0x4a3232], [0xa06a50, 0x6a3a30], [0x5a5254, 0x3a3436]), statue: 0xe0925c, relief: pick(k, STYLES.Fire[1].w, STYLES.gehennom[1].w, STYLES.gehennom[2].w), ground: 'embers', glow: 0xff8a48, finial: 'spikes', spandrel: 'horns', guard: 'horns', hang: 'spikes' }) },
-  library: { title: "Wizard's library", feat: 'took the Book of the Dead', make: (k) => ({ wall: pick(k, 0x7a4c30, 0x4a3a5c, 0x3a5a4c), trim: pick(k, 0xc08a54, 0xa890c0, 0x90b89c), metal: 0xe8b83a, floor: pick(k, [0x2c3f74, 0x22305a], [0x5a3a74, 0x3f2858], [0x2a6458, 0x1e4a42]), statue: 0xf0dcb8, relief: books, night: pick(k, 0x22305a, 0x3a2454, 0x1c4640), ground: 'stars', glow: 0xffdca0, finial: 'lantern', spandrel: 'star', guard: 'star', hang: 'star' }) },
-  heaven: { title: 'Celestial court', feat: 'ascended', make: (k) => ({ wall: pick(k, 0xf2ead8, 0xdfe6f6, 0xf6dfe0), trim: 0xffffff, metal: pick(k, 0xf0b22e, 0xf0b22e, 0xd8dce8), floor: pick(k, [0xffffff, 0xa8cdf0], [0xffffff, 0xf0cf7a], [0xffffff, 0xf0a8b8]), statue: pick(k, 0xc98a50, 0xb8743c, 0xa8788c), relief: STYLES.Air[0].w, sky: pick(k, 0x86bdf0, 0xf2c060, 0xf09ab4), ground: 'sun', glow: 0xfff4d8, finial: 'sun', spandrel: 'sun', guard: 'urn', hang: 'star' }) },
-};
+export const GOLD = 0xd9a62e, BOW = [0xd8323c, 0xee7a26, 0xf4c22c, 0x5fb545, 0x22a79a, 0x2f7fd6, 0x5a4fc4, 0xb046b4];
+export function looksOf(p) { const h = hallOf(p.who), { wall, trim, metal, floor, statue, glow } = h; return { hall: h, wall: new Color(wall), trim: new Color(trim), metal, tone: floor.tones.map((c) => new Color(c)), inlay: floor.metal, ground: GROUND[floor.ground], statue, glow }; }
 // What is laid in the floor. Each gives the tone of the clay there and how high it stands.
 export const GROUND = {
   earth: (x, z) => { const v = vor(x / 0.42, z / 0.36, 5), e = sm(0, 0.12, v.e ?? 0.2); return { t: v.id > 0.5 ? 0 : 1, k: 0.7 + 0.3 * e + 0.12 * (v.id - 0.5), h: 0.014 * e }; },
@@ -24,22 +12,13 @@ export const GROUND = {
   ripple: (x, z, D) => { const w = Math.sin(D * 17 + 1.6 * n3(x * 1.1, z * 1.1, 2, 3)); return { t: w > 0 ? 0 : 1, k: 0.94 + 0.06 * w, h: 0.007 * (1 + w) }; },
   cross: (x, z, D, t) => { const ray = Math.abs(fr(t * 8) - 0.5) * 2 * D, r = fr(D / 0.62); return { t: ray < 0.2 ? 1 : 0, k: r < 0.03 ? 0.75 : 1, h: 0.008, metal: (ray > 0.2 && ray < 0.235) || (r > 0.94) }; },
   checker: (x, z) => { const q = 0.27, a = (x + z) / q / 1.414, b = (x - z) / q / 1.414, j = Math.min(fr(a), 1 - fr(a), fr(b), 1 - fr(b)); return { t: (Math.floor(a) + Math.floor(b)) & 1, k: j < 0.05 ? 0.7 : 1, h: 0.008 * sm(0.02, 0.08, j) }; },
-  embers: (x, z) => { const v = vor(x / 0.36, z / 0.32, 9), e = v.e ?? 0.2; return { t: v.id > 0.5 ? 0 : 1, k: 0.85 + 0.3 * v.id, h: 0.016 * sm(0.02, 0.12, e), hot: 1 - sm(0.03, 0.085, e) }; },
   stars: (x, z, D, t) => { const r = fr(D / 0.8), i = Math.floor(x / 0.34), j = Math.floor(z / 0.34), u = x / 0.34 - i - 0.3 - 0.4 * hs(i, j, 1), v = z / 0.34 - j - 0.3 - 0.4 * hs(i, j, 2), a = Math.atan2(v, u), s = Math.hypot(u, v) < (0.045 + 0.09 * hs(i, j, 5)) * (1 + 0.55 * Math.cos(5 * a)); return { t: Math.floor(D / 0.8) & 1, k: 1, h: s ? 0.012 : 0.006, metal: s || r < 0.03 || (r < 0.12 && fr(t * 48) < 0.12) }; },
   sun: (x, z, D, t) => { const ray = fr(t * 24), w = Math.abs(ray - 0.5) * 2, on = w < 0.62 - 0.2 * Math.sin(D * 3); return { t: on ? 0 : 1, k: 1, h: 0.008, metal: Math.abs(w - (0.62 - 0.2 * Math.sin(D * 3))) < 0.05 && D > 0.8 }; },
+  // The rings of a pool that a drop fell in, raked in sand.
+  rings: (x, z, D) => { const f = fr(D / 0.24), q = Math.min(f, 1 - f); return { t: Math.floor(D / 0.24) & 1, k: 0.86 + 0.14 * sm(0, 0.2, q), h: 0.014 * sm(0, 0.25, q) }; },
+  // The rings of a tree, which are never quite round.
+  growth: (x, z, D) => { const r = D * (1 + 0.05 * n3(x * 0.8, z * 0.8, 3, 2)) + 0.05 * n3(x * 1.7, z * 1.7, 1, 4), w = 0.13 + 0.07 * n3(Math.floor(r / 0.16) * 3.7, 1, 1, 1), f = fr(r / 0.16); return { t: f < 0.28 ? 1 : 0, k: 0.95 + 0.5 * w * f, h: f < 0.28 ? 0.002 : 0.01 }; },
+  // Mats of straw, two squares long, with a dark hem.
+  mats: (x, z) => { const q = 0.72, b = Math.floor(z / q), a = x / q + (b & 1), i = Math.floor(a / 2), u = Math.min(fr(a / 2), 1 - fr(a / 2)) * 2 * q, v = Math.min(fr(z / q), 1 - fr(z / q)) * q; return { t: (i + b) & 1, k: 0.95 + 0.05 * Math.sin(x * 70), h: 0.01 * sm(0, 0.03, Math.min(u, v)), metal: v < 0.05 }; },
+  planks: (x, z) => { const q = 0.34, i = Math.floor(x / q), v = z / 1.7 + hs(i, 3, 1), j = Math.min(Math.min(fr(x / q), 1 - fr(x / q)) * q, Math.min(fr(v), 1 - fr(v)) * 1.7); return { t: hs(i, Math.floor(v), 7) > 0.5 ? 1 : 0, k: (0.93 + 0.07 * n3(x * 5, z * 0.7, i, 2)) * (j < 0.016 ? 0.7 : 1), h: 0.012 * sm(0.008, 0.035, j) }; },
 };
-
-// A room for whoever won nothing great, by how much treasure there is after all.
-const PLAIN = [{ wall: 0xa87850, trim: 0xc79a6c, floor: [0x8f6a4c, 0x7a573e], statue: 0xd9b48c }, { wall: 0xcfa878, trim: 0xe9cfa0, floor: [0xd8b98c, 0xa9744c], statue: 0xb27a5c }, { wall: 0xeadcc6, trim: 0xf0b22e, floor: [0xf4ead8, 0x9c4a3a], statue: 0xb97f60 }];
-export const GOLD = 0xf0b22e, BOW = [0xd8323c, 0xee7a26, 0xf4c22c, 0x5fb545, 0x22a79a, 0x2f7fd6, 0x5a4fc4, 0xb046b4], STRIPES = [7, 5, 4, 3, 2, 1, 0].map((k) => BOW[k]);
-// All eight in one game: every segment keeps its own carving, and is glazed its own colour of the rainbow.
-function rainbowed(l, i, n) {
-  const c = new Color(BOW[n - 1 - i]), to = (hex, k) => c.clone().lerp(new Color(hex), k).getHex(), was = l.relief;
-  return { ...l, wall: c.getHex(), trim: to(0xffffff, 0.55), metal: GOLD, floor: [to(0xffffff, 0.55), to(0xffffff, 0.08)], statue: to(0xffffff, 0.35), tint: to(0xffffff, 0.2), glow: to(0xffffff, 0.75), sky: null, night: l.night && to(0x201040, 0.45), spandrel: 'rainbow', timber: false, guard: null, relief: (...v) => { const q = was(...v); return q ? { ...q, c: undefined, dark: (q.dark || 0) * 0.6 } : q; } };
-}
-// What each segment looks like (list), and what goes across all of them (one): the arch over the door, the steps, the plinth. seg: what segments() gives, or null.
-export function looksOf(p, seg) {
-  const dress = (L) => ({ L, wall: new Color(L.wall), trim: new Color(L.trim), metal: L.metal || GOLD, tone: L.floor.map((c) => new Color(c)) }), hard = seg && seg.list[seg.list.length === 2 ? 1 : Math.ceil((seg.list.length - 1) / 2)], best = seg && (seg.list.length === 2 ? seg.list[1] : hard);
-  const list = seg ? seg.list.map((q, i) => { const l = TYPES[q.type].make(q.k); return dress(p.rainbow ? rainbowed(l, i, seg.list.length) : l); }) : [dress(PLAIN[p.grade])];
-  return { list, one: seg ? dress({ ...TYPES[best.type].make(best.k), ...(p.kept.all ? { wall: 0xfffaf0, metal: GOLD } : {}), ...(p.rainbow ? { spandrel: 'rainbow', timber: false, guard: null } : {}) }) : list[0], ornate: !!seg || p.grade === 2 };
-}

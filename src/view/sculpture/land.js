@@ -13,10 +13,11 @@ import { MID, SKIN, cellAt, floorAt, onLane, unbend } from './slabs.js';
 export const SOLE = 1.5, ROAD = 0.24, STREAM = 0.5;      // how thick the ground is at the front, and how wide a road and a brook are to each side
 const CELL = 1.9;
 
+// round: how far its corners are rounded off.
 const local = (o, x, z) => { const dx = x - o.x, dz = z - o.z, c = Math.cos(o.turn || 0), t = Math.sin(o.turn || 0); return [dx * c - dz * t, dx * t + dz * c]; };
 const turns = new WeakMap(), local2 = (o) => { let t = turns.get(o); if (!t || t[2] !== o.turn) turns.set(o, (t = [Math.cos(o.turn || 0), Math.sin(o.turn || 0), o.turn])); return t; };
 const inside = (o, x, z) => { const [c, s] = local2(o), dx = x - o.x, dz = z - o.z, u = dx * c - dz * s, v = dx * s + dz * c; if (!o.slab) return [u, v]; const q = unbend(o.slab.k, u, v); q[1] -= MID; return q; };
-export const away = (o, x, z) => { const [u, v] = inside(o, x, z); return Math.hypot(Math.max(0, Math.abs(u) - o.w), Math.max(0, Math.abs(v) - o.d)); };
+export const away = (o, x, z) => { const [u, v] = inside(o, x, z), q = o.round || 0; return Math.max(0, Math.hypot(Math.max(0, Math.abs(u) - o.w + q), Math.max(0, Math.abs(v) - o.d + q)) - q); };
 // How high the ground lies on a slab, or beside it: over its edges, and over what nobody dug, in lumps, and under it where somebody did. lap: how much it covers, room: how many squares it is to
 // what was dug.
 function over(o, x, z) {
@@ -29,7 +30,7 @@ const spans = new WeakMap(), least = (o, x, z) => { let r = spans.get(o); if (r 
 // What of the land matters to whatever lies between here and there.
 export function landBy(land, a0, b0, dx, dz) {
   const by = (o, far) => o.x > a0 - far && o.x < a0 + dx + far && o.z > b0 - far && o.z < b0 + dz + far, ways = land.ways.flatMap((w) => { if (w.kind === 'steps') return w.pts.some((p) => by({ x: p[0], z: p[2] }, 6)) ? [w] : []; const list = []; let run = null; for (const p of w.pts) { if (by({ x: p[0], z: p[2] }, 4.5)) (run ||= []).push(p); else if (run) { list.push(run); run = null; } } if (run) list.push(run); return list.filter((l) => l.length > 1).map((pts) => ({ kind: w.kind, hot: w.hot, wide: w.wide, pts })); });
-  return { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d)))), fronts: land.fronts.filter((o) => by(o, 20)) };
+  return { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d) + (o.reach || 0)))), fronts: land.fronts.filter((o) => by(o, 20)) };
 }
 export const clear = (land, x, z) => { let best = 99; for (const o of land.spots) if (least(o, x, z) < best) best = Math.min(best, away(o, x, z)); return best; };
 
@@ -59,6 +60,8 @@ export function ground(land, x, z, keep = new Map(), roads = true) {
   // No hill stands in front of what is open to the front.
   for (const f of land.fronts) { const [u, v] = local(f, x, z); const far = f.far || 5; if (v < -0.2 || v > far) continue; const k = sm(f.w + 1.6 + v * 0.25, f.w + 0.4 + v * 0.1, Math.abs(u)) * sm(far, far * 0.7, v); if (k > 0) y += (Math.min(y, f.y + 0.05 + 0.03 * v) - y) * k; }
   for (const o of land.lakes) { if (Math.hypot(x - o.x, z - o.z) > 1.9 * Math.max(o.rx, o.rz)) continue; const e = inLake(o, x, z), m = Math.min(o.rx, o.rz); if (e > 1.6) continue; const far = (e - 1) * m; if (far < 1.2) y += (Math.max(o.y + 0.16, Math.min(y, o.y + 0.3 + 0.5 * Math.max(0, far))) - y) * sm(1.2, 0.5, far); if (far < 0.35) y += (o.y - 0.75 * sm(0.25, -0.7, far) + 0.1 * sm(-0.1, 0.3, far) - y) * sm(0.35, 0.05, far); shore = Math.min(shore, far); if (far > 0.04 && far < 0.95) bank = Math.max(bank, o.y + 0.1); if (far < 0.02) { wet = 1; hot = o.kind === 'lava'; } }
+  // Round the building with the treasure the land comes down to it on every side like a meadow, not like a pit.
+  for (const o of land.spots) if (o.room) { const d = away(o, x, z), far = 5.5 + 1.6 * n3(x * 0.22, z * 0.22, land.seed % 71, 4); if (d < far) { const k = sm(far, 0.4, d); y += (o.y - 0.03 + 0.05 * d + 0.12 * sm(0.3, 2, d) * n3(x * 0.5, z * 0.5, 7, 3) - y) * k; } }
   let slab = null, seam = 0, tone = 0; if (free < 1.3) { let sum = 0, all = 0, tight = 9; for (const o of land.spots) { if (least(o, x, z) > 1.3) continue; const d = away(o, x, z); if (d < 1.3) { const w = 1 / (d + 0.02) ** 3; let at = o.y; if (o.slab) { const q = over(o, x, z); at = q.y + 0.035; if (!slab || d < slab.d) slab = { ...q, d }; if (q.seam > seam) { seam = q.seam; tone = o.slab.wall; } } sum += at * w; all += w; tight = Math.min(tight, o.hug ? d * 2.6 : d); } } const k = sm(1.25, 0.3, tight + 0.18 * n3(x * 1.2, z * 1.2, 2, 6)), flat = sum / all - 0.035; y += (flat - y) * (free < 0.04 ? 1 : k); if (free < 0.3) wet = 0; }
   let level = 0, much = 0, most = 0; if (roads) for (const w of land.ways) {
     const water = w.kind === 'brook', steps = w.kind === 'steps', wide = water ? STREAM : w.wide || ROAD, o = onWay(w, x, z, wide + 1.5); if (!o) continue; if (o.air) continue; if (free < 0.02 && !water) continue;

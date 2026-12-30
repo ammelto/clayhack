@@ -9,6 +9,7 @@ import { daylight } from './daylight.js';
 import { kilnCorner } from './plinth.js';
 import { Room, prepare } from './room.js';
 import { shatter } from './sculpture/room/remains.js';
+import { HARD } from './sculpture/room/worth.js';
 import { View, near, paned } from './sculpture/view.js';
 import { handOf } from './sculptor.js';
 
@@ -20,7 +21,7 @@ const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t -
 
 export class Ending extends View {
   constructor(stage) { super(stage); stage.onPose.push(() => this.taking && this.take()); }
-  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette']) shelf.get(prop(n)); prepare(paned(kilnCorner(), daylight(this.clock()).pane)); }
+  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`)]) shelf.get(prop(n)); prepare(paned(kilnCorner(), daylight(this.clock()).pane)); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
   // the dungeon any more. done: called once the acting is over, or failed, with what went wrong.

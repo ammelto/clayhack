@@ -1,5 +1,5 @@
 // Looking at the finished sculpture (trophy.js). It has a scene of its own, and the stage lends it the picture. One can turn it, come closer and go along it, and there are stops: the whole of it in
-// the middle, on one side the treasure room and every treasure in it, on the other every level from the top down. A treasure that is looked at is lifted a little, and what it has to tell is
+// the middle, on one side the building of the hero's class and every treasure in it, on the other every level from the top down. A treasure that is looked at is lifted a little, and what it has to tell is
 // cut into a tablet, which is held up beside it. The light is that of the time of day it is for whoever is looking (daylight.js). The end of a game (ending.js) shows it in here, and sets the hero in it.
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
@@ -10,6 +10,7 @@ import { plinthOf } from '../plinth.js';
 import { fold, plaque, wipe } from '../plaque.js';
 import { BENCH, Room } from '../room.js';
 import { tint } from '../tint.js';
+import { hallOf } from './halls/index.js';
 import { Trophy } from './trophy.js';
 
 const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -31,7 +32,7 @@ export class View {
     this.close(); const st = this.stage, day = (this.day = daylight(this.clock())), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
     const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
-    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.zA - 0.6), new THREE.Vector3(plan.wide, plan.tall, plan.front));
+    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); scene.fog = new THREE.Fog(day.dark, 100, 200);
     st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
@@ -44,7 +45,7 @@ export class View {
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {
     const { layout, room, plan } = this.trophy, levels = (layout?.storeys || []).filter((s) => !s.raw && !s.twin).map((s) => ({ kind: 'level', s, name: s.floors.map(nameOf).join(', ') || s.level, depth: s.floors[0]?.depth ?? 0 })), keys = [...room.treasures.keys()].sort((a, b) => (b === 'hero') - (a === 'hero'));
-    this.stops = [...levels.reverse(), { kind: 'whole', name: 'The whole dungeon' }, { kind: 'room', name: 'The treasure room' }, ...keys.map((key) => { const { title, lines } = room.treasures.get(key), one = lines.length === 1 && lines[0].text; return { kind: 'treasure', key, name: one && one.length < 64 && !one.includes(title) && !/^(urn|gold|score|hourglass)/.test(key) ? `${title}: ${one}` : title }; })]; this.home = levels.length; this.index = this.home; this.plan = plan;
+    this.stops = [...levels.reverse(), { kind: 'whole', name: 'The whole dungeon' }, { kind: 'room', name: hallOf(plan.who)[plan.deeds ? 'title' : 'ruin'] }, ...keys.map((key) => { const { title, lines } = room.treasures.get(key), one = lines.length === 1 && lines[0].text; return { kind: 'treasure', key, name: one && one.length < 64 && !one.includes(title) && !/^(urn|gold|score|hourglass)/.test(key) ? `${title}: ${one}` : title }; })]; this.home = levels.length; this.index = this.home; this.plan = plan;
   }
 
   // ---- where the camera goes ----

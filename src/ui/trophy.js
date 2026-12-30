@@ -8,7 +8,7 @@ export const inWords = (treasures) => $('trophyText').replaceChildren(...[...tre
 export function tour(view) {
   const o = $('overScreen'), fingers = new Map(); let moved = 0, apart = 0, over = null;
   view.onMove = ({ name, kind, first, last, open, leaf, leaves, lines }) => {
-    $('stopName').textContent = name; $('stopBack').disabled = first; $('stopNext').disabled = last; const b = $('stopOpen'); b.hidden = kind === 'level'; b.textContent = kind === 'whole' ? 'Go into the treasure room' : kind === 'room' ? 'See the whole dungeon' : !open ? 'Read it' : leaf < leaves - 1 ? 'Read on' : 'Put it down'; $('stopWords').textContent = open ? lines.map((l) => l.text).join('. ') : '';
+    $('stopName').textContent = name; $('stopBack').disabled = first; $('stopNext').disabled = last; const b = $('stopOpen'); b.hidden = kind === 'level'; b.textContent = kind === 'whole' ? 'Go to the treasure' : kind === 'room' ? 'See the whole dungeon' : !open ? 'Read it' : leaf < leaves - 1 ? 'Read on' : 'Put it down'; $('stopWords').textContent = open ? lines.map((l) => l.text).join('. ') : '';
   };
   $('stopBack').onclick = () => view.go(-1); $('stopNext').onclick = () => view.go(1); $('stopOpen').onclick = () => { if (view.stops[view.index]?.kind === 'room') view.visit(view.home); else view.closer(); };
   const shown = () => document.body.dataset.screen === 'over' && !document.querySelector('dialog[open]');

@@ -8,6 +8,7 @@ import { decorNamed, sceneryNamed } from '../src/models/registry.js';
 import { clear, ground } from '../src/view/sculpture/land.js';
 import { SQUARE, dug, layoutOf } from '../src/view/sculpture/layout.js';
 import { restOf } from '../src/view/sculpture/rest.js';
+import { HALLS } from '../src/view/sculpture/halls/index.js';
 import { onLane } from '../src/view/sculpture/slabs.js';
 import { jobOf } from '../src/view/sculpture/storey.js';
 import { toppedBy, wildsOf } from '../src/view/sculpture/wilds.js';
@@ -17,7 +18,7 @@ import { GAMES, dungeon } from './dungeon.js';
 import { madeUp } from './madeup.mjs';
 import { engine } from './player.mjs';
 
-const ROOM = { high: 4.5, front: 2.6, wide: 5.6 }, make = (how) => { const g = dungeon(how); return layoutOf(dungeonOf(g), g.atlas, g.atlas.seed, ROOM); }, middle = make(GAMES.middle), floors = middle.storeys.filter((s) => s.world), hills = restOf(middle).filter((j) => j.what === 'hill');
+const ROOM = { high: 8, front: 5.8, back: -6, wide: 5.6, deeds: 4, land: HALLS.wizard.land }, make = (how) => { const g = dungeon(how); return layoutOf(dungeonOf(g), g.atlas, g.atlas.seed, ROOM); }, middle = make(GAMES.middle), floors = middle.storeys.filter((s) => s.world), hills = restOf(middle).filter((j) => j.what === 'hill');
 
 describe('the worlds on the finished floors', () => {
   it('are all there but for what is in the way of the sculpture, and never on anything that was dug', () => {
@@ -35,8 +36,8 @@ describe('the worlds on the finished floors', () => {
 
 describe('what is on the ground between them', () => {
   const all = hills.map((j) => [j, wildsOf(j)]);
-  it('stands on dry ground, off the roads, and never where anybody dug or in front of the treasure room', () => {
-    const keep = new Map(); let n = 0, homes = 0; for (const [, list] of all) for (const o of list) { n++; const g = ground(middle.land, o.x, o.z, keep); expect(g.wet).toBe(0); expect(g.out).toBe(false); expect(!g.road || g.road.off > g.road.wide).toBe(true); expect(clear(middle.land, o.x, o.z)).toBeGreaterThan(0); expect(o.z > ROOM.front && Math.abs(o.x) < ROOM.wide).toBe(false); if (o.plot) { homes++; expect(LOTS[o.plot.name]).toBeTruthy(); } else expect(BITS[o.step[3]], o.step[3]).toBeTruthy(); }
+  it('stands on dry ground, off the roads, and never where anybody dug or in the way of the building with the treasure', () => {
+    const keep = new Map(); let n = 0, homes = 0; for (const [, list] of all) for (const o of list) { n++; const g = ground(middle.land, o.x, o.z, keep); expect(g.wet).toBe(0); expect(g.out).toBe(false); expect(!g.road || g.road.off > g.road.wide).toBe(true); expect(clear(middle.land, o.x, o.z)).toBeGreaterThan(0); expect(o.z > ROOM.back && Math.abs(o.x) < ROOM.wide - 0.5).toBe(false); if (o.plot) { homes++; expect(LOTS[o.plot.name]).toBeTruthy(); } else expect(BITS[o.step[3]], o.step[3]).toBeTruthy(); }
     expect(n).toBeGreaterThan(3000); expect(homes).toBeGreaterThan(5);
   }, 30000);
   it('is the same every time, and has models', () => { const [job, list] = all.reduce((a, b) => (b[1].length > a[1].length ? b : a)); expect(wildsOf(job)).toEqual(list); for (const n of thingsOf(job).things.names) { const id = n.replace('~', ''); expect(sceneryNamed(id) || decorNamed(id), n).toBeTruthy(); } });
