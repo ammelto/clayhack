@@ -36,6 +36,10 @@ export function unseen(at) {
     const to = [...ends, ...pieces((q) => mine[q] && rooms[q])], far = to.map((l) => steps(l, dark)); for (let a = 0; a < ends.length; a++) for (let b = 0; b < to.length; b++) { if (a === b || (b < a && b < ends.length)) continue; let least = 9999; for (const q of to[b]) least = Math.min(least, far[a][q]); if (least > reach * 1.5) continue; for (const q of clay) if (far[a][q] + far[b][q] <= least + astray) way[q] = 1; }
   }
   const floors = [], walls = []; for (let q = 0; q < N; q++) if (raw[q] || way[q] || inner[q]) floors.push([q % COLS, Math.floor(q / COLS)]); else if (rooms[q]) walls.push([q % COLS, Math.floor(q / COLS)]);
-  const snug = new Float32Array(N); for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) for (let k = 1; k <= LOOK; k++) { const X = x + i * k, Y = y + j * k; if (X < 1 || X >= COLS || Y < 0 || Y >= ROWS) { n += 0.5; break; } if (solid[Y * COLS + X]) { n++; break; } } snug[y * COLS + x] = n / 8; }
-  return { floors, walls, snug, open };
+  return { floors, walls, snug: snugOf((q) => solid[q]), open };
+}
+// For every square how far it is shut in, from 0 to 1: in how many of the eight ways there is something that has been found, not too far off. solid(q): whether that is something.
+export function snugOf(solid) {
+  const snug = new Float32Array(N); for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) for (let k = 1; k <= LOOK; k++) { const X = x + i * k, Y = y + j * k; if (X < 1 || X >= COLS || Y < 0 || Y >= ROWS) { n += 0.5; break; } if (solid(Y * COLS + X)) { n++; break; } } snug[y * COLS + x] = n / 8; }
+  return snug;
 }

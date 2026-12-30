@@ -4,6 +4,7 @@
 //   o.dig('hut')                    a floor is found under a building, and it is moved. dig(name, { after: 3 }): three seconds after hands began to add to it
 //   o.road()                        a floor is found under a road, and it is rubbed out
 //   o.wild()                        a stretch of wild land is taken away, and made again: a rib goes over it, the ground comes up, and things are set down.
+//   o.trim(8)                       the hero stands by so many pieces of clay that are left over, one after another: how soon hands trimmed each, and the most an arm covered of the floors meanwhile (50 is the hero)
 //   o.count(180)                    how many hands there are to be seen in so many seconds of walking about
 import * as L from './browser-looks.js';
 const crew = () => window.clayhack.terrain.crew, nap = (ms) => new Promise((r) => setTimeout(r, ms)), works = () => [...crew().works.values()];
@@ -21,6 +22,14 @@ export function wild({ n = 25, every = 4, size = 260, across = 5, zoom = 1.2, ne
   const c = crew(), { goal } = window.clayhack.stage, off = (r) => Math.hypot(r.steps[0][0] - (near?.[0] ?? goal.x), r.steps[0][1] - (near?.[1] ?? goal.z)), r = [...c.roads.values()].filter((o) => o.b === null && o.a !== 'rails' && o.at && !o.job && o.steps.length > 3).sort((a, b) => off(a) - off(b))[0]; if (!r) return null;
   const x = r.steps.reduce((m, q) => m + q[0], 0) / r.steps.length, z = r.steps.reduce((m, q) => m + q[1], 0) / r.steps.length; L.hold(); look({ x, z }, zoom); look({ x, z }, zoom); c.lift(r); c.roads.delete(r.id); c.world.roads.delete(r.id); c.uneven = c.stale = true; L.run(2); c.free.forEach((p) => { p.rest = 0; }); c.wait = 0; c.idle = false;
   for (let i = 0; i < 400 && !c.jobs.length; i++) { c.wait = 0; c.idle = false; L.run(1 / 12); } const j = c.jobs[0], to = j?.w.steps?.length ? j.w.steps[Math.floor(j.w.steps.length / 2)] : [x, z]; L.film({ n, every, size, across, at: [to[0], to[1], 1.2] }); return { from: [x, z], to, job: j?.kind, models: r.steps.map((q) => q[3]).join(' ') };
+}
+export async function trim(n = 8, { seconds = 25, off = 3.4 } = {}) {
+  const { covers } = await import('/src/view/arms.js'), c = crew(), { stage } = window.clayhack, on = (cut, r) => r.a === 'trim' && (r.cut?.includes(cut.list[0]) || r.steps.some((s) => cut.list.includes(Math.round(s[1]) * 80 + Math.round(s[0])))); L.hold(); stage.zoom = 1; c.plan(); c.left; const cuts = c.land.cuts.filter((k) => k.list.length > 7).slice(0, n);
+  return cuts.map((cut) => {
+    const [, x, y] = c.floors.map(([x, y]) => [Math.hypot(x - cut.x, y - cut.z), x, y]).filter((f) => f[0] >= off).sort((a, b) => a[0] - b[0])[0]; for (const j of [...c.jobs]) c.leave(j); c.reset(); for (const m of [c.world.plots, c.world.roads]) m.clear(); c.went = -99; stage.look(x, y, true); L.run(0.2); c.wait = 0;
+    let from = null, done = null, worst = 0; for (let t = 0; t < seconds; t += 1 / 6) { L.run(1 / 6); const j = [...c.roads.values()].find((r) => on(cut, r) && r.job)?.job; if (j) { from ??= t; done = null; for (const arm of j.a.arms) worst = Math.max(worst, covers(arm, j.a.lean, c.picture, stage.camera)); } else if (from !== null) done ??= t; }
+    c.reachable(cut.x, cut.z); return `${cut.x},${cut.z} (${cut.list.length}) from ${x},${y}: ${from === null ? 'nobody came' : `${from.toFixed(1)} to ${done?.toFixed(1)} s`}, covered ${worst}, ${[...c.roads.values()].filter((r) => on(cut, r)).reduce((m, r) => m + r.steps.length, 0)} things, the way in costs ${c.ways.get(`${Math.floor(cut.x / 1.5)},${Math.floor(cut.z / 1.5)},0`)}`;
+  });
 }
 const digAt = (x, y) => { window.clayhack.terrain.set({ x, y, terrain: { sym: 'S_corr', color: 1 }, thing: null }); window.clayhack.stage.tick(1 / 12); };
 export function road({ n = 20, every = 3, size = 260, across = 5, zoom = 1.2 } = {}) { const c = crew(), r = [...c.roads.values()].filter((o) => !o.job).sort((a, b) => c.far({ x: a.steps[0][0], z: a.steps[0][1] }) - c.far({ x: b.steps[0][0], z: b.steps[0][1] }))[0]; if (!r) return null; const [x, z] = r.steps[Math.floor(r.steps.length / 2)]; L.hold(); look({ x, z: z - 2 }, zoom); look({ x, z: z - 2 }, zoom); digAt(Math.round(x), Math.round(z)); L.film({ n, every, size, across, at: [x, z, 1] }); return { id: r.id, job: r.job?.kind, there: c.roads.has(r.id) }; }
