@@ -1,5 +1,6 @@
 // The set: camera, lamps, lens and the stop-motion clock. Poses change twelve times a second; the camera is smooth.
 import * as THREE from 'three';
+import './softness.js';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
 import { onTable } from './daylight.js';
