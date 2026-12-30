@@ -827,6 +827,10 @@ hmon(struct monst *mon,
 
     anger_guards = (mon->mpeaceful
                     && (mon->ispriest || mon->isshk || is_watch(mon->data)));
+    if (obj && (obj == gt.thrownobj || obj == gk.kickedobj))
+        clay_missile(obj, mon, gb.bhitpos.x, gb.bhitpos.y,
+                     (boolean) (obj->otyp == EGG || obj->otyp == CREAM_PIE
+                                || obj->oclass == VENOM_CLASS));
     result = hmon_hitmon(mon, obj, thrown, dieroll);
     if (mon->ispriest && !rn2(2))
         ghod_hitsu(mon);

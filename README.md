@@ -12,7 +12,7 @@ npm install
 npm run dev        # play at the address it prints
 npm test           # plays real NetHack games, so it needs the built engine in src/engine/wasm
 npm run build      # dist/ is a static site that works from any folder of any host
-npm start          # serves dist/, with a picture for every shared trophy room (see below)
+npm start          # serves dist/, with a picture for every shared dungeon (see below)
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
@@ -37,7 +37,9 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
-- Trophy rooms to share: at the end of a game, `Share` makes a link that holds the whole run. Whoever opens it walks round that hall, and in a chat the link shows a card of how far the hero got.
+- An ending in clay: the hero goes into the kiln, and every level they saw comes together as one diorama that belongs to that game alone, with the marks of their fights on it.
+- A treasure room in front of it, to be earned anew each game. NetHack's great deeds give it its kind, several make a hybrid with seams in the clay, and all eight make a rainbow. Vows kept change that one further. Everything NetHack says at the end is on some treasure in it.
+- `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of the treasure room.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -117,7 +119,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name.
-- The game, the corner, the tower and the hall at the end all show the same slabs. `src/view/tablet.js` makes the small ones by the same rules as the big
+- The game, the corner and the tower all show the same slabs, and the diorama at the end is built from them. `src/view/tablet.js` makes the small ones by the same rules as the big
   one (`dig.js`), only as far as the level has been seen: what nobody has seen is untouched clay. `src/view/rack.js` says where each stands on the tower,
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
@@ -138,31 +140,37 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   table. After that they take its slab from the tower. One hand carries the hero over, and the other two put the old slab away in its place. `test/journey.test.js`
   goes through every pose, so that no slab, hand or hero goes through anything else. Any key skips it,
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
-- `src/view/hall.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: a fist squashes the hero, and nothing but
-  the hero, and then the palms rub the dungeon out into a floor, pull up a wall, squeeze a plinth up under the hero and write on it. What NetHack's
-  last windows would have said is on show: the strengths as columns, the pack on shelves, the vanquished on mounts, cups and rosettes, and the
-  tower on a pedestal, with every slab in its place. Whoever gets out alive is not hit. The arrows, a swipe or the wheel go along the hall, a click goes up to a panel
-  or a level of the dungeon, and any key skips the acting. `host.js` collects those windows once the game is over, and `src/game/trophies.js` sorts
-  them, leaving nothing out. A part the player has turned off with NetHack's `disclose` option (`-v`, say) is not there.
-- `src/view/sculpt.js` is what the hands do to the clay there: what becomes of each tile and creature as the palms get to it, and how a piece of
-  the hall is shaped while it is still soft. The dungeon gets its own shape back afterwards, for the next game.
-- `src/view/plaque.js` cuts the words into the clay of the hall, as grooves that catch the light. `src/view/strokes.js` is the alphabet: the way
+- `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
+  A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. Then the diorama is put together, and they, or what is
+  left of them, are set in the middle of the treasure room. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
+  the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
+  `disclose` option (`-v`, say) is not there.
+- `src/view/sculpture/` is the finished piece, all of it made from the game's own number and what happened in it, so it comes out the same for whoever opens a link.
+  `layout.js` says where everything stands: the levels are built together in several ways (`builds.js`: towers, castles with two wings, terraces, halls, slabs laid into the hills), never more than eight high, with a way from
+  every stairs to where they lead (`route.js`). So that no tower looks like trays in a rack, `halves.js` cuts each level in it in two, between the way in and the way out where it can, and what was cut through goes on by a turret. `scenes.js` gives each stretch of land a fairytale, which is also why its clay has another colour, and `marks.js` what stands in the
+  middle of it. `styles.js` and `shells.js` have three insides and three outsides for each part of the dungeon. `storey.js`, `open.js`, `rest.js` and `land.js` cut the clay, in workers (`cutters.js`),
+  coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
+  The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
+  `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
+- `src/view/sculpture/room/` is the treasure room. `types.js` has the eight kinds and their three looks each, `plan.js` how large it is and what goes where, `cut.js` the clay of it, `furnish.js` and `hoard.js` what
+  stands in it, `vows.js` what each kept vow brings, and `pose.js` measures how a hero can hold their things without any of it going through them. A new kind of room is one entry in `types.js`.
+- `src/game/deeds.js` notes where the hero fought, where their health fell to yellow or red, the first of each kind they slew, and what they picked up. `src/view/sculpture/fights.js` puts it on the floors: glaze, scars and small figures.
+- `src/view/plaque.js` cuts words into clay, as grooves that catch the light. `src/view/strokes.js` is the alphabet: the way
   the tool goes for each letter, not a font. A letter it does not have is cut as an empty box.
 - `src/game/run.js` packs a finished game into the link itself (`/trophies?run=...`), so nothing is stored anywhere. `src/game/squeeze.js` does the
-  squeezing, starting from what NetHack usually says (`src/data/phrases.json`). A link stays under 2000 characters, the most Discord takes: when
-  a run is too long for that, maps of levels are left out first, the hero's own level last, and the page says what is missing. The names in the high scores are never in a link.
-  Links must go on working, so **never change `squeeze.js` or `phrases.json`**: give a new way of packing a new first letter. A test keeps an old link to check.
-  `src/visit.js` is the page that opens one, with the hall and no game.
-- `server/` makes the cards, see [below](#shared-trophy-rooms). `src/game/facts.js` picks what goes on one.
-- `src/view/finds.js` stands what was found on each level at the front of its slab, on the tower in the hall: fountains, shops with
-  their wares, graves with who lies there, and a flag where the hero was. `src/game/finds.js` reads them from NetHack's own words
-  in `#overview`. A line it does not know is written on a signpost, so nothing NetHack says is lost.
-- `src/models/bodies/squashed.js` is how clay gives way under a fist: thin parts first, bulging in the middle, folding and splitting,
-  with no clay lost. It works on any creature, so on whatever the hero was at the time. It also has the blinks and twitches of a
-  hero who stands still.
+  squeezing, starting from what NetHack usually says (`src/data/phrases.json`). A link stays under 2000 characters, the most Discord takes. It holds no maps if it can help it: only the few facts each level
+  was made from, and `src/game/rebuild.js` has the engine make the level again. Before a link is given out every level is made again and compared, and one that differs, or has bones in it, goes in with its map.
+  When a game is too long all the same, detail is left out in this order: plain glaze, the edge of what was explored, the figures of first kills, things picked up, monsters met, yellow scars. Red scars always stay. The names in the high scores are never in a link.
+  Links must go on working, so **never change `squeeze.js`, `phrases.json` or `endings.json`**: give a new way of packing a new first letter (`run2.js` is the second). If a new NetHack builds
+  levels otherwise, raise `CLAY_RULES_NOW` in `winshim.c` and keep the old way beside the new one, under `clay_rules`. Tests keep old links to check. `src/visit.js` is the page that opens one, with no game in it.
+- `server/` makes the cards, see [below](#shared-dungeons). `src/game/facts.js` picks what goes on one.
+- `src/models/bodies/eyes.js` has the blinks and twitches of a hero who stands still.
 - A blow leaves a dent where it lands. `src/view/aim.js` picks a spot on the body and solves the arm backwards from it, so that the blade, fist or
   teeth are there as it lands. `src/models/bodies/dented.js` presses the clay in: a cut, a stab, a dent, claws or teeth. `memory.js` keeps the dents of each creature.
   Whoever dies falls into the very pose of their corpse (`src/models/bodies/laid.js`), which has the same dents. Whoever leaves no corpse sinks into the floor. The hero is not dented.
+- What is thrown, shot or kicked goes all the way from the hand to where it ends. `src/game/throws.js` finds it in what NetHack shows, one square after another, and tells it as one flight.
+  `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
+  Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
@@ -177,7 +185,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
   key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
   - `src/view/memory.js` is what the clay remembers of each level: footprints, the furrows of whatever crawls, dents from blows and from
-    heavy things that were thrown, the groove behind a boulder, scorched craters, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+    heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
     cracked by lava, and works the walls with each theme's own `tool`.
   - `src/view/feet.js` finds what a doll stands on, chooses where its feet come down and has the legs reach for that spot. A print is pressed there as the foot lands.
     How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.
@@ -236,18 +244,18 @@ and `terrain/` by NetHack's symbol names (`sym`). An object that lies flat with 
 Things that look alike until they are identified must share one model, or the clay would give the secret away. A test
 checks this too.
 
-## Shared trophy rooms
+## Shared dungeons
 
 Chats do not run a page, they only read its head, so the words and the picture of a card have to come from a server. `server/share.js` is that
-part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and draws the card in plain JavaScript from the
-pictures in `server/art`.
+part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and lays the card together in plain JavaScript from
+pictures of the real clay in `server/art`: a room of each kind, where the seams go between several, the hoard, the heroes, and all that can be slain.
 
 - `npm start` runs it with the built site on plain Node. `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
 - `npm run dev` and `npm run preview` answer the same links.
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
-- On a host that only serves files, a shared room still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
+- On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait.
+After changing how a hero, a creature or the treasure room looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=rooms,joins` there makes only some of them.
 
 ## Checking a change
 
@@ -266,8 +274,7 @@ After changing how a hero or the hall looks, `node scripts/card-art.mjs` makes t
 - `test/browser-pile.js` does so for piles, shops and things to read: `await p.pile(['3 potions of healing', 'chest'])`, `await p.shop()`, `await p.grave()`, `await p.dust('Elbereth')`.
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
-- `test/browser-hall.js` ends such a game: `await h.start(); await h.quit()`, or `await h.shown('ascended')` for a hall full of everything. `await h.closeup()` looks closely at what the fist left, and
-  `await h.sheet([1.1, 2.6, 4])` shows moments of the acting side by side. The hands by themselves are in `gallery.html?show=hands`.
+- `test/browser-ending.js` ends such a game: `await h.start(); await h.tour('2', '3'); await h.quit()`, or `await h.shown('died', { xl: 4 })`, `'escaped'` or `'ascended'` for an ending with everything in it. The hands by themselves are in `gallery.html?show=hands`.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 
@@ -285,12 +292,15 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 No game rules. [clayhack.patch](clayhack.patch) has it all:
 
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
-  drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor.
+  drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor. Those in `dothrow.c`, `mthrowu.c`,
+  `potion.c` and `uhitm.c` say who lets go of something, whom it hits, and whether it breaks, as far as the hero can see it.
 - `include/sndprocs.h` and `src/sounds.c`: a sound library that passes NetHack's sounds and tunes to the page.
 - `win/shim/winshim.c`: send those events, what the hero wears and wields, what could be fired or thrown, the trap, furniture or water under the hero, what lies under them and every other creature, which level
   they are on and the style of its walls, and which status fields are switched on, let callbacks answer at once, take a count for part of a stack, choose whether the right mouse
   button looks or lists what can be done (NetHack's own `#therecmdmenu`), copy the game as it goes so it can be recovered,
   and report crashes.
+- `src/mklev.c`, `src/makemon.c`, `src/mkobj.c` and `src/artifact.c`: a new level is seeded by the number of the game and its place in the dungeon, and what else it depends on (the hero's experience,
+  alignment and luck, which artifacts exist, which creatures are gone) is told to the page, so that it can be made again for a shared link. `clay_arrive()` and `clay_build()` in `winshim.c` do that.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state, and whether the game is over; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).
 - `src/dungeon.c`: the list of levels shown at the end says which level each line is about, as the `#overview` menu does.

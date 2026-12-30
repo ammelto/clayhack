@@ -321,6 +321,50 @@ clay_pickup(struct obj *obj)
               (int) glyphmap[glyph].customcolor);
 }
 
+/* called as somebody lets go of what they throw or shoot: 'w' who, and
+   whether they shoot it with what is in their hands */
+void
+clay_throw(struct monst *mon)
+{
+    int id = clay_id(mon);
+
+    if (!id || u.uswallow)
+        return;
+    flush_screen(1); /* what they threw before this has landed */
+    clay_emit('w', id, gm.m_shot.s ? 1 : 0, 0);
+}
+
+/*
+ * Something thrown, shot or kicked has hit a creature, or anything at all is
+ * about to come apart on a square the hero can see: 'm' its glyph, colour and
+ * square, as in clay_pickup(), and above those whether it breaks (17th bit)
+ * and whether the hero has just thrown it (18th), and the player's own colour
+ * for it.  Then 'M', the creature that it hit.  While hallucinating the glyph
+ * is -1: it is whatever was seen in the air.
+ */
+void
+clay_missile(struct obj *obj, struct monst *mdef, coordxy x, coordxy y,
+             boolean broke)
+{
+    int glyph = Hallucination ? -1 : obj_to_glyph(obj, newsym_rn2),
+        color = 0, custom = 0;
+
+    if (u.uswallow || Blind || !cansee(x, y) || glyph >= MAX_GLYPH)
+        return;
+    flush_screen(1); /* it has come this far */
+    if (glyph >= 0) {
+        color = glyphmap[glyph].sym.color;
+        custom = (int) glyphmap[glyph].customcolor;
+    }
+    clay_emit('m', glyph,
+              color | (x << 5) | (y << 12) | (broke ? 1 << 17 : 0)
+                  | ((obj == gt.thrownobj && !svc.context.mon_moving)
+                     ? 1 << 18 : 0),
+              custom);
+    if (mdef)
+        clay_emit('M', clay_id(mdef), 0, 0);
+}
+
 /* how the characters of the symbol set in use are to be read: enum symset_handling_types */
 EMSCRIPTEN_KEEPALIVE int
 clay_handling(void)
@@ -490,6 +534,294 @@ clay_checkpoint(void)
     flags.ins_chkpt = was;
     EM_ASM({ globalThis.clayQuiet = false; });
     return 1;
+}
+
+/*
+ * Levels that can be built again.
+ *
+ * Every game has a number of its own.  With that, its place in the dungeon,
+ * and a handful of facts about the hero who first sets foot on it, a level
+ * always comes out the same, whatever else happened before.  clay_arrive() is
+ * called as a new level is about to be made (but not for one that is left by
+ * somebody who died there).  It tells the browser those facts: 'l' which level
+ * this is, then 'f' for each fact there is about it.  The browser then answers
+ * the next two questions for a seed from the number and the place.  As soon as
+ * the level is there the dice are thrown afresh, so nobody can foretell more
+ * of the game than they ever could.
+ *
+ * To see a level again, start a game with the same number, tell clay_be() the
+ * facts, and call clay_build() while it waits for a command.
+ */
+enum clay_facts {
+    CLAY_XL = 0,      /* the hero's level of experience */
+    CLAY_RECORD = 1,  /* alignment */
+    CLAY_ABUSE = 2,
+    CLAY_LUCK = 3,
+    CLAY_ALIGN = 4,   /* which way the hero leans at the moment */
+    CLAY_WORLD = 5,   /* 1: no time has passed yet, 2: a shop has stocked the
+                         novel, 4: the hero has the Amulet, 8: shapechangers
+                         have to look like themselves, 16: the hero annoys
+                         everybody, 32: the hero sees invisible things,
+                         64: the hero has been to the middle of the quest,
+                         128: the way to the sanctum is open */
+    CLAY_FORT = 6,    /* the level with the way into Fort Ludios, once there
+                         is one */
+    CLAY_DEEPEST = 7, /* how deep the hero has been; only asked with the
+                         Amulet */
+    CLAY_BORN = 8,    /* the second at which the game began */
+    CLAY_ARTIFACT = 9, /* one that is in the world already */
+    CLAY_GONE = 10,   /* a kind there are no more of: twice its number, and one
+                         more if it was genocided */
+    CLAY_LEFT = 11,   /* a kind there can only be a few more of, like the
+                         nazgul: 32 times its number, and how many */
+    CLAY_RULES = 12   /* whose rules to build by, see clay_rules */
+};
+
+/*
+ * A link somebody has shared holds the number of their game and those facts,
+ * not the levels, and has to go on working when the way levels are made is no
+ * longer what it was.  So whoever changes that raises CLAY_RULES_NOW, and
+ * keeps the old way next to the new one: if (clay_rules < 2) ... else ...
+ * Only clay_build() ever sets this to anything but the latest.
+ */
+#define CLAY_RULES_NOW 1
+int clay_rules = CLAY_RULES_NOW;
+static coordxy clay_ux, clay_uy;
+
+extern int clay_artifact(int, int); /* artifact.c */
+
+/* the end of the way into Fort Ludios that is not in the fort */
+static d_level *
+clay_fort(void)
+{
+    branch *br = dungeon_branch("Fort Ludios");
+
+    return on_level(&knox_level, &br->end1) ? &br->end2 : &br->end1;
+}
+
+void
+clay_arrive(void)
+{
+    int i, v;
+    d_level *fort = clay_fort();
+    boolean gone;
+
+    clay_emit('l', (int) ledger_no(&u.uz), 0, 0);
+    clay_emit('f', CLAY_XL, u.ulevel, 0);
+    clay_emit('f', CLAY_RECORD, (int) u.ualign.record, 0);
+    clay_emit('f', CLAY_ABUSE, (int) u.ualign.abuse, 0);
+    clay_emit('f', CLAY_LUCK, (int) Luck, 0);
+    clay_emit('f', CLAY_ALIGN, (int) u.ualign.type, 0);
+    clay_emit('f', CLAY_WORLD, (svm.moves <= 1 ? 1 : 0)
+              | (svc.context.tribute.bookstock ? 2 : 0)
+              | (u.uhave.amulet ? 4 : 0)
+              | (Protection_from_shape_changers ? 8 : 0)
+              | (EAggravate_monster ? 16 : 0)
+              | (See_invisible ? 32 : 0)
+              | (dunlev_reached(&qlocate_level) >= qlocate_level.dlevel
+                 ? 64 : 0)
+              | (u.uevent.invoked ? 128 : 0), 0);
+    clay_emit('f', CLAY_FORT,
+              fort->dnum < svn.n_dgns ? (int) ledger_no(fort) : 0, 0);
+    clay_emit('f', CLAY_DEEPEST,
+              u.uhave.amulet ? (int) deepest_lev_reached(FALSE) : 0, 0);
+    clay_emit('f', CLAY_BORN, (int) ubirthday, 0);
+    for (i = 1; (v = clay_artifact(i, -1)) >= 0; i++)
+        if (v)
+            clay_emit('f', CLAY_ARTIFACT, i, 0);
+    for (i = LOW_PM; i < NUMMONS; i++) {
+        gone = (svm.mvitals[i].mvflags & G_GONE) != 0;
+        if (gone)
+            clay_emit('f', CLAY_GONE, 2 * i
+                      + ((svm.mvitals[i].mvflags & G_GENOD) ? 1 : 0), 0);
+        v = mbirth_limit(i) - (int) svm.mvitals[i].born;
+        if (!gone && svm.mvitals[i].born && v < 32)
+            clay_emit('f', CLAY_LEFT, 32 * i + max(v, 0), 0);
+    }
+
+    /* what the rooms with themes remember is only how they shuffled their
+       cards when they were first asked for; let every level do that anew */
+    free_luathemes(all_themes);
+    /* nor may it matter where the hero stood on the level before */
+    clay_ux = u.ux, clay_uy = u.uy;
+    u.ux = u.uy = 0;
+    reseed_random(rn2);
+    reseed_random(rn2_on_display_rng);
+}
+
+/* A name off the list of high scores, which is not the same for everybody:
+   what is thrown for it is kept from having any bearing on what comes next. */
+int
+clay_fork(void)
+{
+    return gi.in_mklev ? rn2(0x7fffffff) : -1;
+}
+
+void
+clay_join(int next)
+{
+    if (next >= 0)
+        init_isaac64((unsigned long) next, rn2);
+}
+
+EM_JS(int, clay_curious, (void), { return globalThis.clayCurious ? 1 : 0; })
+EM_JS(void, clay_called, (const char *name), {
+    globalThis.clayCurious(UTF8ToString(name));
+})
+
+/*
+ * The level is there.  When it is being built again (or tested), tell all that
+ * there is to see of it: its name, 'q' every square, 't' the traps, 'T' the
+ * top one of the things that lie on each square, 'C' the creatures.  Squares
+ * are x, then y from the 8th bit.
+ */
+void
+clay_arrived(void)
+{
+    char buf[BUFSZ];
+    coordxy x, y;
+    int glyph;
+    long dizzy = HHallucination;
+    uchar seen;
+    struct trap *t;
+    struct monst *mon;
+
+    u.ux = clay_ux, u.uy = clay_uy;
+    if (!clay_curious())
+        return;
+    (void) describe_level(buf, 0);
+    clay_called(buf);
+    HHallucination = 0L; /* as things are, not as the hero would see them */
+    for (y = 0; y < ROWNO; y++)
+        for (x = 1; x < COLNO; x++) {
+            /* a wall that nobody has seen would be drawn as stone */
+            seen = levl[x][y].seenv;
+            levl[x][y].seenv = SVALL;
+            glyph = back_to_glyph(x, y);
+            levl[x][y].seenv = seen;
+            clay_emit('q', x | (y << 7), glyph,
+                      glyph_is_cmap(glyph) ? glyph_to_cmap(glyph) : S_stone);
+            if (OBJ_AT(x, y))
+                clay_emit('T', x | (y << 7),
+                          obj_to_glyph(svl.level.objects[x][y], newsym_rn2),
+                          0);
+        }
+    for (t = gf.ftrap; t; t = t->ntrap)
+        clay_emit('t', t->tx | (t->ty << 7), trap_to_defsym(t->ttyp), 0);
+    for (mon = fmon; mon; mon = mon->nmon)
+        if (!DEADMONSTER(mon))
+            clay_emit('C', mon->mx | (mon->my << 7), (int) monsndx(mon->data),
+                      0);
+    HHallucination = dizzy;
+}
+
+/* The facts of the level that is to be built next, one by one.  The first has to
+   be what < 0: it leaves the level the hero is on, and everything on it, for
+   good, and forgets the facts that are lists. */
+EMSCRIPTEN_KEEPALIVE void
+clay_be(int what, int v)
+{
+    int i;
+    branch *br;
+    d_level *fort;
+
+    switch (what) {
+    case CLAY_XL:
+        u.ulevel = v;
+        break;
+    case CLAY_RECORD:
+        u.ualign.record = v;
+        break;
+    case CLAY_ABUSE:
+        u.ualign.abuse = (unsigned) v;
+        adj_erinys(u.ualign.abuse);
+        break;
+    case CLAY_LUCK:
+        u.moreluck = 0;
+        u.uluck = v;
+        break;
+    case CLAY_ALIGN:
+        u.ualign.type = (aligntyp) v;
+        break;
+    case CLAY_WORLD:
+        svm.moves = (v & 1) ? 1L : 2L;
+        svc.context.tribute.bookstock = (v & 2) ? 1 : 0;
+        u.uhave.amulet = (v & 4) ? 1 : 0;
+        HProtection_from_shape_changers = (v & 8) ? FROMOUTSIDE : 0L;
+        EProtection_from_shape_changers = 0L;
+        EAggravate_monster = (v & 16) ? W_RINGL : 0L;
+        HSee_invisible = (v & 32) ? FROMOUTSIDE : 0L;
+        ESee_invisible = 0L;
+        svd.dungeons[qlocate_level.dnum].dunlev_ureached
+            = (v & 64) ? qlocate_level.dlevel : 0;
+        u.uevent.invoked = (v & 128) ? 1 : 0;
+        break;
+    case CLAY_FORT:
+        br = dungeon_branch("Fort Ludios");
+        fort = clay_fort();
+        if (v)
+            fort->dnum = ledger_to_dnum((xint16) v),
+            fort->dlevel = ledger_to_dlev((xint16) v);
+        else
+            fort->dnum = svn.n_dgns, fort->dlevel = 0;
+        insert_branch(br, TRUE);
+        break;
+    case CLAY_DEEPEST:
+        for (i = 0; i < svn.n_dgns; i++)
+            if (i != qlocate_level.dnum)
+                svd.dungeons[i].dunlev_ureached = 0;
+        /* the main dungeon goes on below its last level here, but only a
+           depth is ever made of this */
+        svd.dungeons[0].dunlev_ureached = v;
+        break;
+    case CLAY_BORN:
+        ubirthday = (time_t) v;
+        break;
+    case CLAY_ARTIFACT:
+        (void) clay_artifact(v, 1);
+        break;
+    case CLAY_GONE:
+        if (v / 2 >= LOW_PM && v / 2 < NUMMONS)
+            svm.mvitals[v / 2].mvflags |= (v & 1) ? G_GENOD : G_EXTINCT;
+        break;
+    case CLAY_LEFT:
+        if (v / 32 >= LOW_PM && v / 32 < NUMMONS)
+            svm.mvitals[v / 32].born = mbirth_limit(v / 32) - v % 32;
+        break;
+    case CLAY_RULES:
+        clay_rules = v;
+        break;
+    default:
+        /* this counts the creatures there as never born, so it comes first */
+        EM_ASM({ globalThis.clayQuiet = true; });
+        makemap_prepost(TRUE, FALSE);
+        EM_ASM({ globalThis.clayQuiet = false; });
+        for (i = 1; clay_artifact(i, 0) >= 0; i++)
+            continue;
+        for (i = LOW_PM; i < NUMMONS; i++) {
+            svm.mvitals[i].mvflags = mons[i].geno & G_NOCORPSE;
+            svm.mvitals[i].born = 0;
+        }
+        break;
+    }
+}
+
+/*
+ * Make this level by the facts that clay_be() has been told.  The game cannot
+ * go on after this: it is only for looking.
+ */
+EMSCRIPTEN_KEEPALIVE void
+clay_build(int ledger)
+{
+    d_level lev;
+
+    EM_ASM({ globalThis.clayQuiet = true; });
+    lev.dnum = ledger_to_dnum((xint16) ledger);
+    lev.dlevel = ledger_to_dlev((xint16) ledger);
+    stairway_free_all();
+    assign_level(&u.uz, &lev);
+    mklev();
+    EM_ASM({ globalThis.clayQuiet = false; });
 }
 
 /* The number behind a '#' answered to a yes-or-no question about a stack. */

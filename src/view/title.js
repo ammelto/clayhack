@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { hop, squash } from 'claymation/kit';
 import { ROLES } from '../game/roles.js';
-import { eyesOf, fidget } from '../models/bodies/squashed.js';
+import { eyesOf, fidget } from '../models/bodies/eyes.js';
 import { RAWS } from '../models/props/classroom.js';
 import * as shelf from '../models/shelf.js';
 import { Room } from './room.js';

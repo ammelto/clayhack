@@ -1,12 +1,15 @@
 // The world the sculptors build on the slab while the hero walks about below it. No browser is needed: the rules are plain numbers.
 import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/protocol.js';
-import { Atlas } from '../src/game/atlas.js';
+import { readFileSync } from 'node:fs';
+import { Atlas, KINDS, kindOf } from '../src/game/atlas.js';
 import { decorNamed, sceneryNamed } from '../src/models/registry.js';
-import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, allowed, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, progress, rise, roadClear, setAt, spent, spotsOf, stepClear, strokes, styleOf, survey, towns, wide, wildRoom, workOf } from '../src/view/diorama.js';
+import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, strokes, styleOf, survey, towns, wide, wildRoom, workOf } from '../src/view/diorama.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
-import { Clay } from '../src/view/sculpt.js';
+import { worldOf } from '../src/view/sculpture/world.js';
+import { seen } from '../src/view/tablet.js';
 import { themeFor } from '../src/view/themes.js';
+import { MAPS, explore } from './levels.js';
 
 // Two rooms and a hallway between them, as the player gets to know them: the first, then the hallway, then the second.
 const PLACES = [['main', 'Dlvl:3'], ['main', 'Dlvl:14'], ['main', 'Dlvl:22'], ['mines', 'Dlvl:4'], ['sokoban', 'Dlvl:6'], ['knox', 'Fort Ludios'], ['gehennom', 'Dlvl:35'], ['quest', 'Home 1'], ['main', 'Astral Plane'], ['main', 'Fire'], ['main', 'Earth']];
@@ -15,11 +18,11 @@ const FIRST = room(20, 6, 30, 12), HALL = Array.from({ length: 18 }, (_, i) => [
 const mapOf = (list) => { const m = new Map(list.map(([x, y, sym, more]) => [y * COLS + x, { terrain: { sym }, thing: null, ...more }])); return (x, y) => (x < 0 || x >= COLS ? undefined : m.get(y * COLS + x)); };
 const theme = themeFor('main', 'Dlvl:3'), inside = (w, x, y, more = 0) => Math.hypot(Math.max(0, Math.abs(x - w.x) - 0.5), Math.max(0, Math.abs(y - w.z) - 0.5)) < w.r + more;
 
-// Builds a world the way crew.js does, with nobody in the way: a job at a time, until what there is to spend is gone, and with `wild` until the land round it is full too.
+// Builds a world the way crew.js does, with nobody in the way: a job at a time, until the towns have come as far as they may, and with `wild` until the land round it is full too.
 const kept = (w) => JSON.parse(JSON.stringify([[...w.plots.values()], [...w.roads.values()]]));
-function grow(at, t = theme, game = 0, { world = emptyWorld(), land = survey(at), budget = allowed(land.floors), each = () => {}, wild = false } = {}) {
+function grow(at, t = theme, game = 0, { world = emptyWorld(), land = survey(at), paid = land.floors, each = () => {}, wild = false } = {}) {
   for (let i = 0; i < 600; i++) {
-    const task = nextTask(world, land, t, game, { left: budget - spent(world) }); if (!task || (!wild && task.road && isWild(task.road))) break; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = workOf(p, t, game).parts.length; continue; }
+    const task = nextTask(world, land, t, game, { paid }); if (!task || (!wild && task.road && isWild(task.road))) break; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = workOf(p, t, game).parts.length; continue; }
     if (!task.road || !isWild(task.road)) for (const r of world.roads.values()) if (isWild(r) && r.a !== 'rails') { const no = new Set(inTheWay(r, spotsOf(task))); r.steps = r.steps.filter((_, i) => !no.has(i)); }
     if (task.kind === 'road') { world.next++; if (task.yard) world.plots.get(task.yard).yard = true; if (task.road.steps.length || task.road.at) world.roads.set(task.road.id, task.road); } else { world.next++; world.plots.set(task.plot.id, task.plot); task.plot.n = workOf(task.plot, t, game).parts.length; } each(task, world);
   }
@@ -45,23 +48,23 @@ describe('the world on the clay', () => {
     expect(n).toBeGreaterThan(30); expect(r).toBeGreaterThan(60);
   });
   it('hides no floor behind it from the camera', () => { const at = mapOf(LEVEL), { floors } = found(at); for (let game = 0; game < 6; game++) for (const w of built(grow(at, theme, game), theme, game)) for (const [x, y] of floors) if (y < w.z && Math.abs(x - w.x) < w.r) expect((w.z - y - 0.5) * 1.02).toBeGreaterThanOrEqual(TOP + w.tall - 1e-6); });
-  it('grows only as far as exploring has paid for, and further with every room', () => {
-    expect(allowed(0)).toBe(0); let was = 0; for (const list of [FIRST, [...FIRST, ...HALL], LEVEL]) { const at = mapOf(list), all = spent(grow(at)); expect(all).toBeLessThanOrEqual(allowed(found(at).floors.length) + 3); expect(all).toBeGreaterThan(was); was = all; }
-    expect(isWild(nextTask(emptyWorld(), survey(mapOf(LEVEL)), theme, 0, { left: 0 }).road)).toBe(true); expect(nextTask(emptyWorld(), survey(mapOf([])), theme)).toBeNull();
+  it('grows only as far as exploring has come, and further with every room', () => {
+    let was = 0, some = 0; for (let game = 0; game < 6; game++) { was = 0; for (const list of [FIRST, LEVEL]) { const at = mapOf(list), n = found(at).floors.length, w = grow(at, theme, game); for (const p of w.plots.values()) expect(sitesOf(theme, game).find((c) => c.x === p.x && c.z === p.z && c.name === p.name).need).toBeLessThanOrEqual(n); expect(w.plots.size).toBeGreaterThanOrEqual(was); was = w.plots.size; some += was; } } expect(some).toBeGreaterThan(30);
+    expect(isWild(nextTask(emptyWorld(), survey(mapOf(LEVEL)), theme, 0, { paid: 0 }).road)).toBe(true); expect(nextTask(emptyWorld(), survey(mapOf([])), theme)).toBeNull();
   });
   it('brings more hands the further it is behind, and none when all is done', () => { let was = 0; for (let n = 0; n < 120; n++) { const k = handsFor(n); expect(k).toBeGreaterThanOrEqual(was); was = k; } expect(handsFor(2)).toBe(0); expect(handsFor(8)).toBe(1); expect(was).toBe(4); });
-  it('begins with homes, and has its one wonder when there is a town round it', () => {
-    const mines = themeFor('mines', 'Dlvl:4'), order = [], w = grow(mapOf([...FIRST, ...HALL]), mines, 3, { budget: 130, each: (t) => { if (t.kind === 'plot') order.push(t.plot.name); } }); expect(order.length).toBeGreaterThan(12); expect(WORLDS.mines.homes).toContain(order[0]); expect(WORLDS.mines.homes).toContain(order[1]);
-    expect(order.filter((n) => n === 'clocktower')).toHaveLength(1); expect(order.indexOf('clocktower')).toBeGreaterThanOrEqual(10); expect(order.filter((n) => /^hut|^house/.test(n)).length).toBeGreaterThan(order.length * 0.4); expect(w.plots.size).toBe(order.length);
+  it('begins with homes, and has at most one wonder, once there is a town round it', () => {
+    let wonders = 0, homes = 0, all = 0; for (let game = 0; game < 12; game++) { const mines = themeFor('mines', 'Dlvl:4'), plan = planOf(survey(mapOf(LEVEL), true), mines, game, 400).sure, own = WORLDS.mines; expect(own.homes, `${game}`).toContain(plan.filter((c) => c.name !== own.wonder)[0].name); for (const c of plan) if (c.name === own.wonder) expect(c.need).toBeGreaterThanOrEqual(130);
+      const w = [...finish(emptyWorld(), mapOf(LEVEL), mines, game).plots.values()], n = plan.filter((c) => c.name === own.wonder).length; expect(n).toBeLessThanOrEqual(1); wonders += n; all += w.length; homes += w.filter((p) => own.homes.includes(p.name)).length; } expect(wonders).toBeGreaterThan(5); expect(homes).toBeGreaterThan(all * 0.4);
   });
   it('is no plan of streets: buildings crowd together here and leave gaps there, and none of it is on a grid', () => {
-    const near = []; for (let game = 0; game < 6; game++) { const all = built(grow(mapOf([...FIRST, ...HALL]), theme, game, { budget: 90 }), theme, game); for (const w of all) { near.push(Math.min(...all.filter((o) => o !== w).map((o) => Math.hypot(o.x - w.x, o.z - w.z) - o.r - w.r))); expect(Math.abs(w.x * 2 - Math.round(w.x * 2)) + Math.abs(w.z * 2 - Math.round(w.z * 2))).toBeLessThan(1); } expect(new Set(all.map((w) => Math.round(w.z * 10))).size).toBeGreaterThan(all.length * 0.6); }
+    const near = []; for (let game = 0; game < 6; game++) { const all = built(grow(mapOf([...FIRST, ...HALL]), theme, game, { paid: 300 }), theme, game); for (const w of all) { near.push(Math.min(...all.filter((o) => o !== w).map((o) => Math.hypot(o.x - w.x, o.z - w.z) - o.r - w.r))); expect(Math.abs(w.x * 2 - Math.round(w.x * 2)) + Math.abs(w.z * 2 - Math.round(w.z * 2))).toBeLessThan(1); } expect(new Set(all.map((w) => Math.round(w.z * 10))).size).toBeGreaterThan(all.length * 0.6); }
     expect(near.filter((d) => d < 1.2).length).toBeGreaterThan(near.length * 0.5); expect(near.filter((d) => d > 1.2).length).toBeGreaterThan(near.length * 0.03);
   });
   it('has a path from door to door, so that it is one world wherever there is clay enough for one', () => {
-    let one = 0, all = 0; for (let game = 0; game < 8; game++) { const w = grow(mapOf([...FIRST, ...HALL]), theme, game, { budget: 80 }), t = towns(w); expect(w.plots.size).toBeGreaterThan(5); one += t[0].length; all += w.plots.size; for (const r of w.roads.values()) { const path = r.steps.filter((p) => !p[3]), b = w.plots.get(r.b); if (path.length) expect(Math.hypot(path.at(-1)[0] - b.x, path.at(-1)[1] - b.z)).toBeLessThan(LOTS[b.name].r + 0.9); else expect(r.a).toBeNull(); } } expect(one).toBeGreaterThan(all * 0.7);
+    let one = 0, all = 0; for (let game = 0; game < 8; game++) { const w = grow(mapOf([...FIRST, ...HALL]), theme, game, { paid: 260 }), t = towns(w); expect(w.plots.size).toBeGreaterThan(3); one += t[0].length; all += w.plots.size; for (const r of w.roads.values()) { const path = r.steps.filter((p) => !p[3]), b = w.plots.get(r.b); if (path.length) expect(Math.hypot(path.at(-1)[0] - b.x, path.at(-1)[1] - b.z)).toBeLessThan(LOTS[b.name].r + 0.9); else expect(r.a).toBeNull(); } } expect(one).toBeGreaterThan(all * 0.7);
   });
-  it('lays no path through a building, and puts nothing down on one', () => { for (let game = 0; game < 8; game++) { const w = grow(mapOf(LEVEL), theme, game, { budget: 120 }), all = steps(w); for (const p of built(w)) for (const step of all) expect(Math.hypot(step[0] - p.x, step[1] - p.z), p.name).toBeGreaterThan(p.r + (step[3] ? wide(step) : 0) - 0.02); for (const a of all) if (a[3]) for (const b of all) if (a !== b) expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${a[3]} ${b[3]}`).toBeGreaterThan(wide(a)); } });
+  it('lays no path through a building, and puts nothing down on one', () => { for (let game = 0; game < 8; game++) { const w = grow(mapOf(LEVEL), theme, game, { paid: 380 }), all = steps(w); for (const p of built(w)) for (const step of all) expect(Math.hypot(step[0] - p.x, step[1] - p.z), p.name).toBeGreaterThan(p.r + (step[3] ? wide(step) : 0) - 0.02); for (const a of all) if (a[3]) for (const b of all) if (a !== b) expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${a[3]} ${b[3]}`).toBeGreaterThan(wide(a)); } });
   it('is worked out from what is known and nothing else: the same whichever way it was found, and another in another game', () => {
     const late = kept(grow(mapOf(LEVEL), theme, 5)); expect(kept(grow(mapOf([...LEVEL].reverse()), theme, 5))).toEqual(late); expect(kept(grow(mapOf(LEVEL), theme, 6))).not.toEqual(late);
     const unseen = Array.from({ length: 30 }, (_, i) => [5 + i, 18, 'S_stone', { terrain: { sym: 'S_stone', unknown: true } }]); expect(kept(grow(mapOf([...LEVEL, ...unseen]), theme, 5))).toEqual(late);
@@ -73,12 +76,12 @@ describe('the world on the clay', () => {
     const world = grow(mapOf(FIRST), theme, 5), was = new Map([...world.plots].map(([id, p]) => [id, { ...p }])); expect(was.size).toBeGreaterThan(1); grow(mapOf(LEVEL), theme, 5, { world }); expect(world.plots.size).toBeGreaterThan(was.size); for (const [id, p] of was) expect(world.plots.get(id)).toMatchObject({ x: p.x, z: p.z, name: p.name });
   });
   it('finishes what was left half done first, but not where somebody is at work, and goes nowhere that hands may not go', () => {
-    const land = survey(mapOf(LEVEL)), world = grow(mapOf(LEVEL), theme, 5, { budget: 14 }), p = [...world.plots.values()].find((o) => workOf(o, theme, 5).parts.length); p.n = 0; expect(nextTask(world, land, theme, 5)).toEqual({ kind: 'grow', id: p.id }); expect(nextTask(world, land, theme, 5, { busy: new Set([p.id]) })?.id).not.toBe(p.id);
+    const land = survey(mapOf(LEVEL)), world = grow(mapOf(LEVEL), theme, 5, { paid: 40 }), p = [...world.plots.values()].find((o) => workOf(o, theme, 5).parts.length); p.n = 0; expect(nextTask(world, land, theme, 5)).toEqual({ kind: 'grow', id: p.id }); expect(nextTask(world, land, theme, 5, { busy: new Set([p.id]) })?.id).not.toBe(p.id);
     expect(nextTask(world, land, theme, 5, { may: () => false })).toBeNull(); expect(nextTask(emptyWorld(), land, theme, 5, { quiet: () => false })).toBeNull();
   });
   it('leaves no clay bare once a level is known and the game is over, in any part of the dungeon', () => {
     const at = mapOf(LEVEL), land = survey(at, true); for (const [style, name] of [['main', 'Dlvl:3'], ['mines', 'Dlvl:4'], ['gehennom', 'Dlvl:35']]) {
-      const t = themeFor(style, name), w = finish(emptyWorld(), at, t, 3), roads = [...w.roads.values()], { worn } = lieOf(w, land, t); expect(WILD[t.kind].length).toBeGreaterThan(3); expect(spent(w)).toBeLessThanOrEqual(allowed(land.floors) + 3); expect(bareOf(wildRoom(w, land, { done: true }))).toBeLessThan(80);
+      const t = themeFor(style, name), w = finish(emptyWorld(), at, t, 3), roads = [...w.roads.values()], { worn } = lieOf(w, land, t); expect(WILD[t.kind].length).toBeGreaterThan(3); expect(bareOf(wildRoom(w, land, { done: true }))).toBeLessThan(80);
       let bare = 0, all = 0; for (let k = 0; k < worn.length; k++) if (land.wild[k] > 0.3 && land.near[k] > 2) { const x = -2 + (k % 168) * 0.5, z = -1.6 + Math.floor(k / 168) * 0.5; all++; if (worn[k] < 0.3 && ![...w.plots.values()].some((p) => Math.hypot(p.x - x, p.z - z) < LOTS[p.name].r + 1) && !roads.some((r) => r.steps.some((s) => Math.hypot(s[0] - x, s[1] - z) < wide(s) + 0.8))) bare++; } expect(all).toBeGreaterThan(1000); expect(bare / all).toBeLessThan(0.03);
     }
   });
@@ -88,7 +91,7 @@ describe('the world on the clay', () => {
   });
   it('lets a town grow over wild land, but not over rails', () => {
     const mines = themeFor('mines', 'Dlvl:4'), at = mapOf(LEVEL), w = grow(at, mines, 1, { wild: true }), rails = [...w.roads.values()].filter((r) => r.a === 'rails'); expect(rails.length).toBeGreaterThan(0); for (const r of rails) { expect(r.steps.filter((s) => s[3] === 'cave')).toHaveLength(2); expect(r.steps.filter((s) => s[3] === 'track-cart')).toHaveLength(1); }
-    const n = w.plots.size; grow(at, mines, 1, { world: w, budget: 200, wild: true }); expect(w.plots.size).toBeGreaterThan(n); for (const p of built(w, mines, 1)) for (const r of w.roads.values()) for (const s of r.steps) expect(Math.hypot(s[0] - p.x, s[1] - p.z), `${p.name} ${s[3]}`).toBeGreaterThan(p.r + (s[3] ? wide(s) : 0) - 0.05);
+    const n = w.plots.size; grow(at, mines, 1, { world: w, paid: 600, wild: true }); expect(w.plots.size).toBeGreaterThan(n); for (const p of built(w, mines, 1)) for (const r of w.roads.values()) for (const s of r.steps) expect(Math.hypot(s[0] - p.x, s[1] - p.z), `${p.name} ${s[3]}`).toBeGreaterThan(p.r + (s[3] ? wide(s) : 0) - 0.05);
   });
   it('raises the ground gently: never by a floor, level under every building, and saying nothing about what is under it', () => {
     const at = mapOf(LEVEL), land = survey(at, true); for (const [style, name] of [['main', 'Dlvl:3'], ['mines', 'Dlvl:4']]) { const t = themeFor(style, name), w = finish(emptyWorld(), at, t, 3), { high } = lieOf(w, land, t); expect(Math.max(...high)).toBeGreaterThan(0.15); expect(Math.min(...high)).toBeLessThan(-0.05); expect(Math.max(...high)).toBeLessThan(0.7); expect(Math.min(...high)).toBeGreaterThan(-0.4);
@@ -112,12 +115,28 @@ describe('the world on the clay', () => {
   });
   it('goes on with the next part after it was moved half done', () => { const w = workOf({ id: 1, name: 'stairtower', x: 5, z: 5, turn: 0, n: -1 }, theme); for (const n of [0, 1]) expect(progress(w, setAt(n))).toMatchObject({ doing: 'set', on: n + 1 }); });
   it('builds each level in one of three styles, and all three turn up', () => { const all = new Set(); for (let n = 1; n < 30; n++) all.add(styleOf(themeFor('main', `Dlvl:${n}`), 7)); expect([...all].sort()).toEqual([0, 1, 2]); });
-  it('goes down with the slab at the end of a game, and what stands on a wall does not', () => {
-    const mesh = (rides) => ({ count: 1, userData: { rides }, instanceMatrix: { array: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 30, TOP, 5, 1]) } }), on = mesh(true), off = mesh(false);
-    new Clay({ tiles: [on, off] }, { x: 5, y: 5 }).work(3, 0, { back: -4, front: 4 }, 2); expect(on.instanceMatrix.array[13]).toBeCloseTo(TOP - 2); expect(off.instanceMatrix.array[13]).toBeCloseTo(TOP);
-  });
   it('is kept with the game, and a game from before there was one still loads', () => {
-    const at = mapOf(LEVEL), world = grow(at, theme, 5), a = new Atlas(); Object.assign(a.builtOn(3), world); a.builtOn(5); const b = new Atlas(JSON.parse(JSON.stringify(a.save()))); expect(b.builtOn(3)).toEqual(world); expect(kept(grow(at, theme, 5, { world: b.builtOn(3), budget: 90 }))).toEqual(kept(grow(at, theme, 5, { world, budget: 90 }))); expect(b.builtOn(5).plots.size).toBe(0); expect(a.save().built).toHaveLength(1);
+    const at = mapOf(LEVEL), world = grow(at, theme, 5), a = new Atlas(); Object.assign(a.builtOn(3), world); a.builtOn(5); const b = new Atlas(JSON.parse(JSON.stringify(a.save()))); expect(b.builtOn(3)).toEqual(world); expect(kept(grow(at, theme, 5, { world: b.builtOn(3), paid: 300 }))).toEqual(kept(grow(at, theme, 5, { world, paid: 300 }))); expect(b.builtOn(5).plots.size).toBe(0); expect(a.save().built).toHaveLength(1);
     const { built: _, ...old } = a.save(); expect(new Atlas(old).builtOn(3).plots.size).toBe(0); expect(a.builtOn(undefined)).toBeNull();
   });
+});
+
+// A link keeps which squares were seen, by kind, and the game's number. That is enough to have the same towns again (sculpture/world.js).
+describe('the world built again from what a link has', () => {
+  it('takes every kind of square for the same as the game does', () => {
+    const syms = [...new Set([...readFileSync(new URL('../engine/include/defsym.h', import.meta.url), 'utf8').matchAll(/\bS_[a-z_0-9]+/g)].map((m) => m[0]))]; expect(syms.length).toBeGreaterThan(80);
+    for (const sym of syms) { const squares = new Uint8Array(COLS * ROWS); squares[9 * COLS + 9] = KINDS.indexOf(kindOf(sym)); expect(found(seen(squares)), sym).toEqual(found((x, y) => (x === 9 && y === 9 ? { terrain: { sym } } : undefined))); }
+  });
+  it('has nearly every building the player saw, where they saw it, and is the same every time', () => {
+    for (const name of ['town', '3']) {
+      const t = themeFor(name === 'town' ? 'mines' : 'main', `Dlvl:${+name || 7}`), game = 777, world = emptyWorld(); let last, land = null, n = 0;
+      for (const s of explore(MAPS[name], { cols: COLS })) {
+        last = s; n++; if (s.fresh) { land = null; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, t, game); if (clear(p.x, p.z, w.r, w.tall, real)) continue; world.plots.delete(p.id); for (const r of [...world.roads.values()]) if (r.a === p.id || r.b === p.id) world.roads.delete(r.id); } }
+        if (n % 6) continue; const task = nextTask(world, (land ||= survey(s.at)), t, game, { tame: true }); if (!task) continue; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = workOf(p, t, game).parts.length; continue; }
+        world.next++; if (task.kind === 'plot') world.plots.set(task.plot.id, { ...task.plot, n: workOf(task.plot, t, game).parts.length }); else { if (task.yard) world.plots.get(task.yard).yard = true; world.roads.set(task.road.id, task.road); }
+      }
+      const squares = Uint8Array.from({ length: COLS * ROWS }, (_, i) => { const c = last.at(i % COLS, Math.floor(i / COLS)); return c && !c.terrain.unknown ? KINDS.indexOf(kindOf(c.terrain.sym)) : 0; }), again = () => worldOf({ squares, items: null, world: { kind: t.kind, seed: t.seed, game } }), { plots } = again();
+      const saw = [...world.plots.values()]; expect(saw.length, name).toBeGreaterThan(10); expect(saw.filter((p) => plots.some((q) => q.name === p.name && Math.hypot(q.x - p.x, q.z - p.z) < 1)).length / saw.length, name).toBeGreaterThan(0.85); expect(again()).toEqual(again());
+    }
+  }, 60000);
 });

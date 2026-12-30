@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#include "clayevent.h"
 
 staticfn long itimeout(long);
 staticfn long itimeout_incr(long, int);
@@ -1641,6 +1642,8 @@ potionhit(struct monst *mon, struct obj *obj, int how)
     struct obj *saddle = (struct obj *) 0;
     boolean hit_saddle = FALSE, your_fault = (how <= POTHIT_HERO_THROW);
 
+    clay_missile(obj, mon, isyou ? u.ux : mon->mx, isyou ? u.uy : mon->my,
+                 TRUE);
     if (isyou) {
         tx = u.ux, ty = u.uy;
         distance = 0;

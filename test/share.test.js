@@ -6,16 +6,19 @@ import { Atlas, KINDS } from '../src/game/atlas.js';
 import { facts, inShort, packFacts, unpackFacts } from '../src/game/facts.js';
 import { MOST, pack, unpack } from '../src/game/run.js';
 import { State } from '../src/game/state.js';
-import { trophies } from '../src/game/trophies.js';
+import { earned } from '../src/game/earned.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { card } from '../server/card.js';
-import { blank, jpeg, lay, readPng } from '../server/picture.js';
+import { ROLES } from '../src/game/roles.js';
+import { creatures } from '../src/models/registry.js';
+import { HARD } from '../src/view/sculpture/room/worth.js';
+import { blank, jpeg, lay, readJpeg, readPng } from '../server/picture.js';
 import { share } from '../server/share.js';
 import { hunter, play } from './player.mjs';
 
 const art = (name) => readFile(new URL(`../server/art/${name}`, import.meta.url)), seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
-// How big a creature is and how it fights are not in a link, and nothing in the hall depends on them.
-const seen = (m) => JSON.parse(JSON.stringify(trophies({ ...m, events: [] }), (k, v) => (k === 'size' || k === 'fights' ? undefined : v)));
+// How big a creature is and how it fights are not in a link, and nothing in the treasure room depends on them.
+const seen = (m) => JSON.parse(JSON.stringify((({ treasures, ...e }) => [e, ...treasures.values()])(earned({ m: { ...m, events: [] }, atlas: new Atlas({ seed: 5, levels: [] }) })), (k, v) => (k === 'size' || k === 'fights' ? undefined : v)));
 // A level as busy as they get, so that a link has to leave some out.
 const level = (n) => { const r = seeded(n * 77 + 5), squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS); for (let i = 0; i < squares.length; i++) if (r() < 0.8) { squares[i] = Math.floor(r() * KINDS.length); if (r() < 0.1) items[i] = 1 + Math.floor(r() * 10); } return { level: n, name: `Dlvl:${n}`, style: 'main', squares, items }; };
 // One small room, for the link that has to go on working.
@@ -49,9 +52,9 @@ describe('a run in a link', () => {
   it('still opens every link that was ever shared', () => {
     // If one of these fails, links that people have already sent are broken. Do not change it: give the new way of packing a number of its own.
     expect(createHash('sha256').update(phrases.text).digest('hex')).toBe('5ea816e33ec198eb9362d94f7b95ffd4232842fea440050ab6015c39a338d135'); const old = '1ADxpOByeKOAc-AjzyLVwZg29vUOsRqFWtF344Gbd4KoAGQQCP9D5S_45MIsPM6cjcuxu7sStw0qwHeuhtqGI0GOpcuJ4cxPXegAisMQvTrQUJw9kKptDIh1TMDeTEMP9bdkrw_3MNa9wka2H7dPlBn4Wy98awDiHAnpLANLLuzQKSccqYgcdVVjCsPHVsWQawyo_wIJL-cuHU-eLUB5IQahI2t5nHbM3';
-    const back = unpack(old), at = facts(back); expect(at).toMatchObject({ name: 'Zoë <b>', title: 'Wizard', end: 'Killed by a newt', points: 1204, turns: 2187, level: 4, cups: 1 }); expect(seen(back.m)).toEqual(seen(RUN.m)); expect(back.atlas.get(3)).toEqual(room()); expect(unpackFacts('1ADxpOByeKOAc-AjruDSlsxLIgkeuGfQpEUPQrr4Dx9151_Q0NKgxNEW5YwESVko')).toEqual(at);
+    const back = unpack(old), at = facts(back); expect(at).toMatchObject({ name: 'Zoë <b>', title: 'Wizard', end: 'Killed by a newt', points: 1204, turns: 2187, level: 4, cups: 1 }); expect(seen(back.m)).toEqual(seen(RUN.m)); expect(back.atlas.get(3)).toEqual(room()); expect(at).toMatchObject(unpackFacts('1ADxpOByeKOAc-AjruDSlsxLIgkeuGfQpEUPQrr4Dx9151_Q0NKgxNEW5YwESVko'));      // the card of that day, which says nothing of a treasure room
   });
-  it('knows a broken link', () => { for (const bad of [null, '', '1', '2abc', '1zzzz', '1!!', 'x'.repeat(9000), `${pack(RUN).code[0]}${'A'.repeat(300)}`]) expect(() => trophies(unpack(bad).m) && facts(unpack(bad)).wings.length && unpack(bad)).not.toThrow(RangeError); expect(() => unpack('2abc')).toThrow(); expect(() => unpack(null)).toThrow(); });
+  it('knows a broken link', () => { for (const bad of [null, '', '1', '2abc', '1zzzz', '1!!', 'x'.repeat(9000), `${pack(RUN).code[0]}${'A'.repeat(300)}`]) expect(() => earned(unpack(bad)) && facts(unpack(bad)).wings.length && unpack(bad)).not.toThrow(RangeError); expect(() => unpack('2abc')).toThrow(); expect(() => unpack(null)).toThrow(); });
 });
 
 describe('the card of a run', () => {
@@ -65,6 +68,19 @@ describe('the card of a run', () => {
     const f = facts(RUN); expect(unpackFacts(packFacts(f))).toEqual(f); const D = 'The Dungeons of Doom', w = (name, col, from, to, here = null) => ({ name, col, from, to, here, n: to });
     for (const odd of [{ ...f, name: '太郎', wings: [] }, { ...f, name: 'M'.repeat(200), end: 'crushed '.repeat(60), cups: 40 }, { ...f, who: 'grid bug', title: '', points: null, turns: null }, { ...f, how: 'ascended', wings: [w('The Elemental Planes', 0, -4, 0, -4), w(D, 0, 1, 28), w('Gehennom', 0, 29, 50), w('Sokoban', -1, 3, 6)] }]) { expect((await card(odd, art)).length).toBeGreaterThan(20000); expect(inShort(odd).title).toBeTruthy(); }
   }, 30000);
+  it('shows the treasure room they won, whichever it is, and never says more than its address can hold', async () => {
+    const f = facts(RUN), all = HARD.map((type, i) => ({ type, k: i % 3 })), slain = Object.keys(JSON.parse(await art('statues.json')).named).slice(0, 44), of = (o) => ({ ...f, fate: 'glazed', how: 'escaped', slain, cups: 12, ...o }), seen = new Set();
+    for (const g of [...HARD.map((type, i) => of({ rooms: [{ type, k: i % 3 }], fate: 'cracked' })), ...[2, 3, 4, 5, 6, 7].map((n) => of({ rooms: all.slice(0, n) })), of({ rooms: all }), of({ rooms: all, vows: ['nudist'] }), of({ rooms: all, vows: ['pacifist', 'vegetarian', 'nudist', 'illiterate'] }), of({ grade: 2 }), of({ fate: 'burst', grade: 0 }), of({ fate: '', how: 'quit' })]) {
+      const code = packFacts(g); expect(code.length).toBeLessThan(700); expect(unpackFacts(code)).toEqual(g); const p = await card(unpackFacts(code), art); expect(p.length).toBeGreaterThan(40000); expect(p.length).toBeLessThan(290000); seen.add(createHash('sha256').update(p).digest('hex'));
+    }
+    expect(seen.size).toBe(20);
+  }, 60000);
+  it('has a likeness of every hero in every state, and of everything that can be slain', async () => {
+    const heroes = JSON.parse(await art('heroes.json')); for (const { model } of ROLES) for (const fate of ['glazed', 'bare', 'cracked', 'burst']) { const p = await readPng(await art(`hero-${model.replace(' ', '-')}-${fate}.png`)); expect(p.w).toBeGreaterThan(60); expect(heroes[`hero-${model.replace(' ', '-')}-${fate}`]).toHaveLength(3); }
+    const { named } = JSON.parse(await art('statues.json')); for (const c of creatures) for (const n of [c.name].flat()) expect(named, n).toHaveProperty([n]);
+  });
+  it('still draws a card that was shared before there was a treasure room', async () => { const p = await card(unpackFacts('1ADxpOByeKOAc-AjruDSlsxLIgkeuGfQpEUPQrr4Dx9151_Q0NKgxNEW5YwESVko'), art); expect(p.length).toBeGreaterThan(30000); });
+  it('reads back what it writes', () => { const to = { w: 40, h: 24, data: new Uint8ClampedArray(40 * 24 * 4) }; for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) to.data.set([x * 6, y * 10, 200 - x * 3, 255], (y * 40 + x) * 4); const back = readJpeg(jpeg(to, 95)); expect([back.w, back.h]).toEqual([40, 24]); let most = 0; for (let i = 0; i < to.data.length; i++) most = Math.max(most, Math.abs(to.data[i] - back.data[i])); expect(most).toBeLessThan(14); expect(() => readJpeg(new Uint8Array([1, 2, 3, 4]))).toThrow(); });
   it('knows how each run ended', () => { const f = facts(RUN); expect(inShort({ ...f, how: 'ascended' }).title).toMatch(/ascended$/); expect(inShort({ ...f, how: 'escaped' }).title).toMatch(/got out alive$/); expect(inShort({ ...f, wings: [], points: null, turns: null, level: null }).title).toMatch(/met their end$/); });
 });
 

@@ -1,0 +1,23 @@
+// The whole trophy: the dungeon as a diorama (cave.js), and in the front of the rock it stands on the treasure room (room/room.js). It is all made from what a finished game leaves behind, and comes out
+// the same wherever that is known: here, or from the link that somebody was sent.
+import * as THREE from 'three';
+import { earned } from '../../game/earned.js';
+import { dungeonOf } from '../../game/whole.js';
+import { Cave } from './cave.js';
+import { layoutOf } from './layout.js';
+import { planOf } from './room/plan.js';
+import { Room } from './room/room.js';
+
+export class Trophy {
+  // m: how NetHack ended the game. atlas: the maps, and what happened on them. who: the hero, if the end does not say. scores: the best games on this computer. alone: only the treasure room.
+  constructor({ m, atlas, who = null, scores = [], alone = false, changed = () => {} }) {
+    const won = (this.won = earned({ m, atlas, who, scores })), seed = won.seed ?? atlas?.seed ?? 0, levels = atlas ? [...atlas.levels.values()].filter((l) => l.squares.some(Boolean)).length : 1, plan = (this.plan = planOf(won, Math.max(1, levels))); this.root = new THREE.Group();
+    if (!alone && atlas?.levels.size) { this.layout = layoutOf(dungeonOf({ m, atlas }), atlas, seed, { high: plan.tall, wide: plan.wide, front: plan.front, back: plan.back }); this.cave = new Cave(this.layout, { seed, changed }); this.root.add(this.cave.root); }
+    this.room = new Room({ won, plan, land: this.layout?.land, cutters: this.cave?.cutters, changed }); this.root.add(this.room.root); const B = this.layout?.box ?? { x0: -plan.wide, x1: plan.wide, z0: plan.back, z1: plan.front }; this.box = new THREE.Box3(new THREE.Vector3(B.x0, -0.6, B.z0), new THREE.Vector3(B.x1, this.layout?.top ?? plan.tall, B.z1));
+  }
+  // Everything cut coarse, and all that stands in the room. The room comes first, since that is what one looks at first.
+  start() { const room = this.room.start(); this.ready = Promise.all([room, this.cave?.start(this.plan.tall)]).then(() => this); this.first = room; return this.ready; }
+  look(camera, high) { const a = this.cave?.look(camera, high), b = this.room.look(camera, high); return a || b; }
+  get fine() { return this.room.fine && (this.cave?.fine ?? true); }
+  done() { this.gone = true; this.room.done(); this.cave?.done(); this.root.removeFromParent(); }
+}

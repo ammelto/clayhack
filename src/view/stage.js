@@ -20,7 +20,7 @@ export class Stage {
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (hall.js, passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1);
@@ -34,7 +34,15 @@ export class Stage {
   resize() {
     const p = this.renderer.domElement.parentElement, w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h; this.camera.fov = this.rig.fov(w / h); this.camera.updateProjectionMatrix(); this.lens.setSize(); this.dirty = true;
+    this.camera.aspect = w / h; this.camera.fov = this.rig.fov(w / h); this.camera.updateProjectionMatrix(); this.guest?.resized(w, h); this.lens.setSize(); this.dirty = true;
+  }
+  // Lends the whole picture to somebody with a scene of their own: { scene, camera, lens, exposure, step(dt), pose(time), place(), resized(wide, high) } (sculpture/view.js). The dungeon stands still until it is
+  // given back, with null.
+  lend(guest) { this.guest = guest; const [first] = this.lens.composer.passes; first.scene = guest?.scene || this.scene; first.camera = guest?.camera || this.camera; this.heat.enabled = !guest; this.lens.set(guest?.lens || this.rig.lens); this.renderer.toneMappingExposure = guest?.exposure ?? DUNGEON[8]; this.resize(); }
+  // Nothing is drawn while nothing in there changes.
+  host(dt) {
+    const g = this.guest, frame = Math.floor(this.time * FPS); if (g.step(dt)) this.dirty = true; if (this.guest !== g) return; if (frame !== this.frame) { this.frame = frame; if (g.pose(frame / FPS)) this.dirty = true; } if (this.guest !== g || !this.dirty) return;
+    this.dirty = false; g.place(); this.renderer.shadowMap.needsUpdate = true; const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }
   // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
   mood(flags) {
@@ -62,7 +70,7 @@ export class Stage {
   zoomBy(f) { if (this.first) return; this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
 
   tick(dt) {
-    this.time += dt;
+    this.time += dt; if (this.guest) { this.host(dt); return; }
     const frame = Math.floor(this.time * FPS), pose = frame !== this.frame || this.stale; if (this.shot?.step(dt)) this.dirty = true;
     const away = this.at.distanceTo(this.goal), moving = away > 0.002;
     if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * this.rig.glide)); }
@@ -101,7 +109,7 @@ export class Stage {
     const r = this.rayAt(clientX, clientY).ray, p = new THREE.Vector3(), hx = Math.round(this.goal.x), hz = Math.round(this.goal.z);
     for (let t = 0.1; t < 16; t += 0.05) { r.at(t, p); const x = Math.round(p.x), y = Math.round(p.z); if (p.y > 1.5) return null; if (p.y <= 0.02 || ((x !== hx || y !== hz) && stops(x, y, p.y))) return { x, y }; } return null;
   }
-  rayAt(clientX, clientY) { const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); this.camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), this.camera); return ray; }
+  rayAt(clientX, clientY) { const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(), camera = this.guest?.camera || this.camera; camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), camera); return ray; }
   // Where a map square is in the window.
   pointOf(x, y) { const b = this.renderer.domElement.getBoundingClientRect(), p = new THREE.Vector3(x, 0.3, y).project(this.camera); return { x: b.left + (p.x + 1) / 2 * b.width, y: b.top + (1 - p.y) / 2 * b.height }; }
   // The map square under a point of the window.

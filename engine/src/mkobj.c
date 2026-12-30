@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#include "clayevent.h"
 
 staticfn boolean may_generate_eroded(struct obj *);
 staticfn void mkobj_erosions(struct obj *);
@@ -2263,6 +2264,7 @@ mk_tt_object(
 {
     struct obj *otmp;
     boolean initialize_it;
+    int next = clay_fork(); /* whose name it gets is up to the high scores */
 
     /* player statues never contain books */
     initialize_it = (objtype != STATUE);
@@ -2276,6 +2278,7 @@ mk_tt_object(
         /* update weight for either, force timer sanity for corpses */
         set_corpsenm(otmp, pm);
     }
+    clay_join(next);
 
     return otmp;
 }

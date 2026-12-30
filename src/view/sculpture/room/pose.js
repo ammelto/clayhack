@@ -1,0 +1,49 @@
+// How the glazed hero holds what they hold, without any of it cutting through them or hiding their face: found by measuring the clay itself, for no two are built alike.
+import * as T from 'three';
+
+const S = 0.0125, LOW = [-0.75, -0.05, -0.75], N = [120, 116, 120], V = N[0] * N[1] * N[2], at = (x, y, z) => { const i = Math.round((x - LOW[0]) / S), j = Math.round((y - LOW[1]) / S), k = Math.round((z - LOW[2]) / S); return i < 0 || j < 0 || k < 0 || i >= N[0] || j >= N[1] || k >= N[2] ? -1 : (i * N[2] + k) * N[1] + j; };
+const v = new T.Vector3(), skip = (o, not) => not.some((q) => { for (let p = o; p; p = p.parent) if (p === q) return true; return false; });
+const meshes = (root, not = []) => { const out = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.visible && !skip(o, not)) out.push(o); }); return out; };
+// Fill every mesh: along each upright line, clay is between one crossing of the skin and the next.
+function solid(list, inv) {
+  const grid = new Uint8Array(V), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), A = new T.Matrix4();
+  for (const o of list) { const p = o.geometry.attributes.position, ix = o.geometry.index?.array, n = ix ? ix.length : p.count, lines = new Map(); A.multiplyMatrices(inv, o.matrixWorld);
+    for (let q = 0; q < n; q += 3) { a.fromBufferAttribute(p, ix ? ix[q] : q).applyMatrix4(A); b.fromBufferAttribute(p, ix ? ix[q + 1] : q + 1).applyMatrix4(A); c.fromBufferAttribute(p, ix ? ix[q + 2] : q + 2).applyMatrix4(A); const d = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z); if (Math.abs(d) < 1e-12) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(a.x, b.x, c.x) - LOW[0]) / S)), i1 = Math.min(N[0] - 1, Math.floor((Math.max(a.x, b.x, c.x) - LOW[0]) / S)), k0 = Math.max(0, Math.ceil((Math.min(a.z, b.z, c.z) - LOW[2]) / S)), k1 = Math.min(N[2] - 1, Math.floor((Math.max(a.z, b.z, c.z) - LOW[2]) / S));
+      for (let i = i0; i <= i1; i++) for (let k = k0; k <= k1; k++) { const x = LOW[0] + i * S + 1.3e-5, z = LOW[2] + k * S + 1.7e-5, w1 = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / d, w2 = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / d; if (w1 < 0 || w2 < 0 || w1 + w2 > 1) continue; const key = i * N[2] + k; if (!lines.has(key)) lines.set(key, []); lines.get(key).push(a.y + w1 * (b.y - a.y) + w2 * (c.y - a.y)); } }
+    for (const [key, ys] of lines) { ys.sort((q, w) => q - w); for (let q = 0; q + 1 < ys.length; q += 2) for (let j = Math.max(0, Math.ceil((ys[q] - LOW[1]) / S)); j <= Math.min(N[1] - 1, Math.floor((ys[q + 1] - LOW[1]) / S)); j++) grid[key * N[1] + j] = 1; } }
+  return grid;
+}
+const near = (g, x, y, z, m) => { for (const [a, b, c] of [[0, 0, 0], [m, 0, 0], [-m, 0, 0], [0, m, 0], [0, -m, 0], [0, 0, m], [0, 0, -m]]) { const i = at(x + a, y + b, z + c); if (i >= 0 && g[i]) return true; } return false; };
+const points = (list, inv, most) => { let all = 0; for (const o of list) all += o.geometry.attributes.position.count; const step = Math.max(1, Math.floor(all / most)), out = [], A = new T.Matrix4(); let n = 0; for (const o of list) { const p = o.geometry.attributes.position; A.multiplyMatrices(inv, o.matrixWorld); for (let j = 0; j < p.count; j++) if (n++ % step === 0) out.push(v.fromBufferAttribute(p, j).applyMatrix4(A).clone()); } return out; };
+export const OLD = { right: [-0.35, 0, 1.95], left: [-0.3, 0, -0.25], head: [-0.1, 0, 0], to: [0.28, 1, 0.12] };
+const turn = (e) => new T.Quaternion().setFromEuler(new T.Euler(...e));
+// up: arms raised as a winner's; otherwise they start from how they hang. old: leave it as it was, and only measure.
+export function settle(me, { up = true, old = false, head = OLD.head } = {}) {
+  me.updateMatrixWorld(true); const J = { right: me.getObjectByName('arm-right'), left: me.getObjectByName('arm-left') }, held = { right: me.getObjectByName('weapon'), left: me.getObjectByName('shield') || me.getObjectByName('off') }, report = {}; if (!J.right || !J.left) return null;
+  const off = me.getObjectByName('off'), sd = me.getObjectByName('shield'); if (!old && off && sd && meshes(sd).length) off.removeFromParent(); else if (off && !(sd && meshes(sd).length)) held.left = off;
+  const hd = me.getObjectByName('head'); if (hd && up) hd.quaternion.premultiply(turn(head)); me.updateMatrixWorld(true);
+  const root = me.matrixWorld.clone().invert(), body = solid(meshes(me, [J.right, J.left]), root), low = new T.Box3().setFromObject(me).min.y; report.gear = {}; let other = []; let eyes = 0.66, n1 = 0; me.traverse((o) => { if (o.userData.pupil) { eyes = n1 ? eyes : 0; n1++; eyes += o.getWorldPosition(v).applyMatrix4(root).y; } }); if (n1) eyes /= n1;
+  for (const side of ['right', 'left']) {
+    const j = J[side], hand = held[side], has = hand && meshes(hand).length > 0, s = side === 'right' ? 1 : -1, rest = j.quaternion.clone(), base = j.parent.matrixWorld.clone().premultiply(root); me.updateMatrixWorld(true); const ji = j.matrixWorld.clone().invert();
+    const own = points(meshes(j, hand ? [hand] : []), ji, 500), sleeve = solid(meshes(j, hand ? [hand] : []), ji), hold = has ? new T.Matrix4().multiplyMatrices(ji, hand.matrixWorld) : null, hi = has ? hand.matrixWorld.clone().invert() : null, gear = has ? points(meshes(hand), hi, 1100) : [], grip = has ? new T.Vector3().setFromMatrixPosition(hold) : null, hp = has ? hand.quaternion.clone() : null;
+    let tip = null; if (has && s > 0) tip = gear.reduce((a, b) => (b.lengthSq() > a.lengthSq() ? b : a)).clone().normalize();
+    // How the hand sits in the arm, without its own turn.
+    const seat = has ? new T.Matrix4().compose(hand.position, new T.Quaternion(), hand.scale) : null, between = has ? (() => { const m = new T.Matrix4(); for (let p = hand.parent; p && p !== j; p = p.parent) { p.updateMatrix(); m.premultiply(p.matrix); } return m; })() : null, jm = new T.Matrix4(), hm = new T.Matrix4(), w = new T.Vector3(), was = own.map((p) => 0);
+    const seatOf = (q) => jm.compose(j.position, q, j.scale).premultiply(base);
+    { seatOf(rest); own.forEach((p, i) => { w.copy(p).applyMatrix4(jm); was[i] = near(body, w.x, w.y, w.z, 0) ? 1 : 0; }); }
+    const test = (q, hq, m) => { seatOf(q); let hide = 0, a = 0, g = 0, sl = 0, f = 0, o = 0; const lim = 0.135; for (let i = 0; i < own.length; i++) { const p = own[i]; if (was[i] || p.length() < lim) continue; w.copy(p).applyMatrix4(jm); if (near(body, w.x, w.y, w.z, 0)) a++; }
+      if (has) { hm.copy(seat); hm.compose(hand.position, hq, hand.scale).premultiply(between); for (const p of gear) { w.copy(p).applyMatrix4(hm); if (s > 0 && w.distanceTo(grip) > 0.1 && near(sleeve, w.x, w.y, w.z, 0)) sl++; w.applyMatrix4(jm); if (near(body, w.x, w.y, w.z, m)) g++; if (w.y < low + 0.01) f++; if (w.z > 0.1 && Math.abs(w.x) < 0.17 && w.y > eyes - 0.13 && w.y < eyes + 0.14) hide++; if (s < 0 && other.length) for (let k = 0; k < other.length; k += 4) if (other[k].distanceToSquared(w) < 0.0009) { o++; break; } } } return { arm: a / own.length, gear: has ? g / gear.length : 0, sleeve: has ? sl / gear.length : 0, floor: has ? f / gear.length : 0, other: has ? o / gear.length : 0, face: has ? hide / gear.length : 0 }; };
+    const aim = (q, to) => { if (!tip) return hp; const at1 = me.quaternion.clone().identity(); const pq = new T.Quaternion(); const m = new T.Matrix4().multiplyMatrices(base, new T.Matrix4().makeRotationFromQuaternion(q)).multiply(between); m.decompose(new T.Vector3(), pq, new T.Vector3()); return pq.invert().multiply(new T.Quaternion().setFromUnitVectors(tip, new T.Vector3(...to).normalize())).multiply(at1); };
+    const pre = (e) => turn(e).multiply(rest), first = up ? OLD[side] : [0, 0, 0], q0 = pre(first), h0 = up && s > 0 ? aim(q0, OLD.to) : hp; let best = { q: q0, h: h0, cost: 1e9, e: first }; const was0 = test(q0, h0, 0); report.gear[side] = { before: was0 };
+    const bad = (t) => t.arm + t.gear + t.sleeve + t.floor + t.other + t.face;
+    if (!old && bad(was0) + bad(test(q0, h0, 0.02)) > 0) {
+      const ways = s > 0 ? (up ? [OLD.to, [0.5, 1, 0.12], [0.75, 1, 0.1], [0.4, 1, 0.45], [0.7, 1, 0.5], [0.1, 1, 0.6], [1, 1, 0.2], [1.3, 0.8, 0.3], [0.2, 1, 1], [0.6, 1, 1.1], [-0.2, 1, 0.5], [1.6, 0.4, 0.5]] : [null, [0.5, 1, 0.5], [0.8, 1, 0.3], [0.3, 1, 0.9], [1, 0.5, 0.6], [0.3, 0.6, 1]]) : [null, [0, -0.35, 0], [0, 0.35, 0], [0.35, 0, 0], [-0.35, 0, 0], [0, 0, 0.35], [0, 0, -0.35]];
+      const tries = [], X = up ? [-0.7, -0.45, -0.2, 0, 0.3] : [-0.6, -0.4, -0.2, 0, 0.2], Y = s > 0 ? [-0.5, -0.25, 0, 0.25, 0.6, 0.95, 1.3] : [-0.25, 0, 0.25, 0.5], Z = up ? (s > 0 ? [0, -0.25, -0.5, -0.75, -1, -1.25, 0.2] : [0, -0.25, -0.5, -0.8, 0.25]) : [0, 0.2, 0.45, 0.7].map((z) => z * s);
+      for (const x of X) for (const y of Y) for (const z of Z) { const e = !up ? [x, y, z] : [first[0] + x, first[1] + y, first[2] + z]; for (const way of has ? ways : [null]) { const off = Math.hypot(x, y, z) + (way ? 0.35 * Math.hypot(...(s > 0 ? way.map((u, i) => u - (up ? OLD.to[i] : [0.5, 1, 0.5][i])) : way)) + (up ? 0 : 0.2) : 0); tries.push({ e, way, off }); } }
+      tries.sort((a, b) => a.off - b.off); for (const { e, way, off } of tries) { if (off >= best.cost) break; const q = pre(e), h = !has ? null : s > 0 ? (way ? aim(q, way) : hp) : way ? hp.clone().multiply(turn(way)) : hp, t = test(q, h, 0.02), cost = bad(t) * 60 + (bad(t) > 0 ? 3 : 0) + off; if (cost < best.cost) best = { q, h, cost, e, way }; }
+    }
+    j.quaternion.copy(best.q); if (has) hand.quaternion.copy(best.h); me.updateMatrixWorld(true); report.gear[side].after = test(best.q, best.h, 0); report.gear[side].turned = [...best.e.map((x) => +x.toFixed(2)), best.way || 'as it was']; seatOf(best.q); if (has) { hm.compose(hand.position, best.h, hand.scale).premultiply(between); other = gear.map((p) => p.clone().applyMatrix4(hm).applyMatrix4(jm)); }
+  }
+  return report;
+}

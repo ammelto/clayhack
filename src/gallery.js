@@ -20,7 +20,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
-  : show === 'hands' ? ['hand-grab', 'hand-push', 'hand-point', 'hand-rub', 'hand-fist', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
+  : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^(student|class)-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))
   : show === 'spells' ? props.filter((d) => /^spell:/.test(d.name)).map((d) => ({ kind: 'prop', name: d.name, label: d.name.slice(6), lift: 0.45 }))

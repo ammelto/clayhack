@@ -27,7 +27,7 @@ async function make(key, words, after = '', kit = []) {
     if (ask.kind === 'menu') return { picks: null };
     if (ask.kind === 'key') return { key: /^Die/.test(ask.query || '') ? 'n' : /which|right or left/i.test(ask.query || '') && ask.choices?.includes('r') ? 'r' : now?.[2] ?? (ask.choices?.includes('y') ? 'y' : '\x1b') };
     return { key: '\x1b' };
-  }, { options: { role: 'Valkyrie', race: 'human', align: 'neutral', playmode: 'debug', pettype: 'none' }, choices: { autopickup: false }, seed: 5, timeout: 120000 });
+  }, { options: { role: 'Valkyrie', race: 'human', align: 'neutral', playmode: 'debug', pettype: 'none' }, choices: { autopickup: false }, seed: 2, timeout: 120000 });
   return { seen, said, crash: log.crash, over: log.over };
 }
 const all = async (jobs) => { const out = []; for (const some of chunks(jobs, 8)) out.push(...await Promise.all(some.map((j) => j()))); return out; };

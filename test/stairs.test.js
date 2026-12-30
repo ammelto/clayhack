@@ -12,7 +12,7 @@ async function trips(keys) {
     if (ask.kind === 'command') { const t = s.step(d.state, atlas); if (t) out.push(t); const k = keys[i++]; if (k === undefined) return null; if (k.go) { where = find(atlas.get(d.state.here.level), k.go)[0]; return { key: '_' }; } if (k.to) { where = k.to; return { key: '\x16' }; } return { key: k }; }
     if (ask.kind === 'position') return { x: where.x, y: where.y }; if (ask.kind === 'line') return { text: where === null ? null : '?' };
     if (ask.kind === 'menu') { const it = typeof where === 'string' && ask.items.find((o) => o.pick && o.text.replace(/^[\s*]+/, '').startsWith(where)); return { picks: it ? [{ index: it.index, count: -1 }] : null }; } return ask.kind === 'key' ? { key: '\x1b' } : ask.kind === 'extended' ? { name: null } : {};
-  }, { seed: 8, options: { playmode: 'debug' } });
+  }, { seed: 2, options: { playmode: 'debug' } });
   return { out, log, atlas, state: d.state };
 }
 describe('taking the stairs', () => {

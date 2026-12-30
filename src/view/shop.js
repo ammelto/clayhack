@@ -10,7 +10,7 @@ import { SIZE, SQUARE, flat } from './tablet.js';
 
 const BEHIND = 4.2, ROOM = 29, BEFORE = 13, LEAST = 32, OVER = 14, DUSK = 12, STOREY = 15, SCHOOL = 7.6, DEEP = 4.6;      // from the tower to the back wall, on the right of it, and from the table to the front wall. LEAST: the lowest the walls are, and OVER how far they go past the tower, where they are lost in the dark for the last DUSK of it. STOREY: from one row of windows to the next. SCHOOL: from the sculptors' table to that of the class, which is DEEP from side to side
 const LOW = [[['bags', -2.45, 0.05, 0.95], ['block', 1.6, -0.12, 0.85], ['bucket-glaze', 3.4, 2.4, 0.72]], [['bucket-slip', -3.35, 0.6, 0.72], ['block', -1.25, 0.1, 0.85], ['bags', 1.5, -0.05, 0.95]]];      // which, how far from the middle, how it is turned and how big
-const FIGURES = ['kitten', 'gnome lord', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
+const FIGURES = ['kitten', 'gnome leader', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
 
 // Who of the class comes here, with what they are making, and what else lies on their table.
 const CLASS = [[11, 'dwarf'], [1, 'red dragon'], [6, 'white unicorn']], BITS = [['class-window', -0.6, 1.9], ['class-coils', -0.5, 2.1], ['class-roller', -0.9, 2.2]], APART = 4.6, RACKED = ['gnome', 'kitten', 'cockatrice', 'floating eye'], STOOL = 2.28;

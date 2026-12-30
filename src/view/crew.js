@@ -2,7 +2,7 @@
 // They work the way a potter joins clay to a slab. A fork scratches the foot of the piece crosswise, a brush puts slip on the scratches, two hands
 // press the piece down with a wiggle, a finger works a coil into the seam, and then what belongs on it is set on, one part at a time. A path is pressed in pebble by pebble, and what stands in a yard is pinched on.
 //
-// What there is to do is paid for by exploring (allowed() in diorama.js). When that is used up the hands stay away until more is found. If the player finds things faster than one
+// How far the towns may grow goes by how much has been explored (planOf() in diorama.js). When they have come that far the hands stay away until more is found. If the player finds things faster than one
 // pair of hands can keep up with, more of them come, but no more than two are ever in the picture (SHOWN).
 //
 // They must never be in the way of the game. Each arm leans so that it covers neither the hero nor a floor round them (arms.js), and where it cannot, nobody works. When a large room is
@@ -21,16 +21,16 @@ import * as THREE from 'three';
 import * as shelf from '../models/shelf.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import { TOP, heightAt } from './dig.js';
-import { allowed, bareOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isWild, liftAt, lieOf, middleOf, modelsOf, moveTimes, moving, nextTask, placeFor, progress, seatOf, setAt, sizeOf, spent, spotsOf, stepClear, strokes, styleOf, survey, wide, wildRoom, workOf } from './diorama.js';
+import { bareOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isWild, liftAt, lieOf, middleOf, modelsOf, moveTimes, moving, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, strokes, styleOf, survey, wide, wildRoom, workOf } from './diorama.js';
 import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
-import { LEANS, NEVER, inPicture, leanFor, wayOut } from './arms.js';
+import { LEANS, NEVER, armOf, inPicture, leanFor, wayOut } from './arms.js';
 import { tones } from './tablet.js';
 import { hash } from './themes.js';
 
 const ENTER = 0.4, FIRST = 5, REST = 9, STILL = 6, HOLD = 6, SETTLED = 40;      // seconds: how long hands take to come in and to go, before the first visit to a level, how long a pair stays away between two visits, how long nothing may have been found near a new place, how long they wait after a blow, and how long nothing may have been found at all before the towns count as done and wild land comes right up to them
 const NEAR = 2.4, BACK = 0.5, PAIRS = 9, STEP = 0.34, SETTLE = 0.62, RUB = 0.14, GROOM = 1.7, SWELL = 0.055;      // how far from the hero hands stay, how long it takes to take back what is in a hand, how many pairs there are for when several places must move at once, how long a step of a path takes to lay, how long a crag or a tree does, how long a step takes to rub out, how long it takes to work the ground of a stretch, and how far that moves at each pose
-const TELL = 9, FINE = 2, TOOMUCH = 8, TURN = 0.17, SHOWN = 2, ROOM = 12, PAUSE = 5;      // after how many poses the map is told of what is new, how much of the floors an arm may cover when it comes in, and when it has to go, how fast an arm swings over, how many pairs may be in the picture at once, how much floor found at one go is a room, and for how long nobody comes in then
+const TELL = 9, FINE = 2, TOOMUCH = 8, TURN = 0.17, SHOWN = 2, ROOM = 12, PAUSE = 5, WIDE = 0.42, DROP = 2.6;      // after how many poses the map is told of what is new, how much of the floors an arm may cover when it comes in, and when it has to go, how fast an arm swings over, how many pairs may be in the picture at once, how much floor found at one go is a room, for how long nobody comes in then, what is so wide that it takes two hands, and from how high up a part comes down
 const PATCH = 5, ACROSS = 17, DEEP = 5, patch = (x, z) => Math.max(0, Math.min(DEEP - 1, Math.floor((z + 2) / PATCH))) * ACROSS + Math.max(0, Math.min(ACROSS - 1, Math.floor((x + 2) / PATCH)));      // the squares in which it is kept when something was last found
 const HANDS = ['hand-fork', 'hand-brush', 'hand-set', 'hand-smooth', 'hand-pinch', 'hand-rib', 'hand-wire'], V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const specOf = (name) => ({ kind: sceneryNamed(name) ? 'scenery' : 'decor', name }), defOf = (name) => sceneryNamed(name) || decorNamed(name), unit = (t) => Math.max(0, Math.min(1, t)), ease = (t) => { t = unit(t); return t * t * (3 - 2 * t); };
@@ -49,7 +49,7 @@ const LOWEST = TOP + 1.25, SHADE = new THREE.MeshDepthMaterial({ depthPacking: T
 SHADE.onBeforeCompile = (s) => { s.vertexShader = `varying float vHigh;\n${s.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;'); s.fragmentShader = `varying float vHigh;\n${s.fragmentShader}`.replace('void main() {', `void main() {\n  if (vHigh > ${LOWEST.toFixed(2)}) discard;`); };
 // One pair of hands, with a tool of each kind to hand.
 class Pair {
-  constructor(root) { this.root = root; this.held = new Map(); this.job = null; this.rest = 0; this.lean = new THREE.Quaternion(); this.to = this.lean.clone(); this.cost = 0; this.tip = null; }
+  constructor(root) { this.root = root; this.held = new Map(); this.job = null; this.rest = 0; this.lean = new THREE.Quaternion(); this.to = this.lean.clone(); this.cost = 0; this.arms = []; this.last = []; }      // arms: those that are shown now, as armOf() has them, and those that were shown last
   // How far the arm leans over: so much higher must a hand on the side of something be, or its own arm would be in the clay.
   get over() { return 0.02 + 0.3 * Math.sin(this.lean.angleTo(LEANS[0])); }
   // Shows one hand with its fingertips at x, y, z. side: which way its arm goes, 1 is right. How it leans is up to the crew (steer).
@@ -57,11 +57,11 @@ class Pair {
   show(name, x, y, z, { side = 1, off = 0, turn = 0, key = name, out = side } = {}) {
     let g = this.held.get(key); if (!g) { g = new THREE.Group(); this.held.set(key, g); this.root.add(g); const add = (m) => { const o = m.clone(); o.traverse((q) => { if (q.isMesh) q.customDepthMaterial = SHADE; }); g.add(o); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
     // hand-set is a left hand, so that its own arm goes left.
-    const flip = name === 'hand-set' ? -side : side; g.scale.x = flip; g.quaternion.setFromAxisAngle(UP, turn).premultiply(this.lean); g.position.set(x, y, z).addScaledVector(wayOut(out, this.lean, V), off); g.visible = true; if (off < 0.2) this.tip = [x, y, z];
+    const flip = name === 'hand-set' ? -side : side; g.scale.x = flip; g.quaternion.setFromAxisAngle(UP, turn).premultiply(this.lean); g.position.set(x, y, z).addScaledVector(wayOut(out, this.lean, V), off); g.visible = true; this.arms.push(armOf(name, x, y, z, side, turn));
   }
   // The wire between two toggles.
   wire(a, b, y, z) { let w = this.held.get('wire'); if (!w) { w = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9dee6, metalness: 0.6, roughness: 0.35 })); this.held.set('wire', w); this.root.add(w); } w.position.set((a + b) / 2, y, z); w.scale.x = b - a; w.visible = true; }
-  hide() { for (const g of this.held.values()) g.visible = false; }
+  hide() { for (const g of this.held.values()) g.visible = false; if (this.arms.length) { this.last = this.arms; this.arms = []; } }
 }
 
 export class Crew {
@@ -103,7 +103,7 @@ export class Crew {
   }
   // Takes in what is known by now: how much more may be built, and what stands where it may not stay.
   plan() {
-    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = allowed(known.floors.length); if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)) this.withdraw(j); } this.floors = known.floors;
+    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)) this.withdraw(j); } this.floors = known.floors;
     if (T.known.size) this.asked ||= [...modelsOf(theme, styleOf(theme, game))];
     for (const list of [known.floors, known.walls]) for (const [x, y] of list) counts[patch(x, y)]++; const news = !this.counts.some((n) => n); counts.forEach((n, k) => { if (n !== this.counts[k] && !news) this.stirred[k] = this.news = this.now; }); this.counts = counts;
     for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && workOf(k, theme, game); if (w) this.add(w); else world.plots.delete(id); }
@@ -150,13 +150,21 @@ export class Crew {
     if (this.drawn === this.now && this.view) return this.view; this.drawn = this.now; const { goal, camera } = this.stage, near = (x, y) => Math.hypot(x - goal.x, y - goal.z); camera.updateMatrixWorld();
     return this.view = inPicture([{ x: goal.x, y: 0.6, z: goal.z, r: 1.25, cost: NEVER }, ...(this.floors || []).map(([x, y]) => { const d = near(x, y); return { x, y: 0.2, z: y, r: 0.4, cost: d < 2.6 ? 12 : d < 9 ? 3 : 0.5 }; })], camera);
   }
-  // Whether hands can get at a spot without that. Kept for a patch of clay at a time, for as long as the hero stays where they are.
-  reachable(x, z) {
-    const { goal, zoom } = this.stage, here = `${Math.round(goal.x)},${Math.round(goal.z)},${zoom.toFixed(1)},${this.floors?.length}`; if (here !== this.from) { this.from = here; this.ways = new Map(); } const a = Math.floor(x / 1.5), b = Math.floor(z / 1.5), key = a * 100 + b; let ok = this.ways.get(key);
-    if (ok === undefined) { const p = { x: (a + 0.5) * 1.5, z: (b + 0.5) * 1.5 }; ok = this.out(p) || leanFor(p.x, TOP, p.z, [Math.sign(p.x - goal.x) || 1], this.picture, this.stage.camera, null, FINE).cost <= FINE; this.ways.set(key, ok); } return ok;
+  // Whether hands can get at a spot without that. two: for something this wide it takes both. Kept for a patch of clay at a time, for as long as the hero stays where they are.
+  reachable(x, z, two = 0) {
+    const { goal, zoom } = this.stage, here = `${Math.round(goal.x)},${Math.round(goal.z)},${zoom.toFixed(1)},${this.floors?.length}`; if (here !== this.from) { this.from = here; this.ways = new Map(); } const a = Math.floor(x / 1.5), b = Math.floor(z / 1.5), key = `${a},${b},${two > WIDE ? Math.round(two * 2) : 0}`; let ok = this.ways.get(key);
+    if (ok === undefined) { const u = (a + 0.5) * 1.5, v = (b + 0.5) * 1.5; ok = leanFor(this.gripped(u, TOP, v, two, Math.sign(u - goal.x) || 1), this.picture, this.stage.camera, null, FINE).cost <= FINE; this.ways.set(key, ok); } return ok;
+  }
+  // The arms it takes to set something down that is r wide, up in the air and when it is there: two for what is big, one for what is not.
+  gripped(x, y, z, r, side) { return [y + DROP, y].flatMap((h) => (r > WIDE ? [-1, 1].map((s) => armOf('hand-set', x + s * r, h, z, s)) : [armOf('hand-pinch', x, h, z, side)])); }
+  // Every arm that a pair needs for a job from here on: those it has in the picture now, and those that come next. all: for the whole of the job.
+  needs(pair, j, all) {
+    const { w } = j, out = [...pair.last]; if (j.kind === 'build') { for (let n = w.n + 1; n <= Math.min(j.until, all ? 99 : w.n + 1); n++) { const { x, y, z, h, r } = this.size(w, n); out.push(...this.gripped(x, y + (r > WIDE ? 0 : h * 0.86), z, r, w.side)); } }
+    else if (all && j.kind === 'move') for (const o of j.to ? [j.scar, w] : [j.scar]) out.push(...this.gripped(o.x, TOP, o.z, pair === j.a ? w.r : 0, j.scar.side));
+    if (!out.length) { const [x, z] = w.steps?.[0] || [w.x ?? 0, w.z ?? 0]; out.push(...this.gripped(x, TOP, z, 0, j.side ?? w.side ?? 1)); } return out;
   }
   steer(pair, j, first = false) {
-    const [x, y, z] = pair.tip || [j.w.x ?? j.w.steps?.[0]?.[0] ?? 0, TOP, j.w.z ?? j.w.steps?.[0]?.[1] ?? 0]; if (first || (this.beat + this.pairs.indexOf(pair)) % 4 === 0) { const best = leanFor(x, y, z, pair.held.get('set1')?.visible || (first && j.kind === 'move') ? [1, -1] : [j.side ?? j.w.side ?? 1], this.picture, this.stage.camera, first ? null : pair.to, FINE); pair.to = best.q; pair.cost = best.cost; }
+    if (first || (this.beat + this.pairs.indexOf(pair)) % 4 === 0) { const best = leanFor(this.needs(pair, j, first), this.picture, this.stage.camera, first ? null : pair.to, first ? 0 : FINE); pair.to = best.q; pair.cost = best.cost; }
     if (first) pair.lean.copy(pair.to); else pair.lean.rotateTowards(pair.to, TURN);
   }
   // It finishes what it is just putting down and goes.
@@ -167,15 +175,15 @@ export class Crew {
 
   // ---- Who does what
   get free() { return this.pairs.filter((p) => !p.job); }
-  start(kind, w, more = {}) { const { free } = this, a = free.sort((p, q) => p.rest - q.rest)[0], j = { kind, w, a, ...more }; j.a.job = j; if (kind === 'move') { j.b = free[1]; j.b.job = j; } w.job = j; this.jobs.push(j); for (const p of [j.a, j.b]) if (p) { p.tip = null; this.steer(p, j, true); } return j; }
+  start(kind, w, more = {}) { const { free } = this, a = free.sort((p, q) => p.rest - q.rest)[0], j = { kind, w, a, ...more }; j.a.job = j; if (kind === 'move') { j.b = free[1]; j.b.job = j; } w.job = j; this.jobs.push(j); for (const p of [j.a, j.b]) if (p) { p.arms = []; p.last = []; this.steer(p, j, true); } return j; }
   leave(j) { for (const p of [j.a, j.b]) if (p) { p.job = null; p.hide(); if (j.kind === 'build' || j.kind === 'lay') p.rest = this.now + REST * (this.left > 36 ? 0.5 : 1) * (0.7 + 0.6 * hash(this.visits++, 7, 3)); } j.w.job = null; this.jobs = this.jobs.filter((o) => o !== j); this.idle = false; this.stale = true; }
   // How much there is still to do that nobody is at.
-  get left() { let n = this.budget - spent(this.world); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
+  get left() { let n = owing(this.world, this.land ||= survey(this.terrain.cell), this.terrain.theme, this.game(), this.budget); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
   // Whether somebody is putting something right already. One is enough to look at: whatever else has lost its clay goes down with it.
   get mending() { return this.jobs.some((j) => j.kind === 'move' || j.kind === 'rub'); }
   sinkIn(w, dt) { w.sunk += dt; const p = w.sunk / 0.4; if (p < 1) { w.squash = 0.95 * p; this.place(w); return; } this.world.plots.delete(w.id); this.drop(w); this.touch(); }
   get settled() { return this.now - this.news > SETTLED; }
-  // How much bare clay there is that should not be, in the same measure as what the towns cost.
+  // How much bare clay there is that should not be, in the same measure as what is to be done for the towns.
   wildLeft(avoid) { const now = this.settled; if (this.stale || !this.land || now !== this.was) { this.stale = false; this.was = now; this.bare = bareOf(wildRoom(this.world, this.land ||= survey(this.terrain.cell), { avoid, settled: now })); } return now && this.bare ? Math.max(3, this.bare / 12) : this.bare / 12; }
   give() {
     const { calm } = this.stage, { terrain: T, world } = this;
@@ -185,7 +193,7 @@ export class Crew {
       // One pair is enough as a rule, and it rests between visits, but there are more when a great deal has been found. What is hardly worth coming for waits until there is more of it.
       const avoid = [...this.jobs.filter((j) => j.scar).map((j) => j.scar), ...[...this.roads.values()].filter((r) => r.spot).map((r) => r.spot)], left = this.left, at = this.jobs.filter((j) => j.kind === 'build' || j.kind === 'lay').length, busy = at + this.free.filter((p) => p.rest > this.now).length; const shown = this.jobs.filter((j) => !this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)).length >= SHOWN; if (!calm && (busy >= handsFor(Math.max(0, left) + this.wildLeft(avoid) + 6 * at) || !this.free.length)) return;
       const { goal } = this.stage, away = (x, z) => Math.hypot(x - goal.x, z - goal.z), known = [...this.works.values()].filter((w) => w.job || w.lost || !w.put.size);
-      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { left, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), quiet: (x, z) => calm || this.quiet(x, z), may: (x, z, r) => calm || (away(x, z) > NEAR + r && (shown ? this.out({ x, z }) : this.reachable(x, z))) }); if (!task) { this.idle = true; this.retry = this.now + 3; return; } this.stale = true;
+      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { paid: this.budget, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), quiet: (x, z) => calm || this.quiet(x, z), may: (x, z, r, two = false) => calm || (away(x, z) > NEAR + r && (!shown || this.out({ x, z })) && this.reachable(x, z, two ? r : 0)) }); if (!task) { this.idle = true; this.retry = this.now + 3; return; } this.stale = true;
       if (task.kind !== 'grow' && !(task.road && isWild(task.road) && task.road.a !== 'rails')) {
         const list = this.hindrance(spotsOf(task)); if (!list) return; if (list.length) { if (task.kind === 'plot' && !this.ready(workOf(task.plot, T.theme, this.game()))) return; const { plot } = task, spot = plot && { ...plot, r: workOf(plot, T.theme, this.game()).r }; this.unmake(this.apart(list, plot && (() => this.begin(plot)), spot)); if (calm) continue; return; }
       }
@@ -228,13 +236,13 @@ export class Crew {
   }
   // Puts down part n (0 is the base), p of the way through: down from above, a wiggle to press the slip out, and the clay gives a little. Then the hands let go.
   settle(pair, w, n, p, gone, out) {
-    const down = ease(p / 0.45), press = unit((p - 0.45) / 0.4), wiggle = press > 0 && press < 1 ? Math.sin(press * Math.PI * 4) * 0.05 : 0, y = (1 - down) * 2.6, give = Math.sin(press * Math.PI) * 0.09, off = gone ? out : Math.max(0, (p - 0.88) / 0.12) * 0.06;
+    const down = ease(p / 0.45), press = unit((p - 0.45) / 0.4), wiggle = press > 0 && press < 1 ? Math.sin(press * Math.PI * 4) * 0.05 : 0, y = (1 - down) * DROP, give = Math.sin(press * Math.PI) * 0.09, off = gone ? out : Math.max(0, (p - 0.88) / 0.12) * 0.06;
     if (!gone) this.set(w, n, y, wiggle, give); this.grip(pair, w, n, y, { off, turn: wiggle, give });
   }
   // Hands on part n, which is `up` above its place: two for what is big, finger and thumb for what is not. out: they go away together with it.
   grip(pair, w, n, up, { off = 0, turn = 0, give = 0, together = false } = {}) {
     const { side } = w, { x, z, h, r, y } = this.size(w, n), top = y + up;
-    if (r > 0.42) for (const s of [-1, 1]) pair.show('hand-set', x + s * (r * 0.97 + 0.02), top + pair.over, z, { side: s, off, turn, key: `set${s}`, out: together ? 0 : s });
+    if (r > WIDE) for (const s of [-1, 1]) pair.show('hand-set', x + s * (r * 0.97 + 0.02), top + pair.over, z, { side: s, off, turn, key: `set${s}`, out: together ? 0 : s });
     else pair.show('hand-pinch', x, top + h * 0.86 * (1 - give), z, { side, off, turn });
   }
   sizeFor(model) { const key = `${model}#`; let b = this.feet.get(key); if (!b) { const box = new THREE.Box3().setFromObject(shelf.get(specOf(model))); b = { h: box.max.y, r: Math.max(box.max.x, -box.min.x) }; this.feet.set(key, b); } return b; }
@@ -264,7 +272,7 @@ export class Crew {
     if (this.out(w) && this.out(scar)) { this.moved(j); return; }
     // What was in the hand goes away with it.
     if (j.held) {
-      const { n, up } = j.held, p = (t + BACK + ENTER) / BACK, put = w.put.get(n), big = this.size(w, n).r > 0.42, off = unit(p) ** 2, side = w.side; w.side = scar.side;
+      const { n, up } = j.held, p = (t + BACK + ENTER) / BACK, put = w.put.get(n), big = this.size(w, n).r > WIDE, off = unit(p) ** 2, side = w.side; w.side = scar.side;
       if (p < 1) { const [ox, , oz] = w.at || [0, 0, 0]; put.far = wayOut(big ? 0 : scar.side, a.lean).toArray().map((v) => v * off); this.show(w, n); const keep = [w.x, w.z]; w.x += ox; w.z += oz; this.grip(a, w, n, up, { off, together: true }); [w.x, w.z] = keep; } else { this.takeOff(w, n); j.held = null; }
       w.side = side; if (t < 0) return;
     }

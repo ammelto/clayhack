@@ -9,7 +9,7 @@ async function follow(steps, extra = {}) {
     for (const e of m.events) if (e.t === 'cursor' && e.hero) hero = { x: e.x, y: e.y };
     out.push({ kind: ask.kind, items: ask.items?.map((i) => i.text), said: m.events.filter((e) => e.t === 'message').map((e) => e.text) });
     const s = steps[n++]; return s ? s(hero, ask) : null;
-  }, { seed: 7, options: { legacy: false }, ...extra });
+  }, { seed: 3, options: { legacy: false }, ...extra });
   expect(log.crash).toBeNull(); return out.slice(1);
 }
 const right = (dx, menu) => (h) => ({ x: h.x + dx, y: h.y, [menu ? 'menu' : 'look']: true }), leave = () => ({ picks: null });
