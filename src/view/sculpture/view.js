@@ -32,7 +32,7 @@ export class View {
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {
-    const { layout, room, plan } = this.trophy, levels = (layout?.storeys || []).filter((s) => !s.raw).map((s) => ({ kind: 'level', s, name: s.floors.map(nameOf).join(', ') || s.level, depth: s.floors[0]?.depth ?? 0 })), keys = [...room.treasures.keys()].sort((a, b) => (b === 'hero') - (a === 'hero'));
+    const { layout, room, plan } = this.trophy, levels = (layout?.storeys || []).filter((s) => !s.raw && !s.twin).map((s) => ({ kind: 'level', s, name: s.floors.map(nameOf).join(', ') || s.level, depth: s.floors[0]?.depth ?? 0 })), keys = [...room.treasures.keys()].sort((a, b) => (b === 'hero') - (a === 'hero'));
     this.stops = [...levels.reverse(), { kind: 'whole', name: 'The whole dungeon' }, { kind: 'room', name: 'The treasure room' }, ...keys.map((key) => { const { title, lines } = room.treasures.get(key), one = lines.length === 1 && lines[0].text; return { kind: 'treasure', key, name: one && one.length < 64 && !one.includes(title) && !/^(urn|gold|score|hourglass)/.test(key) ? `${title}: ${one}` : title }; })]; this.home = levels.length; this.index = this.home; this.plan = plan;
   }
 
@@ -48,11 +48,11 @@ export class View {
   fly(to, pace = 3.2) { this.goal = { ...this.goal, ...to, turn: near(this.at.turn, to.turn ?? this.goal.turn) }; this.pace = pace; if (this.stage.calm) this.at = { ...this.goal }; this.stage.dirty = true; }
   get wide() { return this.camera.aspect > 1.05; }
   beside() { return this.asideGoal > 0 && this.wide; }
-  boxOf(stop) { if (stop.kind === 'whole') return this.whole; if (stop.kind === 'room') return this.room; if (stop.kind === 'level') { const p = this.trophy.cave.pieces.find((q) => q.storey === stop.s); return p.box; } const g = this.trophy.room.things.get(stop.key), b = g ? g.userData.box.clone() : this.room.clone(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(0.42, Math.min(1.5, Math.max(s.x, s.y, s.z) * 0.8)); return new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(r * 2, r * 2, r * 0.6)); }
+  boxOf(stop) { if (stop.kind === 'whole') return this.whole; if (stop.kind === 'room') return this.room; if (stop.kind === 'level') { const b = new THREE.Box3(); for (const p of this.trophy.cave.pieces) if (p.storey && (p.storey === stop.s || p.storey.twin === stop.s)) b.union(p.box); return b; } const g = this.trophy.room.things.get(stop.key), b = g ? g.userData.box.clone() : this.room.clone(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(0.42, Math.min(1.5, Math.max(s.x, s.y, s.z) * 0.8)); return new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(r * 2, r * 2, r * 0.6)); }
   // Go to a stop.
   visit(index, quick = false) {
     const stop = this.stops[(this.index = clamp(index, 0, this.stops.length - 1))]; if (!stop) return; const { room } = this.trophy; this.key = stop.kind === 'treasure' ? stop.key : null; room.lift(this.key); if (this.held && !this.key) this.putDown(); else if (this.held) this.holdUp();
-    const [turn, tilt] = stop.kind === 'whole' ? [0.2, 0.42] : stop.kind === 'level' ? [stop.s.at.turn, stop.s.open ? 0.75 : 0.32] : stop.kind === 'room' ? [0.06, 0.16] : [clamp((V.copy(room.spot(this.key)).x || 0) * -0.05, -0.25, 0.25), 0.24]; this.fly(stop.kind === 'whole' ? this.far() : this.fit(this.boxOf(stop), turn, tilt)); if (quick) this.at = { ...this.goal }; this.tell();
+    const [turn, tilt] = stop.kind === 'whole' ? [0.2, 0.42] : stop.kind === 'level' ? [stop.s.half ? stop.s.part.turn : stop.s.at.turn, stop.s.open ? 0.75 : 0.32] : stop.kind === 'room' ? [0.06, 0.16] : [clamp((V.copy(room.spot(this.key)).x || 0) * -0.05, -0.25, 0.25), 0.24]; this.fly(stop.kind === 'whole' ? this.far() : this.fit(this.boxOf(stop), turn, tilt)); if (quick) this.at = { ...this.goal }; this.tell();
   }
   tell() { const stop = this.stops[this.index]; if (!stop) return; const { room } = this.trophy; this.onMove({ ...stop, first: this.index === 0, last: this.index === this.stops.length - 1, open: this.held, leaf: this.leaf, leaves: this.leaves?.length || 0, lines: this.key ? room.treasures.get(this.key).lines : [] }); }
   go(by) { if (this.over) this.visit(this.index + by); }
@@ -66,7 +66,7 @@ export class View {
   // Towards what is under the pointer, or away from it.
   zoom(by, x = null, y = null) { const g = this.goal, was = g.far, most = this.far().far * 1.4; g.far = clamp(was * by, NEAR, most); if (x !== null && by < 1) { const r = this.stage.renderer.domElement.getBoundingClientRect(), k = (1 - g.far / was) * 2 * tan * was, u = ((x - r.left) / r.width - 0.5) * this.camera.aspect * k, w = ((y - r.top) / r.height - 0.5) * k; const px = r.height / (2 * tan * g.far); this.slide(-u * px, -w * px); } this.pace = 9; this.stage.dirty = true; }
   // What is under a point of the window: a treasure, or a level.
-  under(x, y) { if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, key = room.at(ray); if (key) return { index: this.stops.findIndex((s) => s.key === key) }; const s = cave?.floorAt(ray); return s ? { index: this.stops.findIndex((q) => q.s === s) } : null; }
+  under(x, y) { if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, key = room.at(ray); if (key) return { index: this.stops.findIndex((s) => s.key === key) }; const s = cave?.floorAt(ray); return s ? { index: this.stops.findIndex((q) => q.s === (s.twin || s)) } : null; }
   point(x, y) { if (this.held || !this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
   pick(x, y) { if (this.onTablet(x, y)) { this.read(); return; } const it = this.under(x, y); if (!it || it.index < 0) { if (this.held) this.back(); return; } const again = it.index === this.index; if (this.stops[it.index].kind === 'treasure') { this.index = it.index; this.key = this.stops[it.index].key; this.leaf = 0; this.holdUp(); this.visit(it.index); } else if (!again) this.visit(it.index); }
 

@@ -6,25 +6,28 @@
 //   Part   { n, name, build, x, z, turn, y, y0, y1, w, d, storeys, main, sky, home, lawn, more }   floors that are built together. x, z, turn: where the middle is, and which way it looks. y: how
 //          high the ground is there. home: the deepest, over the treasure room. lawn: the meadow with the way in is on its roof. more: what else there is of it (builds.js), in its own place
 //   start: where the way in from the surface is, if it is not on a roof. box: how far the table goes
-//   Turret { x, z, turn, y0, y1, doors, by }   beside a tower. doors: [{ side, y }] the ways into it: -1 left, 1 right, 2 in front. Its stairs wind from the lowest to the highest
+//   Turret { x, z, turn, y0, y1, doors, by }   beside a tower, or between its wings. doors: [{ side, y }] the ways into it: -1 left, 1 right, 2 in front. Its stairs wind from the lowest to the highest
 //   Gate   { x, z, turn, y, kind, by }      an arch a road goes through, or a portal
 //   Join   { from, to, kind, up }           a way from a floor of one part to one of another, as the dungeon has it
-//   Link   { from, to, by, way }            what one can follow from a floor to the next: stairs in a pile, steps, a bridge, a road, or the magic between two portals. way: which of land.ways
+//   Link   { from, to, by, way }            what one can follow from a floor to the next: stairs in a pile, a turret, steps, a bridge, a road, or the magic between two portals. way: which of land.ways
 //   Storey { id, level, floors, past, raw, part, at, y0, y1, F, i, open, foot, back, out, squares, near, soft, posts, way, stairs, marks, theme, inside, outside }
 //      at: { x, z, turn } where it is. F: how high its floor is, y0 to y1 the room it takes up. raw: clay nobody dug, for floors the hero fell past. past: such floors as are not shown
 //      open: it is part of the land, bent by k (slabs.js), with what is left of a wall behind it, `back` high. lanes: from the holes on it to its rim. out: how far it stands out past the topmost floor
+//      half: which half of its level it is, if that was cut in two (halves.js), and other: the one with the rest. twin: the same, but only on the second, so that a level is told of once.
+//      above, below: the floors over and under it in its pile. wide: how far it goes to each side, body: how far the widest floor of its pile does
 //      near: for each square, how far the nearest thing is that was dug. soft: for each column of squares, the row where the rock behind begins
 //
 // The rules it keeps, because a real one would be fired:
 //   - No pile is more than EIGHT floors high, with what is under it: it is a wall, and a higher one would sag in the kiln. The rest of the dungeon is beside it, and not on top.
 //   - Every lot stands on ground of its own that is level, and the treasure room is dug into the front of the rock that the deepest one stands on. Nothing stands in front of it.
-//   - Every floor of a pile lies on the rock at its back, on the sides, and on five posts, which stand on the posts below them as nearly as the rooms let them.
+//   - Every floor of a pile lies on the rock at its back, on the sides, and on three posts, which stand on the posts below them as nearly as the rooms let them.
 //   - A flight of stairs is one square wide, goes along the rock and is solid down to the floor, or winds round a pillar in a turret. A bridge stands on piers. Nothing hangs in the air.
 import { KINDS } from '../../game/atlas.js';
 import { COLS, ROWS } from '../../protocol.js';
 import { themeFor } from '../themes.js';
 import { BUILDS, choose } from './builds.js';
 import { marksOf, underOf } from './fights.js';
+import { DOWN, UP, deedsOf, mapOf } from './halves.js';
 import { clear } from './land.js';
 import { BACK, BAND, FRONT, HALF, HIGH, REACH, SQUARE } from './measures.js';
 import { cl, sm } from './relief.js';
@@ -37,7 +40,7 @@ import { STYLES, shellOf, styleOf } from './styles.js';
 
 export * from './measures.js';
 export const EIGHT = 8;
-const TAPER = 0.045, MOST = 0.35, WANT = [-3.1, -1.55, 0, 1.55, 3.1], RIM = 1.17;
+const TAPER = 0.045, MOST = 0.35, WANT = [-1.5, 0, 1.5], RIM = 1.17;
 export const px = (c) => (c - (COLS - 1) / 2) * SQUARE, pz = (r) => (r - (ROWS - 1) / 2) * SQUARE;
 export const cellOf = (x, z) => cl(Math.round(z / SQUARE + (ROWS - 1) / 2), 0, ROWS - 1) * COLS + cl(Math.round(x / SQUARE + (COLS - 1) / 2), 0, COLS - 1);
 const NONE = KINDS.indexOf('none'), WALL = KINDS.indexOf('wall');
@@ -60,18 +63,19 @@ export function rockOf(s) {
   return { S, kind, hug, wall, run: (x) => Math.min(wall(x) + step, hug(x) + 0.1) };
 }
 
-// The five places where posts go down through a tower: raw clay, on as many floors as can be, so that the load goes straight down.
+// The three places where posts go down through a tower: raw clay, on as many floors as can be, so that the load goes straight down.
 function spots(real) {
-  return WANT.map((want) => { let best = null; for (let y = 9; y < ROWS - 1; y++) for (let x = 2; x < COLS - 2; x++) { const far = Math.abs(px(x) - want); if (far > 0.62) continue; const score = real.filter((s) => s.near[y * COLS + x] >= 1.4).length + y * 0.035 - far * 0.5; if (!best || score > best.score) best = { x, y, score }; } return best; });
+  const most = Math.min(...real.map((s) => s.wide)) - 0.35;
+  return WANT.map((want) => { let best = null; for (let y = 9; y < ROWS - 1; y++) for (let x = 2; x < COLS - 2; x++) { const far = Math.abs(px(x) - want); if (far > 0.62 || Math.abs(px(x)) > most) continue; const score = real.filter((s) => s.near[y * COLS + x] >= 1.4).length + y * 0.035 - far * 0.5; if (!best || score > best.score) best = { x, y, score }; } return best; });
 }
 // One that would stand in a room moves over a little, but never far. Where the rooms leave no place at all, it stands on the rim of the slab, in front of them.
 function postOf(s, q) {
-  let best = null; for (let b = -9; b <= 9; b++) for (let a = -7; a <= 7; a++) { const x = q.x + a, y = q.y + b; if (x < 2 || y < 5 || x > COLS - 3 || y > ROWS - 2) continue; const wide = s.near[y * COLS + x]; if (wide < 1.9) continue; const d = Math.hypot(a, b) + (wide < 2.4 ? 2 : 0); if (!best || d < best.d) best = { x: px(x), z: pz(y), d, free: (wide - 0.72) * SQUARE }; }
-  return best || { x: px(q.x), z: RIM, d: 0, free: 0.06, rim: true };
+  let best = null; for (let b = -9; b <= 9; b++) for (let a = -7; a <= 7; a++) { const x = q.x + a, y = q.y + b; if (x < 2 || y < 5 || x > COLS - 3 || y > ROWS - 2 || Math.abs(px(x)) > s.wide - 0.35) continue; const wide = s.near[y * COLS + x]; if (wide < 1.9) continue; const d = Math.hypot(a, b) + (wide < 2.4 ? 2 : 0); if (!best || d < best.d) best = { x: px(x), z: pz(y), d, free: (wide - 0.72) * SQUARE }; }
+  return best || { x: cl(px(q.x), 0.3 - s.wide, s.wide - 0.3), z: RIM, d: 0, free: 0.06, rim: true };
 }
 // From the way down of one floor to the way up of the next. Where nobody found that one, to the nearest floor below.
 function stairsOf(above, s) {
-  const dn = every(above.squares, 'down'); if (!dn.length) return null; const far = (p) => (a, b) => Math.hypot(a[0] - p[0], a[1] - p[1]) - Math.hypot(b[0] - p[0], b[1] - p[1]);
+  const dn = every(above.squares, 'down').filter((p) => Math.abs(px(p[0])) < s.wide - 0.3); if (!dn.length || s.other === above || (s.other && !every(s.squares, 'up').length && every(s.other.squares, 'up').length)) return null; const far = (p) => (a, b) => Math.hypot(a[0] - p[0], a[1] - p[1]) - Math.hypot(b[0] - p[0], b[1] - p[1]);
   const to = every(s.squares, 'up')[0] || every(s.squares, 'floor').sort(far(dn[0]))[0]; if (!to) return null; const from = dn.sort((a, b) => Math.abs(a[0] - to[0]) - Math.abs(b[0] - to[0]))[0]; return { from, to };
 }
 
@@ -99,7 +103,7 @@ function lots(whole, mapped, r, high) {
   }
   for (const lot of out) {
     // In a pile, the floors that the hero fell past are there too, as a band of clay that nobody dug.
-    let { list } = lot; if (/tower|cliff/.test(lot.build)) list = list.flatMap((s, k) => (k && s.past.length ? [{ raw: true, high: BAND, past: s.past }, { ...s, past: [] }] : [s])); lot.made = BUILDS[lot.build].make(list, r, !!lot.first);
+    let { list } = lot; if (/tower|cliff/.test(lot.build)) list = list.flatMap((s, k) => (k && s.past.length ? [{ raw: true, high: BAND, past: s.past }, { ...s, past: [] }] : [s])); lot.made = BUILDS[lot.build].make(list, r);
   } return out;
 }
 
@@ -133,18 +137,18 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   const country = countryOf(Math.abs(Math.floor(+game || 0)) % 2147483000), told = all.filter((l) => !l.sky), regions = regionsOf(told.map((l) => ({ kind: l.list.find((s) => s.theme)?.theme.kind, box: { x: l.box.x, z: l.box.z, turn: l.turn, w: l.box.w, d: l.box.d } })), Math.abs(Math.floor(+game || 0))), taleOf = (l) => regions.find((q) => q.sites.includes(told.indexOf(l)))?.tale || null;
   all.forEach((l, n) => {
     const { made } = l, p = { tale: taleOf(l), n, name: l.name, build: l.build, x: l.x, z: l.z, turn: l.turn, y: l.y, w: l.box.w, d: l.box.d, main: l.main, sky: l.sky, home: l === home, lawn: !!l.first && /tower|cliff/.test(l.build), storeys: [], more: made.more, box: l.box }; let last = null;
-    for (const { s: e, u, v, turn, F, k = 0, open, back = 0 } of made.floors) {
-      const high = e.raw ? e.high : HIGH, y = p.y + F, s = { id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : [e.f], past: e.raw ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + high, i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], out: open ? 0 : step * p.storeys.length, theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.l?.squares || null, items: e.l?.items || null, world: e.theme && e.theme.slab !== false ? { kind: e.theme.kind, seed: e.theme.seed, game } : null };
-      if (s.theme) Object.assign(s, { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (!s.raw) { Object.assign(s, survey(s.squares)); if (last && !last.raw && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
-      p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
+    for (const { s: e, u, v, turn, F, k = 0, open, back = 0, stack, body = HALF } of made.floors) {
+      const high = e.raw ? e.high : HIGH, y = p.y + F, own = !e.second, above = open ? null : p.storeys.findLast((o) => o.stack === stack) || null, s = { wide: e.raw ? body : (e.wide ?? HALF), body, half: e.half || null, twin: null, other: null, stack, above, below: null, rank: above ? above.rank + 1 : 0, whole: e.half ? e.l.squares : null, id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : own ? [e.f] : [], past: e.raw || !own ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + high, i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], out: open ? 0 : step * (above ? above.rank + 1 : 0), theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.half ? mapOf(e.l.squares, e.half) : e.l?.squares || null, items: e.l?.items || null, world: e.theme && e.theme.slab !== false ? { kind: e.theme.kind, seed: e.theme.seed, game } : null };
+      if (s.theme) Object.assign(s, { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (!s.raw) { Object.assign(s, survey(s.squares)); for (const o of [last, above]) if (o && !o.raw && o.theme.kind === s.theme.kind) while ([last, above].some((q) => q && !q.raw && q.theme.kind === s.theme.kind && q.outside === s.outside)) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
+      if (!own) { s.twin = s.other = last; last.other = s; } if (above) above.below = s; p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
     }
-    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.soft = s.soft.map((v, x) => v + (Math.min(v, 2) - v) * sm(3, 9, s.way ? Math.max(0, s.way[0] - px(x), px(x) - s.way[1]) / SQUARE : 9)); s.marks = marksOf(s.squares, atlas.deeds?.get(s.level), s.id, underOf(s)); }
+    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at3 = new Map(piled ? [...new Set(real.map((s) => s.stack))].map((n) => [n, spots(real.filter((s) => s.stack === n))]) : []); for (const s of real) { s.posts = (at3.get(s.stack) || []).map((q) => postOf(s, q)); const { above } = s; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.soft = s.soft.map((v, x) => v + (Math.min(v, 2) - v) * sm(3, 9, s.way ? Math.max(0, s.way[0] - px(x), px(x) - s.way[1]) / SQUARE : 9)); s.marks = marksOf(s.squares, s.half ? deedsOf(atlas.deeds?.get(s.level), s.half) : atlas.deeds?.get(s.level), s.id, underOf(s)); }
     p.y0 = Math.min(...p.storeys.map((s) => s.y0)); p.y1 = Math.max(...p.storeys.map((s) => s.y1)); parts.push(p); l.part = p;
   });
 
   // Every way out of a level leads to the way into the next. Lanes go from the holes on the slabs to their rims, and from there it is a few steps, a bridge, a turret or a road.
-  const DOWN = ['down', 'branch down', 'portal'], UP = ['up', 'branch up', 'portal'], turrets = [], gates = [], flights = [], bridges = [], links = [], roads = [], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), on = (s, u, v) => { const [x, z, turn] = bend(s.k, u, v); return { ...spin(s.at, x, z), y: floorAt(s, u, v) + SKIN, turn: s.at.turn + turn }; };
-  const hole = (s, names) => { const c = s.squares && holeOf(s.squares, names); return c === null ? on(s, 0, 0) : on(s, ...placeOf(c)); }, lay = (s, names, goal) => { const c = holeOf(s.squares, names), l = { ...laneOf(s.squares, c, goal), hole: c }; s.lanes.push(l); return { ...l, end: on(s, ...l.pts.at(-1)) }; }, arch = (p, u, v, face, y, kind = 'arch') => gates.push({ ...spin(p, u, v), turn: p.turn + (face * Math.PI) / 2, y, kind, by: p });
+  const turrets = [], gates = [], flights = [], bridges = [], links = [], roads = [], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), on = (s, u, v) => { const [x, z, turn] = bend(s.k, u, v); return { ...spin(s.at, x, z), y: floorAt(s, u, v) + SKIN, turn: s.at.turn + turn }; };
+  const hole = (s, names) => { const c = s.squares && holeOf(s.squares, names); return c === null ? on(s, 0, 0) : on(s, ...placeOf(c)); }, lay = (s, names, goal) => { const c = holeOf(s.squares, names), l = { ...laneOf(s.squares, c, goal, s.wide), hole: c }; s.lanes.push(l); return { ...l, end: on(s, ...l.pts.at(-1)) }; }, arch = (p, u, v, face, y, on = p) => gates.push({ ...spin(on, u, v), turn: on.turn + (face * Math.PI) / 2, y, kind: 'arch', by: p });
   for (const p of parts) if (p.more.turret) { const t = p.more.turret, q = spin(p, t.u, 0); p.turret = { x: q.x, z: q.z, turn: p.turn, y0: p.y, y1: 0, doors: [{ side: 2, y: p.y }], by: [p] }; turrets.push(p.turret); }
   const between = (a, b) => {      // two that lie one before the other
     const next = hole(b, UP), from = lay(a, DOWN, (u, v, side) => (side === 2 ? 8 * far(on(a, u, v), next) : Infinity)).end, to = lay(b, UP, (u, v, side) => (side === 0 ? 30 * far(on(b, u, v), from) : Infinity)).end, turn = Math.atan2(to.x - from.x, to.z - from.z), long = far(from, to), mid = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
@@ -152,25 +156,33 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   };
   // Where the road to a floor begins: { x, y, z }. to: where it goes. out: it is the way on from the last of them
   const gateway = (s, names, to, out = false) => {
-    const p = s.part, n = p.storeys.length, SIDE = HALF + REACH, back = -(p.more.side ?? 1);
+    const p = s.part, n = p.storeys.length, SIDE = s.body + REACH, cut = s.half?.cut ?? p.more.side ?? 1, back = -cut;
     if (!s.open) {
-      const t = p.turret, low = s.i === n - 1, side = low && (out || !t) ? (out ? back : -back) : p.more.turret?.side ?? -back; if (!s.raw) { lay(s, names, (u, v, q) => (q === side ? 14 * Math.abs(v - 0.2) : Infinity)); s.doors ||= []; if (!s.doors.some((d) => d.side === side)) s.doors.push({ side, kind: 'down' }); }
-      if (low && (out || !t)) { if (!s.raw && !gates.some((g) => g.by === p && g.face === side)) { arch(p, side * (SIDE + s.out), 0.2, side, p.y); gates.at(-1).face = side; } return { ...spin(p, side * (SIDE + 0.6 + s.out), 0.2), y: p.y }; } if (!t) return { ...spin(p, side * (SIDE + 0.6), 0.2), y: p.y }; if (!t.doors.some((d) => d.side !== 2 && d.y === s.F)) t.doors.push({ side: -side, y: s.F }); return { ...spin(p, p.more.turret.u, 2.1), y: p.y };
+      const t = p.turret, low = !s.below, side = low && out ? back : cut; if (!s.raw) { const there = (s.doors ||= []).filter((d) => d.side === side).map((d) => d.z ?? 0.2); lay(s, names, (u, v, q) => (q === side ? 14 * Math.min(...(there.length ? there : [0.2]).map((z) => Math.abs(v - z))) : Infinity)); if (!there.length) s.doors.push({ side, kind: 'down' }); }
+      if (low && out) { if (!s.raw && !gates.some((g) => g.by === p && g.face === side)) { arch(p, side * (SIDE + s.out), 0.2, side, p.y, s.at); gates.at(-1).face = side; } return { ...spin(s.at, side * (SIDE + 0.6 + s.out), 0.2), y: p.y }; } if (!t) return { ...spin(p, side * (SIDE + 0.6), 0.2), y: p.y }; if (!t.doors.some((d) => d.side === -side && d.y === s.F)) t.doors.push({ side: -side, y: s.F }); return { ...spin(p, p.more.turret.u, 2.1), y: p.y };
     }
     const lined = p.build !== 'court', not = new Set([...(lined && s.i < n - 1 ? [2] : []), ...(lined && (s.i || p.build === 'hall') ? [0] : []), ...(room && p.home ? [2] : [])]), sky = p.sky; if (sky && !not.has(2)) not.add(-1).add(1).add(0);
     const l = lay(s, names, (u, v, side) => (not.has(side) ? Infinity : 7 * far(on(s, u, v), to))), e = l.end, face = { [-1]: -1, 1: 1, 0: 2, 2: 0 }[l.side], dir = e.turn + (face * Math.PI) / 2; if (p.more.walls && Math.abs(l.side) === 1) { const v = s.at === p ? 0 : (e.x - p.x) * Math.sin(p.turn) + (e.z - p.z) * Math.cos(p.turn), u = (e.x - p.x) * Math.cos(p.turn) - (e.z - p.z) * Math.sin(p.turn); p.more.walls.gates.push({ side: l.side, v }); arch(p, u + l.side * 0.52, v, l.side, e.y - 0.12); return { ...spin(p, u + l.side * 1, v), y: e.y - 0.05 }; }
     if (sky) { const q = { x: e.x + 1.9 * Math.sin(dir), z: e.z + 1.9 * Math.cos(dir), y: p.y + 0.02 }; flights.push({ x: (e.x + q.x) / 2, z: (e.z + q.z) / 2, turn: dir, long: 1.9, hi: e.y, lo: q.y, sky: true, by: p }); return q; } return { x: e.x + 0.12 * Math.sin(dir), z: e.z + 0.12 * Math.cos(dir), y: e.y, dir };
   };
-  const join = (a, b, from, to, kind = 'road', more = {}) => { const A = hole(a, from), B = hole(b, to), p = gateway(a, from, B, more.out), q = gateway(b, to, A), link = { from: a, to: b, by: kind }; roads.push({ p, q, kind, link }); links.push(link); if (kind === 'magic') for (const [e, s] of [[p, a], [q, b]]) gates.push({ x: e.x, z: e.z, turn: e.dir ?? s.at.turn, y: e.y - 0.05, kind: 'portal', by: s.part }); return link; };
-  for (const p of parts) for (let k = 1; k < p.storeys.length; k++) { const a = p.storeys[k - 1], b = p.storeys[k]; if (!a.open) links.push({ from: a, to: b, by: 'stairs' }); else if (p.build === 'court') join(a, b, DOWN, UP); else between(a, b); }
+  // Which half of a level a way leads to: the one with the hole, or else the one where anything was found.
+  const head = (s) => s.twin || s, found = (s) => s.squares.some(Boolean), pick = (s, names) => { if (!s.other) return s; for (const n of names) for (const q of [s, s.other]) if (holeOf(q.squares, [n]) !== null) return q; return found(s) ? s : s.other; };
+  const join = (a, b, from, to, kind = 'road', more = {}) => { a = pick(a, from); b = pick(b, to); const A = hole(a, from), B = hole(b, to), p = gateway(a, from, B, more.out), q = gateway(b, to, A), link = { from: a, to: b, by: kind }; roads.push({ p, q, kind, link }); links.push(link); if (kind === 'magic') for (const [e, s] of [[p, a], [q, b]]) gates.push({ x: e.x, z: e.z, turn: e.dir ?? s.at.turn, y: e.y - 0.05, kind: 'portal', by: s.part }); return link; };
+  // In a tower what was cut through goes on by the turret, and so does a way down that does not come out right over the way in.
+  const wind = (s) => { const { doors } = s.part.turret, side = -s.half.cut; if (!doors.some((d) => d.side === side && d.y === s.F)) doors.push({ side, y: s.F }); };
+  for (const p of parts) if (p.turret) {
+    const tops = p.storeys.filter((s) => s.half && !s.twin); for (const a of tops) { const two = [a, a.other], all = two.every(found); for (const s of two) { if (s.half.doors.length) { s.doors = s.half.doors.map((y) => ({ side: s.half.cut, kind: 'down', z: pz(y) })); wind(s); } else if (all) { gateway(s, [], null); wind(s); } } links.push({ from: a, to: a.other, by: 'turret' }); }
+    for (const [k, b] of tops.entries()) if (k && !b.stairs && !b.other.stairs) { const from = pick(tops[k - 1].other, DOWN), to = pick(b, UP); gateway(from, DOWN, null); gateway(to, UP, null); links.push({ from, to, by: 'turret' }); }
+  }
+  for (const p of parts) for (let k = 1; k < p.storeys.length; k++) { const a = p.storeys[k - 1], b = p.storeys[k]; if (!a.open) { if (b.above && (b.above.raw || b.raw || b.stairs)) links.push({ from: b.above, to: b, by: 'stairs' }); } else if (p.build === 'court') join(a, b, DOWN, UP); else between(a, b); }
   for (const [a, b] of chain) if (!a.sky) join(a.part.storeys.at(-1), b.part.storeys[0], DOWN, UP, 'road', { out: true });
-  const joins = [...chain.map(([a, b]) => ({ from: a.part.storeys.at(-1), to: b.part.storeys[0], kind: 'stairs', up: false })), ...whole.joins.map((j) => ({ from: byFloor.get(whole.floors[j.from]), to: byFloor.get(whole.floors[j.to]), kind: j.kind, up: j.up }))].filter((j) => j.from && j.to && j.from !== j.to), linked = (a, b) => links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a));
-  for (const j of joins) if (!linked(j.from, j.to)) { const way = (up) => (up ? ['branch up', ...UP] : ['branch down', ...DOWN]); if (j.kind === 'portal') join(j.from, j.to, ['portal', ...DOWN], ['portal', ...UP], 'magic'); else join(j.from, j.to, way(j.up), way(!j.up), 'road', { out: j.from.i === j.from.part.storeys.length - 1 && j.from.i > 0 }); }
+  const joins = [...chain.map(([a, b]) => ({ from: a.part.storeys.at(-1), to: b.part.storeys[0], kind: 'stairs', up: false })), ...whole.joins.map((j) => ({ from: byFloor.get(whole.floors[j.from]), to: byFloor.get(whole.floors[j.to]), kind: j.kind, up: j.up }))].filter((j) => j.from && j.to && j.from !== j.to), linked = (a, b) => links.some(({ from: p, to: q }) => (head(p) === head(a) && head(q) === head(b)) || (head(p) === head(b) && head(q) === head(a)));
+  for (const j of joins) if (!linked(j.from, j.to)) { const way = (up) => (up ? ['branch up', ...UP] : ['branch down', ...DOWN]); if (j.kind === 'portal') join(j.from, j.to, ['portal', ...DOWN], ['portal', ...UP], 'magic'); else join(j.from, j.to, way(j.up), way(!j.up), 'road', { out: true }); }
   // The way in, from the surface; and from there the way to the Planes, for whoever got so far.
-  const first = parts.find((p) => p.lawn) || parts[all.findIndex((l) => l.first)], sky = parts.find((p) => p.sky); let start = null; if (first && !first.lawn) { const s = first.storeys[0]; start = gateway(s, UP, { x: s.at.x * 1.4, z: s.at.z - 30 }); const d = start.dir ?? 0; start = { ...start, x: start.x + 0.75 * Math.sin(d), z: start.z + 0.75 * Math.cos(d), y: start.y - 0.03 }; } if (sky && first) join(first.storeys[0], sky.storeys.at(-1), UP, ['portal', ...UP]);
+  const first = parts.find((p) => p.lawn) || parts[all.findIndex((l) => l.first)], sky = parts.find((p) => p.sky); let start = null; if (first && !first.lawn) { const s = pick(first.storeys[0], UP); start = gateway(s, UP, { x: s.at.x * 1.4, z: s.at.z - 30 }); const d = start.dir ?? 0; start = { ...start, x: start.x + 0.75 * Math.sin(d), z: start.z + 0.75 * Math.cos(d), y: start.y - 0.03 }; } if (sky && first) join(first.storeys[0], sky.storeys.at(-1), UP, ['portal', ...UP]);
   // Nothing is left by itself: how the hero got to a place is not always known, and then it was by magic.
   for (;;) { const seen = new Set([storeys[0]]); for (const s of seen) for (const l of links) { if (l.from === s) seen.add(l.to); if (l.to === s) seen.add(l.from); } const lone = storeys.find((s) => !seen.has(s) && !s.raw); if (!lone) break; const to = [...seen].filter((s) => !s.raw && !s.part.sky).reduce((a, b) => (far(b.at, lone.at) < far(a.at, lone.at) ? b : a)); join(to, lone, ['portal', ...DOWN], ['portal', ...UP], 'magic'); }
-  if (room) { const s = home.part.storeys.at(-1), side = Math.sign(hole(s, DOWN).x) || 1, q = { x: side * (room.wide + 1), z: room.front + 0.6, y: 0 }, p = gateway(s, DOWN, q, true); roads.push({ p, q, kind: 'road', link: null }); }
+  if (room) { const s = pick(home.part.storeys.at(-1), DOWN), side = Math.sign(hole(s, DOWN).x) || 1, q = { x: side * (room.wide + 1), z: room.front + 0.6, y: 0 }, p = gateway(s, DOWN, q, true); roads.push({ p, q, kind: 'road', link: null }); }
   for (const t of turrets) t.y1 = Math.max(...t.doors.map((d) => d.y + 1.1), t.by[0].y1 + (r() < 0.5 ? -0.3 : 0.5 + 0.8 * r()));
 
   // The ground: the slabs themselves, a level place under everything else, rock behind what is dug into a hill, and lakes.

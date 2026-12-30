@@ -141,10 +141,12 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
 - `src/view/sculpture/` is the finished piece, all of it made from the game's own number and what happened in it, so it comes out the same for whoever opens a link.
-  `layout.js` says where everything stands: the levels are built together in several ways (`builds.js`: towers, terraces, halls, slabs laid into the hills), never more than eight high, with a way from
-  every stairs to where they lead (`route.js`). `scenes.js` gives each stretch of land a fairytale, which is also why its clay has another colour, and `marks.js` what stands in the
+  `layout.js` says where everything stands: the levels are built together in several ways (`builds.js`: towers, castles with two wings, terraces, halls, slabs laid into the hills), never more than eight high, with a way from
+  every stairs to where they lead (`route.js`). So that no tower looks like trays in a rack, `halves.js` cuts each level in it in two, between the way in and the way out where it can, and what was cut through goes on by a turret. `scenes.js` gives each stretch of land a fairytale, which is also why its clay has another colour, and `marks.js` what stands in the
   middle of it. `styles.js` and `shells.js` have three insides and three outsides for each part of the dungeon. `storey.js`, `open.js`, `rest.js` and `land.js` cut the clay, in workers (`cutters.js`),
-  coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
+  coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
+  The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
+  `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
 - `src/view/sculpture/room/` is the treasure room. `types.js` has the eight kinds and their three looks each, `plan.js` how large it is and what goes where, `cut.js` the clay of it, `furnish.js` and `hoard.js` what
   stands in it, `vows.js` what each kept vow brings, and `pose.js` measures how a hero can hold their things without any of it going through them. A new kind of room is one entry in `types.js`.
 - `src/game/deeds.js` notes where the hero fought, where their health fell to yellow or red, the first of each kind they slew, and what they picked up. `src/view/sculpture/fights.js` puts it on the floors: glaze, scars and small figures.

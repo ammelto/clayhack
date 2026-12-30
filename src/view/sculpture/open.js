@@ -30,7 +30,7 @@ const PATH = new Color(0xe6d2aa), WALLS = KINDS.indexOf('wall');
 export function lanes(out, s, at) {
   const tone = new Color(); for (const [j, { pts }] of (s.lanes || []).entries()) {
     let left = 0.1, n = 0; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], long = Math.hypot(bx - ax, bz - az); if (!long) continue; for (; left < long; left += 0.105) {
-      const f = left / long, x = ax + (bx - ax) * f, z = az + (bz - az) * f, kind = Math.abs(x) > HALF - 0.2 || z < BACK + 0.1 || z > FRONT - 0.1 ? 0 : s.squares[cellOf(x, z)], y = kind === WALLS ? 0.15 : kind ? 0.004 : SKIN + 0.012, [X, Y, Z, turn] = at(x, z), r = hs(j + s.id, n++, 3), way = Math.atan2(bx - ax, bz - az); tone.copy(PATH).multiplyScalar(0.82 + 0.2 * r); out.block(X, Y + y, Z, (kind ? 0.085 : 0.15) * (0.9 + 0.2 * r), kind ? 0.022 : 0.05, 0.085, tone, way + turn + 0.3 * (r - 0.5));
+      const f = left / long, x = ax + (bx - ax) * f, z = az + (bz - az) * f, kind = Math.abs(x) > (s.wide ?? HALF) - 0.2 || z < BACK + 0.1 || z > FRONT - 0.1 ? 0 : s.squares[cellOf(x, z)], y = kind === WALLS ? 0.15 : kind ? 0.004 : SKIN + 0.012, [X, Y, Z, turn] = at(x, z), r = hs(j + s.id, n++, 3), way = Math.atan2(bx - ax, bz - az); tone.copy(PATH).multiplyScalar(0.82 + 0.2 * r); out.block(X, Y + y, Z, (kind ? 0.085 : 0.15) * (0.9 + 0.2 * r), kind ? 0.022 : 0.05, 0.085, tone, way + turn + 0.3 * (r - 0.5));
     } left -= long; }
   }
 }
