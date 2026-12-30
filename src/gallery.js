@@ -3,7 +3,8 @@
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
 // ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
-// ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one.
+// &apart=1.1 puts the rows closer together and looks down on them as the game does; &only=blades is only the objects in that file.
+// ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one, and ?show=held everything there is to wield.
 import { SCULPTORS } from './models/props/hands.js';
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
@@ -14,11 +15,12 @@ import { wornOn } from './game/pack.js';
 import { everyone, roleOf } from './game/roles.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
+import { arm } from './view/hands.js';
 import { THEME_NAMES, themeFor } from './view/themes.js';
 
 const WAYS = THEME_NAMES.map((n) => themeFor(n, n)).filter((t, i, l) => t.walls !== 'plain' && l.findIndex((o) => o.walls === t.walls) === i).map((t) => `${t.walls}/${t.wall.toString(16)}/${t.floor.toString(16)}`);
 const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], show = q.get('show') || 'creatures';
-const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 3, tool: 3, rock: 7, chain: 6 };
+const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 6, tool: 3, rock: 7, chain: 6, ball: 6 };
 const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
 const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], ['low boots']], [['red dragon scale mail'], ['cloak of protection', 13], ['dwarvish iron helm'], ['x amulet', 6]], [['robe', 1], ['cornuthaum'], ['speed boots'], ['x ring', 1, 'ring1'], ['x ring', 4, 'ring2']], [['Hawaiian shirt'], ['alchemy smock', 15], ['fedora'], ['blindfold']]];
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
@@ -30,8 +32,9 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === "corpses" ? ["kitten", "newt", "gnome", "jackal", "x"].flatMap((name) => ["corpse", "statue"].map((kind) => ({ kind, name, letter: "Z", color: 9 })))
   : show === 'outfits' ? OUTFITS.flatMap((set) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, ...(set && { wears: Object.fromEntries(set.map((t) => [t[2] || wornOn(object(...t)), object(...t)])) }) })))
   : show === 'worn' ? objects.filter((d) => d.file !== 'shields' || !/shield/.test(first(d.name))).flatMap((d) => (/^(armor|suits|shields)$/.test(d.file) && d.name && !/shield/.test(first(d.name)) ? [first(d.name)] : [])).map((n) => ({ kind: 'creature', name: q.get('hero') || 'valkyrie', letter: '@', color: 15, wears: { [wornOn(object(n))]: object(n) }, label: n }))
+  : show === 'held' ? objects.filter((d) => new RegExp(q.get('only') || '^(blades|hafted|shot|shields|toolbox)$').test(d.file) && first(d.name)).map((d) => ({ kind: 'creature', name: q.get('hero') || 'valkyrie', letter: '@', color: 15, holds: { [d.file === 'shields' ? 'shield' : 'weapon']: { kind: 'object', name: first(d.name), cls: first(d.cls), color: 6 } }, label: first(d.name) }))
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
-  : show === 'objects' ? objects.map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? 1 }))
+  : show === 'objects' ? objects.filter((d) => new RegExp(q.get('only') || '.').test(d.file)).map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? (/^(blades|hafted|shot)$/.test(d.file) ? 6 : 3) }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-carry', 'arm-fore', 'arm-upper', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
   : show === 'sculptors' ? Object.keys(SCULPTORS).map((by) => ({ kind: 'prop', name: q.get('hand') || 'hand-brush', by, label: by }))
@@ -50,10 +53,10 @@ const cols = +q.get('cols') || Math.ceil(Math.sqrt(specs.length * 1.9)), rows = 
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
 scene.background = new THREE.Color(0x3a3046); const set = claySet(scene, { light: 'studio', size: Math.max(6, cols * 1.3), backdrop: 0x8f82b0, shadowSize: Math.max(cols, rows * 1.5) }); setupRenderer(r, set);
 r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false);
-const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'sculptors' ? 0.3 : 1, wide = cols * 1.25 + 0.2, tall = rows * 1.5, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
-cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); cam.lookAt(0, 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
+const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'sculptors' ? 0.3 : 1, wide = cols * 1.25 + 0.2, apart = +q.get('apart') || 1.9, tall = rows * apart * 0.79, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
+cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); if (q.get('apart')) cam.position.set(0, dist * 0.72, dist * 0.72); cam.lookAt(0, q.get('apart') ? 0 : 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
 specs.forEach(async (s, i) => {
-  const m = (await shelf.want(s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * 1.9; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); scene.add(m);
-  const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + 0.5).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
+  const m = (await shelf.want(s.holds ? { ...s, holds: undefined } : s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * apart; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); if (q.get('up') && m.userData.flat) { m.rotation.set(1.1, 0, 0); m.position.y += 0.4; } if (s.holds) arm(m, (slot) => s.holds[slot], false); scene.add(m);
+  const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + (q.get('apart') ? 0.42 : 0.5)).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 let f = 0; setInterval(() => { boil(f++); r.render(scene, cam); }, 1000 / 12);

@@ -5,26 +5,13 @@
 //
 // Pits, holes and trap doors go down into the floor. `hole` is what its tile leaves open for them (form/way.js).
 import * as THREE from 'three';
+import { ball, bit, disc, hoop, many, put, rock, rod, round, slab, string } from '../form/bits.js';
 import { figure } from '../form/figure.js';
 import { BONE, GOLD, WOOD, box } from '../form/ornament.js';
-import { TAU, abs, cl, floor, hypot, join, limb, line, max, min, saw, side, sin, sm, smax, ball as egg } from '../form/shapes.js';
+import { TAU, abs, cl, floor, hypot, line, max, min, saw, sin, sm, smax } from '../form/shapes.js';
 import { PIT, SHAFT, blend, dark, edgeOf, luck } from '../form/way.js';
 
 const cos = Math.cos, STEEL = 0xc9cfd8, IRON = 0x7a7e8a, RED = 0xd1483f, EARTH = 0xb98d63, ROCK = 0xa29a94, NIGHT = 0x17111c, STONE = 0xb8a48c, bowl = (t) => (abs(t) < 1 ? (1 - t * t) ** 2 : 0);
-
-// ---- bits of clay, each with the room it takes up ----
-const bit = (f, ...b) => ({ f, b });
-const ball = (x, y, z, a, b = a, c = a) => bit(egg(x, y, z, a, b, c), x - a, y - b, z - c, x + a, y + b, z + c);
-const slab = (x, y, z, w, h, d, r = 0.02) => bit(box(x, y, z, w, h, d, r), x - w, y - h, z - d, x + w, y + h, z + d);
-const disc = (x, y, z, r, h, soft = 0.02) => bit((a, b, c) => 0.9 * smax(hypot(a - x, c - z) - r, abs(b - y) - h, soft), x - r, y - h, z - r, x + r, y + h, z + r);
-const hoop = (x, y, z, R, r) => bit((a, b, c) => hypot(hypot(a - x, c - z) - R, b - y) - r, x - R - r, y - r, z - R - r, x + R + r, y + r, z + R + r);
-const string = (list, steps) => bit(limb(list, steps), ...[0, 1, 2].map((k) => min(...list.map((p) => p[k] - p[3])) - 0.01), ...[0, 1, 2].map((k) => max(...list.map((p) => p[k] + p[3])) + 0.01));
-const rod = (a, b, r, q = r) => string([[...a, r], [...a.map((v, i) => (v + b[i]) / 2), (r + q) / 2], [...b, q]], 4);
-const many = (n, f) => Array.from({ length: n }, (_, i) => f(i, n > 1 ? i / (n - 1) : 0)).flat(), round = (n, f, from = 0) => many(n, (i) => { const a = from + (i / n) * TAU; return f(cos(a), sin(a), i, a); });
-// A stone with a few flats knocked off it.
-const rock = (x, y, z, r, seed = 1, flat = 0.86) => { const cuts = many(8, (i) => { const a = i * 2.4 + seed, u = sin(i * 1.7 + seed * 2) * 0.9, l = hypot(cos(a), u, sin(a)), w = [cos(a) / l, u / l, sin(a) / l]; return [side([x + w[0] * r * 0.76, y + w[1] * r * flat * 0.76, z + w[2] * r * 0.76], w)]; }), e = egg(x, y, z, r, r * flat, r); return bit((a, b, c) => { let d = e(a, b, c); for (const f of cuts) d = smax(d, f(a, b, c), 0.12 * r); return 0.9 * d; }, x - r, y - r, z - r, x + r, y + r, z + r); };
-// Presses some bits together into one piece. k: how far the seams between them are rubbed.
-const put = (P, color, list, { k = 0.008, ...o } = {}) => { const all = [list].flat(2); P.add(color, [0, 1, 2, 3, 4, 5].map((i) => (i < 3 ? min : max)(...all.map((q) => q.b[i])) + (i < 3 ? -0.012 : 0.012)), all.length > 1 ? join(k, ...all.map((q) => q.f)) : all[0].f, { detail: 46, melt: 0.016, ...o }); };
 
 // Without a floor to go down into they are drawn up out of what they stand on, as stairs are (stairs.js).
 const flattened = (g) => { const o = new THREE.Group(); g.scale.y = 0.3; g.position.y = 0.17; o.add(g); return o; };

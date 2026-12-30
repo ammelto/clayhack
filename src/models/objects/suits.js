@@ -1,34 +1,46 @@
-// Body armor, standing up like a little headless guard, and the hats that have their own shape.
-// Cornuthaums and dunce caps are both 'conical hats' until they are on your head, so they share a model.
-import { BELT, HIDE, SUITS, dark, scales } from '../bodies/outfit.js';
-import { bench, paint } from '../bodies/tools.js';
-const one = (name, make, o) => ({ name, ...o, make(K, spec) { const F = bench(K); make(F, spec); return F.g; } });
-const GOLD = 0xf2c23c;
+// Body armour and shirts, standing up like a little headless guard. What is pressed into each is what is pressed into it on whoever wears it (bodies/outfit.js).
+import { BELT, CUT, HIDE, PRINTS, SHIRTS, SUITS, dark } from '../bodies/outfit.js';
+import { as1, ball, bit, curved, lathe, less, many, only, pair, point, put, sheet, string } from '../form/bits.js';
+import { BONE, GOLD, METAL, STEEL, flat, one } from '../form/item.js';
+import { WEAVE, round, strokes } from '../form/marks.js';
+import { rules } from '../form/rules.js';
+import { hypot, press, sm, turned } from '../form/shapes.js';
 
-const suit = (name, { mark, shine, plates, coat, belt, gem, long }) => one(name, (F, { color: c }) => {
-  const color = coat ?? c, body = [F.box(0, 0.25, 0, 0.165, 0.2, 0.09, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.39, 0], [s * 0.27, 0.29, 0.03], 0.077)), long && F.cone(0, 0, 0, 0.24, 0.14, 0.24, 0.04)];
-  F.put(color, [F.cut(F.melt(0.05, ...body.filter(Boolean)), F.ball(0, 0.48, 0, 0.09))], { shine, paint: mark && mark(color), d: 44 });
-  if (plates) F.put(plates === true ? color : plates, [F.ball(-0.075, 0.34, 0.07, 0.085, 0.085, 0.05), F.ball(0.075, 0.34, 0.07, 0.085, 0.085, 0.05), ...F.both((s) => F.ball(s * 0.2, 0.39, 0, 0.1, 0.07, 0.095))], { shine, k: 0.015 });
-  F.put(belt ?? BELT, [F.ring(0, 0.14, 0, 0.145, 0.034)]); if (gem) F.put(gem, [F.ball(0, 0.14, 0.17, 0.04)], { shine: 1 });
+const DEEP = 0.86, SHAPE = [[0.002, 0.182], [0.05, 0.194], [0.15, 0.196], [0.25, 0.176], [0.34, 0.138], [0.41, 0.082]], LONG = [[0.002, 0.226], [0.06, 0.222], [0.16, 0.2], [0.27, 0.18], [0.36, 0.14], [0.43, 0.084]], { stroke, depth } = rules(0.5), { atan2, sin, cos } = Math;
+// Something laid on the front of it, at angle a and height y.
+const torso = (shape = SHAPE, arm = 0.062, reach = [0.285, 0.13]) => {
+  const top = shape.at(-1)[0], f = turned(shape, { sz: DEEP, k: 0.03 }), on = (a, y, out = 0) => { const r = f.r(y) + out; return [sin(a) * r, y, cos(a) * r * DEEP]; }, disc = (a, y, r, t, out = 0) => { const at = on(a, y, out); return bit(press(at, [sin(a), 0.12, cos(a)], r, t), at[0] - r, at[1] - r, at[2] - r, at[0] + r, at[1] + r, at[2] + r); };
+  const sleeve = (s) => string([[s * 0.115, top - 0.055, 0, arm * 1.1], [s * (reach[0] * 0.75), (top + reach[1]) / 2 + 0.01, 0.015, arm * 1.02], [s * reach[0], reach[1] + 0.03, 0.045, arm * 1.06]]), cuff = (s) => ball(s * (reach[0] + 0.03), reach[1] - 0.03, 0.06, arm * 0.66);
+  return { f, on, disc, top, form: less(0.014, less(0.02, as1(0.026, lathe(shape, { sz: DEEP, k: 0.03 }), pair(sleeve)), ball(0, top + 0.035, 0.012, 0.07, 0.075, 0.064)), pair(cuff)) };
+};
+const pressed = (cut) => { const w = WEAVE[cut]; return w && { fine: () => (x, y, z) => w(atan2(x, z / DEEP) * 0.19, y) * sm(0.4, 0.34, y), detail: 54 }; };
+const belt = (P, t, color, y = 0.1, gem) => { const r = t.f.r(y) + 0.006; put(P, color, bit((x, h, z) => hypot(hypot(x, z / DEEP) - r, (h - y) * 0.8) - 0.022, -r - 0.03, y - 0.032, -r, r + 0.03, y + 0.032, r)); if (gem) put(P, gem, t.disc(0, y, 0.042, 0.03, 0.022), METAL); };
+const drawn = (t) => ({ fine: () => strokes(t.f, [0.9, 2.1, 3.14, -2.1, -0.9].map((a) => round([[a, 0.33], [a, 0.22], [a, 0.06]])), stroke, depth) });
+
+const suit = (name, { mark, shine, plates, coat, belt: own, gem, long }) => one(name, (P, { color }) => {
+  const c = coat ?? color, cut = CUT.get(mark), t = torso(long ? LONG : SHAPE), gloss = shine ? { shine: 0.2 + shine * 0.45 } : {}; put(P, c, t.form, { ...gloss, detail: 46, ...(pressed(cut) ?? drawn(t)) });
+  // Plate is beaten in two halves for the chest, with a cap on each shoulder.
+  if (plates) put(P, plates === true ? c : plates, [only(0.016, lathe(SHAPE.map(([y, r]) => [y, r + 0.02]), { sz: DEEP, k: 0.03 }), (x, y, z) => Math.max(0.15 - y, y - 0.345, 0.03 - z)), pair((s) => ball(s * 0.165, 0.335, 0, 0.09, 0.062, 0.088))], { ...gloss, k: 0.01, detail: 50 });
+  if (cut === 'studs' || cut === 'rings') put(P, STEEL, [0.045, 0.17, 0.25, 0.325].flatMap((y, i) => many(i === 3 ? 7 : 9, (n) => { const a = ((n + (i % 2) / 2) / (i === 3 ? 7 : 9)) * 6.283; return cut === 'rings' ? less(0.006, t.disc(a, y, 0.034, 0.018, 0.004), t.disc(a, y, 0.014, 0.03, 0.022)) : t.disc(a, y, 0.022, 0.02, 0.004); })), { ...METAL, k: 0.001, melt: 0.01 });
+  belt(P, t, own ?? BELT, 0.105, gem);
 });
 
 const dragons = Object.entries(HIDE).flatMap(([c, hide]) => [
-  one(`${c} dragon scale mail`, (F) => { const p = scales(hide); F.put(hide, [F.cut(F.melt(0.05, F.box(0, 0.25, 0, 0.17, 0.21, 0.095, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.4, 0], [s * 0.27, 0.3, 0.03], 0.08))), F.ball(0, 0.49, 0, 0.09))], { paint: p, shine: 0.9, d: 46 }); F.put(0xf6ecd6, F.both((s) => [0, 1].map((i) => F.rod([s * (0.17 + i * 0.075), 0.44 - i * 0.05, 0], [s * (0.21 + i * 0.11), 0.57 - i * 0.08, -0.02], 0.034, 0.008))), { k: 0.004 }); F.put(GOLD, [F.ring(0, 0.13, 0, 0.15, 0.03), F.ball(0, 0.13, 0.175, 0.042)], { shine: 1, k: 0.01 }); }),
-  one(`${c} dragon scales`, (F) => F.put(hide, F.many(7, (i) => { const a = i * 2.4, r = i ? 0.15 + (i % 2) * 0.06 : 0; return F.at(F.ball(0, 0, 0, 0.12, 0.026, 0.145), [Math.cos(a) * r, 0.035 + (i % 3) * 0.035, Math.sin(a) * r], { y: a, x: 0.12 }); }), { k: 0.004, shine: 0.9, paint: (x, y, z) => (Math.sin(Math.hypot(x, z) * 48) > 0.62 ? dark(hide, 0.8) : hide) }), { flat: true }),
+  // Points stand up out of the shoulders, as they do out of a dragon.
+  one(`${c} dragon scale mail`, (P) => { const t = torso(); put(P, hide, t.form, { shine: 0.6, ...pressed('scales') }); put(P, BONE, pair((s) => [0, 1].map((i) => point([s * (0.14 + i * 0.065), 0.355 - i * 0.035, -0.01], [s * (0.19 + i * 0.1), 0.5 - i * 0.07, -0.035], 0.036, { flat: 0.8, tip: 0.3 }))), { k: 0.002, detail: 54 }); belt(P, t, GOLD, 0.105, GOLD); }),
+  // The hide by itself, spread out, with the spines still down the back of it.
+  flat(`${c} dragon scales`, (P) => { put(P, hide, sheet(curved([[0, -0.32], [0.1, -0.23], [0.29, -0.25], [0.2, -0.06], [0.22, 0.1], [0.3, 0.26], [0.1, 0.22], [0, 0.36], [-0.1, 0.22], [-0.3, 0.26], [-0.22, 0.1], [-0.2, -0.06], [-0.29, -0.25], [-0.1, -0.23]], 3), { y: 0.045, t: 0.045, rim: 0.026, bevel: 0.13, soft: 0.034 }), { shine: 0.6, detail: 54, fine: () => (x, y, z) => WEAVE.scales(x, z) }); put(P, dark(hide, hide === HIDE.black ? 1.7 : 0.72), many(5, (i) => ball(0, 0.092, -0.22 + i * 0.11, 0.026, 0.04 - Math.abs(i - 1.5) * 0.004, 0.044)), { k: 0.002 }); }),
 ]);
 
-export default [
-  ...dragons,
-  ...Object.entries(SUITS).map(([name, o]) => suit(name, o)),
-  one('leather jacket', (F) => { F.put(0x7a4c2e, [F.cut(F.melt(0.05, F.box(0, 0.23, 0, 0.16, 0.18, 0.09, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.36, 0], [s * 0.28, 0.17, 0.03], 0.072))), F.ball(0, 0.45, 0, 0.09))], { shine: 0.8 }); F.put(0xd9dde4, [F.rod([0, 0.08, 0.1], [0, 0.34, 0.095], 0.016)], { shine: 1 }); F.put(0x93643c, F.both((s) => F.rod([s * 0.04, 0.3, 0.09], [s * 0.11, 0.39, 0.06], 0.036, 0.024))); }),
-  one('Hawaiian shirt', (F) => { F.put(0xe8604f, [F.cut(F.melt(0.05, F.box(0, 0.21, 0, 0.165, 0.17, 0.085, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.33, 0], [s * 0.25, 0.26, 0.03], 0.078))), F.ball(0, 0.42, 0, 0.09))]); for (const [c, x, y] of [[0xffdf74, -0.09, 0.27], [0xffdf74, 0.08, 0.31], [0xfaf3e2, 0.09, 0.14], [0xffdf74, -0.07, 0.12], [0xfaf3e2, 0.0, 0.21]]) F.put(c, F.round(5, (cs, s) => F.ball(x + cs * 0.026, y + s * 0.026, 0.09, 0.02, 0.02, 0.013)), { k: 0.004, d: 66 }); }),
-  one('T-shirt', (F) => { F.put(0xf6f4f0, [F.cut(F.melt(0.05, F.box(0, 0.21, 0, 0.165, 0.17, 0.085, 0.07), ...F.both((s) => F.rod([s * 0.14, 0.33, 0], [s * 0.25, 0.26, 0.03], 0.078))), F.ball(0, 0.42, 0, 0.09))]); F.put(0xd1483f, F.both((s) => F.ball(s * 0.03, 0.24, 0.09, 0.042, 0.042, 0.018)).concat(F.rod([0, 0.17, 0.09], [0, 0.23, 0.09], 0.018, 0.045)), { k: 0.015, d: 60 }); }),
+const SHORT = [0.225, 0.2], shirt = (name) => one(name, (P) => {
+  const [coat] = SHIRTS[name], t = torso(SHAPE.map(([y, r]) => [y * 0.94, r]), 0.068, SHORT); put(P, coat, t.form, { detail: 46, ...drawn(t) });
+  // The same print, in the same places, as on whoever wears it (there the hem is at .13, and not on the floor).
+  for (const c of new Set(PRINTS[name].map((d) => d[0]))) put(P, c, PRINTS[name].filter((d) => d[0] === c).map(([, x, y]) => t.disc(Math.asin(Math.max(-1, Math.min(1, x / 0.18))), (y - 0.13) * 0.94, 0.04, 0.02, 0.006)), { k: 0.01, detail: 56, melt: 0.012 });
+});
 
-  one(['cornuthaum', 'dunce cap'], (F) => { F.put(0x4a72c4, [F.cone(0, 0, 0, 0.21, 0.02, 0.56, 0.02)]); F.put(GOLD, [F.ring(0, 0.035, 0, 0.205, 0.034), ...[[0, 0.18, 0.15], [0.09, 0.28, 0.07], [-0.08, 0.27, 0.08], [0.02, 0.38, 0.075]].map(([x, y, z]) => F.ball(x, y, z, 0.026))], { k: 0.002, shine: 1 }); }),
-  one('fedora', (F) => { F.put(0x8a5a3a, [F.disc(0, 0.04, 0, 0.32, 0.026), F.cut(F.cone(0, 0.03, 0, 0.19, 0.15, 0.21, 0.05), F.rod([0, 0.29, -0.13], [0, 0.29, 0.13], 0.06))], { k: 0.04 }); F.put(0x3a2a24, [F.ring(0, 0.09, 0, 0.18, 0.026)]); }),
-  one('dented pot', (F) => { F.put(0x5a5a68, [F.cut(F.cut(F.cone(0, 0, 0, 0.24, 0.2, 0.25, 0.04), F.ball(0.13, 0.24, 0.17, 0.09)), F.ball(-0.2, 0.12, 0.14, 0.07))], { shine: 0.8 }); F.put(0x3a3a46, [F.rod([0.2, 0.06, 0], [0.44, 0.06, 0], 0.034), F.ring(0, 0.03, 0, 0.235, 0.028)]); }),
-  one('dwarvish iron helm', (F) => { F.put(0xe8b03a, [F.keep(F.ball(0, 0.05, 0, 0.23, 0.27, 0.25), F.box(0, 0.25, 0, 0.4, 0.23, 0.4, 0.02)), F.disc(0, 0.045, 0.04, 0.27, 0.026), F.rod([0, 0.25, 0.19], [0, 0.31, -0.12], 0.036)], { k: 0.02, shine: 0.9 }); F.put(0xfff4c0, [F.ball(0, 0.2, 0.225, 0.052, 0.052, 0.034)], { shine: 1 }); }),
-  one('elven leather helm', (F) => { F.put(0x6a8a4a, [F.cone(0, 0.01, 0, 0.22, 0.05, 0.28, 0.04), F.rod([0, 0.06, 0.15], [0, 0.06, 0.32], 0.07, 0.024)], { k: 0.05 }); F.put(0xd1483f, [F.rod([0.16, 0.1, -0.03], [0.24, 0.36, -0.16], 0.036, 0.012)]); }), one('orcish helm', (F) => { F.put(0x6a6870, [F.keep(F.ball(0, 0.04, 0, 0.22, 0.23, 0.22), F.box(0, 0.23, 0, 0.4, 0.22, 0.4, 0.02)), F.ring(0, 0.04, 0, 0.215, 0.034)], { k: 0.01, shine: 0.7 }); F.put(0xf6ecd6, F.both((s) => F.coil([[s * 0.2, 0.13, 0], [s * 0.31, 0.16, 0], [s * 0.35, 0.29, 0]], 0.045, 0.012))); }),
-  one('mummy wrapping', (F) => F.put(0xf0e6cc, [F.coil(F.many(22, (i, t) => [[Math.cos(i * 0.9) * (0.2 - t * 0.09), 0.06 + t * 0.2, Math.sin(i * 0.9) * (0.2 - t * 0.09)]]), 0.052), F.coil([[0.18, 0.06, 0.05], [0.3, 0.035, 0.14], [0.38, 0.035, 0.06]], 0.036, 0.03)], { k: 0.006, paint: paint.bands(0xf0e6cc, 0xc8b890, 70, 0.2, 0.75) })),
-  one('alchemy smock', (F) => { F.put(0xf6f4f0, [F.box(0, 0.24, 0, 0.17, 0.23, 0.03, 0.03), F.coil([[-0.11, 0.46, 0], [-0.08, 0.57, 0], [0.08, 0.57, 0], [0.11, 0.46, 0]], 0.022)], { k: 0.02 }); F.put(0x9ccb4f, [F.ball(-0.06, 0.3, 0.035, 0.045, 0.045, 0.014), F.ball(0.08, 0.13, 0.035, 0.036, 0.036, 0.014)], { k: 0.004 }); F.put(0xe4ddd2, [F.box(0, 0.19, 0.036, 0.08, 0.055, 0.014, 0.012)]); }),
+export default [
+  ...dragons, ...Object.entries(SUITS).map(([name, o]) => suit(name, o)),
+  // Turned-down collar, and a zip.
+  one('leather jacket', (P) => { const t = torso(SHAPE.map(([y, r]) => [y * 0.94, r]), 0.06); put(P, 0x7a4c2e, t.form, { shine: 0.45, detail: 46, ...drawn(t) }); put(P, STEEL, string([0.03, 0.12, 0.2, 0.28].map((y) => [...t.on(0, y, 0.004), 0.018])), METAL); put(P, 0x93643c, pair((s) => string([[...t.on(s * 0.16, 0.25, 0.012), 0.022], [...t.on(s * 0.5, 0.31, 0.012), 0.032], [...t.on(s * 1.1, 0.35, 0.01), 0.026]])), { k: 0.002 }); }),
+  shirt('Hawaiian shirt'), shirt('T-shirt'),
 ];
