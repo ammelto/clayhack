@@ -5,7 +5,7 @@
 //   - the hand of the sculptor (`tool` in models/props/hands.js): along the foot of each wall, where it was joined to the slab and the join was worked in.
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
-import { KINDS, damp } from './memory.js';
+import { GROUND, KINDS, damp } from './memory.js';
 
 const FINE = 40, ROUGH = 32;      // points to a square, of the dents and of the colours
 export const TOOLS = ['none', 'pinch', 'brush', 'fork', 'rib', 'smooth'];
@@ -24,9 +24,9 @@ float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 `;
 // Each mark is a square of the picture, half as big again as the mark, so that there is room for the clay that was pushed out around it.
 const VERT = /* glsl */`
-attribute vec4 aPlace; attribute vec4 aLook; attribute vec4 aColor; varying vec2 vP; varying vec4 vLook; varying vec4 vColor;
+attribute vec4 aPlace; attribute vec4 aLook; attribute vec4 aColor; attribute vec2 aLayer; varying vec2 vP; varying vec4 vLook; varying vec4 vColor; varying vec2 vLayer;
 void main(){
-  vP = position.xy * 1.6; vLook = aLook; vColor = aColor; vec2 p = vP * aPlace.zw; float s = sin(aLook.x), c = cos(aLook.x);
+  vLayer = aLayer; vP = position.xy * 1.6; vLook = aLook; vColor = aColor; vec2 p = vP * aPlace.zw; float s = sin(aLook.x), c = cos(aLook.x);
   vec2 at = aPlace.xy + vec2(p.x * c + p.y * s, -p.x * s + p.y * c);
   gl_Position = vec4((at.x + 0.5) / ${COLS}.0 * 2.0 - 1.0, (at.y + 0.5) / ${ROWS}.0 * 2.0 - 1.0, 0.0, 1.0);
 }`;
@@ -41,6 +41,7 @@ float far(vec2 p){
   if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) return abs(p.x + 0.16 * wNoise(vec2(p.y * 1.7, seed))) - 1.0;
   if (kind < 3.5) return length(vec2(p.x * (1.35 + 0.35 * p.y), p.y)) - 1.0;
   float a = atan(p.y, p.x), r = length(p); vec2 way = vec2(cos(a), sin(a));
+  if (kind > 11.5) return length(vec2(p.x * (1.1 + 0.3 * p.y) + 0.14 * wNoise(vec2(p.y * 1.4, seed)), p.y)) - 1.0 + 0.22 * wNoise(vec2(p.x * 3.5, seed));      // a footprint rubbed along: streaks
   if (kind > 10.5) return length(vec2(p.x * (1.3 + 0.6 * p.y), p.y)) - 1.0;
   if (kind > 9.5) {      // a splash: ragged, with tongues, and drops that went further
     float wet = r / (0.64 + 0.15 * wNoise(way * 1.5 + seed) + 0.17 * wNoise(way * 4.5 + seed)) - 1.0;
@@ -54,14 +55,19 @@ float far(vec2 p){
   for (int i = 0; i < 4; i++) { float t = float(i) * 1.7 + seed; blot = min(blot, length(p - vec2(cos(t), sin(t)) * (0.95 + 0.25 * wHash(vec2(t, 1.0)))) / (0.09 + 0.1 * wHash(vec2(t, 2.0))) - 1.0); }
   return blot;
 }`;
+// How high the clay is comes in two layers, and is the sum of both (uneven): red is the ground as something big has shaped it, green what was pressed
+// into that. In each, what comes later covers what was there: a footprint only other footprints, so that one in a groove is a dent in the groove. What
+// shapes the ground is drawn twice, the second time to wipe the green one clean. vLayer says how much of a layer a mark covers: the colour that comes
+// out is that, and the alpha is how high, which `blend` makes into layer = layer * (1 - cover) + height * cover.
 const DENT = /* glsl */`${FAR}
+varying vec2 vLayer;
 void main(){
   float d = far(vP), kind = vLook.y, blot = max(step(5.5, kind) * step(kind, 6.5), step(9.5, kind) * step(kind, 10.5)), ends = (kind > 1.5 && kind < 2.5) || (kind > 3.5 && kind < 4.5) ? smoothstep(1.25, 0.9, abs(vP.y)) : 1.0;
   float in_ = 1.0 - smoothstep(kind > 4.5 ? -0.9 : -0.55, 0.05, d), rim = exp(-pow((d - 0.2) / 0.17, 2.0));
-  if ((kind > 2.5 && kind < 3.5) || (kind > 8.5 && kind < 9.5)) rim *= 0.6 + 1.1 * smoothstep(-0.2, 0.9, vP.y);      // a heel, or a stone, piles the clay up in front of it
+  if ((kind > 2.5 && kind < 3.5) || (kind > 8.5 && kind < 9.5) || kind > 11.5) rim *= 0.6 + 1.1 * smoothstep(-0.2, 0.9, vP.y);      // a heel, or a stone, piles the clay up in front of it
   float h = (-in_ + (blot > 0.5 ? 0.15 : 0.42) * rim) * vLook.z, cover = (1.0 - smoothstep(0.25, 0.5, d)) * ends;
   if (blot > 0.5) cover *= 0.75;
-  gl_FragColor = vec4(h * cover, 0.0, 0.0, cover);
+  gl_FragColor = vec4(vLayer * cover, 0.0, vLayer.y > 0.5 && kind > 3.5 && kind < 5.5 ? 0.0 : h);
 }`;
 const STAIN = /* glsl */`${FAR}
 void main(){
@@ -69,38 +75,43 @@ void main(){
   much *= vColor.a * (0.8 + 0.2 * wNoise(vP * 4.0 + vLook.w * 3.0)); gl_FragColor = vec4(vColor.rgb * much, much);
 }`;
 
+// What is drawn into the picture of the dents, in order: [which mark, red, green].
+export const layers = (marks) => marks.flatMap((m, i) => (GROUND.includes(m.kind) ? [[i, 1, 0], [i, 0, 1]] : [[i, 0, 1]]));
+
 export class Pictures {
   constructor(renderer, most, u = worked) {
     this.renderer = renderer; const max = Math.min(4096, renderer.capabilities.maxTextureSize), fit = (n, format, type) => { const k = Math.min(n, max / COLS), t = new THREE.WebGLRenderTarget(Math.floor(COLS * k), Math.floor(ROWS * k), { format, type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); return t; };
     this.dents = fit(FINE, THREE.RGBAFormat, THREE.HalfFloatType); this.stains = fit(ROUGH, THREE.RGBAFormat, THREE.HalfFloatType);
     const g = this.shape = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    for (const name of ['aPlace', 'aLook', 'aColor']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4));
+    for (const [name, n] of [['aPlace', 4], ['aLook', 4], ['aColor', 4], ['aLayer', 2]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(most * 2 * n), n));
     // Whoever treads on a mark presses their own over it: what comes later covers what was there.
-    const over = (fragmentShader) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-    this.dent = over(DENT); this.stain = over(STAIN); this.mesh = new THREE.Mesh(g, this.dent); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.camera = new THREE.Camera(); this.seen = -1;
+    const over = (fragmentShader, blend = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, ...blend });
+    this.dent = over(DENT, { blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); this.stain = over(STAIN); this.mesh = new THREE.Mesh(g, this.dent); this.mesh.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.mesh); this.camera = new THREE.Camera(); this.seen = -1;
     u.uDents.value = this.dents.texture; u.uStains.value = this.stains.texture;
   }
   // Draws them again if anything has changed. Says whether it had to.
   draw(memory) {
-    if (memory.version === this.seen) return false; this.seen = memory.version; const { aPlace, aLook, aColor } = this.shape.attributes, marks = memory.marks, c = new THREE.Color(), r = this.renderer, was = { target: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() }; let stained = false;
-    marks.forEach((m, i) => { const k = memory.left(m); aPlace.setXYZW(i, m.x, m.z, m.w, m.l); aLook.setXYZW(i, m.turn, KINDS.indexOf(m.kind), m.deep * k, m.seed % 61); if (m.color != null) { c.set(m.color); stained = true; } aColor.setXYZW(i, c.r, c.g, c.b, m.color != null ? m.mix * Math.min(1, k * 1.6) : 0); });
-    this.shape.instanceCount = marks.length; for (const a of [aPlace, aLook, aColor]) a.needsUpdate = true; this.mesh.visible = marks.length > 0;
+    if (memory.version === this.seen) return false; this.seen = memory.version; const { aPlace, aLook, aColor, aLayer } = this.shape.attributes, marks = memory.marks, drawn = layers(marks), c = new THREE.Color(), r = this.renderer, was = { target: r.getRenderTarget(), color: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() }; let stained = false;
+    drawn.forEach(([n, red, green], i) => { const m = marks[n], again = green && GROUND.includes(m.kind); aLayer.setXY(i, red, green); const k = memory.left(m); aPlace.setXYZW(i, m.x, m.z, m.w, m.l); aLook.setXYZW(i, m.turn, KINDS.indexOf(m.kind), m.deep * k, m.seed % 61); if (m.color != null) { c.set(m.color); stained = true; } aColor.setXYZW(i, c.r, c.g, c.b, m.color != null && !again ? m.mix * Math.min(1, k * 1.6) : 0); });
+    this.shape.instanceCount = drawn.length; for (const a of [aPlace, aLook, aColor, aLayer]) a.needsUpdate = true; this.mesh.visible = marks.length > 0;
     r.setClearColor(0, 0); for (const [target, material] of [[this.dents, this.dent], [this.stains, this.stain]]) { if (target === this.stains && !stained && !this.stained) continue; this.mesh.material = material; r.setRenderTarget(target); r.clear(true, false, false); r.render(this.scene, this.camera); }
     this.stained = stained; r.setRenderTarget(was.target); r.setClearColor(was.color, was.alpha); return true;
   }
 }
 
 // ---- The tiles.
-const SHARED = /* glsl */`
+// How far up or down the clay is at a point of the picture of the dents. A tile is only so thick.
+export const UNEVEN = 'float uneven(vec2 dents){ return max(dents.r + dents.g, -0.17); }';
+const SHARED = /* glsl */`${UNEVEN}
 uniform sampler2D uDents; uniform sampler2D uStains; uniform sampler2D uDamp; uniform float uTool; varying vec3 vMap; varying vec3 vFace;
 vec2 onMap(vec3 p){ return vec2((p.x + 0.5) / ${COLS}.0, (p.z + 0.5) / ${ROWS}.0); }
 `;
-// Looks up a dent softly. Straight lines from point to point would show as facets from close by.
+// Looks up a dent softly: red is the ground, green what is pressed into it. Straight lines from point to point would show as facets from close by.
 const SOFT = /* glsl */`
-float dentAt(vec2 uv){
+vec2 dentAt(vec2 uv){
   vec2 size = vec2(textureSize(uDents, 0)), p = uv * size - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
   vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3, lo = (i - 0.5 + w1 / a) / size, hi = (i + 1.5 + w3 / b) / size;
-  return (texture2D(uDents, lo).r * a.x + texture2D(uDents, vec2(hi.x, lo.y)).r * b.x) * a.y + (texture2D(uDents, vec2(lo.x, hi.y)).r * a.x + texture2D(uDents, hi).r * b.x) * b.y;
+  return (texture2D(uDents, lo).rg * a.x + texture2D(uDents, vec2(hi.x, lo.y)).rg * b.x) * a.y + (texture2D(uDents, vec2(lo.x, hi.y)).rg * a.x + texture2D(uDents, hi).rg * b.x) * b.y;
 }
 // Clay that dried too fast: plates with cracks between them. How near a crack is, 1 in it.
 float cracked(vec2 p){
@@ -121,8 +132,8 @@ float tooled(float u, float v){
 `;
 const LOOK = {
   floor: /* glsl */`
-{ vec2 uv = onMap(vMap), dampness = texture2D(uDamp, uv).rg; float up = smoothstep(0.35, 0.8, vFace.y), dent = dentAt(uv) * up; vec4 stain = texture2D(uStains, uv) * up;
-  diffuseColor.rgb = diffuseColor.rgb * (1.0 - stain.a) + stain.rgb; diffuseColor.rgb *= 1.0 + clamp(dent * 9.0, -0.34, 0.12); workedH = dent; WEATHER }`,
+{ vec2 uv = onMap(vMap), dampness = texture2D(uDamp, uv).rg; vec2 dents = dentAt(uv); float up = smoothstep(0.35, 0.8, vFace.y), dent = uneven(dents) * up; vec4 stain = texture2D(uStains, uv) * up;
+  diffuseColor.rgb = diffuseColor.rgb * (1.0 - stain.a) + stain.rgb; dents *= up * 9.0; diffuseColor.rgb *= max(0.52, 1.0 + clamp(dents.r, -0.34, 0.12) + clamp(dents.g, -0.34, 0.12)); workedH = dent; WEATHER }`,
   wall: /* glsl */`
 { vec2 dampness = texture2D(uDamp, onMap(vMap)).rg; vec3 n = abs(vFace); float side = smoothstep(0.6, 0.3, n.y) * smoothstep(0.75, 0.95, max(n.x, n.z)), h = tooled(n.x > n.z ? vMap.z + 40.0 : vMap.x + 10.0, vMap.y) * side;
   diffuseColor.rgb *= 1.0 + clamp(h * 9.0, -0.28, 0.1); workedH = h; WEATHER }`,
@@ -141,7 +152,8 @@ export function work(material, sort = 'plain') {
     put('vertexShader', 'vClayPos = position;', `vClayPos = position;\n#ifdef USE_INSTANCING\n${sort === 'wall' ? 'vClayPos = (instanceMatrix * vec4(position, 1.0)).xyz;' : 'vClayPos += instanceMatrix[3].xyz * 1.7;'}\n${look ? 'vMap = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(instanceMatrix) * normal);\n' : ''}#endif`);
     if (!look) return; Object.assign(s.uniforms, worked);
     put('vertexShader', 'void main() {', `${SHARED}\nvoid main() {\nvMap = position; vFace = normal;`);
-    if (sort === 'floor') put('vertexShader', '#include <project_vertex>', 'transformed.y += texture2D(uDents, onMap(vMap)).r * smoothstep(0.12, 0.2, position.y);\n#include <project_vertex>');
+    // The sides of a tile give less the further down they are. Any steeper than this, and a deep dent would fold them over themselves and leave holes.
+    if (sort === 'floor') put('vertexShader', '#include <project_vertex>', 'transformed.y += uneven(texture2D(uDents, onMap(vMap)).rg) * smoothstep(0.03, 0.2, position.y);\n#include <project_vertex>');
     put('fragmentShader', 'void main() {', `${SHARED}${SOFT}\nvoid main() {\nfloat workedH = 0.0, workedWet = 0.0;`);
     put('fragmentShader', '#include <roughnessmap_fragment>', `${look.replace('WEATHER', WEATHER)}\n#include <roughnessmap_fragment>`);
     put('fragmentShader', '#include <metalnessmap_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.2, 0.85 * workedWet);\n#include <metalnessmap_fragment>');

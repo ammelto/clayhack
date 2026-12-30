@@ -15,7 +15,7 @@ function scene(...things) {
   const play = (events) => actors.play(director.take(events).steps), at = (id) => { const a = actors.all.get(id); return a?.group.visible ? [a.group.position.x, a.group.position.z] : null; };
   // The nearest anybody who can be seen comes to a boulder on its way, in so many poses.
   const run = (n) => { let near = Infinity; while (n--) { t += 1 / 12; for (const f of stage.onPose) f(t); for (const { now } of terrain.rolling.values()) for (const id of actors.all.keys()) { const p = at(id); if (p) near = Math.min(near, Math.hypot(p[0] - now.x, p[1] - now.y)); } } return near; };
-  play([{ t: 'clear' }, ...bare, ...things]); run(8); return { play, run, at };
+  play([{ t: 'clear' }, ...bare, ...things]); run(8); return { play, run, at, terrain };
 }
 
 describe('a boulder that rolls', () => {
@@ -26,6 +26,12 @@ describe('a boulder that rolls', () => {
   it('does not catch a dog that was still leaving when the player hurries', () => {
     const s = scene(cell(3, 5, HERO), cell(4, 5, ROCK), cell(5, 5, DOG)); s.play([cell(5, 5), cell(4, 4, DOG)]); s.run(1); s.play(push(3, 5, 1, 0));
     expect(s.run(10)).toBeGreaterThanOrEqual(CLEAR); expect(s.at(DOG.id)).toEqual([4, 4]);
+  });
+  it('leaves a groove all the way, however soon it is pushed again', () => {
+    for (const wait of [0, 1, 2, 5]) {
+      const s = scene(cell(3, 5, HERO), cell(4, 5, ROCK)); s.play(push(3, 5, 1, 0)); s.run(wait); s.play(push(4, 5, 1, 0)); s.run(10); const ways = s.terrain.memory.marks.filter((m) => m.kind === 'groove').map((m) => [m.x - m.l, m.x + m.l]).sort((a, b) => a[0] - b[0]);
+      let to = 4; for (const [a, b] of ways) { expect(a, `after ${wait}`).toBeLessThanOrEqual(to); to = Math.max(to, b); } expect(to, `after ${wait}`).toBeGreaterThanOrEqual(6);
+    }
   });
   it('stays ahead of whoever pushes it, at any pace and several squares at once', () => {
     for (const pace of [1, 2, 3, 8]) { const s = scene(cell(3, 5, HERO), cell(4, 5, ROCK)); for (let x = 3; x < 9; x++) { s.play(push(x, 5, 1, 0)); expect(s.run(pace)).toBeGreaterThanOrEqual(CLEAR); } }

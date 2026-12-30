@@ -151,7 +151,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
-  shown finished, and the hand drops them, or what is left of them, in front of the building of their class. Who gives up has no statue. Any key skips the acting, and with reduced motion there is none. `host.js` collects NetHack's last windows once
+  shown finished, and the hand drops them, or what is left of them, in front of the building of their class. Who gives up has no statue. Holding any key, button or finger down for two seconds skips the acting (`src/ui/hold.js`): a ring fills meanwhile, and a tap does nothing, as whoever has just died is often still pressing keys. With reduced motion there is no acting. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
 - `src/game/clock.js` says what time it is: a game is one day, whatever the player's own clock says. It is just before seven on the title, eight on the first level, and later with every level further down that the hero
@@ -208,7 +208,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
   key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
   - `src/view/memory.js` is what the clay remembers of each level: footprints, the furrows of whatever crawls, dents from blows and from
-    heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+    heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. Footprints that a boulder rolls over are smeared along its groove, and later ones are pressed into it. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
     cracked by lava, and leaves the marks of the sculptor's own tool (`tool` in `src/models/props/hands.js`) along the foot of the walls, where they were joined to the slab.
   - `src/view/feet.js` finds what a doll stands on, chooses where its feet come down and has the legs reach for that spot. A print is pressed there as the foot lands.
     How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.
