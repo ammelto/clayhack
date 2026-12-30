@@ -14,7 +14,7 @@ const student = (t) => /^student-/.test(t.name || ''), seat = (t) => t.name === 
 // has their legs under it, their stool under them, and their arms round what they are making.
 export function together(t, u) {
   for (const [a, b] of [[t, u], [u, t]]) {
-    if (a.make && a.make !== 'lamp' && (b.sign || student(b) || seat(b) || b.y > a.y && !b.make)) return true;
+    if (a.make && a.make !== 'lamp' && (b.sign || student(b) || seat(b) || b.y > a.y && (!b.make || b.make === 'board'))) return true;
     if (a.statue && b.name === 'shop-shelf-bare' || a.sign && !b.make) return true; if (student(a) && !student(b) && (seat(b) || b.creature || b.object || /^class-/.test(b.name || ''))) return true;
   } return false;
 }

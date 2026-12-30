@@ -128,6 +128,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/models/bodies/student.js` and what lies around them in `src/models/props/classroom.js`. `test/classroom.test.js` checks that every role has a place, and that the
   camera goes from any of them to any other through nothing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
+- The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
+  big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
+  is ever in front of the diorama. `test/plinth.test.js` keeps it so.
 - All of it is in the sculptors' workshop. The tower stands on the floor, on legs that reach past the table, so its lowest slab is always above the tabletop.
   `src/view/shop.js` says where the kiln, the potter's wheel, a table of the class and the rest go, and makes the room as wide and as high as the tower needs; the models
   are in `src/models/props/shop.js`. A wall is only there for a camera on the inner side of it, so nothing comes between when you go round the table.
