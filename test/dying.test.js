@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { HERO } from '../src/protocol.js';
 
 // Every model is a plain lump, there at once: what counts here is only who can be seen, and when.
 vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec) => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()), g = spec.kind === 'terrain' ? m : new THREE.Group().add(m); g.userData.spec = spec; return g; }, want: async () => {} }));
@@ -40,4 +41,12 @@ describe('dying', () => {
   });
   it('is over at once when hurried', () => { const { actors, bodies, lying } = scene(); actors.step([cell(corpse), die], true); expect([bodies(), lying()]).toEqual([0, 1]); });
   it('does not follow the hero to another level', () => { const { actors, run } = scene(); actors.play([[cell(corpse), die]]); run(2); actors.play([[{ do: 'reset' }], [cell(corpse)]]); expect(run(1)).toEqual([[0, 1]]); });
+});
+
+describe('a hand that takes somebody off the map', () => {
+  it('leaves nobody behind, wherever on the stage they stood, and takes nobody else', () => {
+    const { actors, terrain, run } = scene(), hero = { key: HERO, id: 1, hero: true, name: 'samurai', letter: '@', color: 15, size: 2, x: 5, y: 4 }; actors.play([[{ do: 'enter', who: hero }]]); run(6); let top = terrain.scene; while (top.parent) top = top.parent;
+    const alive = () => { let n = 0; top.traverse((o) => { if (o.userData.alive) n++; }); return n; }, me = actors.all.get(HERO); expect(alive()).toBe(2);
+    expect(actors.lift(HERO)).toBe(me); expect(alive()).toBe(1); expect(me.group.parent).toBeNull(); run(12); expect(alive()).toBe(1); expect([...actors.all.keys()]).toEqual([newt.key]); expect(actors.lift(HERO)).toBeNull();
+  });
 });
