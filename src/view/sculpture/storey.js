@@ -14,11 +14,11 @@ import { lanes } from './open.js';
 import { cellAt, onLane } from './slabs.js';
 import { rise } from '../swell.js';
 
-// How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, post: round a post and up it.
+// How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, tiles: to a floor tile, post: round a post and up it.
 export const FINE = [
   { ds: 0.12, rows: 13, wall: 84, up: 13, slab: 1, post: [8, 9], brow: 60, step: 0.11 },
-  { ds: 0.045, rows: 34, wall: 240, up: 40, slab: 2, post: [16, 26], brow: 200, step: 0.04 },
-  { ds: 0.0155, rows: 96, wall: 640, up: 130, slab: 4, post: [44, 90], brow: 640, step: 0.014 },
+  { ds: 0.045, rows: 34, wall: 240, up: 40, slab: 2, tiles: 6, post: [16, 26], brow: 200, step: 0.04 },
+  { ds: 0.0155, rows: 96, wall: 640, up: 130, slab: 4, tiles: 10, post: [44, 90], brow: 640, step: 0.014 },
 ];
 // Moss is of the colour of whatever grows there, and snow where it snows.
 const MOSS = new Map(); export const mossOf = ({ moss = 0x6f9a4a }) => { let c = MOSS.get(moss); if (!c) MOSS.set(moss, (c = new Color(moss))); return c; };
@@ -31,7 +31,7 @@ export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8f
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
 export function jobOf(layout, s) {
   const theme = s.theme || s.part.storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, wide: s.wide, half: s.half, whole: s.half ? s.whole : null, raw: s.raw, yard: s.yard, i: s.i, F: s.F, y1: s.y1, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], tower: !!s.part.turret, marks: s.marks, inside: s.inside, outside: s.outside, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, world: s.world, items: s.items, on: s.at, land: s.open && !s.part.sky ? landBy(layout.land, s.at.x - 7, s.at.z - 7, 14, 14) : null, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
+  return { id: s.id, wide: s.wide, half: s.half, whole: s.half ? s.whole : null, raw: s.raw, yard: s.yard, i: s.i, F: s.F, y1: s.y1, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, floors: theme.floors, motif: theme.motif, accent: theme.accent, seed: theme.seed, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], tower: !!s.part.turret, marks: s.marks, inside: s.inside, outside: s.outside, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, world: s.world, items: s.items, on: s.at, land: s.open && !s.part.sky ? landBy(layout.land, s.at.x - 7, s.at.z - 7, 14, 14) : null, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
 }
 
 export function cutStorey(job, q = 0) {
@@ -43,8 +43,8 @@ export function cutStorey(job, q = 0) {
 
 // How far the clay of a slab has been drawn up or pressed in, where nobody dug. Not where a lane goes over it.
 export const swellOf = (s, x, z) => { if (!s.world) return 0; const [a, b] = s.half ? offHalf(s.half, ...cellAt(x, z)) : cellAt(x, z), n = s.near[cellOf(x, z)]; return SQUARE * rise(a, b, s.world) * sm(1.4, 4.6, n) * sm(0, 0.2, Math.min(s.wide - Math.abs(x), z - BACK, FRONT - z)) * sm(0.1, 0.34, onLane(s.lanes, x, z)); };
-export function floor(out, s, { slab: n }) {
-  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, half: s.half ? X1 : null }), p = g.attributes.position, b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
+export function floor(out, s, { slab: n, tiles }) {
+  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, half: s.half ? X1 : null }), p = g.attributes.position, b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -X1 + b || x > X1 - b || z < BACK + b || z > FRONT - b; let v = y; if (rim && y > 0 && sills.some((d) => d.side * x > 0 && Math.abs(z - (d.z ?? 0.2)) < 0.12)) v = 0; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += swellOf(s, x, z) + sm(1.4, 4, s.near[c]) * (0.012 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.014 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
   g.computeVertexNormals(); out.geometry(g, { y: y0 });
 }

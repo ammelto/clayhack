@@ -1,7 +1,7 @@
 // The light of the imagination (view/dream.js): there while the game is played, and gone wherever things are real.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { Dream, FALL, duskOf } from '../src/view/dream.js';
+import { Dream, FALL, LAMP, duskOf } from '../src/view/dream.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
@@ -19,6 +19,10 @@ describe('the light of the imagination', () => {
   });
   it('has a dusk of its own for every place, which is about as bright in all of them and never grey', () => {
     expect(nights.length).toBeGreaterThan(3); for (const n of [...nights, 0x000000]) { const c = duskOf(n), light = 0.3 * c.r + 0.5 * c.g + 0.2 * c.b, hsl = {}; expect(light).toBeCloseTo(0.5, 5); c.clone().multiplyScalar(0.5).getHSL(hsl); expect(hsl.s).toBeGreaterThan(0.1); }
+  });
+  it('tints by taking light away and never by adding any, so that the marks in light clay are not lost', () => {
+    const d = new Dream(), u = d.look.uniforms; expect(LAMP).toBeLessThanOrEqual(0.1); for (const how of [{}, { wet: true }, { day: true }, { blind: true }, { dizzy: true }, { first: true }]) { d.air(how); expect(Math.max(...u.uLamp.value.toArray())).toBeLessThanOrEqual(1); }
+    d.air({}); expect(u.uGlow.value).toBeLessThanOrEqual(0.3); expect(d.look.fragmentShader).toMatch(/c \*= clamp\(pow\([^;]*, 1\.0\);/);
   });
   it('minds how it is with the hero', () => {
     const d = new Dream(), u = d.look.uniforms, now = (how) => { d.air(how); return { glow: u.uGlow.value, mist: u.uMist.value, pool: u.uPool.value, lamp: u.uLamp.value.clone() }; }, plain = now({});

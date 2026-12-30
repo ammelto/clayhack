@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { clay, noise3 } from 'claymation/kit';
 import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
-import { BOTTOM, CLIMB, EDGE, INSIDE, SEAM, TOP, cutOf, rawAt } from './dig.js';
+import { BOTTOM, CLIMB, EDGE, INSIDE, LOW_LIP, SEAM, SOUTH, TOP, besideFloor, cutOf, rawAt } from './dig.js';
 import { GROUND } from './diorama.js';
 import { opening } from './stir.js';
 import { table } from './table.js';
@@ -89,6 +89,7 @@ vec2 pinch(float a, float b, vec2 s, float near){
   if (a < -0.3) return vec2(0.0); float far = 0.44 + 0.17 * sHash(s + 1.7) + 0.3 * near; b = (b + 0.07 * (sHash(s + 8.3) - 0.5) + 0.22 * (sHash(s + 3.1) - 0.5) * a) / (0.18 + 0.035 * sHash(s + 4.7)); float t = max(0.0, a - far + 0.19) / 0.19, r = b * b + t * t, end = (sqrt(r) - 1.12) / 0.2;
   return vec2(max(0.0, 1.0 - r) * mix(0.55, 1.0, sSoft(a / far)) * (0.75 + 0.35 * sHash(s + 5.9)), t > 0.0 ? exp(-end * end) : 0.0);
 }
+uniform vec4 uNear;
 float isFloor(ivec2 c){ vec4 q = cell(c); return mod(q.a, 2.0) > 0.5 ? q.r : 0.0; }
 // All the presses in raw square c, o from its middle: three to a side that has a floor, and two that turn the corner of one.
 vec2 pinched(vec2 o, ivec2 c){
@@ -106,15 +107,21 @@ float toWall(vec2 p, ivec2 C){ float out_ = 9.0; for (int j = -1; j <= 1; j++) f
 // Inside the square of a wall: how much of the slab laps over it there, and x how high that is.
 vec2 lapped(vec2 p, ivec2 C, vec4 me){
   if (me.r <= 0.0 || mod(me.a, 2.0) > 0.5) return vec2(0.0); float near = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 c = C + ivec2(i, j); if ((i == 0 && j == 0) || c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} || cell(c).r > 0.0) continue; near = min(near, length(max(abs(p - vec2(c)) - 0.5, 0.0))); }
-  return vec2(me.b < 8.0 ? me.b + 0.03 : uMost + uBank, me.r * (1.0 - sSoft((near - 0.075 - 0.05 * sNoise(p * 3.7 + 21.0)) / 0.13)));
+  float low = max(max(uNear.x * isFloor(C - ivec2(0, 1)), uNear.y * isFloor(C + ivec2(0, 1))), max(uNear.z * isFloor(C - ivec2(1, 0)), uNear.w * isFloor(C + ivec2(1, 0))));
+  return vec2(me.b < 8.0 ? mix(uMost + uBank, me.b + 0.03, low) : uMost + uBank, me.r * (1.0 - sSoft((near - 0.075 - 0.05 * sNoise(p * 3.7 + 21.0)) / 0.13)));
 }
+// How high the clay may be at o from a square that is dug, on one side of it: it starts low there and climbs away. out_: how far out that is, and u how far past the ends.
+float sloped(float out_, float u, vec4 q){ return q.b + ${f(CLIMB)} * max(0.0, out_ - 0.5) + 14.0 * max(0.0, 0.5 - out_) + (q.a > 0.5 ? 3.5 : 4.5) * max(0.0, u - 0.5); }
 void main(){
   vec2 p = vP; ivec2 C = ivec2(floor(p + 0.5)); vec4 me = cell(C); float rough = 0.04 * sNoise(p * 1.7 + 14.0), top = uMost, k = 1.0, d = 9.0, swell = 0.0, raw = 0.0; vec2 thumbs = vec2(0.0); bool shoved = uHeap.z > 0.0;
-  for (int j = -3; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+  for (int j = -3; j <= 3; j++) for (int i = -3; i <= 3; i++) {
     ivec2 c = C + ivec2(i, j); vec4 q = cell(c); vec2 o = p - vec2(c); float own = floor(q.a * 0.5); q.a -= 2.0 * own; if (own > 0.0) { raw = max(raw, own / 8.0 * sSoft(1.0 - length(max(abs(o) - 0.5, 0.0)) / 0.14)); if (abs(i) < 2 && abs(j) < 2) thumbs = max(thumbs, own / 8.0 * pinched(o, c)); }
-    float u = max(0.0, abs(o.x) - 0.5), down = shoved && c == ivec2(uHeap.xy) ? max(q.r, uHeap.z) : q.r; if (down <= 0.0) continue;
-    if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 4.5) * u, down));
-    if (q.r > 0.0 && q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
+    float down = shoved && c == ivec2(uHeap.xy) ? max(q.r, uHeap.z) : q.r; if (down <= 0.0) continue;
+    if (q.b < 8.0) {
+      vec4 near = uNear * down; if (q.a < 0.5) near *= vec4(isFloor(c - ivec2(0, 1)), isFloor(c + ivec2(0, 1)), isFloor(c - ivec2(1, 0)), isFloor(c + ivec2(1, 0)));      // a wall is low only if the floor is behind it
+      if (near.x > 0.0) top = min(top, mix(uMost, sloped(o.y, abs(o.x), q), near.x)); if (near.y > 0.0) top = min(top, mix(uMost, sloped(-o.y, abs(o.x), q), near.y)); if (near.z > 0.0) top = min(top, mix(uMost, sloped(o.x, abs(o.y), q), near.z)); if (near.w > 0.0) top = min(top, mix(uMost, sloped(-o.x, abs(o.y), q), near.w));
+    }
+    if (q.r > 0.0 && q.a > 0.5 && abs(j) < 3 && abs(i) < 3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
   thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x), d); vec4 site = siteAt(p); vec2 join = joined(p, site), ground = groundAt(p); if (ground.g > 0.0) w += grain(p) * ground.g * sSoft((d - 0.7) / 0.6) * (1.0 - raw); w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
   float rim = (d - 0.3) / 0.085; h += 0.055 * exp(-rim * rim) * (1.0 - raw);      // a finished edge is rolled
@@ -165,7 +172,7 @@ export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; const n = COLS * ROWS, pixels = new Float32Array(n * 4);
     this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.sites = new THREE.DataTexture(new Float32Array(SLOTS * 10 * 4), SLOTS, 10, THREE.RGBAFormat, THREE.FloatType); this.where = new THREE.DataTexture(new Uint8Array(WIDE * LONG), WIDE, LONG, THREE.RedFormat); this.where.unpackAlignment = 1; this.lie = new THREE.DataTexture(new Float32Array(GROUND.w * GROUND.h * 2), GROUND.w, GROUND.h, THREE.RGFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = this.bare = false;      // bare: without the table, which somebody else is showing (passage.js)
-    this.u = { uShape: { value: null }, uSites: { value: this.sites }, uGround: { value: this.lie }, uGrain: { value: 0 }, uWhere: { value: this.where }, uMost: { value: TOP }, uBank: { value: BANK }, uCells: { value: this.cells }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uSag: { value: 0 }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.u = { uShape: { value: null }, uSites: { value: this.sites }, uGround: { value: this.lie }, uGrain: { value: 0 }, uWhere: { value: this.where }, uMost: { value: TOP }, uNear: { value: new THREE.Vector4(...SOUTH) }, uBank: { value: BANK }, uCells: { value: this.cells }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uSag: { value: 0 }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
   // All of it is to be drawn again, or the last level would still be there where this one is not dug.
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
@@ -220,7 +227,7 @@ export class Slab {
     this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
     for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
       const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; this.rawTo[i] = !c && !inside && rawAt(x, y, at) ? 1 : 0; if (!c) continue;
-      const o = i * 4, lip = c.lip ?? 9, floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] % 2 !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] += floor - d[o + 3] % 2; this.spoil(x, y); }
+      const o = i * 4, lip = c.lip ?? (!c.floor && !inside && besideFloor(x, y, at) ? LOW_LIP : 9), floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] % 2 !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] += floor - d[o + 3] % 2; this.spoil(x, y); }
     }
   }
   // Clay does not jump: it sinks open, or closes, a pose at a time. Squares that have just been found open as terrain.js brings them up,
@@ -248,18 +255,20 @@ export class Slab {
   stake() {
     const d = this.sites.image.data, out = this.where.image.data.fill(0), best = new Float32Array(out.length).fill(0.45); for (let s = 0; s < SLOTS; s++) if (d[s * 4 + 3] > 0) { const [x, z, r] = d.subarray(s * 4, s * 4 + 3), R = r + 0.45; for (let j = Math.max(0, Math.floor((z - R - z0) * PER)); j <= Math.min(LONG - 1, Math.floor((z + R - z0) * PER)); j++) for (let i = Math.max(0, Math.floor((x - R - x0) * PER)); i <= Math.min(WIDE - 1, Math.floor((x + R - x0) * PER)); i++) { const l = Math.hypot(x0 + (i + 0.5) / PER - x, z0 + (j + 0.5) / PER - z) - r, k = j * WIDE + i; if (l < best[k]) { best[k] = l; out[k] = s + 1; } } } this.where.needsUpdate = true;
   }
+  // Which sides of what is dug are the near ones (dig.js).
+  facing(near) { this.u.uNear.value.set(...near); this.anew(); }
   spoil(x, y) { const b = this.dirty ||= [x, y, x, y]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
   // Draws the shape again, as far as it has changed.
   draw() {
     const [a, b, c, d] = this.dirty, t = this.shape, r = this.terrain.stage.renderer, was = r.getRenderTarget(), k = 1 / this.step, all = this.whole; this.dirty = null; this.whole = false; this.cells.needsUpdate = true; this.listed = null; this.terrain.stage.dirty = true;
-    const box = all ? [0, 0, t.width, t.height] : [Math.max(0, Math.floor((a - 3 + OUT) * k)), Math.max(0, Math.floor((b - 3 + OUT) * k)), t.width, t.height]; if (!all) { box[2] = Math.min(t.width, Math.ceil((c + 4 + OUT) * k)) - box[0]; box[3] = Math.min(t.height, Math.ceil((d + 5 + OUT) * k)) - box[1]; }
+    const box = all ? [0, 0, t.width, t.height] : [Math.max(0, Math.floor((a - 4 + OUT) * k)), Math.max(0, Math.floor((b - 4 + OUT) * k)), t.width, t.height]; if (!all) { box[2] = Math.min(t.width, Math.ceil((c + 5 + OUT) * k)) - box[0]; box[3] = Math.min(t.height, Math.ceil((d + 5 + OUT) * k)) - box[1]; }
     t.scissorTest = true; t.scissor.set(...box); r.setRenderTarget(t); r.render(this.quad, this.camera); r.setRenderTarget(was);
   }
   // Which patches there are to see. Only where the clay is cut do they need to be fine.
   list() {
     const { stage } = this.terrain, reach = Math.ceil(stage.reach || 14) + 1, cx = Math.round(stage.at.x), now = `${cx},${reach}`; if (now === this.listed) return; this.listed = now; const { open } = this, at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : open[y * COLS + x]), put = (o, x, z) => { o.instanceMatrix.array.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], o.count++ * 16); };
     this.fine.count = this.plain.count = 0; for (let x = Math.max(-OUT, cx - reach); x <= Math.min(COLS + 1, cx + reach); x++) for (let y = -OUT; y < ROWS + OUT; y++) {
-      const me = at(x, y), wall = me === 1 && x >= 0 && y >= 0 && x < COLS && y < ROWS && this.cells.image.data[(y * COLS + x) * 4 + 3] % 2 === 0; let cut = me > 0 && me < 1; if (wall) for (let j = -1; j <= 1 && !cut; j++) for (let i = -1; i <= 1 && !cut; i++) cut = at(x + i, y + j) < 1; if (me <= 0) for (let j = -3; j <= 2 && !cut; j++) for (let i = -2; i <= 2 && !cut; i++) cut = at(x + i, y + j) > 0; put(cut ? this.fine : this.plain, x, y);
+      const me = at(x, y), wall = me === 1 && x >= 0 && y >= 0 && x < COLS && y < ROWS && this.cells.image.data[(y * COLS + x) * 4 + 3] % 2 === 0; let cut = me > 0 && me < 1; if (wall) for (let j = -1; j <= 1 && !cut; j++) for (let i = -1; i <= 1 && !cut; i++) cut = at(x + i, y + j) < 1; if (me <= 0) for (let j = -3; j <= 3 && !cut; j++) for (let i = -3; i <= 3 && !cut; i++) cut = at(x + i, y + j) > 0; put(cut ? this.fine : this.plain, x, y);
     }
     this.fine.instanceMatrix.needsUpdate = this.plain.instanceMatrix.needsUpdate = true;
   }
@@ -268,7 +277,7 @@ export class Slab {
   cloudy(show) {
     if (this.sky) this.sky.visible = show; if (!show) return; const { stage, theme } = this.terrain, STEP = 2.1, MOST = 700;
     if (!this.sky) { const put = (m) => { if (this.sky) return; let one; m.traverse((o) => { if (o.isMesh) one = o; }); work(one.material); this.sky = new THREE.InstancedMesh(one.geometry, one.material, MOST); this.sky.frustumCulled = false; this.sky.receiveShadow = true; this.root.add(this.sky); this.skyAt = null; stage.dirty = true; }, m = shelf.get({ kind: 'decor', name: 'puffs' }, put); if (m) put(m); if (!this.sky) return; }
-    const cx = Math.round(stage.at.x / STEP), cz = Math.round(stage.at.z / STEP), w = Math.ceil((stage.reach || 14) / STEP) + 1, h = Math.ceil(5.5 * Math.min(1.7, stage.back || 1)), now = [cx, cz, w, h, theme.kind].join(); if (now === this.skyAt) return; this.skyAt = now; const o = new THREE.Object3D(), c = new THREE.Color(), s = theme.seed; let n = 0;
+    const cx = Math.round(stage.at.x / STEP), cz = Math.round(stage.at.z / STEP), w = Math.ceil((stage.reach || 14) / STEP) + 1, h = Math.ceil((5.5 + 9 * Math.abs(Math.sin(stage.angle || 0))) * Math.min(1.7, stage.back || 1)), now = [cx, cz, w, h, theme.kind].join(); if (now === this.skyAt) return; this.skyAt = now; const o = new THREE.Object3D(), c = new THREE.Color(), s = theme.seed; let n = 0;
     for (let i = cx - w; i <= cx + w; i++) for (let j = cz - h - 2; j < cz + h && n < MOST; j++) { const big = 0.85 + 0.4 * hash(i, j, s + 1); o.position.set((i + (hash(i, j, s + 2) - 0.5) * 0.6) * STEP, -1.9 + 0.45 * hash(i, j, s + 3), (j + (hash(i, j, s + 4) - 0.5) * 0.6) * STEP); o.rotation.y = hash(i, j, s + 5) * 6.28; o.scale.setScalar(big); o.updateMatrix(); this.sky.setMatrixAt(n, o.matrix); this.sky.setColorAt(n++, c.set(theme.clouds).multiplyScalar(0.72 * (0.8 + 0.4 * hash(i, j, s + 6)))); }
     this.sky.count = n; this.sky.instanceMatrix.needsUpdate = this.sky.instanceColor.needsUpdate = true;
   }

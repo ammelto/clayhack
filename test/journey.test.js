@@ -6,6 +6,8 @@ import { ROLES } from '../src/game/roles.js';
 import { SCULPTORS } from '../src/models/props/hands.js';
 import { propNamed } from '../src/models/registry.js';
 import { COLS, ROWS } from '../src/protocol.js';
+import { OFF } from '../src/view/rigs.js';
+import { tiltAt } from '../src/view/zoom.js';
 import { FRONT, STOREY, WING, placeOf, rackOf } from '../src/view/rack.js';
 import { BROAD, REACH } from '../src/view/person.js';
 import { matesOf } from '../src/view/sculptor.js';
@@ -54,11 +56,11 @@ describe('the tower', () => {
     const [r] = v.axes(); v.eye.copy(v.work); v.aim(); const from = v.goal.clone(); v.pan(50, 0); expect(v.goal.clone().sub(from).normalize().dot(r)).toBeCloseTo(1);      // across is across the picture, from any side
     v.spin(9); there(); v.study(true); expect(Math.abs(v.yaw)).toBeLessThanOrEqual(Math.PI);
   });
-  it('is made of the same slabs as the map in the corner', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
+  it('is made of the same slabs as the map', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
 });
 
 // Whether a shoulder of somebody is in the picture. The camera is that of view/passage.js on its way out and in again, in the sizes of the tower.
-const BIG = 1 / SQUARE, CLOSE = Math.hypot(10, 8.6) / BIG, STEEP = Math.atan2(10, 8.6);
+const BIG = 1 / SQUARE, CLOSE = OFF / BIG, STEEP = tiltAt(1);
 const inView = (j, [w, h]) => {      // for a place: whether something that is so thick would be seen there
   const far = j.o * (1 - j.i), off = j.span / (w / h) / 2 / Math.tan(Math.PI / 12), d = Math.exp(Math.log(CLOSE) * (1 - far) + Math.log(off) * far), tilt = STEEP + (j.wideTilt - STEEP) * far, at = (j.i > 0 ? j.came : j.left).clone().lerp(j.mid, (d - CLOSE) / (off - CLOSE)).addScaledVector(j.rise, far);
   const c = new THREE.PerspectiveCamera(30, w / h, 0.05, 400), t = Math.tan(Math.PI / 12); c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.updateMatrixWorld();
@@ -115,6 +117,6 @@ describe('taking some stairs', () => {
   it('never makes the hero bigger than they are in the game, however far off the camera is', () => {
     for (const [name, args] of Object.entries(WAYS)) { const { poses } = film(...args); expect(Math.max(...poses.map((p) => p.far)), name).toBe(1); for (const { t, wide } of poses) expect(wide, `${name}, ${t.toFixed(2)}`).toBeLessThan(1 / 3 + 1e-6); }
   });
-  it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
+  it('leaves the slabs as they were, however soon it is cut short', () => { const { v, j } = film(...WAYS['a new level']); j.frame(0.8); v.journey.clear(); for (const s of [j.a, j.b]) expect(s.mesh.geometry.attributes.position.array).toEqual(tablet(s.level.squares, s.theme, { n: 3, tiles: 6 }).attributes.position.array); expect(v.hero.scale.x).toBe(1); });
   it('has its hands', () => { for (const n of HANDS) expect(propNamed(n), n).toBeTruthy(); });
 });

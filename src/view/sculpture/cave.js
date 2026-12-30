@@ -6,7 +6,9 @@ import { KINDS } from '../../game/atlas.js';
 import { meadow } from '../../game/meadow.js';
 import * as shelf from '../../models/shelf.js';
 import { COLS } from '../../protocol.js';
-import { SQUARE } from '../tablet.js';
+import { interior } from '../interior.js';
+import { ontoHalf } from './halves.js';
+import { SQUARE, figureOf } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
 import { BACK, FRONT, HALF, px, pz } from './layout.js';
@@ -16,7 +18,9 @@ import { bend, floorAt } from './slabs.js';
 import { jobOf } from './storey.js';
 import { Towns } from './town.js';
 
-const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal', tree: 'S_tree' };
+const FAR = /stair$|altar|fountain|throne|sink|grave|portal|tree/, WALLS = 0.85;      // what can be seen from far off, and how much lower the walls are here (storey.js)
+// What lay on a floor, by the squares of that floor: a half of a level (halves.js) has a map of its own.
+const lying = ({ items, half }) => { if (!half || !items) return items; const out = new Uint8Array(items.length); items.forEach((k, i) => { if (!k) return; const [x, y] = ontoHalf(half, i % COLS, Math.floor(i / COLS)); if (x >= 0 && x < COLS && Math.abs(x - (COLS - 1) / 2) <= half.many / 2) out[y * COLS + x] = k; }); return out; };
 const FINER = [0, 55, 210], MOST = [Infinity, 14, 3], KEEP = [Infinity, 24, 4], SEEN = 30;      // how many dots there have to be to a unit for each cut, how many pieces have it at once, and how many are kept. SEEN: from when what stands on a floor is drawn
 const ROOTED = (job) => job.what === 'hill' || (job.what === 'body' && !job.share);      // what things grow on
 const WARM = new THREE.Color(0xffc080), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), frustum = new THREE.Frustum(), caster = new THREE.Raycaster();
@@ -70,14 +74,15 @@ export class Cave {
   get fine() { return this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
 
   // ---- what stands on the floors ----
-  furnish() { this.sets = new Map(); for (const p of this.pieces) if (p.storey && !p.storey.raw) p.storey.squares.forEach((k, i) => { const kind = KINDS[k]; if (!MARKS[kind]) return; const x = i % COLS, y = (i - x) / COLS; const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)); this.put({ kind: 'terrain', sym: MARKS[kind], color: 7 }, p, [X, floorAt(s, px(x), pz(y)) - 0.005, Z, SQUARE * (/up|down|portal/.test(kind) ? 1.9 : 2), undefined, turn + (s.half?.turned ? Math.PI : 0)]); }); }
-  // A model that stands on a floor: [x, y, z, as it is in that section, how big, colour, turn]. It is drawn only while that floor is near enough to see it.
-  put(spec, piece, spot) { const key = shelf.keyOf(spec); let set = this.sets.get(key); if (!set) { set = { spec, spots: [], meshes: null, count: -1 }; this.sets.set(key, set); const add = (model) => { if (this.gone) return; set.model = model; this.worn = null; this.changed(); }, m = shelf.get(spec, add); if (m) set.model = m; } set.spots.push({ piece, spot }); }
+  furnish() { this.sets = new Map(); for (const p of this.pieces) if (p.storey && !p.storey.raw) for (const o of interior({ squares: p.storey.squares, items: lying(p.storey) }, p.storey.theme)) { const s = p.storey, u = px(o.x), v = pz(o.z), [X, Z, turn] = bend(s.k, u, v), own = o.spec.kind === 'terrain' && FAR.test(o.spec.sym); this.put(o.spec, p, [X, floorAt(s, u, v) - 0.004 + o.y * WALLS * SQUARE, Z, SQUARE * o.size, o.color, turn + o.turn + (own && s.half?.turned ? Math.PI : 0)], !own); } }
+  // A model that stands on a floor: [x, y, z, as it is in that section, how big, colour, turn]. It is drawn only while that floor is near enough to see it, and what is small only while
+  // that floor is cut fine, with its tiles. Only its first piece is dyed.
+  put(spec, piece, spot, small = false) { const key = shelf.keyOf(spec); let set = this.sets.get(key); if (!set) { set = { spec, small, spots: [], meshes: null, count: -1 }; this.sets.set(key, set); const add = (model) => { if (this.gone) return; set.model = model; this.worn = null; this.changed(); }, m = shelf.get(spec, add); if (m) set.model = m; } set.spots.push({ piece, spot }); }
   dress() {
-    const key = this.pieces.map((p) => (p.dots > SEEN ? 1 : 0)).join(''); if (key === this.worn) return false; this.worn = key; for (const f of this.slain) if (f.mesh) f.mesh.visible = f.piece.dots > SEEN;
+    const key = this.pieces.map((p) => (p.dots > SEEN ? 1 + (p.goal > 0) : 0)).join(''); if (key === this.worn) return false; this.worn = key; for (const f of this.slain) if (f.mesh) f.mesh.visible = f.piece.dots > SEEN;
     for (const set of this.sets.values()) {
-      if (!set.model) continue; if (!set.meshes) { set.meshes = []; set.model.updateMatrixWorld(true); set.model.traverse((m) => { if (!m.isMesh || !m.visible) return; const many = new THREE.InstancedMesh(m.geometry, m.material, set.spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false; many.userData.was = m.matrixWorld.clone(); set.meshes.push(many); this.stuff.add(many); }); }
-      let n = 0; for (const { piece, spot: [x, y, z, s, color, turn = 0] } of set.spots) { if (!(piece.dots > SEEN)) continue; for (const m of set.meshes) { m.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s)).premultiply(piece.at).multiply(m.userData.was)); if (color !== undefined) m.setColorAt(n, new THREE.Color(color)); } n++; }
+      if (!set.model) continue; if (!set.meshes) { set.meshes = []; set.model.updateMatrixWorld(true); set.model.traverse((m) => { if (!m.isMesh || !m.visible || m.userData.take) return; const many = new THREE.InstancedMesh(m.geometry, m.material, set.spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false; many.userData.was = m.matrixWorld.clone(); set.meshes.push(many); this.stuff.add(many); }); }
+      let n = 0; for (const { piece, spot: [x, y, z, s, color, turn = 0] } of set.spots) { if (!(piece.dots > SEEN) || (set.small && !(piece.goal > 0))) continue; for (const [j, m] of set.meshes.entries()) { m.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s)).premultiply(piece.at).multiply(m.userData.was)); if (!j && color != null) m.setColorAt(n, new THREE.Color(color)); } n++; }
       for (const m of set.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     } return true;
   }
@@ -86,7 +91,7 @@ export class Cave {
     this.slain = []; for (const p of this.pieces) for (const { x, y, name, letter, color } of p.storey?.marks?.firsts || []) {
       const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)), f = { piece: p, mesh: null }; this.slain.push(f); const add = (model) => {
         if (this.gone) return; const o = model.clone(), list = []; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const g = joined(list, true), col = g.attributes.color; let v = 0; for (const { material: { color: c }, geometry: { attributes: { position: n } } } of list) for (let i = 0; i < n.count; i++, v++) col.setXYZ(v, col.getX(v) * c.r, col.getY(v) * c.g, col.getZ(v) * c.b);
-        g.computeBoundingBox(); const b = g.boundingBox, k = Math.min(0.2 / (b.max.y - b.min.y), 0.17 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z)), m = (f.mesh = new THREE.Mesh(g, this.skins.glaze)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
+        g.computeBoundingBox(); const b = g.boundingBox, k = figureOf(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), m = (f.mesh = new THREE.Mesh(g, this.skins.glaze)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
       }, spec = { kind: 'creature', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
     }
   }

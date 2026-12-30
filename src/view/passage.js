@@ -10,6 +10,7 @@ import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
 import { handOf, matesOf } from './sculptor.js';
+import { OFF } from './rigs.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
@@ -26,7 +27,7 @@ export class Passage {
     const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
   }
   // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
-  leave() { this.end(); this.stage.see(false); this.terrain.keeping = true; }
+  leave() { this.end(); this.stage.see(false, true); this.terrain.keeping = true; }
 
   // Shows the way from one level to another. plan: from game/tower.js. trip: from game/stairs.js. done() is called when it is over, unless end() was.
   // Returns false when there is nothing to show.
@@ -46,7 +47,7 @@ export class Passage {
     if (!v.travel(plan, atlas, trip, { sound, back: s.back, done })) { this.on = false; return false; } const j = this.journey = v.journey, o = at(0, 0, 0);
     // One square of the slab they are going to is where it is in the game, and all the rest is round about it.
     v.tower.scale.setScalar(BIG); v.tower.position.copy(j.near).add(o).multiplyScalar(-BIG); v.tower.visible = true; v.tower.updateMatrixWorld(true); v.shop.u.uHome.value.copy(v.tower.matrixWorld).invert();
-    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = Math.atan2(10.2 * s.back - 0.2, 8.6 * s.back); this.close = Math.hypot(10.2 * s.back - 0.2, 8.6 * s.back); this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
+    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = s.slope; this.turn = s.angle - 2 * Math.PI * Math.round(s.angle / (2 * Math.PI)); this.close = OFF * s.back; this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
     for (const g of [kept.ground, T.ground]) g.slab.bare = true; A.hidden = new Set([HERO, ...this.train.map((f) => f.key)]); s.heat.strength = 0; s.reach = 99; s.shot = this; j.pose = -1; j.frame(0); this.move(); s.stale = true; return true;
   }
   world(p) { return p.applyMatrix4(this.view.tower.matrixWorld); }
@@ -82,7 +83,7 @@ export class Passage {
   shade() { const j = this.journey, c = this.night.copy(this.kept.night).lerp(this.dark, Math.min(1, j.t / j.end)); this.stage.scene.fog.color.copy(c); this.stage.scene.background.copy(c); }
   place(c) {
     const { stage: s, journey: j, back } = this, far = this.far = j.o * (1 - j.i), tilt = mix(this.tilt, j.wideTilt, far), d = this.dist = Math.exp(mix(Math.log(this.close), Math.log(this.off), far)), at = this.look.copy(j.i > 0 ? this.to : this.from).lerp(this.wide, (d - this.close) / (this.off - this.close)); this.mid.copy(at); at.addScaledVector(j.rise, BIG * far);      // it looks aside only as fast as it draws back, so that the hero stays in the picture
-    c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.zoom = mix(1, j.zoom, far); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const turn = this.turn * (1 - far), off = Math.cos(tilt) * d; c.position.set(at.x + Math.sin(turn) * off, at.y + Math.sin(tilt) * d, at.z + Math.cos(turn) * off); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.zoom = mix(1, j.zoom, far); c.updateProjectionMatrix(); c.updateMatrixWorld();
     s.reach = 99; s.scene.fog.near = mix(13 * back + 3, d + 60, far); s.scene.fog.far = mix(13 * back + 15, d + 450, far); this.view.shop.face(this.view.tower.worldToLocal(c.position.clone())); const lens = s.rig.lens; s.lens.set(Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, mix(lens[k], v, far)])));
   }
 

@@ -120,6 +120,7 @@ describe('a gamepad', () => {
     const s = setup(); expect([2, 3, 0, 1, 9].map((b) => s.tap(b)[0])).toEqual([{ do: 'key', key: 's' }, { do: 'bag' }, { do: 'here' }, ['menu', null], { do: 'settings' }]); s.stick(1, 0); s.run(); expect(s.tap(1)).toEqual([['menu', 2]]);
     expect(setup('play', true).tap(0)).toEqual([{ do: 'walk', step: 0, run: false }]);
   });
+  it('goes in behind the eyes and out again with a press of the right stick', () => { for (const first of [false, true]) expect(setup('play', first).tap(11)).toEqual([{ do: 'view' }]); });
   it('has a ring: hold, point, let go', () => { const s = setup(); s.set(4, true); s.run(); s.stick(0, 1); s.run(); s.stick(0, 0); s.run(); s.set(4, false); expect(s.run()).toEqual([{ do: 'key', key: 'item 4' }]); s.set(4, true); s.run(); s.set(4, false); expect(s.run()).toEqual([]); });
   it('works dialogs, and what was held before one opened does not press anything in it', () => {
     const s = setup(); s.stick(0, 1); s.set(0, true); s.run(); s.mode = 'dialog'; expect(s.run(900)).toEqual([]); s.stick(0, 0); s.set(0, false); s.run(); expect(s.tap(13)).toEqual([['move', [0, 1]]]); expect(s.tap(0)).toEqual([['press']]); expect(s.tap(1)).toEqual([['cancel']]);

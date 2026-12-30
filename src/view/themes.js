@@ -31,6 +31,8 @@ const THEMES = {
   Water: { late: 1, slab: false, wall: 0x8f82b0, floor: 0xb9d8e6, walls: 'plain', floors: 'slab', night: 0x113a58, marks: [], hang: [], top: [], clouds: 0x1f6288, accents: [0xffffff] },
 };
 export const THEME_NAMES = Object.keys(THEMES);
+// How what stands in a place is made there: the `form` of its doors, stairs and furniture (models/form/way.js).
+export const builtOf = ({ walls, wall, floor }) => [walls, wall, floor].map((v, i) => (i ? v.toString(16).padStart(6, '0') : v)).join('/');
 
 // `style` is the kind of wall NetHack drew: main, mines, gehennom, ludios or sokoban. `name` is the level as the status line has it.
 export function themeFor(style, name = '') {
@@ -59,16 +61,16 @@ export function roofFor(x, y, at, theme) {
 
 // What decorates one square. `at(x, y)` is the square as the player sees it: { sym, thing } or null when it has not been seen.
 // Each piece is { model, x, y, z, turn, tall, color, light }: y is up, and color is null for the model's own.
-// `trim` is what kind of room this wall is known to belong to, if any (rooms.js).
-export function decorFor(x, y, at, theme, trim = null) {
+// `trim` is what kind of room this wall is known to belong to, if any (rooms.js). from: where it is looked at from, -1 for below it on the map, as is the rule, and 1 for above.
+export function decorFor(x, y, at, theme, trim = null, from = -1) {
   const me = at(x, y), out = [], h = (s) => hash(x, y, theme.seed + s); if (!me) return out;
   const sym = (i, j) => { const c = at(x + i, y + j); return c && c.sym !== 'S_stone' ? c.sym : null; };
   const add = (model, o = {}) => out.push({ model, x, y: 0, z: y, turn: 0, tall: 1, color: null, light: 0, ...o });
   if (!WALL.test(me.sym) || me.thing) return out;
   const open = (i, j) => { const s = sym(i, j); return !!s && /room$|corr$/.test(s); }, lit = (i, j) => /^S_(room|engroom)$/.test(sym(i, j) || '');
-  if (sym(0, -1) && !WALL.test(sym(0, -1))) return out;      // cut low, so as not to hide the floor behind it: leave it bare
+  if (sym(0, from) && !WALL.test(sym(0, from))) return out;      // cut low, so as not to hide the floor behind it: leave it bare
   if (CORNER.test(me.sym)) { if (theme.corner) add(theme.corner, { y: CREST[theme.walls], turn: Math.floor(h(23) * 4) * Math.PI / 2 }); return out; }
-  const front = open(0, 1) ? [0, 1, 0] : open(1, 0) && !open(-1, 0) ? [1, 0, Math.PI / 2] : open(-1, 0) && !open(1, 0) ? [-1, 0, -Math.PI / 2] : null; if (!front) return out;
+  const front = open(0, -from) ? [0, -from, from < 0 ? 0 : Math.PI] : open(1, 0) && !open(-1, 0) ? [1, 0, Math.PI / 2] : open(-1, 0) && !open(1, 0) ? [-1, 0, -Math.PI / 2] : null; if (!front) return out;
   const face = FACE[theme.walls], [i, j, turn] = front, every = j ? x : y;
   if (trim) add(`trim-${trim}`, { x: x + i * face, z: y + j * face, turn });
   if (theme.hang.length && every % 3 === theme.n % 3) {
