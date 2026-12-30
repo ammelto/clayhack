@@ -11,6 +11,7 @@
 //   face: { nose, ears, eyes, eye, jaw, teeth, cross }      eyes: how many; eye: their colour
 //   horns, wings, tail: [kind, colour], collar, claws, hoof     colours, all of them
 //   arms: 2, heads: 1, float, coils     float: no legs, but a curl of mist; coils: a snake from the waist down, in this colour
+//   waist: they are narrower in the middle; creed: whose side they are on (kin.js)
 //   carve: (x, y, z) => deep      what is pressed into all of its body, like wrappings or blocks
 import * as THREE from 'three';
 import { figure } from '../form/figure.js';
@@ -20,6 +21,7 @@ import { PI, TAU, abs, atan2, ball, both, cl, cos, hypot, join, keep, limb, max,
 import { dressed, folds } from './outfit.js';
 import { beard, beardAt, hairdo } from './hair.js';
 import { hat, hatted } from './hats.js';
+import { creed } from './kit.js';
 import { held } from './held.js';
 import { lateOf } from '../late.js';
 import { EARS, claws, coils, collar, ears, horns, mist, nose as noseOf, shade, tail, teeth, wings } from './parts.js';
@@ -42,7 +44,7 @@ export function twoLegs(P, o, late) {
   const whole = size !== 1 && P.enter({ by: size }), low_ = () => (tall !== 1 ? P.enter({ by: [1, tall, 1] }) : null), up_ = (y, by = 1) => (tall !== 1 || by !== 1 ? P.enter({ at: [0, y * (tall - by), 0], by }) : null); let leave = low_();
   const { wide, limb: L, stroke, depth, thumb } = rules(late), W = wide * (o.wide || 1), H = 0.66, R = 0.185, top = 0.5, v = o.over || {}, robe = o.robe, skin = o.skin, coat = o.bare ? skin : o.coat, weave = WEAVE[o.cloth?.cut], gloss = o.cloth?.shine ? { shine: 0.2 + o.cloth.shine * 0.45 } : {}, beads = o.cloth?.cut === 'studs' ? [0.02, 0.018] : o.cloth?.cut === 'rings' ? [0.036, 0.018] : null, dots = o.cloth?.dots, cloth = (!weave && !beads && !dots && o.cloth?.paint) || o.paint || null, fat = (o.fat || 0) * mix(1.25, 0.7, late), low = robe ? 0 : 0.13, vest = robe && v.vest ? 0.016 : 0;
   // The weight is at the bottom: what is early is widest there, and not much wider at the shoulders.
-  const naked = o.bare && !o.hero && !robe, shape = robe ? ROBE : naked ? (o.fat ? BULK : BODY) : COAT, broad = (y) => mix(W * 1.02, mix(1, W, 0.55), cl(y / 0.5)), points = shape.map(([y, r]) => [y, r * broad(y)]), swell = (a, y) => fat * 0.085 * max(0, cos(a)) ** 1.5 * sm(0.08, mix(0.17, 0.27, late), y) * sm(0.46, 0.3, y);
+  const naked = o.bare && !o.hero && !robe, shape = robe ? ROBE : naked ? (o.fat ? BULK : BODY) : COAT, broad = (y) => mix(W * 1.02, mix(1, W, 0.55), cl(y / 0.5)), points = shape.map(([y, r]) => [y, r * broad(y) * (o.waist ? 1 - 0.09 * max(0, 1 - ((y - 0.34) / 0.11) ** 2) + 0.03 * max(0, 1 - ((y - 0.19) / 0.08) ** 2) : 1)]), swell = (a, y) => fat * 0.085 * max(0, cos(a)) ** 1.5 * sm(0.08, mix(0.17, 0.27, late), y) * sm(0.46, 0.3, y);
   const plain = turned(points, { sz: DEEP, swell, k: 0.035 }), far = (a, y) => plain.r(y) + swell(a, y) + (y > 0.2 ? vest : 0), on = (a, y, out = 0) => { const r = far(a, y) + out; return [sin(a) * r, y, cos(a) * r * DEEP]; };
   // A band round the trunk: its middle at y, half as high as h.
   const band = (y, h, t, out = 0) => (x, u, z) => { const a = atan2(x, z / DEEP), r = far(a, y) + out; return (hypot(max(abs(hypot(x, z / DEEP) - r) - t * 0.4, 0), max(abs(u - y) - h, 0)) - t) * 0.85; };
@@ -70,6 +72,10 @@ export function twoLegs(P, o, late) {
   P.as = 'gear';      // it belongs to what they wear, and lies on it
   if (o.belt) P.add(o.belt, box(reach + fat * 0.05 + 0.03, 0.24, 0.34), band(0.29, 0.016, 0.016, 0.004), { detail: 52 });
   if (o.belt && o.buckle) { const [x, y, z] = on(0, 0.29, 0.028); P.add(o.buckle, [x - 0.07, y - 0.06, z - 0.05, x + 0.07, y + 0.06, z + 0.04], moved(sd.box(0, 0, 0, 0.044, 0.036, 0.018, 0.016), [x, y, z]), { detail: 60, melt: 0.014 }); }
+  if (o.creed && !v.apron) {      // over the belt, and over whatever hangs below it
+    const over = (y) => max(o.kilt ? mix(0.236, 0.2, cl((y - o.kilt[1]) / 0.12)) * W + 0.008 : 0, v.long && !robe ? 0.224 * W : 0); P.as = 'on';
+    creed(P, B, o.creed, { low: robe ? 0.055 : 0.05, front: (out) => turned([...(robe ? [] : [[0.04, 0.19 * W], [0.1, 0.185 * W]]), ...points].map(([y, r]) => [y, max(r, y < 0.3 ? over(y) : 0) + vest + (v.trim ? 0.018 : 0) + (o.belt && y > 0.25 && y < 0.33 ? 0.02 : 0) + out]), { sz: DEEP, swell, k: 0.03 }) }); P.as = 'gear';
+  }
   if (o.armor) P.add(o.armor, box(reach + 0.07, 0.31, 0.6), join(0.02, keep(0.02, turned(points.map(([y, r]) => [y, r + thick + vest]), { sz: DEEP, swell, k: 0.03 }), side([0, 0.335, 0], [0, -1, 0])), !v.mantle && both(v.plates ? B.cap(0.085, 0.036) : B.cap(0.076, 0.022))), { ...gloss, detail: 50, fine: () => strokes(plain, [round([[-0.02, 0.45], [0, 0.4], [0.02, 0.345]])], stroke, depth) });
   if (v.zip) { P.add(v.zip, [-0.12, 0.38, 0, 0.12, 0.53, 0.26], both(roll([[...on(0.2, 0.4, 0.008), 0.022], [...on(0.5, 0.45, 0.012), 0.03], [...on(0.95, 0.485, 0.012), 0.022]])), { detail: 56 }); P.add(STEEL, [-0.04, 0.18, 0.05, 0.04, 0.47, 0.34], limb([0.2, 0.28, 0.36, 0.44].map((y) => [...on(0, y, 0.002), 0.017])), { detail: 60, melt: 0.014 }); }
   if (v.trim) P.add(v.trim, [-0.05, 0, 0.02, 0.05, 0.49, 0.36], limb([0.05, 0.13, 0.21, 0.29, 0.38, 0.46].map((y) => [...on(0, y, 0.008), 0.021])), { detail: 54, melt: 0.02 });

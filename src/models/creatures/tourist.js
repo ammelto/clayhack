@@ -1,5 +1,6 @@
 // The Tourist: a loud shirt, a straw hat and a camera, which nobody else in the class would bring. The first hero in the new shapes, and the first who grows:
 // at each of NetHack's rank titles they are a little slimmer and have one more thing on that was made with care.
+import { kin } from '../bodies/kin.js';
 import { person } from '../bodies/person.js';
 import { also, thumb } from '../form/marks.js';
 import { TAU, ball, cos, join, max, mix, moved, press, sd, sin } from '../form/shapes.js';
@@ -36,4 +37,4 @@ const posy = (P, { late, on }) => {
   P.add(HEART, round, on(join(0.004, [0, 1, 2, 3, 4].map((i) => { const t = (i / 5) * TAU; return press([at[0] + cos(t) * 0.032 * cos(a), at[1] + sin(t) * 0.032, at[2] - cos(t) * 0.032 * sin(a)], way, 0.025, 0.018); }))), { detail: 58, melt: 0.014 }); P.add(FLOWER, round, on(press(at.map((v, i) => v + way[i] * 0.013), way, 0.02, 0.02)), { detail: 62, melt: 0.01 });
 };
 
-export default { name: 'tourist', grows: true, make: (K, spec) => { const late = spec.level === undefined ? lateOf('tourist') : lateOfHero(spec.level); return person(K, { ...LOOK, cuffs: late > 0.35 ? HEART : null, hat: ['straw', STRAW, late > 0 ? BAND : null, posy] }, { late, play: spec.play }); } };
+export default { name: 'tourist', grows: true, make: (K, spec) => { const late = spec.level === undefined ? lateOf('tourist') : lateOfHero(spec.level); return person(K, { ...kin('tourist', LOOK, spec.kin), cuffs: late > 0.35 ? HEART : null, hat: ['straw', STRAW, late > 0 ? BAND : null, posy] }, { late, play: spec.play }); } };

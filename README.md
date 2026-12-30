@@ -21,6 +21,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 ## What is here
 
 - Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
+- A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
@@ -86,6 +87,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
 - `src/engine/host.js` is the only file that touches the engine's memory.
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
+- `src/models/bodies/kin.js` is what a race, a gender and an alignment do to a hero: the race makes the outline, the gender the hair, and the alignment a strip of cloth at the belt, in the colour NetHack gives the altars of that god. `kinOf()` in
+  `src/game/roles.js` says what they are now. `gallery.html?show=kin` has everybody, and `&hero=`, `&race=`, `&level=` and `&wear=` choose from them. On the title's shelf and on the picture of a shared link a hero is only their role.
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.

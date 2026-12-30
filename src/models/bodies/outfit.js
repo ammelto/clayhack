@@ -75,7 +75,7 @@ export function dressed(o, worn) {
   else if (helmet && helmet.name === o.helm && helmet.tint == null) p.hat = o.hat;      // theirs from the first day
   else if (helmet) {
     const c = color(helmet), own = HATS[helmet.name]?.(); p.hat = own ? [own[0], helmet.tint ?? own[1], own[2]] : ['helm', c, c]; p.hat2 = undefined;
-    if (p.hair && !/^(long|braids|short|fringe)$/.test(p.hair[0])) p.hair = ['short', p.hair[1]];      // or it would stick out through the top
+    if (p.hair && !/^(long|braids|plait|bob|short|fringe)$/.test(p.hair[0])) p.hair = ['short', p.hair[1]];      // or it would stick out through the top
   }
   if (eyes) { if (eyes.name === 'lenses') p.face = { ...p.face, glasses: eyes.tint ?? GOLD }; else { over.band = color(eyes, eyes.name === 'towel' ? 0xf4b04a : INK); p.face = { ...p.face, glasses: undefined }; } }
   if (amulet) { p.chain = undefined; over.gem = color(amulet); }

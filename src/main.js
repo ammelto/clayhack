@@ -13,7 +13,7 @@ import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
 import { Pile } from './game/pile.js';
-import { roleOf } from './game/roles.js';
+import { kinOf, roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
 import { Belt } from './game/belt.js';
 import { Spells, signOf } from './game/spells.js';
@@ -61,7 +61,7 @@ const $ = (id) => document.getElementById(id), show = (screen) => { document.bod
 let stage, terrain, actors, titleSet, finale, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
-const hero = () => director.state.hero && { ...director.state.hero, level: +director.state.status.level || 1, wears: director.state.gear?.worn };
+const kin = () => kinOf(director.state, atlas.begun || (playing?.role && playing)), hero = () => director.state.hero && { ...director.state.hero, level: +director.state.status.level || 1, kin: kin(), wears: director.state.gear?.worn };
 const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px), menus: () => settings.get('controls') === 'clayhack' });
 const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), refuses: (item, now) => loot.refuses(item, now), about: aboutThing, menus: bag.menus }), loot = new Loot({ can: () => box.warm() });
 // What lies at the hero's feet, on a copy of the tile. Not for a hero who cannot see it, or is somewhere else than on the map.
@@ -100,7 +100,7 @@ function aboutThing(item, side, near) {
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); actors.kin = kin; titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -191,7 +191,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m) {
   reading.close();
-  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level })).clone();
+  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level, kin: spec.kin })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; inWords(earned({ ...ended, scores }).treasures); const gone = actors.lift(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
   finale.play({ ...ended, scores }, { hero: me, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
@@ -289,7 +289,7 @@ addEventListener('visibilitychange', () => { if (document.hidden) check(true); }
 
 // Who to be, then in.
 const beside = () => (innerWidth >= 900 ? Math.min(560, innerWidth * 0.5) : 0);
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { frame(); titleSet.choose(model); } });
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); } });
 // Keep the hero clear of the form, beside it or above it, also when a phone is turned.
 const frame = () => { titleSet.low = !beside(); stage.aside(beside()); };
 addEventListener('resize', () => { if (document.body.dataset.screen === 'hero') frame(); });
