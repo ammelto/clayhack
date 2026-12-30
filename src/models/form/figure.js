@@ -7,6 +7,7 @@
 //     detail: 64                     how many steps to a square it is sculpted in
 //     melt: 0.036                    how far its seams are rubbed over; small things that are pressed on, like a tooth, take less. 0 for none
 //     own: true                  it has a material to itself, in its own colour, so that it can be made to shine
+//     glow: [colour, 0.5]        it is lit from inside, so much, as a fire is or a window with the evening behind it
 //     sunk: true                 it goes down into a hole in the floor. Anything else is shaded as if all below y = 0 were solid
 //     take: 0                    it is one version of something that is swapped for the next one, as a flame is
 //   P.part(name, [x, y, z], () => …) what is added in there hangs from a joint at that place, so that the view can move it
@@ -49,7 +50,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
   const out = (p) => (space ? p.map((v, i) => space.at[i] + space.by[i] * v) : p), fit = (f, in_ = space) => { if (!in_ || !f) return f; const { at: [X, Y, Z], by: [p, q, r] } = in_, m = min(p, q, r); return (x, y, z, most) => { const d = f((x - X) / p, (y - Y) / q, (z - Z) / r, most === undefined ? most : most / m); return typeof d === 'number' ? d * m : d; }; }, tint = (f) => { if (!space || !f) return f; const { at: [X, Y, Z], by: [p, q, r], tints } = space; if (!tints.has(f)) tints.set(f, (x, y, z) => f((x - X) / p, (y - Y) / q, (z - Z) / r)); return tints.get(f); };
   const P = {
     g, play,
-    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take, sunk = false } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || take !== undefined, take, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: detail / big, melt, ao, sunk, into: here, room }); },
+    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take, sunk = false, glow } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || !!glow || take !== undefined, take, glow, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: detail / big, melt, ao, sunk, into: here, room }); },
     hang(o) { if (space) o.position.set(...out(o.position.toArray())); here.add(o); return o; },
     enter({ at = [0, 0, 0], by = 1 }) { const was = space, b = typeof by === 'number' ? [by, by, by] : by; space = { at: out(at), by: was ? b.map((v, i) => v * was.by[i]) : b, tints: new Map() }; return () => { space = was; }; },
     in(o, run) { const leave = P.enter(o); run(); leave(); },
@@ -81,7 +82,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
       const p = geo.attributes.position, n = geo.attributes.normal, h = 0.011; c.set(me.own ? 0xffffff : color);
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), u = n.getX(i) * h, v = n.getY(i) * h, w = n.getZ(i) * h, s = (1 - 0.36 * cl((h - f(x + u, y + v, z + w)) / h) + 0.14 * cl((h + f(x - u, y - v, z - w)) / h)) * (1 + 0.09 * noise3(x * 7, y * 7, z * 7, 5)); if (paint) c.set(paint(x, y, z)); C.setXYZ(i, C.getX(i) * c.r * s, C.getY(i) * c.g * s, C.getZ(i) * c.b * s); }
     }
-    book?.tones.push(C.array.slice()); const mesh = new THREE.Mesh(geo, me.own ? clay(color, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: gloss, boil: 0, ...look }) : skin(gloss)); if (me.take !== undefined) mesh.userData.take = me.take; into.add(mesh);
+    book?.tones.push(C.array.slice()); const mesh = new THREE.Mesh(geo, me.own ? clay(color, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: gloss, boil: 0, ...look }) : skin(gloss)); if (me.take !== undefined) mesh.userData.take = me.take; if (me.glow) { mesh.material.emissive.set(me.glow[0]); mesh.material.emissiveIntensity = me.glow[1]; mesh.name = 'ember'; } into.add(mesh);
   }
   return g;
 }

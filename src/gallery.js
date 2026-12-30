@@ -52,6 +52,8 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'lots' ? lotsOf((q.get('kind') || 'mines').split(','))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^class-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))
+  // ?show=props&only=^belt: things that hang and are looked at from the front, each as big as its place.
+  : show === 'props' ? props.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'prop', name: d.name, cols: +q.get('wide') || 5, rows: +q.get('high') || 3, front: true }))
   : show === 'spells' ? props.filter((d) => /^spell:/.test(d.name)).map((d) => ({ kind: 'prop', name: d.name, label: d.name.slice(6), lift: 0.45 }))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'floors' ? Object.keys(MARKS).flatMap((m) => [0, 1, 2].map((variant) => ({ kind: 'terrain', sym: 'S_room', form: `slab/${m}/${q.get('accent') || '4a72c4'}`, variant, name: variant ? '' : m })))
@@ -60,15 +62,15 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'fixtures' ? WAYS.flatMap((form) => (q.get('syms') || 'S_fountain,S_altar,S_throne,S_grave,S_tree').split(',').map((sym) => ({ kind: 'terrain', sym, color: 0x4a72c4, form, name: `${form.split('/')[0]} ${sym}` })))
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
-const from = +q.get('from') || 0, specs = all.slice(from, from + (+q.get('n') || 999));
+const from = +q.get('from') || 0, front = show === 'props', specs = all.slice(from, from + (+q.get('n') || 999));
 const cols = +q.get('cols') || Math.ceil(Math.sqrt(specs.length * 1.9)), rows = Math.ceil(specs.length / cols);
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
 scene.background = new THREE.Color(0x3a3046); const set = claySet(scene, { light: 'studio', size: Math.max(6, cols * 1.3), backdrop: 0x8f82b0, shadowSize: Math.max(cols, rows * 1.5) }); setupRenderer(r, set);
 r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false);
 const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'sculptors' ? 0.3 : 1, wide = cols * 1.25 + 0.2, apart = +q.get('apart') || 1.9, tall = rows * apart * 0.79, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
-cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); if (q.get('apart')) cam.position.set(0, dist * 0.72, dist * 0.72); cam.lookAt(0, q.get('apart') ? 0 : 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
+cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); if (q.get('apart')) cam.position.set(0, dist * 0.72, dist * 0.72); cam.lookAt(0, q.get('apart') ? 0 : 0.3, 0); if (front) { set.backdrop.visible = false; cam.position.set(0, 0, Math.max(wide / cam.aspect, rows * 1.3) / 2 / Math.tan(THREE.MathUtils.degToRad(12))); cam.lookAt(0, 0, 0); } cam.updateMatrixWorld(); let left = specs.length;
 specs.forEach(async (s, i) => {
-  const m = s.lot ? await build(s) : (await shelf.want(s.holds ? { ...s, holds: undefined } : s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * apart; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); if (q.get('up') && m.userData.flat) { m.rotation.set(1.1, 0, 0); m.position.y += 0.4; } if (s.holds) arm(m, (slot) => s.holds[slot], false); scene.add(m);
-  const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + (q.get('apart') ? 0.42 : 0.5)).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
+  const m = s.lot ? await build(s) : (await shelf.want(s.holds ? { ...s, holds: undefined } : s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * apart; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); if (q.get('up') && m.userData.flat) { m.rotation.set(1.1, 0, 0); m.position.y += 0.4; } if (front) { m.rotation.set(+q.get('tip') || 0, +q.get('turn') || 0, 0); const b = new THREE.Box3().setFromObject(m, true), v = b.getSize(new THREE.Vector3()), k = 1 / Math.max(v.x, v.y), c = b.getCenter(new THREE.Vector3()).sub(m.position); m.scale.multiplyScalar(k); m.position.set(x, ((rows - 1) / 2 - Math.floor(i / cols)) * 1.3 + 0.05, 0).sub(c.multiplyScalar(k)); } if (s.holds) arm(m, (slot) => s.holds[slot], false); scene.add(m);
+  const n = document.createElement('span'), p = (front ? new THREE.Vector3(x, ((rows - 1) / 2 - Math.floor(i / cols)) * 1.3 - 0.5, 0) : new THREE.Vector3(x, 0, z + (q.get('apart') ? 0.42 : 0.5))).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 let f = 0; setInterval(() => { boil(f++); r.render(scene, cam); }, 1000 / 12);

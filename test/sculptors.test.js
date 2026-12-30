@@ -13,20 +13,21 @@ const meshes = (o) => { const out = []; o.updateMatrixWorld(true); o.traverse((m
 const colours = (o) => { const n = new Map(); for (const m of meshes(o)) { const c = m.geometry.attributes.color; if (c) for (let i = 0; i < c.count; i++) { const k = [c.getX(i), c.getY(i), c.getZ(i)].map((v) => Math.round(v * 5)).join(); n.set(k, (n.get(k) || 0) + 1); } else { const k = m.material.color.getHexString(); n.set(k, (n.get(k) || 0) + 1); } } return [...n.keys()].sort().join(' '); };
 afterEach(() => hired(() => null));
 
+const points = (o) => meshes(o).reduce((n, m) => n + m.geometry.attributes.position.count, 0);      // a hand and its wrist are one piece of clay
 describe('the sculptors', () => {
   it('are one for each hero, and no more', () => { expect(Object.keys(SCULPTORS).sort()).toEqual(ROLES.map((r) => r.model).sort()); });
   it('all look different', () => { const looks = ROLES.map((r) => colours(build(handOf('hand-smooth', r.model)))); expect(new Set(looks).size).toBe(ROLES.length); expect(looks).not.toContain(colours(build(handOf('hand-smooth')))); });
   it('like to work with something that there is', () => { for (const s of Object.values(SCULPTORS)) expect(ALL).toContain(`hand-${s.tool}`); });
   for (const { model } of ROLES) it(`${model}: has every hand, and no arm that is thicker than is allowed for`, () => {
     for (const name of ALL) {
-      const o = build(handOf(name, model)), p = new THREE.Vector3(), rings = new Map(); expect(meshes(o).length, name).toBeGreaterThan(1); if (!/pinch|smooth|fork|brush|rib|wire/.test(name)) continue;
+      const o = build(handOf(name, model)), p = new THREE.Vector3(), rings = new Map(); expect(points(o), name).toBeGreaterThan(700); if (!/pinch|smooth|fork|brush|rib|wire/.test(name)) continue;
       // The arm goes up from the hand: at each height it is as wide as that.
       for (const m of meshes(o)) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.y < 2.6 || p.y > 24) continue; const k = Math.floor(p.y / 0.4), r = rings.get(k) || [1e9, -1e9]; r[0] = Math.min(r[0], p.x - p.y * 0.17); r[1] = Math.max(r[1], p.x - p.y * 0.17); rings.set(k, r); } }
       for (const [k, [a, b]] of rings) expect((b - a) / 2, `${name} at ${(k * 0.4).toFixed(1)}`).toBeLessThan(THICK + 0.1);
     }
   }, 60000);
   it('have arms in two pieces, as long as they are said to be, no thicker than is allowed for, and alike where they meet', () => {
-    for (const { model } of ROLES) { const size = (name) => { const b = new THREE.Box3().setFromObject(build(handOf(name, model))); return b; }, fore = size('arm-fore'), upper = size('arm-upper'); expect(meshes(build(handOf('hand-carry', model))).length, model).toBeGreaterThan(1);
+    for (const { model } of ROLES) { const size = (name) => { const b = new THREE.Box3().setFromObject(build(handOf(name, model))); return b; }, fore = size('arm-fore'), upper = size('arm-upper'); expect(points(build(handOf('hand-carry', model))), model).toBeGreaterThan(700);
       for (const [b, long] of [[fore, FORE], [upper, UPPER]]) { expect(b.max.y, model).toBeGreaterThan(long); expect(b.max.y, model).toBeLessThan(long + ROUND + 0.1); } expect(upper.max.x, model).toBeLessThan(ROUND + 0.08); expect(upper.max.x, model).toBeGreaterThan(0.25); }
   }, 60000);
   it('are told apart by the shelf, which keeps one of each', () => { const keys = ROLES.flatMap((r) => ALL.map((n) => modelKey(handOf(n, r.model)))); expect(new Set(keys).size).toBe(ROLES.length * ALL.length); });

@@ -1,32 +1,34 @@
 // What words are carved into when there is something to read: a slab of the floor, a gravestone, a scrap of paper, a page. Seen from the front, its middle at 0
-// and its face at FACE. Its size follows game/reading.js: cols and rows are how much room the words take.
+// and its face at FACE, which is left smooth: whatever a hand did to it is round the edge. Its size follows game/reading.js: cols and rows are how much room the words take.
 import { FACE, LOOKS, tabletShape } from '../../game/reading.js';
-const EARTH = 0x8a6242, GOLD = 0xe6b542;
+import { luck, sized } from '../form/prop.js';
+const { abs, max, min, round } = Math, EARTH = 0x8a6242, GOLD = 0xe9b040;
+// Thumbs side by side along the edge of something w by h, from below it on the left round to below it on the right, or all the way.
+const nibbled = (w, h, { foot = true, top = 1 } = {}) => { const out = [], along = (x0, y0, x1, y1) => { const n = max(2, round(Math.hypot(x1 - x0, y1 - y0) / 0.5)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0.02, 0.2 + 0.05 * luck(out.length), 0.022 + 0.022 * luck(out.length, 2)]); } }; along(-w / 2, -h / 2, -w / 2, (h / 2) * top); if (top === 1) along(-w / 2, h / 2, w / 2, h / 2); along(w / 2, (h / 2) * top, w / 2, -h / 2); if (foot) along(w / 2, -h / 2, -w / 2, -h / 2); return out; };
 
 const MAKE = {
-  // A slab as it was cut out of the floor, a little worn at the edge.
-  slab: ({ sd, piece, g, w, h, look }) => g.add(piece(sd.box(0, 0, 0, w / 2, h / 2, FACE, 0.09), [-w / 2 - 0.1, -h / 2 - 0.1, -FACE - 0.05, w / 2 + 0.1, h / 2 + 0.1, FACE + 0.06], look.color, { detail: 15, floor: null, lumps: 0.6, dents: 1, seed: 9, material: { shine: look.shine || 0.2 } })),
-  // Round on top, like the ones in the dungeon, with the earth heaped up at its foot.
-  grave: ({ sd, op, piece, g, w, h, look }) => {
-    const r = w * 0.3; g.add(piece(op.blend(0.05, sd.box(0, -r / 2, 0, w / 2, h / 2 - r / 2, FACE, 0.08), sd.ellipsoid(0, h / 2 - r, 0, w / 2, r, FACE)), [-w / 2 - 0.1, -h / 2 - 0.1, -FACE - 0.05, w / 2 + 0.1, h / 2 + 0.1, FACE + 0.06], look.color, { detail: 15, floor: null, lumps: 0.6, dents: 1, seed: 4 }));
-    g.add(piece(sd.ellipsoid(0, -h / 2, 0.12, w * 0.62, 0.17, 0.26), [-w * 0.66, -h / 2 - 0.22, -0.2, w * 0.66, -h / 2 + 0.22, 0.44], EARTH, { detail: 16, floor: null, lumps: 2 }));
+  // A slab as it was cut out of the floor, its edge patted down with a thumb.
+  slab: (F, { w, h, look }) => F.put(look.color, F.thumbs(F.box(0, 0, 0, w / 2, h / 2, FACE, 0.09), nibbled(w, h)), { d: 16, shine: look.shine || 0.2 }),
+  // Round on top, like the ones in the dungeon, with the earth pushed up against its foot.
+  grave: (F, { w, h, look }) => {
+    const r = w * 0.3; F.put(look.color, F.thumbs(F.form((x, y, z) => { const up = y - h / 2 + r, e = up > 0 ? (Math.hypot(x / (w / 2), up / r) - 1) * r * 0.8 : max(abs(x) - w / 2, -h / 2 - y), a = max(e + 0.06, 0), b = max(abs(z) - FACE + 0.06, 0); return Math.hypot(a, b) - 0.06 + min(max(e + 0.06, abs(z) - FACE + 0.06), 0); }, -w / 2, -h / 2, -FACE, w / 2, h / 2, FACE), nibbled(w, h, { foot: false, top: 0.4 })), { d: 16 });
+    // The picture of it goes 0.12 past the stone on every side (view/reading.js), and the earth has to stay inside that.
+    const y = -h / 2 + 0.07, end = w / 2 - 0.01; F.put(EARTH, F.thumbs(F.string([[-end, y - 0.06, 0.1, 0.1], [-w * 0.27, y - 0.01, 0.12, 0.16], [0, y + 0.01, 0.13, 0.175], [w * 0.28, y - 0.015, 0.12, 0.155], [end, y - 0.06, 0.1, 0.1]]), [-0.33, -0.11, 0.12, 0.34].map((x, i) => [x * w, y + 0.06 - (i % 2) * 0.05, 0.27, 0.16, 0.05])), { d: 19 });
   },
   // A sheet rolled out thin, with one corner that will not lie flat.
-  paper: ({ sd, op, piece, g, w, h, look }) => g.add(piece(op.blend(0.05, sd.box(0, 0, FACE / 2, w / 2, h / 2, FACE / 2, 0.035), sd.capsule([w / 2 - 0.2, -h / 2 + 0.03, FACE], [w / 2 - 0.03, -h / 2 + 0.2, FACE], 0.045)), [-w / 2 - 0.1, -h / 2 - 0.1, -0.06, w / 2 + 0.1, h / 2 + 0.1, FACE + 0.1], look.color, { detail: 16, floor: null, lumps: 0.35, dents: 0, seed: 3 })),
+  paper: (F, { w, h, look }) => F.put(look.color, [F.box(0, 0, FACE / 2, w / 2, h / 2, FACE / 2, 0.035), F.coil([[w / 2 - 0.36, -h / 2 + 0.04, FACE], [w / 2 - 0.16, -h / 2 + 0.16, FACE + 0.02], [w / 2 - 0.04, -h / 2 + 0.36, FACE]], 0.055)], { k: 0.06, d: 17, shine: 0.1 }),
   // A long page between two rollers.
-  page: ({ sd, op, piece, g, w, h, look }) => {
-    g.add(piece(sd.box(0, 0, FACE / 2, w / 2 - 0.14, h / 2 - 0.08, FACE / 2, 0.03), [-w / 2, -h / 2, -0.06, w / 2, h / 2, FACE + 0.06], look.color, { detail: 14, floor: null, lumps: 0.3, dents: 0, seed: 6 }));
-    for (const s of [-1, 1]) { const y = s * (h / 2 - 0.12); g.add(piece(sd.capsule([-w / 2 + 0.14, y, 0.1], [w / 2 - 0.14, y, 0.1], 0.1), [-w / 2, y - 0.14, -0.05, w / 2, y + 0.14, 0.26], look.color, { detail: 18, floor: null, lumps: 0.5, dents: 0 })); g.add(piece(op.union(...[-1, 1].map((x) => sd.ellipsoid(x * (w / 2 - 0.07), y, 0.1, 0.075, 0.085, 0.085))), [-w / 2 - 0.03, y - 0.13, -0.03, w / 2 + 0.03, y + 0.13, 0.24], look.trim, { detail: 22, floor: null, lumps: 0.4, dents: 0 })); }
+  page: (F, { w, h, look }) => {
+    F.put(look.color, F.box(0, 0, FACE / 2, w / 2 - 0.14, h / 2 - 0.08, FACE / 2, 0.03), { d: 14, shine: 0.1 });
+    for (const s of [-1, 1]) { const y = s * (h / 2 - 0.12); F.put(look.color, F.scored(F.rod([-w / 2 + 0.14, y, 0.1], [w / 2 - 0.14, y, 0.1], 0.11), (x, q, z) => Math.atan2(q - y, z - 0.1) / 2.1 + 0.3, 1, 0.025, 0.09), { d: 20, shine: 0.1 }); F.put(look.trim, F.both((x) => F.ball(x * (w / 2 - 0.07), y, 0.1, 0.095, 0.115, 0.115)), { k: 0.001, d: 24 }); }
   },
   // One page of a book, on its cover.
-  book: ({ sd, piece, g, w, h, look }) => {
-    g.add(piece(sd.box(0, 0, -0.02, w / 2, h / 2, 0.07, 0.06), [-w / 2 - 0.08, -h / 2 - 0.08, -0.14, w / 2 + 0.08, h / 2 + 0.08, 0.1], look.trim, { detail: 14, floor: null, lumps: 0.5, dents: 1 }));
-    g.add(piece(sd.box(0, 0, FACE / 2, w / 2 - 0.12, h / 2 - 0.12, FACE / 2, 0.035), [-w / 2, -h / 2, -0.06, w / 2, h / 2, FACE + 0.06], look.color, { detail: 14, floor: null, lumps: 0.3, dents: 0, seed: 2 }));
-  },
-  // A slab between two pillars, as at Delphi.
-  oracle: ({ sd, op, piece, g, w, h, look }) => {
-    g.add(piece(sd.box(0, 0, 0, w / 2 - 0.12, h / 2 - 0.1, FACE, 0.05), [-w / 2, -h / 2, -FACE - 0.05, w / 2, h / 2, FACE + 0.06], look.color, { detail: 14, floor: null, lumps: 0.4, dents: 1, seed: 8 }));
-    for (const s of [-1, 1]) { const x = s * (w / 2 - 0.13); g.add(piece(op.blend(0.03, sd.capsule([x, -h / 2 + 0.1, 0.06], [x, h / 2 - 0.1, 0.06], 0.1), sd.box(x, -h / 2 + 0.07, 0.06, 0.15, 0.06, 0.14, 0.04), sd.box(x, h / 2 - 0.07, 0.06, 0.15, 0.06, 0.14, 0.04)), [x - 0.2, -h / 2 - 0.05, -0.12, x + 0.2, h / 2 + 0.05, 0.26], look.trim, { detail: 18, floor: null, lumps: 0.6 })); g.add(piece(sd.ellipsoid(x, h / 2 - 0.07, 0.2, 0.06, 0.06, 0.05), [x - 0.1, h / 2 - 0.16, 0.1, x + 0.1, h / 2 + 0.02, 0.28], GOLD, { detail: 30, floor: null, lumps: 0.3, dents: 0, material: { shine: 0.9 } })); }
+  book: (F, { w, h, look }) => { F.put(look.trim, F.box(0, 0, -0.02, w / 2, h / 2, 0.07, 0.06), { d: 14, shine: 0.3 }); F.put(look.color, F.box(0, 0, FACE / 2, w / 2 - 0.12, h / 2 - 0.12, FACE / 2, 0.035), { d: 14, shine: 0.1 }); },
+  // A slab between two pillars, as at Delphi, each with the flutes drawn down it.
+  oracle: (F, { w, h, look }) => {
+    F.put(look.color, F.box(0, 0, 0, w / 2 - 0.12, h / 2 - 0.1, FACE, 0.05), { d: 14 });
+    for (const s of [-1, 1]) { const x = s * (w / 2 - 0.13); F.put(look.trim, [F.drawn(F.rod([x, -h / 2 + 0.1, 0.06], [x, h / 2 - 0.1, 0.06], 0.115), 8, 0.025, { x, z: 0.06 }), [-1, 1].map((e) => F.box(x, e * (h / 2 - 0.07), 0.06, 0.16, 0.065, 0.15, 0.04))], { k: 0.03, d: 22 }); F.put(GOLD, F.ball(x, h / 2 - 0.07, 0.21, 0.065, 0.065, 0.05), { shine: 0.55, d: 30 }); }
   },
 };
-export default Object.entries(LOOKS).map(([on, look]) => ({ name: `tablet-${on}`, make(kit, { cols, rows }) { const g = new kit.THREE.Group(), { w, h } = tabletShape(on, cols, rows); MAKE[look.shape]({ ...kit, g, w, h, look }); return g; } }));
+const one = sized(1.5);
+export default Object.entries(LOOKS).map(([on, look]) => one(`tablet-${on}`, (F, { cols, rows }) => MAKE[look.shape](F, { ...tabletShape(on, cols, rows), look }), { hung: true }));

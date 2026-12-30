@@ -16,7 +16,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
-`effects`, `outfits`, `worn`, `held`, `spells`, `class`).
+`effects`, `outfits`, `worn`, `held`, `spells`, `class`, and `props`, from the front, with `&only=^belt` to choose).
 
 ## What is here
 
@@ -232,7 +232,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
 - `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
-  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors, the decor, the doors, the stairs, the furniture, the traps, the objects and the buildings; props are not yet.
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors, the decor, the doors, the stairs, the furniture, the traps, the objects, the buildings and the props. `prop.js` measures the props in their own size and knows how a potter works: pots with grooves, glaze that stops short of the foot, coils, slabs, and leather with stitches. `test/props.test.js` keeps to it.
+  Only magic and what breaks (`src/models/effects/`) still use the older bench.
   `wall.js` has the ways to build a wall, one for each part of the dungeon (loaves, scooped earth, field stones under turf, blind arches, coils, basalt, ribs), and `floor.js` those to lay a floor. Walls turn and join to whatever wall or door the
   player can see beside them, and run a little into it, so there is no seam; rock and squares nobody has seen look alike to them. Patterns that a hand pressed in are laid out in rows, and only what comes of itself, like moss, spreads in patches. `test/walls.test.js` keeps to all that, and `ornament.js` is the kit for decor.
   `way.js` has the doors, stairs and ladders. A frame is made as the walls of that place are, and its door is brown wood cut to the same arch; when it is shut the wood shows on top too, as that is all one sees of it in a side wall. NetHack does not say which way a doorway without a door goes, so it goes by the
