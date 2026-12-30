@@ -4,6 +4,7 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#include "clayevent.h"
 
 /* this assumes that a human quest leader or nemesis is an archetype
    of the corresponding role; that isn't so for some roles (tourist
@@ -1355,6 +1356,8 @@ makemon(
     mtmp->cham = NON_PM; /* default is "not a shapechanger" */
     if (!Protection_from_shape_changers
         && (mcham = pm_to_cham(mndx)) != NON_PM) {
+        int next = clay_fork(); /* a doppelganger looks at the high scores */
+
         /* this is a shapechanger after all */
         mtmp->cham = mcham;
         /* Vlad stays in his normal shape so he can carry the Candelabrum */
@@ -1366,6 +1369,7 @@ makemon(
                Let newcham() pick the shape. */
             && newcham(mtmp, (struct permonst *) 0, NO_NC_FLAGS))
             allow_minvent = FALSE;
+        clay_join(next);
     } else if (mndx == PM_WIZARD_OF_YENDOR) {
         mtmp->iswiz = TRUE;
         svc.context.no_of_wizards++;
@@ -1466,8 +1470,13 @@ makemon(
             mtmp->mstrategy |= STRAT_APPEARMSG;
     }
 
-    if (allow_minvent && gm.migrating_objs)
-        deliver_obj_to_mon(mtmp, 1, DF_NONE); /* in case of waiting items */
+    if (allow_minvent) {
+        int next = clay_fork(); /* these come from some other level */
+
+        if (gm.migrating_objs)
+            deliver_obj_to_mon(mtmp, 1, DF_NONE); /* in case of waiting items */
+        clay_join(next);
+    }
 
     if (!gi.in_mklev) {
         newsym(mtmp->mx, mtmp->my); /* make sure the mon shows up */

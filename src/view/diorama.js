@@ -4,7 +4,8 @@
 // It is one world to a level, and it grows. It begins with a single home. Others come up beside it, a path leads from each door to the nearest one there is, and yards fill
 // up round them: a hamlet, a village, a town, and at last a city with something in it that there is only one of. Now and then somebody settles further off, and as both places
 // grow they run into each other. There is no plan to it but that. Every part of the dungeon has buildings of its own, and they are as big as its creatures need them to be.
-// The sculptor makes the world and the player helps by exploring: every floor that is found pays for a little more of it, and when that is used up the hands have nothing to do.
+// The sculptor makes the world and the player helps by exploring: every floor that is found lets the towns grow a little further, and when they have come that far the hands have nothing to do.
+// What belongs where is settled by the game's own number before anybody has been there (sitesOf), and what was explored is only a mask over that. So the finished sculpture has the same towns, and so has whoever opens a link to it.
 // Round the towns lies wild land: woods, rocks, graves, or rails that go from one cave to the next, as it may be. It spreads out from what has been found, and by the time a level
 // is known there is no bare clay left on it. Towns come first: where one wants to grow, the wild land gives way.
 // The clay out there is worked as well: drawn up into low swells and benches or pressed into hollows, and given a texture, so that where nothing stands it is still somewhere.
@@ -18,10 +19,12 @@
 //   - A mark on the clay means something is joined there. Slabs are ribbed smooth, and a potter scores only where the next piece goes: scratch the foot of
 //     it crosswise, brush on slip, press the piece down with a wiggle until the slip comes out, and work a coil into the seam. Nothing else is scratched.
 import { COLS, ROWS } from '../protocol.js';
-import { terrainFor } from '../models/registry.js';
+import { kindOf } from '../game/atlas.js';
 import { EDGE, TOP, blank } from './dig.js';
+import { rise, slope } from './swell.js';
 import { hash } from './themes.js';
 import { unseen } from './unseen.js';
+export { rise };
 
 export const NEAR = 4.6, SEAM = 0.25;      // how near to something that was found a building is, and how much clay there is round it at least, for its seam
 
@@ -86,7 +89,7 @@ export const WORLDS = {
   Fire: { homes: ['kiln', 'bottle', 'flame'], more: ['stoke', 'coilpot', 'pillar'], great: ['foundry'], wonder: 'volcano', bits: ['tongue', 'coilpot', 'jar'] },
   Earth: { homes: ['bigdolmen', 'ore', 'columns'], more: ['circle', 'strata', 'pillar'], great: ['giants'], wonder: 'mountain', bits: ['ore', 'stalagmite'] },
 };
-const SETTLING = ['homes', 'homes', 'more', 'homes', 'great', 'homes', 'more', 'homes', 'homes', 'more', 'great', 'homes'], CITY = 10, FAROFF = 6, SNUG = 6;      // what is built next, over and over, after how many buildings the wonder is due, how often somebody settles further off, and how much sooner a place is built on that is shut in all round
+const SNUG = 6;      // how much sooner wild land comes up where it is shut in all round
 
 const partsOf = (w, kind, style) => (w.base === PILLAR ? [{ model: `pillar-${kind}-${style}-1`, big: w.big, y: LIFT * w.big, x: 0, z: 0, turn: 0 }] : w.parts.map(([model, big, y, x = 0, z = 0, turn = 0]) => ({ model, big, y, x, z, turn }))), baseOf = (w, kind, style) => (w.base === PILLAR ? `pillar-${kind}-${style}-0` : w.base);
 // All that might be asked for, what is wanted first at the front, so that it can be checked, and made before it is wanted.
@@ -94,9 +97,10 @@ export function modelsOf(theme, style) { const world = WORLDS[theme.kind], out =
 // A building in full, from what is kept of it: { id, name, x, z, turn, n, yard }. n: how many parts are on, and -1 until the base is down. yard: whether its path and what stands round it have been seen to.
 export const workOf = (kept, theme, game = 0) => { const w = LOTS[kept.name], style = styleOf(theme, game); return w ? { ...kept, r: w.r, tall: w.tall, big: w.big, base: baseOf(w, theme.kind, style), parts: partsOf(w, theme.kind, style) } : null; };
 
-// What of the level there is to keep clear of, from the squares as the player knows them: at(x, y) is as terrain.js keeps it.
+// What of the level there is to keep clear of, from the squares as the player knows them: at(x, y) is as terrain.js keeps it. What counts as a wall is what a link says is one (game/atlas.js), so that both
+// ends build the same.
 export function found(at) {
-  const floors = [], walls = []; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const c = at(x, y); if (!c) continue; if (blank(c.terrain)) { if (c.stood || c.thing) floors.push([x, y]); } else (terrainFor(c.terrain.sym).raised ? walls : floors).push([x, y]); }
+  const floors = [], walls = []; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const c = at(x, y); if (!c) continue; if (blank(c.terrain)) { if (c.stood || c.thing) floors.push([x, y]); } else (kindOf(c.terrain.sym) === 'wall' ? walls : floors).push([x, y]); }
   return { floors, walls };
 }
 const RIM = 1.2, WALL = 0.75, SLOPE = 1.05, STEEP = 1.02, WILDER = [1, 0.55, 0.95];      // how far a piece keeps from a floor, from a wall, and from a wall whose near side the clay climbs up from, how steeply the camera looks down, at the least, and the first three for what is wild, which may come closer
@@ -115,26 +119,24 @@ export function clear(x, z, r, tall, { floors, walls }, wild = false) {
 const GRID = 0.5, GX = 168, GZ = 50, X0 = -2, Z0 = -1.6, FARTHEST = 4, xOf = (k) => X0 + (k % GX) * GRID, zOf = (k) => Z0 + Math.floor(k / GX) * GRID;
 const over = (x, z, r, f) => { for (let j = Math.max(0, Math.ceil((z - r - Z0) / GRID)); j <= Math.min(GZ - 1, Math.floor((z + r - Z0) / GRID)); j++) for (let i = Math.max(0, Math.ceil((x - r - X0) / GRID)); i <= Math.min(GX - 1, Math.floor((x + r - X0) / GRID)); i++) f(j * GX + i, X0 + i * GRID - x, Z0 + j * GRID - z); };
 // known: what to keep clear of, which is what has been found (real) and wherever something may still be hidden (unseen.js, and held: the same on the grid).
-// room: how big a thing there is room for at each spot, and wild: the same for what grows wild. near: how far it is from there to anything that has been found. snug: how far a spot is shut in by that.
+// room: how big a thing there is room for at each spot, dug: the same if nothing were hidden any more, and wild: the same for what grows wild. near: how far it is from there to anything that has been found. snug: how far a spot is shut in by that.
 export function survey(at, done = false) {
-  const real = found(at), { floors, walls, snug, open } = done ? { floors: [], walls: [], snug: null, open: false } : unseen(at), known = { floors: [...real.floors, ...floors], walls: [...real.walls, ...walls] }, room = new Float32Array(GX * GZ), wild = new Float32Array(GX * GZ), near = new Float32Array(GX * GZ).fill(99), box = (dx, dz) => Math.hypot(Math.max(0, Math.abs(dx) - 0.5), Math.max(0, Math.abs(dz) - 0.5));
-  for (let k = 0; k < room.length; k++) room[k] = Math.min(FARTHEST, xOf(k) - EDGE.x0 - 0.5, EDGE.x1 - xOf(k) - 0.5, zOf(k) - EDGE.z0 - 0.5, EDGE.z1 - zOf(k) - 0.5); for (let k = 0; k < room.length; k++) wild[k] = room[k] + 0.2;
+  const real = found(at), { floors, walls, snug, open } = done ? { floors: [], walls: [], snug: null, open: false } : unseen(at), known = { floors: [...real.floors, ...floors], walls: [...real.walls, ...walls] }, room = new Float32Array(GX * GZ), dug = new Float32Array(GX * GZ), wild = new Float32Array(GX * GZ), near = new Float32Array(GX * GZ).fill(99), box = (dx, dz) => Math.hypot(Math.max(0, Math.abs(dx) - 0.5), Math.max(0, Math.abs(dz) - 0.5));
+  for (let k = 0; k < room.length; k++) room[k] = Math.min(FARTHEST, xOf(k) - EDGE.x0 - 0.5, EDGE.x1 - xOf(k) - 0.5, zOf(k) - EDGE.z0 - 0.5, EDGE.z1 - zOf(k) - 0.5); for (let k = 0; k < room.length; k++) { wild[k] = room[k] + 0.2; dug[k] = room[k]; }
+  for (const [x, y] of real.floors) over(x, y, 3.8, (k, dx, dz) => { dug[k] = Math.min(dug[k], box(dx, dz) - RIM); }); for (const [x, y] of real.walls) over(x, y, 3.8, (k, dx, dz) => { dug[k] = Math.min(dug[k], box(dx, dz) - (dz > 0 ? SLOPE : WALL)); });
   for (const [x, y] of known.floors) over(x, y, 3.8, (k, dx, dz) => { const d = box(dx, dz); room[k] = Math.min(room[k], d - RIM); wild[k] = Math.min(wild[k], d - WILDER[0]); }); for (const [x, y] of known.walls) over(x, y, 3.8, (k, dx, dz) => { const d = box(dx, dz); room[k] = Math.min(room[k], d - (dz > 0 ? SLOPE : WALL)); wild[k] = Math.min(wild[k], d - WILDER[dz > 0 ? 2 : 1]); }); for (const list of [real.floors, real.walls]) for (const [x, y] of list) over(x, y, 3.8, (k, dx, dz) => { near[k] = Math.min(near[k], Math.hypot(dx, dz)); });
   const held = new Uint8Array(GX * GZ); for (const list of [floors, walls]) for (const [x, y] of list) over(x, y, 0.5, (k) => { held[k] = 1; });
   for (const [from, to, by] of [[0, GX * GZ, 1], [GX * GZ - 1, -1, -1]]) for (let k = from; k !== to; k += by) { const i = k % GX, a = i - by >= 0 && i - by < GX ? near[k - by] + GRID : 99, b = near[k - by * GX] ?? 99; near[k] = Math.min(near[k], a, b + GRID, i - by >= 0 && i - by < GX ? (near[k - by * GX - by] ?? 99) + GRID * 1.41 : 99, i + by >= 0 && i + by < GX ? (near[k - by * GX + by] ?? 99) + GRID * 1.41 : 99); }
-  return { known, real, room, wild, near, held, open, snug: (x, z) => (snug ? snug[Math.max(0, Math.min(ROWS - 1, Math.round(z))) * COLS + Math.max(0, Math.min(COLS - 1, Math.round(x)))] : 0), floors: real.floors.length };
+  return { known, real, room, dug, wild, near, held, open, snug: (x, z) => (snug ? snug[Math.max(0, Math.min(ROWS - 1, Math.round(z))) * COLS + Math.max(0, Math.min(COLS - 1, Math.round(x)))] : 0), floors: real.floors.length };
 }
 
-// ---- What it costs. A part is one, joining something to the slab two, a thing in a yard a half and a step of a path a quarter.
-const YIELD = 0.4, FIRST = 4, BASE = 2, BIT = 0.5, STEP = 0.25, costOf = (w) => BASE + w.parts.length, runCost = (r) => { let n = 0; for (const s of r.steps) n += s[3] ? BIT : STEP; return n; };
-// How much of a world the player has paid for by finding so many floors. After what most levels have it takes more of them, for a level that is all floor has little clay to build on.
-export const allowed = (floors) => (floors ? FIRST + Math.floor((Math.min(floors, 300) + Math.max(0, floors - 300) / 4) * YIELD) : 0);
-export const spent = ({ plots, roads }) => { let n = 0; for (const p of plots.values()) n += BASE + Math.max(0, p.n); for (const r of roads.values()) if (!isWild(r)) n += runCost(r); return n; };
+// ---- How much work it is, to know how many hands are wanted. A part is one, and joining something to the slab two.
+const BASE = 2, costOf = (w) => BASE + w.parts.length;
 // A stretch of wild land, or of rails, is kept like a path that goes from nobody to nobody. It costs nothing: how far it reaches is what has to be earned. Rails stay when a town wants to grow, and the rest makes way.
 export const isWild = (r) => r.b === null, soft = (r) => isWild(r) && r.a !== 'rails', reaches = (floors) => (floors ? 3 + floors * 0.06 : 0);
+// What is still to be done for the towns.
+export function owing(world, land, theme, game = 0, paid = land.floors) { let n = 0; if (!WORLDS[theme.kind] || theme.slab === false) return 0; const { sure } = planOf(land, theme, game, paid), plots = [...world.plots.values()]; for (const c of sure) if (c.need <= paid && !plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + LOTS[c.name].r)) n += costOf(workOf(c, theme, game)); for (const p of plots) n += workOf(p, theme, game).parts.length - Math.max(0, p.n) + (p.yard ? 0 : 1); return n; }
 export const emptyWorld = () => ({ plots: new Map(), roads: new Map(), next: 1 });
-// Another one that is the same, to go on with while the first stays as it is.
-export const copyOf = (w) => ({ plots: new Map([...w.plots].map(([id, p]) => [id, { ...p }])), roads: new Map([...w.roads].map(([id, r]) => [id, { ...r, steps: [...r.steps] }])), next: w.next });
 
 // ---- Paths. They go over whole clay only, well clear of what is dug, and round whatever stands there.
 const PACE = 0.52, FAR = 14;
@@ -142,7 +144,7 @@ export const roadClear = (x, z, known) => clear(x, z, 0.15, 0.05, known), stepCl
 // What of a stretch of wild land is in the way of these: [[x, z, how far out it goes]]
 export const inTheWay = (r, spots) => r.steps.flatMap((s, i) => (spots.some(([x, z, d]) => Math.hypot(x - s[0], z - s[1]) < d + wide(s) - 0.08) ? [i] : [])), spotsOf = (task) => (task.kind === 'plot' ? [[task.plot.x, task.plot.z, LOTS[task.plot.name].r + 0.15]] : task.road.steps.map((t) => [t[0], t[1], wide(t) + 0.05]));
 const stepsOf = (world, not = new Set()) => [...world.roads.values()].flatMap((r) => (not.has(r.id) || soft(r) ? [] : r.steps));
-function groundOf({ room }, world) { const no = new Uint8Array(GX * GZ); for (let k = 0; k < no.length; k++) no[k] = room[k] < 0.3 ? 1 : 0; for (const p of world.plots.values()) { const r = LOTS[p.name].r + 0.28; over(p.x, p.z, r, (k, dx, dz) => { if (Math.hypot(dx, dz) < r) no[k] = 1; }); } for (const r of world.roads.values()) if (!soft(r)) for (const t of r.steps) if (t[3]) { const [x, z] = t, b = wide(t) + 0.2; over(x, z, b, (k, dx, dz) => { if (Math.hypot(dx, dz) < b) no[k] = 1; }); } return no; }
+function groundOf({ room }, world, kept = []) { const no = new Uint8Array(GX * GZ); for (let k = 0; k < no.length; k++) no[k] = room[k] < 0.3 ? 1 : 0; for (const p of [...world.plots.values(), ...kept]) { const r = LOTS[p.name].r + 0.28; over(p.x, p.z, r, (k, dx, dz) => { if (Math.hypot(dx, dz) < r) no[k] = 1; }); } for (const r of world.roads.values()) if (!soft(r)) for (const t of r.steps) if (t[3]) { const [x, z] = t, b = wide(t) + 0.2; over(x, z, b, (k, dx, dz) => { if (Math.hypot(dx, dz) < b) no[k] = 1; }); } return no; }
 // The free spots of the grid just outside a building, by its door if that can be reached.
 const doorsOf = (no, { x, z, name }) => { const r = LOTS[name].r, all = [], front = []; over(x, z, r + 0.85, (k, dx, dz) => { const d = Math.hypot(dx, dz); if (no[k] || d < r + 0.27 || d > r + 0.85) return; all.push(k); if (dz > 0 && Math.abs(dx) < 0.45) front.push(k); }); return front.length ? front : all; };
 // How far it is from any of these buildings, and from any step of these paths, to everywhere, and by which way.
@@ -162,36 +164,62 @@ function pathTo(way, k, b, known, things) {
   return steps.every(([x, z]) => roadClear(x, z, known)) ? steps : null;
 }
 // What stands about in the yard of building p: a few things, close by it, and never before its door.
-function yardOf(p, world, steps, known, bits, s) {
-  const out = [], { r } = LOTS[p.name], all = [...world.plots.values()], want = 1 + Math.floor(hash(p.id, 31, s) * 3.4); for (let i = 0, t = 0; i < want && t < 14; t++) {
-    const model = bits[Math.floor(hash(p.id * 7 + i, 32, s) * bits.length)], [, b, h] = BITS[model], a = hash(p.id * 13 + t, 33, s) * 6.283, d = r + b + 0.16 + 0.5 * hash(p.id + t, 34, s), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(a - 1.571) < 0.55) continue;
-    if (!clear(x, z, b, h, known) || all.some((o) => o !== p && Math.hypot(o.x - x, o.z - z) < LOTS[o.name].r + b + 0.14) || [...steps, ...out].some((t) => Math.hypot(t[0] - x, t[1] - z) < b + wide(t) + (t[3] ? 0.05 : 0.07))) continue; out.push([x, z, model === 'fence' ? Math.atan2(-Math.cos(a), -Math.sin(a)) : (hash(p.id + t, 35, s) - 0.5) * 1.2, model]); i++;
+function yardOf(p, world, steps, known, bits, s, kept = []) {
+  const out = [], { r } = LOTS[p.name], all = [...world.plots.values(), ...kept], me = Math.round(p.x * 8) + 700 * Math.round(p.z * 8), want = 1 + Math.floor(hash(me, 31, s) * 3.4); for (let i = 0, t = 0; i < want && t < 14; t++) {
+    const model = bits[Math.floor(hash(me * 7 + i, 32, s) * bits.length)], [, b, h] = BITS[model], a = hash(me * 13 + t, 33, s) * 6.283, d = r + b + 0.16 + 0.5 * hash(me + t, 34, s), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (Math.abs(a - 1.571) < 0.55) continue;
+    if (!clear(x, z, b, h, known) || all.some((o) => o !== p && Math.hypot(o.x - x, o.z - z) < LOTS[o.name].r + b + 0.14) || [...steps, ...out].some((t) => Math.hypot(t[0] - x, t[1] - z) < b + wide(t) + (t[3] ? 0.05 : 0.07))) continue; out.push([x, z, model === 'fence' ? Math.atan2(-Math.cos(a), -Math.sin(a)) : (hash(me + t, 35, s) - 0.5) * 1.2, model]); i++;
   } return out;
 }
-const run = (world, a, b, steps, plots = world.plots) => ({ id: world.next, a, b, ends: [a, b].flatMap((id) => { const p = plots.get(id); return p ? [[id, p.x, p.z]] : []; }), steps: steps.map(([x, z, t, m, k]) => [+x.toFixed(2), +z.toFixed(2), +t.toFixed(2), ...(m ? [m] : []), ...(k ? [+k.toFixed(2)] : [])]) });
+const run = (world, a, b, steps, plots = world.plots) => ({ id: world.next, a, b, ends: [a, b].flatMap((id) => { const p = plots.get(id); return p ? [[id, p.x, p.z]] : []; }), steps: steps.map(([x, z, t, m, k]) => [+x.toFixed(2), +z.toFixed(2), +t.toFixed(2) + 0, ...(m ? [m] : []), ...(k ? [+k.toFixed(2)] : [])]) });
 // Which buildings hang together by paths: lists of them, the oldest first.
 export function towns({ plots, roads }) { const of = new Map(), root = (id) => { while (of.get(id) !== id) id = of.get(id); return id; }; for (const id of plots.keys()) of.set(id, id); for (const r of roads.values()) of.set(`r${r.id}`, `r${r.id}`); for (const r of roads.values()) for (const end of [r.a, r.b]) if (of.has(end)) of.set(root(end), root(`r${r.id}`)); const out = new Map(); for (const [id, p] of plots) { const k = root(id); if (!out.has(k)) out.set(k, []); out.get(k).push(p); } return [...out.values()].sort((a, b) => a[0].id - b[0].id); }
 
-// ---- What to do next: { kind: 'grow', id } for a building that lacks something, { kind: 'road', road }, { kind: 'plot', plot }, or null when there is nothing, or nothing left to pay for it with.
-// left: how much there is to spend. busy: buildings somebody is at. avoid: [{ x, z, r }] more that is in the way. like(x, z): how glad the player would be to see it there. quiet(x, z): whether nothing was found near there just now. settled: whether nothing was found anywhere for a while, so that the towns are as big as they get for now. done: whether the game is over, and all of it is to be filled. may(x, z, r, two): whether hands may go there at all, and two: both of them at once.
-export function nextTask(world, land, theme, game = 0, { left = Infinity, busy = new Set(), avoid = [], like = () => 0, quiet = () => true, may = () => true, settled = false, done = false } = {}) {
+// ---- Where the towns are. One of the towns is the city, and the ground for its wonder is kept free from the start. Every place on a level has the building that belongs there, and how much has to be found before it is worth settling, from the game's own number, and
+// that is so before anybody has been there. So it does not matter in which order a level was explored: what is built is the same, and whoever knows the game's number and
+// what was found of a level can build it again (sculpture/world.js does, from a link). A place is settled when there is room, and nobody has settled too close by who belongs there sooner. While it is not
+// known yet whether one of those will have room, whoever would be in its way waits.
+const LANE = 0.62, APART = 7, STRIDE = 2, sites = new Map();      // LANE: how much clay there is between two buildings, so that a path fits. APART: how far off the next building of a sort is, if it is not a home. STRIDE: how many spots of the grid there are to a place
+export function sitesOf(theme, game = 0) {
+  const s = theme.seed + (game % 997) * 0.37, key = `${theme.kind} ${s}`, own = WORLDS[theme.kind]; let all = sites.get(key); if (all) return all; if (sites.size > 120) sites.clear(); all = [];
+  const hearts = Array.from({ length: 5 }, (_, i) => ({ x: (i + 0.5 + 0.7 * (hash(i, 101, s) - 0.5)) * 16, z: 2.5 + hash(i, 102, s) * 16, big: 0.75 + 0.6 * hash(i, 103, s) })), city = hearts[Math.floor(hash(6, 104, s) * hearts.length)]; city.big = 1.4;
+  for (let b = 1; b < GZ; b += STRIDE) for (let a = 1; a < GX; a += STRIDE) {
+    const k = b * GX + a, x = +(xOf(k) + (hash(k, 51, s) - 0.5) * 0.8).toFixed(3), z = +(zOf(k) + (hash(k, 52, s) - 0.5) * 0.8).toFixed(3), d = Math.min(...hearts.map((h) => Math.hypot(h.x - x, (h.z - z) * 1.2) / h.big)) * (0.55 + 0.8 * hash(k, 53, s)), far = hash(k, 54, s) < 0.035, sort = hash(k, 55, s), which = (list) => list[Math.floor(hash(k, 56, s) * list.length)];
+    const name = sort > 0.83 ? which(own.great) : sort > 0.6 ? which(own.more) : which(own.homes), need = (far ? 25 + 320 * hash(k, 57, s) : 0.8 * d ** 3.3) + (own.homes.includes(name) ? 0 : own.great.includes(name) ? 45 : 14);
+    const turn = +((hash(k, 75, s) - 0.5) * 0.7).toFixed(3), off = Math.hypot(city.x - x, (city.z - z) * 1.2); all.push({ x, z, name, need, turn, rank: need }); if (off < 9) all.push({ x, z, name: own.wonder, need: 130 + 6 * off, turn, rank: off - 1000 });
+  }
+  all.sort((p, q) => p.rank - q.rank); sites.set(key, all); return all;
+}
+const AHEAD = 90, planned = new WeakMap();      // how much further than has been found the paths look, so that they leave room for what is coming
+// The places of a level: { sure: those that can be built on, maybe: those that nobody can tell yet }, the soonest first, each no matter whether it is built on already.
+export function planOf(land, theme, game = 0, paid = land.floors) {
+  const key = `${theme.kind} ${theme.seed} ${game} ${paid}`, had = planned.get(land); if (had?.key === key) return had; const own = WORLDS[theme.kind], sure = [], maybe = []; let one = false; if (paid) for (const c of sitesOf(theme, game)) {
+    if (c.rank > paid + AHEAD) break; const wonder = c.name === own.wonder; if (wonder && one) continue; const w = LOTS[c.name], k = Math.round((c.z - Z0) / GRID) * GX + Math.round((c.x - X0) / GRID), high = w.tall + Math.max(0, rise(c.x, c.z, theme)); if (land.dug[k] < w.r - 0.45 || !clear(c.x, c.z, w.r, high, land.real)) continue;
+    const home = own.homes.includes(c.name), by = (o) => { const d = Math.hypot(o.x - c.x, o.z - c.z); return d < LOTS[o.name].r + w.r + LANE || (!home && o.name === c.name && d < APART); }; if (sure.some(by)) continue;
+    if (land.near[k] <= w.r + NEAR && !maybe.some(by) && clear(c.x, c.z, w.r, high, land.known)) sure.push(c); else maybe.push(c); one ||= wonder;
+  } const out = { key, sure, maybe }; planned.set(land, out); return out;
+}
+
+// ---- What to do next: { kind: 'grow', id } for a building that lacks something, { kind: 'road', road }, { kind: 'plot', plot }, or null when there is nothing.
+// busy: buildings somebody is at. avoid: [{ x, z, r }] more that is in the way. like(x, z): how glad the player would be to see it there. quiet(x, z): whether nothing was found near there just now. settled: whether nothing was found anywhere for a while, so that the towns are as big as they get for now. done: whether the game is over, and all of it is to be filled. tame: leave the wild land alone. paid: how many floors there are to pay for it. may(x, z, r, two): whether hands may go there at all, and two: both of them at once.
+export function nextTask(world, land, theme, game = 0, { busy = new Set(), avoid = [], like = () => 0, quiet = () => true, may = () => true, settled = false, done = false, tame = false, paid = land.floors } = {}) {
   const own = WORLDS[theme.kind], { known } = land; if (!own || theme.slab === false || !land.floors) return null; const plots = [...world.plots.values()], s = theme.seed + (game % 997) * 0.37, up = plots.filter((p) => p.n >= 0);
-  for (const p of up) if (left >= 1 && !busy.has(p.id) && p.n < workOf(p, theme, game).parts.length && may(p.x, p.z, LOTS[p.name].r, true)) return { kind: 'grow', id: p.id };
+  for (const p of up) if (!busy.has(p.id) && p.n < workOf(p, theme, game).parts.length && may(p.x, p.z, LOTS[p.name].r, true)) return { kind: 'grow', id: p.id };
   // From the door of each to the nearest path or the next door, and what belongs round it. And if a path was lost, whatever that has cut off is joined on again.
-  const no = groundOf(land, world), free = (steps) => !steps.length || may(...steps[0], 0.3); for (const p of up) if (!p.yard && !busy.has(p.id)) {
-    const others = up.filter((o) => o !== p), way = reach(no, others, world.roads.values()), k = cheapest(way, no, p), path = k >= 0 && pathTo(way, k, p, known, stepsOf(world)) || [], steps = [...path, ...yardOf(p, world, [...stepsOf(world), ...path], known, own.bits, s)]; if (free(steps) && left > 0 && runCost({ steps }) <= left + 3) return { kind: 'road', road: run(world, path.length ? way.start[k].id : null, p.id, steps, world.plots), yard: p.id };
+  const plan = planOf(land, theme, game, paid), kept = [...plan.sure, ...plan.maybe].filter((c) => !plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + LOTS[c.name].r + 2 * SEAM)), no = groundOf(land, world, kept), needs = new Map(plan.sure.map((c) => [`${c.x},${c.z}`, c.need])), soon = (p) => needs.get(`${p.x},${p.z}`) ?? p.id / 1e4, free = (steps) => !steps.length || may(...steps[0], 0.3); for (const p of up) if (!p.yard && !busy.has(p.id)) {
+    const mine = soon(p), others = up.filter((o) => soon(o) < mine); if (!settled && plan.sure.some((c) => c.need < mine && c.need <= paid && !plots.some((o) => o.x === c.x && o.z === c.z) && Math.hypot(c.x - p.x, c.z - p.z) < (others.length ? 6 : 9))) continue;      // whoever belongs there sooner is going to be there in a moment, and that is where the path goes
+    const way = reach(no, others, world.roads.values()), k = cheapest(way, no, p), path = k >= 0 && pathTo(way, k, p, known, stepsOf(world)) || [], steps = [...path, ...yardOf(p, world, [...stepsOf(world), ...path], known, own.bits, s, kept)]; if (free(steps)) return { kind: 'road', road: run(world, path.length ? way.start[k].id : null, p.id, steps, world.plots), yard: p.id };
   }
   const groups = towns(world); if (groups.length > 1) for (const group of groups.slice(1)) {
     const mine = group.filter((p) => p.n >= 0 && p.yard); if (!mine.length) continue; const ids = new Set(group.map((p) => p.id)), way = reach(no, mine, []); let k = -1, to = null; for (const p of up) if (!ids.has(p.id)) { const n = cheapest(way, no, p); if (n >= 0 && (k < 0 || way.cost[n] < way.cost[k])) { k = n; to = p; } }
-    const path = to && pathTo(way, k, to, known, stepsOf(world)); if (path?.length && free(path) && left > 0 && runCost({ steps: path }) <= left + 3) return { kind: 'road', road: run(world, way.start[k].id, to.id, path, world.plots) };
+    const path = to && pathTo(way, k, to, known, stepsOf(world)); if (path?.length && free(path)) return { kind: 'road', road: run(world, way.start[k].id, to.id, path, world.plots) };
   }
-  // The next building. The wonder comes when there is a town for it to stand in, and there is only the one.
-  const n = plots.length, wants = [], turn = (list) => { const at = plots.filter((p) => list.includes(p.name)).length + Math.floor(hash(1, 41, s) * list.length); return list.map((_, i) => list[(at + i) % list.length]); }; if (n >= CITY && !plots.some((p) => p.name === own.wonder)) wants.push(own.wonder); for (const sort of new Set([SETTLING[n % SETTLING.length], 'homes', 'more'])) wants.push(...turn(own[sort]).filter((name) => own.homes.includes(name) || plots.filter((p) => p.name === name).length < 1 + n / 9));      // a town with ten wells is no town
-  const steps = stepsOf(world), wilds = [...world.roads.values()].flatMap((r) => (soft(r) ? r.steps : [])), field = gaps(plots, steps), off = n % FAROFF === FAROFF - 1; for (const name of new Set(wants)) {
-    const w = LOTS[name]; if (costOf(workOf({ name }, theme, game)) > left) continue; const spot = pick(land, field, w, plots, steps, avoid, (x, z, gap) => { if (!quiet(x, z) || !may(x, z, w.r, true)) return null; return (!n ? 0 : off ? Math.abs(gap - 5) * 0.8 : gap < 4 ? gap * 1.4 : 4 + gap) + 1.8 * hash(Math.round(x * 2), Math.round(z * 2), s) + (w.tall > 2 ? z * 0.12 : 0) + (wilds.some((t) => Math.hypot(t[0] - x, t[1] - z) < w.r + wide(t)) ? 3 : 0) - SNUG * land.snug(x, z) - like(x, z); }, s, theme);
-    if (spot) return { kind: 'plot', plot: { id: world.next, name, x: spot.x, z: spot.z, turn: +((hash(world.next, 75, s) - 0.5) * 0.7).toFixed(3), n: -1, yard: false } };
+  // The next building: of those that belong here by now, the one the player would be gladdest to see. What was built already stays, whatever the plan says.
+  const steps = stepsOf(world), field = gaps(plots, steps); let best = null, least = Infinity; for (const c of plan.sure) {
+    if (c.need > paid) continue; const w = LOTS[c.name]; if (plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + w.r + 2 * SEAM || (p.name === own.wonder && c.name === own.wonder)) || !quiet(c.x, c.z) || !may(c.x, c.z, w.r, true)) continue;
+    const k = Math.round((c.z - Z0) / GRID) * GX + Math.round((c.x - X0) / GRID), cost = c.need / 12 - like(c.x, c.z); if (cost >= least || field.paths[k] < w.r - 0.4 || steps.some((t) => Math.hypot(t[0] - c.x, t[1] - c.z) < w.r + wide(t) + 0.05) || avoid.some((a) => Math.hypot(a.x - c.x, a.z - c.z) < a.r + w.r + 2 * SEAM)) continue; best = c; least = cost;
   }
-  return wildTask(world, land, theme, s, { avoid, like, quiet, may, settled, done });
+  if (best) return { kind: 'plot', plot: { id: world.next, name: best.name, x: best.x, z: best.z, turn: best.turn, n: -1, yard: false } };
+  return tame ? null : wildTask(world, land, theme, s, { avoid, like, quiet, may, settled, done });
 }
 // ---- The wild land, a stretch at a time.
 const CELL = 5, OUTSKIRTS = 3.2, LEAST = 0.38, MOST = 14, TWO = 0.72, DOUBT = 12;      // how wide a stretch is, how much is left free round a town that may still grow, what is too small to put anything in, how many things a pair of hands sets down at one go, how much of a stretch is one of two things, and how much of its ground may be in doubt when it is worked, of 100
@@ -202,10 +230,7 @@ export function wildRoom(world, land, { avoid = [], settled = false, done = fals
   for (const a of avoid) over(a.x, a.z, a.r + 1.6, (k, dx, dz) => { out[k] = Math.max(0, Math.min(out[k], Math.hypot(dx, dz) - a.r - 0.1)); if (out[k] < LEAST) out[k] = 0; }); return out;
 }
 export const bareOf = (room) => { let n = 0; for (const f of room) if (f) n++; return n; };
-// How high the ground of a level would be at a place if all of it were worked, from what is under it up or down: slow swells, or benches in rock. It is the same for whoever looks, and says nothing about what is under it.
-const BENCHES = new Set(['mines', 'deep', 'Earth', 'gehennom', 'sokoban']), GENTLE = [1.4, 3.2], HIGH = 0.62, DEEP = 0.34, slope = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };      // GENTLE: how far from what was found it begins to rise, and over how long a way
-const waves = (x, z, s) => { const i = Math.floor(x), j = Math.floor(z), u = slope(x - i), v = slope(z - j), h = (a, b) => hash(i + a + 400, j + b + 400, s); return ((h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v) * 2 - 1; };
-export function rise(x, z, theme) { const s = theme.seed + 71, n = Math.max(-1, Math.min(1, 1.25 * waves(x / 5.2, z / 4.4, s) + 0.35 * waves(x / 2.1, z / 2.1, s + 1))); let h = n > 0 ? n * HIGH : n * DEEP; if (BENCHES.has(theme.kind)) { const q = h / 0.21, k = Math.floor(q); h = 0.21 * (k + slope((q - k - 0.3) / 0.4)); } return h; }
+const GENTLE = [1.4, 3.2];      // how far from what was found it begins to rise, and over how long a way
 const cellOf = (x, z) => [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)], keyOf = (i, j) => j * 100 + i;
 export const middleOf = ([i, j]) => [X0 + (i + 0.5) * CELL, Z0 + (j + 0.5) * CELL], GROUND = { x0: X0, z0: Z0, step: GRID, w: GX, h: GZ, wide: CELL };
 // The ground as it is now, on the grid: how high, and how much of it has a texture. roads: those whose stretch has been worked. Under a building it is level.
@@ -215,7 +240,7 @@ export function lieOf(world, land, theme, roads = world.roads.values()) {
     worn[k] = slope(much * 2) * slope((land.near[k] - 1.1) / 0.9); high[k] = rise(x, z, theme) * much * slope((land.near[k] - GENTLE[0]) / GENTLE[1]) * slope((Math.min(x - EDGE.x0, EDGE.x1 - x, z - EDGE.z0, EDGE.z1 - z) - 0.5) / 2); }
   // By the nearest one, where there are two.
   const by = new Float32Array(GX * GZ).fill(9), level = new Float32Array(GX * GZ); for (const p of world.plots.values()) { const { r } = LOTS[p.name], c = liftAt(high, p.x, p.z); over(p.x, p.z, r + 1.2, (k, dx, dz) => { const d = Math.hypot(dx, dz) - r; if (d < by[k]) { by[k] = d; level[k] = c; } }); }
-  for (let k = 0; k < high.length; k++) if (by[k] < 1.2) high[k] = level[k] + (high[k] - level[k]) * slope((by[k] - 0.4) / 0.8); return { high, worn };
+  for (let k = 0; k < high.length; k++) if (by[k] < 1.2) high[k] = (level[k] + (high[k] - level[k]) * slope((by[k] - 0.4) / 0.8)) * slope((land.near[k] - 1.4) / 0.4); return { high, worn };
 }
 // How high the ground is anywhere, from that grid. slab.js has the same in its shader.
 export function liftAt(high, x, z) {
@@ -224,21 +249,24 @@ export function liftAt(high, x, z) {
 }
 // Where a thing sits that goes out so far: as low as the lowest ground under it, so that nothing shows below it.
 export const seatOf = (high, x, z, r) => (r < 0.3 ? liftAt(high, x, z) : Math.min(liftAt(high, x, z), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => liftAt(high, x + a * r * 0.8, z + b * r * 0.8))));
-function wildTask(world, land, theme, s, { avoid, like, quiet, may, settled, done }) {
+function wildTask(world, land, theme, s, { avoid, like, quiet, may, settled, done, every = false }) {
   const room = wildRoom(world, land, { avoid, settled, done }); if (RAILS.has(theme.kind)) { const steps = railsOf(world, land, room, s, quiet, may); if (steps) return { kind: 'road', road: run(world, 'rails', null, steps) }; }
+  // What it would be with nothing out there yet, so that it is the same whatever was put there first.
+  const softs = [...world.roads.values()].filter(soft), there = softs.flatMap((r) => r.steps), wide0 = softs.length ? wildRoom({ ...world, roads: new Map([...world.roads].filter(([, r]) => !soft(r))) }, land, { avoid, settled, done }) : room; let all = null;
   const cells = new Map(), worked = new Set([...world.roads.values()].flatMap((r) => (r.at ? [keyOf(...r.at)] : []))), far = done ? 999 : reaches(land.floors), { lots } = gaps([...world.plots.values()], []); for (let k = 0; k < room.length; k++) if (room[k] || (land.wild[k] > 0.1 && land.near[k] <= far && lots[k] > (settled || done ? 1.2 : OUTSKIRTS))) { const at = cellOf(xOf(k), zOf(k)), id = keyOf(...at); let c = cells.get(id); if (!c) cells.set(id, c = { id, at, list: [], clay: 0, x: 0, z: 0 }); if (room[k]) c.list.push(k); c.clay++; c.x += xOf(k); c.z += zOf(k); }
   const plain = new Map(); for (let k = 0; k < room.length; k++) if (land.held[k]) { const id = keyOf(...cellOf(xOf(k), zOf(k))); plain.set(id, (plain.get(id) || 0) + 1); }
   // The ground of a stretch is worked when next to nothing of it is in doubt any more.
   const order = [...cells.values()].filter((c) => (c.raw = !worked.has(c.id) && c.clay > 14 && (plain.get(c.id) || 0) <= DOUBT) || c.list.length > (settled || done ? 0 : 5)).map((c) => { c.x /= c.clay; c.z /= c.clay; return [Math.min(30, c.list.length) * 0.12 + SNUG * land.snug(c.x, c.z) + like(c.x, c.z), c]; }).sort((a, b) => b[0] - a[0]);
-  for (const [, c] of order) { if (c.raw && !(quiet(c.x, c.z) && may(c.x, c.z, 0.5))) continue; const steps = stretch(c, room, land.known, theme, s, quiet, may); if (steps.length || c.raw) return { kind: 'road', road: { ...run(world, null, null, steps), ...(c.raw ? { at: c.at } : {}) } }; } return null;
+  const some = []; for (const [, c] of order) { if (c.raw && !(quiet(c.x, c.z) && may(c.x, c.z, 0.5))) continue; const steps = (all ||= wildPlan(wide0, land.known, theme, s)).get(c.id)?.filter(([x, z, , m, k]) => { const r = BITS[m][1] * k; return quiet(x, z) && may(x, z, r) && !there.some((t) => Math.hypot(t[0] - x, t[1] - z) < r + wide(t) - 0.03); }).slice(0, MOST) || []; if (!steps.length && !c.raw) continue; const task = { kind: 'road', road: { ...run(world, null, null, steps), ...(c.raw ? { at: c.at } : {}) } }; if (!every) return task; some.push(task); } return some.length ? some : null;
 }
-// Fills a stretch: always where there is most room, with something that is about as big as that.
-function stretch({ id, list }, room, known, theme, s, quiet, may) {
-  const kinds = WILD[theme.kind], out = [], free = new Map(list.map((k) => [k, room[k]])), two = [0, 1].map((i) => kinds[Math.floor(hash(id, 81 + i, s) * kinds.length)]); while (out.length < MOST) {
-    let k = -1, most = LEAST; for (const [q, f] of free) if (f * (0.85 + 0.3 * hash(q, 83, s)) > most) { most = f * (0.85 + 0.3 * hash(q, 83, s)); k = q; } if (k < 0) break; const f = free.get(k), x = +(xOf(k) + (hash(k, 84, s) - 0.5) * 0.24).toFixed(2), z = +(zOf(k) + (hash(k, 85, s) - 0.5) * 0.24).toFixed(2); free.set(k, 0); if (!quiet(x, z)) continue;
-    const by = (m) => Math.abs(Math.log(BITS[m][1] / f)) + (hash(k, 86, s) < TWO && two.includes(m) ? 0 : 0.5) + (LEFT.has(m) && hash(k, 80, s) < 0.8 ? 1.5 : 0) + 0.7 * hash(k, kinds.indexOf(m) + 87, s); for (const m of [...new Set(kinds)].filter((m) => BITS[m][1] * 0.62 <= f + 0.1).sort((a, b) => by(a) - by(b))) {
-      const size = +Math.max(0.62, Math.min(1.25, (f + 0.1) / BITS[m][1], 0.8 + 0.5 * hash(k, 88, s))).toFixed(2), r = BITS[m][1] * size; if (!may(x, z, r) || !clear(x, z, r, BITS[m][2] * size + Math.max(0, rise(x, z, theme)), known, true)) continue;
-      out.push([x, z, (hash(k, 89, s) - 0.5) * (m === 'graves' || m === 'tent' ? 0.8 : 6.28), m, size]); for (const [q, g] of free) if (g) free.set(q, Math.min(g, Math.hypot(xOf(q) - x, zOf(q) - z) - r - 0.02)); break;
+// All that would be out in the wild if the land stayed as it is, by stretches: the big things first, and each where it belongs, whichever stretch is worked first. room: how much of it there is at every spot.
+function wildPlan(room, known, theme, s) {
+  const kinds = [...new Set(WILD[theme.kind])], free = room.slice(), out = new Map(), left = []; for (let k = 0; k < free.length; k++) if (free[k]) left.push([hash(k, 83, s), k]); left.sort((a, b) => a[0] - b[0]);
+  for (const least of [1.05, 0.72, 0.5, LEAST]) for (const [, k] of left) {
+    const f = free[k]; if (f < least) continue; const x = +(xOf(k) + (hash(k, 84, s) - 0.5) * 0.24).toFixed(2), z = +(zOf(k) + (hash(k, 85, s) - 0.5) * 0.24).toFixed(2), at = cellOf(x, z), id = keyOf(...at), two = [0, 1].map((i) => WILD[theme.kind][Math.floor(hash(id, 81 + i, s) * WILD[theme.kind].length)]);
+    const by = (m) => Math.abs(Math.log(BITS[m][1] / Math.min(f, least * 1.35))) + (hash(k, 86, s) < TWO && two.includes(m) ? 0 : 0.5) + (LEFT.has(m) && hash(k, 80, s) < 0.8 ? 1.5 : 0) + 0.7 * hash(k, kinds.indexOf(m) + 87, s); for (const m of kinds.filter((m) => BITS[m][1] * 0.62 <= f + 0.1).sort((a, b) => by(a) - by(b))) {
+      const size = +Math.max(0.62, Math.min(1.25, (f + 0.1) / BITS[m][1], 0.8 + 0.5 * hash(k, 88, s))).toFixed(2), r = BITS[m][1] * size; if (!clear(x, z, r, BITS[m][2] * size + Math.max(0, rise(x, z, theme)), known, true)) continue;
+      if (!out.has(id)) out.set(id, []); out.get(id).push([x, z, (hash(k, 89, s) - 0.5) * (m === 'graves' || m === 'tent' ? 0.8 : 6.28), m, size]); over(x, z, r + 2.2, (q, dx, dz) => { if (free[q]) free[q] = Math.max(0, Math.min(free[q], Math.hypot(dx, dz) - r - 0.02)); }); break;
     }
   } return out;
 }
@@ -257,9 +285,11 @@ function railsOf(world, land, room, s, quiet, may) {
 // It takes a second or so for a whole level, so whoever has something else to do meanwhile takes finishing() one piece at a time.
 export function finish(world, at, theme, game = 0) { for (const _ of finishing(world, at, theme, game)); return world; }
 export function* finishing(world, at, theme, game = 0) {
-  const land = survey(at, true); for (let i = 0; i < 900; i++) { const t = nextTask(world, land, theme, game, { left: allowed(land.floors) - spent(world), settled: true, done: true }); if (!t) return; yield;
-    if (t.kind === 'grow') { const p = world.plots.get(t.id); p.n = workOf(p, theme, game).parts.length; continue; } const spots = spotsOf(t); if (t.kind === 'plot' || !isWild(t.road)) for (const r of world.roads.values()) if (soft(r)) { const out = new Set(inTheWay(r, spots)); if (out.size) r.steps = r.steps.filter((_, i) => !out.has(i)); }
-    if (t.kind === 'plot') { world.plots.set(t.plot.id, { ...t.plot, n: workOf(t.plot, theme, game).parts.length }); world.next = t.plot.id + 1; } else { if (t.yard) world.plots.get(t.yard).yard = true; if (t.road.steps.length || t.road.at) world.roads.set(t.road.id, t.road); world.next = t.road.id + 1; } }
+  const land = survey(at, true), full = (p) => workOf(p, theme, game).parts.length, make = (spots) => { for (const r of world.roads.values()) if (soft(r)) { const out = new Set(inTheWay(r, spots)); if (out.size) r.steps = r.steps.filter((_, i) => !out.has(i)); } }; if (!WORLDS[theme.kind] || theme.slab === false || !land.floors) return;
+  for (let i = 0; i < 900; i++) { const t = nextTask(world, land, theme, game, { settled: true, done: true, tame: true }); if (!t) break;
+    if (t.kind === 'grow') { const p = world.plots.get(t.id); p.n = full(p); continue; } make(spotsOf(t)); if (t.kind === 'plot') { world.plots.set(t.plot.id, { ...t.plot, n: full(t.plot) }); world.next = t.plot.id + 1; continue; }
+    if (t.yard) world.plots.get(t.yard).yard = true; if (t.road.steps.length) world.roads.set(t.road.id, t.road); world.next = t.road.id + 1; yield; }
+  for (let i = 0; i < 9; i++) { const t = wildTask(world, land, theme, theme.seed + (game % 997) * 0.37, { avoid: [], like: () => 0, quiet: () => true, may: () => true, settled: true, done: true, every: true }); if (!t) return; for (const { road } of [t].flat()) { world.roads.set(world.next, { ...road, id: world.next }); world.next++; } yield; }
 }
 // Spots along a line, so far apart, and which way it goes there.
 function along(line, pace, left) { const steps = []; for (let n = 1; n < line.length; n++) { const [x, z] = line[n - 1], dx = line[n][0] - x, dz = line[n][1] - z, d = Math.hypot(dx, dz); while (left <= d + 1e-6 && d > 1e-6) { steps.push([x + (dx / d) * left, z + (dz / d) * left, -Math.atan2(dz, dx)]); left += pace; } left -= d; } return steps; }

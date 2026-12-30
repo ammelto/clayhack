@@ -45,7 +45,7 @@ describe('the engine', () => {
     const s = new State(), seen = [], all = { on: 'menu', say: (a) => ({ picks: a.items.filter((i) => i.pick).map((i) => ({ index: i.index, count: -1 })) }) };
     const here = () => { const c = s.cell(s.hero.x, s.hero.y); expect(c.stood).toBe(true); return c.thing && `${c.thing.name}${c.thing.pile ? ' and more' : ''}`; };
     const step = script([cmd('d'), { on: 'key', say: { key: 'b' } }, cmd('l'), cmd('h'), cmd('d'), { on: 'key', say: { key: 'a' } }, cmd('l'), cmd('h'), cmd(','), all]);
-    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push(here()); return step(ask); }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, seed: 1 });
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push(here()); return step(ask); }, { options: { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, seed: 3 });
     expect(log.crash).toBeNull(); expect(seen).toEqual([null, 'dagger', null, 'dagger', 'spear and more', null, 'spear and more', null]);
   });
 
@@ -75,7 +75,7 @@ describe('the engine', () => {
   it('knows the water the hero is under, and the floor again afterwards', async () => {
     const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, s = new State(), at = [];
     const step = script([cmd('\x17'), { on: 'line', say: { text: 'blessed amulet of magical breathing' } }, cmd('P'), { on: 'key', say: (a) => ({ key: a.choices?.[0] || 'e' }) }, cmd('\x17'), { on: 'line', say: { text: 'pool' } }, cmd('h'), cmd('m'), cmd('l'), cmd('m'), cmd('h'), cmd('s')]);
-    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') at.push([s.gear?.flags.includes('underwater'), s.cell(s.hero.x, s.hero.y)?.terrain.sym]); return step(ask); }, { options, seed: 5 });
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') at.push([s.gear?.flags.includes('underwater'), s.cell(s.hero.x, s.hero.y)?.terrain.sym]); return step(ask); }, { options, seed: 1 });
     expect(log.crash).toBeNull(); const under = at.filter(([wet]) => wet); expect(under.length, JSON.stringify([at, texts(log)])).toBeGreaterThan(0); for (const [, sym] of under) expect(sym).toMatch(/pool|water/);
     expect(at.at(-1)[1], JSON.stringify([at, texts(log)])).not.toMatch(/pool|water/);
   });
@@ -131,7 +131,7 @@ describe('the engine', () => {
   it('says which trap is under the hero once it has been found, and not before', async () => {
     const options = { playmode: 'debug', role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, s = new State(), seen = [];
     let n = 0; const keys = ['h', '\x17', 'l', 'h', 's'], step = (ask) => (ask.kind === 'command' ? (n < keys.length ? { key: keys[n++] } : null) : ask.kind === 'line' ? { text: 'squeaky board' } : ask.kind === 'key' && /y/.test(ask.choices || '') ? { key: 'y' } : { key: '\x1b' });
-    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push([n, s.cell(s.hero.x, s.hero.y)?.terrain.sym, m.events.some((e) => e.t === 'underfoot' && (!e.terrain || TRAP.test(e.terrain.sym)))]); return step(ask); }, { options, seed: 5 });
+    const log = await play((ask, m) => { for (const e of m.events) s.apply(e); if (ask.kind === 'command') seen.push([n, s.cell(s.hero.x, s.hero.y)?.terrain.sym, m.events.some((e) => e.t === 'underfoot' && (!e.terrain || TRAP.test(e.terrain.sym)))]); return step(ask); }, { options, seed: 1 });
     // It is made hidden, right under the hero: nothing is said of it until it goes off on the way back.
     expect(log.crash).toBeNull(); expect(seen.slice(0, 4).map(([, sym, told]) => [/board/.test(sym), told]), JSON.stringify([seen, texts(log)])).toEqual(Array(4).fill([false, false]));
     expect(texts(log).join(' ')).toMatch(/squeaks/); expect(seen.at(-1).slice(1)).toEqual(['S_squeaky_board', true]);
@@ -157,7 +157,7 @@ describe('the engine', () => {
 
   it('uses the symbol set and the colours the player chose', async () => {
     const options = { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'cat' }, seen = {};
-    const look = async (rc) => { const s = new State(), log = await play((ask, m) => { for (const e of m.events) s.apply(e); return ask.kind === 'command' ? null : ask.kind === 'menu' ? { picks: null } : { key: '\x1b' }; }, { options, files: { '/.nethackrc': new TextEncoder().encode(rc) }, seed: 3 }); expect(log.crash).toBeNull(); return s; };
+    const look = async (rc) => { const s = new State(), log = await play((ask, m) => { for (const e of m.events) s.apply(e); return ask.kind === 'command' ? null : ask.kind === 'menu' ? { picks: null } : { key: '\x1b' }; }, { options, files: { '/.nethackrc': new TextEncoder().encode(rc) }, seed: 1 }); expect(log.crash).toBeNull(); return s; };
     for (const set of ['', 'DECgraphics', 'IBMgraphics', 'curses', 'Enhanced1']) { const s = await look(set && `OPTIONS=symset:${set}\n`); seen[set] = [...s.cells.values()].find((c) => c.terrain.sym === 'S_hwall').text.ch; }
     expect(seen).toEqual({ '': '-', DECgraphics: '─', IBMgraphics: '─', curses: '─', Enhanced1: '─' });
     const s = await look('OPTIONS=symset:Enhanced1\nOPTIONS=glyph:S_room/90-150-230\nOPTIONS=glyph:G_pet_female_kitten/255-60-160\nOPTIONS=glyph:G_pet_male_kitten/255-60-160\nOPTIONS=glyph:G_small_shield/60-110-255\n'), floor = [...s.cells.values()].filter((c) => c.terrain.sym === 'S_room');
@@ -228,7 +228,7 @@ describe('the engine', () => {
       if (ask.kind !== 'command') return { key: '\x1b', picks: null, text: null };
       if (n === 0) { const near = l.events.filter((e) => e.t === 'cell' && e.terrain?.sym === 'S_room' && !e.thing && !e.who), d = (c) => Math.max(Math.abs(c.x - seen.hero.x), Math.abs(c.y - seen.hero.y)); goal = near.filter((c) => d(c) >= 2).sort((a, b) => d(a) - d(b))[0]; }
       return [{ x: goal.x, y: goal.y, look: true }, { x: goal.x, y: goal.y }, { x: goal.x, y: goal.y }][n++] ?? null;
-    }, { seed: 7 });
+    }, { seed: 1 });
     expect([seen.hero.x, seen.hero.y]).toEqual([goal.x, goal.y]); expect(texts(log).join('\n')).toMatch(/floor of a room/); expect(log.asks.menu).toBeUndefined();
   });
 

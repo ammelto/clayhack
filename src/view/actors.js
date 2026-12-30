@@ -5,7 +5,7 @@ import { hop, squash } from 'claymation/kit';
 import { COLS, HERO } from '../protocol.js';
 import { castOf, colorOf, dent, heal, worn } from '../models/bodies/dented.js';
 import { Fall } from '../models/bodies/laid.js';
-import { eyesOf, fidget } from '../models/bodies/squashed.js';
+import { eyesOf, fidget } from '../models/bodies/eyes.js';
 import * as shelf from '../models/shelf.js';
 import { aim, aimed, swing } from './aim.js';
 import { arm, thin } from './hands.js';

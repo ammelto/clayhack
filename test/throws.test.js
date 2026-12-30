@@ -93,6 +93,6 @@ describe('the real game', () => {
     const seen = await throwsIn([['\x17', '3 potions of water'], ['\x17', '3 rocks'], ['t', 'potion', 'h'], ['t', 'rock', 'h'], ['t', 'rock', 'l']], 7);
     expect(seen).toHaveLength(3); for (const f of seen) expect(f.by).toBe(1); const [water, ...rocks] = seen; expect(water.thing.cls).toBe('potion'); expect(water.hit.broke).toBe(true); for (const r of rocks) { expect(r.thing.name).toBe('rock'); expect(r.lands || r.hit).toBeTruthy(); }
   });
-  it('tells what comes back as going out, and then home', async () => { const [out, home] = await throwsIn([['\x17', 'blessed +3 aklys'], ['w', 'aklys|thonged'], ['t', 'aklys|thonged', 'h']], 7); expect(out).toMatchObject({ by: 1, lands: null }); expect(home).toMatchObject({ by: null, on: out.path.at(-1) }); });
-  it('tells what is kicked, which nobody lets go of', async () => { const [f] = await throwsIn([['\x17', 'rock'], ['d', 'rock'], ['h'], ['\x04', null, 'l']], 8); expect(f).toMatchObject({ by: null, thing: { name: 'rock' } }); expect(f.lands).toBeTruthy(); });
+  it('tells what comes back as going out, and then home', async () => { const [out, home] = await throwsIn([['\x17', 'blessed +3 aklys'], ['w', 'aklys|thonged'], ['t', 'aklys|thonged', 'h']], 10); expect(out).toMatchObject({ by: 1, lands: null }); expect(home).toMatchObject({ by: null, on: out.path.at(-1) }); });
+  it('tells what is kicked, which nobody lets go of', async () => { const [f] = await throwsIn([['\x17', 'rock'], ['d', 'rock'], ['h'], ['\x04', null, 'l']], 9); expect(f).toMatchObject({ by: null, thing: { name: 'rock' } }); expect(f.lands).toBeTruthy(); });
 });

@@ -7,7 +7,7 @@ async function shopping(pay) {
   let spots = [], bill = null; const at = () => spots.shift() || { key: '\x1b' };
   const out = await visit(['minetn', { keys: ['\x06'] }, { keys: ['\x17'], text: '3 cursed potions of object detection' }, { keys: ['\x17'], text: '4000 gold pieces' }, { keys: ['q', 'e'] },
     { look: ({ state }) => { const c = [...state.cells.values()].filter((o) => o.thing), by = (x, y) => c.some((o) => o.x === x && o.y === y); spots = c.filter((o) => by(o.x + 1, o.y) && by(o.x - 1, o.y) && by(o.x, o.y + 1)).slice(0, 2).map(({ x, y }) => ({ x, y })); } },
-    { keys: ['\x14'], at }, { keys: [','] }, { keys: ['\x14'], at }, { keys: [','] }, { keys: ['p'] }], { seed: 8, options: { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, answer: (ask) => { if (!isBill(ask)) return null; bill = ask; return pay(billOf(ask)); } });
+    { keys: ['\x14'], at }, { keys: [','] }, { keys: ['\x14'], at }, { keys: [','] }, { keys: ['p'] }], { seed: 4, options: { role: 'Valkyrie', race: 'human', align: 'neutral', pettype: 'none' }, answer: (ask) => { if (!isBill(ask)) return null; bill = ask; return pay(billOf(ask)); } });
   expect(out.log.crash).toBeNull(); return { bill, said: out.log.events.filter((e) => e.t === 'message').map((e) => e.text) };
 }
 const picks = (items) => ({ picks: items.map((i) => ({ index: i.index, count: -1 })) });

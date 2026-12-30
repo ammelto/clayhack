@@ -12,7 +12,8 @@ import { State } from './state.js';
 import { flights, passing } from './throws.js';
 
 export class Director {
-  constructor(state = new State()) { this.state = state; this.dying = new Set(); this.air = new Map(); }
+  // atlas: hears of everything too, if there is one.
+  constructor(state = new State(), atlas = null) { this.state = state; this.atlas = atlas; this.dying = new Set(); this.air = new Map(); }
 
   // Returns { steps: [[cue]], messages: [string] }
   take(events) {
@@ -26,6 +27,7 @@ export class Director {
     };
     const over = passing(events, (x, y) => S.creatureAt(x, y) || events.some((e) => e.t === 'cell' && e.who && e.x === x && e.y === y));
     for (const [at, e] of events.entries()) {
+      this.atlas?.hear(e, S);
       // Something flies over somebody, who stays where they are.
       if (over.has(at) && S.creatureAt(e.x, e.y)) { step.push({ do: 'cell', cell: { ...S.cell(e.x, e.y), thing: e.thing }, fly: { dx: 0, dy: 1 }, over: true }); continue; }
       const change = S.apply(e);

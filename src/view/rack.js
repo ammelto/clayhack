@@ -17,7 +17,7 @@ export const rowOf = (f) => (airy(f) ? f.row - 1 : f.row);
 export const placeOf = (f) => new THREE.Vector3(f.col * WING, -rowOf(f) * STOREY, 0);
 
 // How big the rack is for these floors, and what it is made of. top: whether the slab with the grass on it is there. more: how much further up the posts go,
-// when this is only the lower part of a rack. legs: whether it stands on the floor behind the table, or by itself, as in the hall. y0 is what it stands on, and
+// when this is only the lower part of a rack. legs: whether it stands on the floor behind the table, or by itself. y0 is what it stands on, and
 // desk how high the top of the table is.
 export function rackOf(floors, { top = true, more = 0, legs = false } = {}) {
   const under = floors.filter((f) => !airy(f)), rows = floors.map(rowOf), lawn = top && under.length ? Math.min(...under.map((f) => f.row)) - 1 : null; if (lawn !== null) rows.push(lawn);

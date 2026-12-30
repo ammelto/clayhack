@@ -9,17 +9,17 @@ describe('the whole dungeon', () => {
   beforeEach(() => { let r = 7919; vi.spyOn(Math, 'random').mockImplementation(() => (r = (r * 16807) % 2147483647) / 2147483647); });
   afterEach(() => vi.restoreAllMocks());
   it('can be won', async () => {
-    const { log } = await ascend({ seed: 3 });
+    const { log } = await ascend({ seed: 4 });
     expect(log.crash).toBeNull(); expect(log.over?.text.join(' ')).toMatch(/when you ascended/);
   }, 60000);
   it('can be won in a game that counts, and the score is kept', async () => {
-    const { log, said } = await win({ seed: 3 }), s = new State(); for (const e of log.turns[0].events) s.apply(e);
+    const { log, said } = await win({ seed: 4 }), s = new State(); for (const e of log.turns[0].events) s.apply(e);
     expect(s.cell(s.hero.x, s.hero.y).terrain.sym).toBe('S_altar');      // under the hero from the first moment, though the map cannot show it
     expect(log.crash).toBeNull(); expect(said.join(' ')).toMatch(/ascend to the status of Demigod/); expect(log.over.text.join(' ')).toMatch(/when you ascended/); expect(log.over.text.join(' ')).not.toMatch(/score list will not be checked/);
     expect(readScores(log.over.keep['/record'])).toMatchObject([{ name: 'wizard', how: 'ascended', points: 30000 }]); expect(Object.keys(log.over.files || {})).toEqual([]);
   }, 60000);
   it('can be visited from top to bottom, and nobody goes missing', async () => {
-    const { log, seen } = await tour({ moves: 30, seed: 5 });
+    const { log, seen } = await tour({ moves: 30, seed: 3 });
     expect(log.crash).toBeNull(); expect(seen.lost).toEqual([]); expect(new Set(Object.values(seen.levels).map((l) => l.place)).size).toBeGreaterThan(30);
     for (const place of ['Astral Plane', 'Water', 'Fire', 'Air', 'Earth']) expect(Object.values(seen.levels).map((l) => l.place)).toContain(place);
   }, 60000);

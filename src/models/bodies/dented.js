@@ -8,7 +8,7 @@
 //   - There are more points where the blow lands, or a narrow cut would fall between them. The rest of the body stays as it was.
 //   - Eyes are hard beads. They go along with the clay they are set in.
 import * as THREE from 'three';
-import { eyesOf } from './squashed.js';
+import { eyesOf } from './eyes.js';
 
 const HELD = /^(weapon|shield|off)$/, WIDE = 1.75, FINEST = 0.2, PASSES = 3, bell = (x) => Math.exp(-x * x), mine = new WeakSet();
 // How deep each kind of mark is at a point, -1 (the rim) to 1. u goes along the edge and v across it, both in radii.

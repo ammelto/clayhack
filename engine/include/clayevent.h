@@ -7,6 +7,12 @@
  * or whether it came apart.
  * It only ever reports creatures the hero can already perceive, and it makes
  * no difference to the rules or to the game's random numbers.
+ *
+ * It also lets a level that somebody has been to be built again long after
+ * the game: clay_arrive() tells what a new level is made of and seeds it by
+ * its place in the dungeon, and clay_build() makes it once more from that.
+ * Nothing in the rules is different for it, and what happens on a level is as
+ * unforeseeable as ever.
  * In any build other than WebAssembly these macros do nothing.
  */
 #ifndef CLAYEVENT_H
@@ -17,6 +23,10 @@ extern void clay_cell(coordxy, coordxy, int);
 extern void clay_attack(struct monst *, struct monst *, boolean);
 extern void clay_death(struct monst *);
 extern void clay_pickup(struct obj *);
+extern void clay_arrive(void);
+extern void clay_arrived(void);
+extern int clay_fork(void);
+extern void clay_join(int);
 extern void clay_throw(struct monst *);
 extern void clay_missile(struct obj *, struct monst *, coordxy, coordxy,
                          boolean);
@@ -25,6 +35,10 @@ extern void clay_missile(struct obj *, struct monst *, coordxy, coordxy,
 #define clay_attack(magr, mdef, hit)
 #define clay_death(mon)
 #define clay_pickup(obj)
+#define clay_arrive()
+#define clay_arrived()
+#define clay_fork() 0
+#define clay_join(next) (void) (next)
 #define clay_throw(mon)
 #define clay_missile(obj, mdef, x, y, broke)
 #endif

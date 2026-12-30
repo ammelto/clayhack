@@ -1,4 +1,5 @@
 // The messages and the hero's state. Reads State; never changes it.
+import { bandOf } from '../game/deeds.js';
 import { paint } from './paint.js';
 const $ = (id) => document.getElementById(id);
 export const CONDITION = {      // every one NetHack has (BL_MASK_... in include/botl.h)
@@ -13,7 +14,7 @@ export class Hud {
   status() {
     const s = this.state.status, looks = this.state.looks, hp = +s.hp || 0, max = +s.hpmax || 1, p = Math.max(0, Math.min(1, hp / max));
     $('who').textContent = s.title || ''; paint($('who'), looks.title); paint($('place'), looks.place); paint($('hpText'), looks.hp || looks.hpmax); paint($('pwText'), looks.power || looks.powermax); $('place').textContent = (this.state.place || '').replace('Dlvl:', 'Level ');
-    $('hp').style.setProperty('--fill', `${p * 100}%`); $('hp').dataset.state = p <= 0.33 ? 'low' : p <= 0.6 ? 'mid' : 'good'; $('hpText').textContent = `${hp} / ${max}`;
+    $('hp').style.setProperty('--fill', `${p * 100}%`); $('hp').dataset.state = bandOf(hp, max); $('hpText').textContent = `${hp} / ${max}`;
     $('pw').style.setProperty('--fill', `${Math.min(1, (+s.power || 0) / (+s.powermax || 1)) * 100}%`); $('pwText').textContent = `${s.power ?? 0} / ${s.powermax ?? 0}`;
     const facts = [s.hd ? ['Hit dice', 'hd'] : ['Level', 'level'], ['Armour', 'ac'], ['Gold', 'gold'], ['Turn', 'time'], ['Str', 'str'], ['Dex', 'dex'], ['Con', 'con'], ['Int', 'int'], ['Wis', 'wis'], ['Cha', 'cha'], ['Exp', 'exp'], ['Score', 'score'], ['Align', 'align']].filter(([, f]) => s[f] !== undefined && s[f] !== '');
     $('facts').replaceChildren(...facts.map(([k, f], i) => { const d = document.createElement('div'); if (i > 3 && f !== 'score') d.className = 'extra'; const t = document.createElement('dt'), b = document.createElement('dd'); t.textContent = k; b.textContent = s[f]; paint(b, looks[f]); d.append(t, b); return d; }));

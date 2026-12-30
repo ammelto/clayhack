@@ -3,7 +3,7 @@ import { Loot, arrived, kindOf, nameOf } from '../src/game/loot.js';
 import { play } from './player.mjs';
 
 // Plays with a container through the real engine. `before` are answers to give first; `acts` are done one at a time to the open picture.
-async function open(before, acts, { choices, seed = 7, also = () => null } = {}) {
+async function open(before, acts, { choices, seed = 3, also = () => null } = {}) {
   const loot = new Loot(), seen = [], said = [], shown = []; let turn = 0, after = 0;
   const log = await play((ask, m) => {
     for (const e of m.events) { if (e.t === 'message') said.push(e.text); if (e.t === 'status' && e.field === 'time') turn = +e.value; }

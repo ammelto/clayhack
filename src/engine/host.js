@@ -5,9 +5,10 @@
 //   host.receive({ type: 'start', options: {...} });
 //
 // One host is one game: the engine keeps global state, so a new game needs a new worker.
+import { ITEMS, KINDS, itemOf, kindOf } from '../game/atlas.js';
 import { TRAP } from '../game/state.js';
 import { customColor, letter } from './letters.js';
-import { COLS, STATUS } from '../protocol.js';
+import { COLS, ROWS, STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
 
 // Fixed for this game, and passed as NETHACKOPTIONS.
@@ -37,17 +38,25 @@ const FLOOR = /^(Level -?\d+|Plane of \w+|Astral Plane|unknown plane #-?\d+):/; 
 const LAST_QUESTION = /^Do you want (your possessions identified|to see (what you had|your|the dungeon)|an account of|a list of)/;      // what NetHack offers to show when a game is over
 const LEVEL = /^\/\d+\D.*\.\d+$/;      // a level of a game in progress: /0Clay.0
 
+// What NetHack throws its dice with for a place in a game: `n` is the how many-eth time it asks. Links hold a game's number and not
+// its levels (game/run2.js), so this may never change.
+const START = 0;
+export function seedOf(number, place, n) { let h = Math.imul(number ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(place + 77, 0xc2b2ae35) ^ Math.imul(n + 13, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ (h >>> 15)) | 0; }
+// The facts a level is made of, as clay_arrive() and clay_be() in winshim.c number them. The last three are lists.
+const FACTS = ['xl', 'record', 'abuse', 'luck', 'align', 'world', 'fort', 'deepest', 'born', 'artifacts', 'gone', 'left'], RULES = 12;
+
 export class Host {
   constructor(createModule, post) {
     this.create = createModule; this.post = post;
     this.events = []; this.windows = new Map(); this.nextWindow = 1; this.asks = 0; this.pending = null;
     this.creatures = new Map(); this.under = new Map(); this.told = new Map(); this.place = null; this.saving = false; this.over = false;
-    this.lastWords = []; this.said = []; this.pages = [];
+    this.lastWords = []; this.said = []; this.pages = []; this.looks = [];
   }
 
   receive(msg) {
     if (msg.type === 'start') return this.start(msg);
     const p = this.pending;
+    if (msg.type === 'rebuild') { if (p?.ask.kind === 'command') this.rebuild(msg); return; }
     if (msg.type === 'checkpoint') { if (p?.ask.kind === 'command') this.checkpoint(); return; }
     if (msg.type === 'save') {
       if (p?.ask.kind !== 'command') return;
@@ -56,10 +65,14 @@ export class Host {
   }
 
   // Settings kept from an earlier game win over the ones a new player starts with.
-  async start({ options = {}, choices = {}, files = {}, seed, said = [] } = {}) {
+  // number: this game's own. The dungeon comes out of it, and nothing else does. seed: for tests, which want everything else to be the same again too.
+  async start({ options = {}, choices = {}, files = {}, seed, number = seed, said = [] } = {}) {
     this.said = [...said];
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
-    globalThis.claySeed = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : undefined;
+    const chance = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : () => globalThis.crypto.getRandomValues(new Int32Array(1))[0], fresh = !Object.keys(files).some((f) => f.startsWith('/save/') || LEVEL.test(f));
+    // It asks twice each time: once for the dice, and once for what is only shown. A game that is taken up again starts with other dice than it began with.
+    this.making = { place: START, n: fresh ? 0 : 2 }; globalThis.claySeed = () => { const m = this.making; return Number.isInteger(number) && m.n < 2 ? seedOf(number, m.place, m.n++) : chance(); };
+    this.begun = fresh && { number, ...Object.fromEntries(['role', 'race', 'gender', 'align'].map((k) => [k, options[k] ?? DEFAULTS[k]])), ...(options.playmode === 'debug' && { debug: true }) };
     const M = this.M = {
       print: () => {}, printErr: (s) => { this.log = s; },
       preRun: [() => {
@@ -95,11 +108,29 @@ export class Host {
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
       else if (kind === 'i') { if (!a) this.packIs(null); else if (b) this.emit('packfocus'); }
+      else if (kind === 'l') { this.making = { place: a, n: 0 }; this.emit('built', { level: a, artifacts: [], gone: [], left: [] }); this.facts = this.events.at(-1); }
+      else if (kind === 'f') this.factIs(FACTS[a], b);
+      else if (kind === 'q' || kind === 't' || kind === 'T' || kind === 'C') this.look(kind, a & 127, a >> 7, b, c);
       else if (kind === 'v') this.emit('achievement', { id: a, moment: b, again: !!c });
     };
     globalThis.clayShot = (key, type, color, how, count, text) => { this.shots.push({ key, text, count, ...Object.fromEntries(Object.entries(HOW).map(([bit, name]) => [name, !!(how & bit)])), thing: { kind: 'object', name: glyphs.objectName(type), cls: glyphs.objectClass(type), color: color & 15, ...own({ tint: customColor(color >> 4) }) } }); };
     globalThis.clayError = (e, where) => this.crash(e, where);
     try { await this.create(M); } catch (e) { this.crash(e, 'start'); }
+  }
+
+  // ---- levels that are built again: see clay_arrive() in winshim.c ----
+  factIs(name, v) { if (name === 'born') { if (this.begun) this.emit('begun', { ...this.begun, born: v }); this.begun = null; } else if (Array.isArray(this.facts[name])) this.facts[name].push(v); else this.facts[name] = v; }
+  look(kind, x, y, v, sym) {
+    const l = this.seen, i = y * COLS + x;
+    if (kind === 'q') { const o = (this.looks[sym] ||= ((s) => ({ kind: KINDS.indexOf(kindOf(s)), wall: /wall$|corn$/.test(s) }))(glyphs.symbolName(sym))); l.squares[i] = o.kind; if (o.wall) l.style = glyphs.wallStyle(v) || l.style; }
+    else if (kind === 'T') l.items[i] = Math.max(0, ITEMS.indexOf(itemOf(this.item({ glyph: v })))); else if (kind === 't') l.traps.push({ x, y, kind: KINDS.indexOf(kindOf(glyphs.symbolName(v))) }); else l.who.push({ x, y, name: glyphs.monster(v).name });
+  }
+  // Makes these levels, each from the facts that were told when it was first made (a 'built' event), and tells what is on them. The
+  // game cannot go on after that.
+  rebuild({ levels, born, rules }) {
+    const { M } = this, be = (what, v) => M._clay_be(what, v), out = []; globalThis.clayCurious = (name) => { this.seen = { name: name.trim(), style: 'main', squares: new Uint8Array(COLS * ROWS), items: new Uint8Array(COLS * ROWS), traps: [], who: [] }; };
+    try { for (const f of levels) { be(-1, 0); be(RULES, rules); FACTS.forEach((k, i) => { const v = k === 'born' ? born : f[k]; for (const one of Array.isArray(v) ? v : [v]) be(i, one); }); M._clay_build(f.level); out.push({ level: f.level, ...this.seen }); } } catch (e) { this.crash(e, 'rebuild'); return; } finally { globalThis.clayCurious = undefined; }
+    this.post({ type: 'rebuilt', levels: out });
   }
 
   crash(e, where) {
