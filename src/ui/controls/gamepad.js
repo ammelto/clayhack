@@ -1,7 +1,7 @@
 // A gamepad, in either scheme. The left stick points at a square and A goes there, so that a slip of the thumb costs no turn.
 import { sector } from './schemes.js';
 
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, LT = 6, START = 9, PAD = [[12, 0], [15, 2], [13, 4], [14, 6]], FIRST = 320, AGAIN = 130, DEAD = 0.2;
+const A = 0, B = 1, X = 2, Y = 3, LB = 4, LT = 6, START = 9, RS = 11, PAD = [[12, 0], [15, 2], [13, 4], [14, 6]], FIRST = 320, AGAIN = 130, DEAD = 0.2;
 const WAYS = { 0: [0, -1], 2: [1, 0], 4: [0, 1], 6: [-1, 0] };
 
 export class Gamepad {
@@ -31,7 +31,7 @@ export class Gamepad {
       const to = step ?? (this.first() ? 0 : null);
       if (hit(A)) { if (to !== null) { this.act({ do: 'walk', step: to, run }); later(true); } else if (mode === 'play') this.act({ do: 'here' }); } else if (down[A] && to !== null && mode === 'play' && again()) { this.act({ do: 'walk', step: to, run }); later(false); }
       if (hit(B)) { if (mode === 'way') this.cancel(); else this.menu(to); }
-      if (mode === 'play') { if (hit(X)) this.act({ do: 'key', key: 's' }); if (hit(Y)) this.act({ do: 'bag' }); if (hit(LB)) this.wheel.show(); }
+      if (mode === 'play') { if (hit(X)) this.act({ do: 'key', key: 's' }); if (hit(Y)) this.act({ do: 'bag' }); if (hit(LB)) this.wheel.show(); if (hit(RS)) this.act({ do: 'view' }); }
     } else if (mode) {
       // A push of the stick or the D-pad goes one place; holding it goes on.
       const pad = PAD.find(([i]) => down[i])?.[1] ?? null, all = PAD.filter(([i]) => down[i]).length === 2 ? sector(...[0, 1].map((k) => PAD.filter(([i]) => down[i]).reduce((n, [, s]) => n + WAYS[s][k], 0))) : pad;

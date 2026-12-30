@@ -212,7 +212,7 @@ function act(a) {
   if (map.away) { map.skip(); return; }
   const o = dialogs.open; if (o?.walks) { if (o.own?.(a)) return; if (o.book && a.key === '\x1b') book.close(); else o.keeps.leave(() => act(a)); return; }
   switch (a.do) {
-    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break; case 'view': settings.set('view', stage.first ? 'third' : 'first'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -228,8 +228,13 @@ const keyboard = new Keyboard({
   now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
   act, arrow: (k, e) => dialogs.open?.arrow?.(k, e),
 });
+// The wheel, two fingers or the stick. Pushed past the near end it goes in behind the hero's eyes, past the far end up to the map, and from inside back out (view/zoom.js).
+function zoomed(f, hold) {
+  if (!stage || document.body.dataset.screen !== 'play' || map.away) return; const go = stage.zoomBy(f, hold); if (!go) return;
+  if (go !== 'third' && (session?.ask?.kind !== 'command' || dialogs.open || half || trip || card.open)) return; if (go === 'map') openMap(); else settings.set('view', go);
+}
 const pointer = new Pointer($('view'), {
-  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: (f) => stage.zoomBy(f), first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
+  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, first: () => stage.first, look: (dx, dy) => { const s = settings.get('lookSpeed'); stage.gaze(dx * s, dy * s); },
   escaped: () => { if (document.body.dataset.screen !== 'play') return; if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
 });
 // What a point of the window shows. From inside, whoever stands in the way is what you see.
@@ -266,7 +271,7 @@ const gamepad = new Gamepad({
   },
   ready: () => !!session?.ask || document.body.dataset.screen !== 'play', act, first: () => stage.first, pair: keyboard.pair, wheel: new Wheel($('game')), point: (s) => actors.point(s),
   menu(step) { const me = director.state.cursor; if (!me) return; const [dx, dy] = step === null ? [0, 0] : DELTA[ahead(step, stage.facing)]; at({ x: me.x + dx, y: me.y + dy }, true); },
-  look: (x, y) => { if (stage.first) { const s = settings.get('lookSpeed') * 0.0032; stage.gaze(x * s, -y * s); } else stage.zoomBy(Math.exp(y * 0.0015)); },
+  look: (x, y) => { if (stage.first) { const s = settings.get('lookSpeed') * 0.0032; stage.gaze(x * s, -y * s); } else zoomed(Math.exp(y * 0.0015), 0.4); },
   move: (way) => { const t = top(); if (t) move(t, way); },
   press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },
   cancel() { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (document.body.dataset.screen === 'play') press('\x1b'); else top()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); },

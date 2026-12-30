@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/protocol.js';
 import { KINDS } from '../src/game/atlas.js';
 import { propNamed } from '../src/models/registry.js';
+import { tiltAt } from '../src/view/zoom.js';
 import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, lowAt, rawAt } from '../src/view/dig.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 import { Slab } from '../src/view/slab.js';
@@ -34,8 +35,8 @@ describe('the slab', () => {
     const hall = level(['', '', '', '', '   ####   '], { sym: 'S_stone' }); expect(heightAt(4, 3.2, hall)).toBeGreaterThan(1.1); expect(heightAt(2.2, 4, hall)).toBeGreaterThan(1.1); expect(heightAt(6.8, 4, hall)).toBeGreaterThan(1.1); expect(heightAt(4, 4.8, hall)).toBeGreaterThan(0.35); expect(heightAt(4, 6, hall)).toBeGreaterThan(1.1);
   });
   it('hides next to nothing of a floor from the camera', () => {
-    // The camera looks down 10.2 for every 8.6 it looks along. From each floor, go that way until clear of the clay.
-    const up = 10.2 / 8.6; expect(CLIMB).toBeLessThan(up); every((x, y, c) => { if (c === ' ' || /[-|1-4]/.test(c)) return; for (const i of [-0.3, 0, 0.3]) for (let k = 0; k < 3; k += 0.05) { const z = y + 0.12 + k; expect(heightAt(x + i, z, known), `${c} ${x} ${y}`).toBeLessThan(Math.max(0.01, k * up + 0.05)); } }); expect(LIP / up).toBeLessThan(0.4);
+    // As steeply as the camera looks down as a rule (zoom.js). From each floor, go that way until clear of the clay.
+    const up = Math.tan(tiltAt(1)); expect(CLIMB).toBeLessThan(up); every((x, y, c) => { if (c === ' ' || /[-|1-4]/.test(c)) return; for (const i of [-0.3, 0, 0.3]) for (let k = 0; k < 3; k += 0.05) { const z = y + 0.12 + k; expect(heightAt(x + i, z, known), `${c} ${x} ${y}`).toBeLessThan(Math.max(0.01, k * up + 0.05)); } }); expect(LIP / up).toBeLessThan(0.4);
   });
   it('gives way around whoever is in the rock, and only there', () => { const at = level(MAP, { sym: 'S_stone' }), stood = (x, y) => (x === 9 && y === 8 ? { terrain: { sym: 'S_stone' }, stood: true } : at(x, y)); expect(cutOf(9, 8, at)).toBeNull(); expect(heightAt(9, 8, stood)).toBeLessThan(0.01); expect(heightAt(9, 8, stood)).toBeGreaterThan(-0.05); expect(heightAt(9, 3, stood)).toBe(heightAt(9, 3, at)); expect(heightAt(14, 9, stood)).toBe(TOP); });
   it('is only there from inside where rock has been seen, and high enough not to be looked over', () => {

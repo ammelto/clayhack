@@ -14,7 +14,7 @@ export const TOP = 1.25, INSIDE = 1.5, BOTTOM = -0.95;      // how high the slab
 export const EDGE = { x0: -2.2, x1: 81.2, z0: -1.8, z1: 22.6, round: 1, bevel: 0.42 };
 export const COURSE = 0.7, HALF = 0.38;      // how much higher walls are than one block, so that they stand clear of the clay; and those that must not hide the floor behind them
 // The clay on the near side of a floor starts low and climbs away from it, less steeply than the camera looks down: so it hides next to nothing.
-export const LIP = 0.42, LOW_LIP = 0.3, CLIMB = 0.95;
+export const LIP = 0.385, LOW_LIP = 0.3, CLIMB = 0.95;
 export const SEAM = -0.13; const FOOT = -0.2, BED = -0.26;      // how deep the clay is dug: under floors, where it shows between the tiles, under walls and under liquids
 
 export const blank = (t) => !t || !!t.unknown || t.sym === 'S_stone';

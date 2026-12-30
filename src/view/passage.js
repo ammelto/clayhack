@@ -10,6 +10,8 @@ import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
 import { handOf, matesOf } from './sculptor.js';
+import { OFF } from './rigs.js';
+import { tiltAt } from './zoom.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
@@ -46,7 +48,7 @@ export class Passage {
     if (!v.travel(plan, atlas, trip, { sound, back: s.back, done })) { this.on = false; return false; } const j = this.journey = v.journey, o = at(0, 0, 0);
     // One square of the slab they are going to is where it is in the game, and all the rest is round about it.
     v.tower.scale.setScalar(BIG); v.tower.position.copy(j.near).add(o).multiplyScalar(-BIG); v.tower.visible = true; v.tower.updateMatrixWorld(true); v.shop.u.uHome.value.copy(v.tower.matrixWorld).invert();
-    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = Math.atan2(10.2 * s.back - 0.2, 8.6 * s.back); this.close = Math.hypot(10.2 * s.back - 0.2, 8.6 * s.back); this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
+    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = tiltAt(s.zoom); this.close = OFF * s.back; this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
     for (const g of [kept.ground, T.ground]) g.slab.bare = true; A.hidden = new Set([HERO, ...this.train.map((f) => f.key)]); s.heat.strength = 0; s.reach = 99; s.shot = this; j.pose = -1; j.frame(0); this.move(); s.stale = true; return true;
   }
   world(p) { return p.applyMatrix4(this.view.tower.matrixWorld); }

@@ -5,6 +5,7 @@ import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
 import { onTable } from './daylight.js';
 import { Dream, LAMP } from './dream.js';
+import { Reach } from './zoom.js';
 import { EIGHTH, RIGS, facingOf } from './rigs.js';
 import { Heat } from './heat.js';
 
@@ -22,7 +23,7 @@ export class Stage {
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.reachFor = new Reach(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.awake = false;      // awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
@@ -75,7 +76,10 @@ export class Stage {
   turn(by) { this.yawGoal = (Math.round(this.yawGoal / EIGHTH) + by) * EIGHTH; this.dirty = true; }
   // Radians to the right and up.
   gaze(dx, dy) { this.yawGoal += dx; this.yaw += dx; this.pitch = Math.max(-1.35, Math.min(1.1, this.pitch + dy)); this.dirty = true; }
-  zoomBy(f) { if (this.first) return; this.zoom = Math.min(2.2, Math.max(0.6, this.zoom * f)); this.dirty = true; }
+  // How far off the camera is, as a part of the usual distance. It glides to where zoomBy() sends it; setting it is at once.
+  get zoom() { return this.far; } set zoom(v) { this.far = this.farGoal = v; this.dirty = true; }
+  // Closer (under 1) or further off. Says where it leads, once it is pushed past an end: 'first', 'third' or 'map' (zoom.js).
+  zoomBy(f, hold) { const { to, go } = this.reachFor.by(f, this.farGoal, this.first, performance.now(), hold); if (go === 'third' || this.calm) this.zoom = to; else this.farGoal = to; return go; }
 
   tick(dt) {
     this.time += dt; if (this.guest) { this.host(dt); return; }
@@ -98,8 +102,9 @@ export class Stage {
     }
     const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
     // Playing is imagining. Whoever has the camera is in the real world, unless they say how much of a dream it is (passage.js).
+    const gap = this.shot ? 0 : Math.log(this.farGoal / this.far), nearing = Math.abs(gap) > 0.002; if (nearing) this.far *= Math.exp(gap * (1 - Math.exp(-dt * 12))); else if (!this.shot) this.far = this.farGoal;
     const { shot } = this, much = this.guest ? 0 : shot ? (shot.dream ?? 0) : this.awake ? 0 : 1; if (this.dream.toward(much, dt, this.calm || !!this.guest || shot?.dream !== undefined)) { this.dirty = true; if (!shot || shot.dream !== undefined) this.dim(); }
-    if (!pose && !moving && !sliding && !stirring && !this.dirty) return;       // nothing new to see: let the laptop rest
+    if (!pose && !moving && !sliding && !nearing && !stirring && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
     this.rig.place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();

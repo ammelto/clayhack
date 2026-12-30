@@ -6,6 +6,8 @@ import { ROLES } from '../src/game/roles.js';
 import { SCULPTORS } from '../src/models/props/hands.js';
 import { propNamed } from '../src/models/registry.js';
 import { COLS, ROWS } from '../src/protocol.js';
+import { OFF } from '../src/view/rigs.js';
+import { tiltAt } from '../src/view/zoom.js';
 import { FRONT, STOREY, WING, placeOf, rackOf } from '../src/view/rack.js';
 import { BROAD, REACH } from '../src/view/person.js';
 import { matesOf } from '../src/view/sculptor.js';
@@ -58,7 +60,7 @@ describe('the tower', () => {
 });
 
 // Whether a shoulder of somebody is in the picture. The camera is that of view/passage.js on its way out and in again, in the sizes of the tower.
-const BIG = 1 / SQUARE, CLOSE = Math.hypot(10, 8.6) / BIG, STEEP = Math.atan2(10, 8.6);
+const BIG = 1 / SQUARE, CLOSE = OFF / BIG, STEEP = tiltAt(1);
 const inView = (j, [w, h]) => {      // for a place: whether something that is so thick would be seen there
   const far = j.o * (1 - j.i), off = j.span / (w / h) / 2 / Math.tan(Math.PI / 12), d = Math.exp(Math.log(CLOSE) * (1 - far) + Math.log(off) * far), tilt = STEEP + (j.wideTilt - STEEP) * far, at = (j.i > 0 ? j.came : j.left).clone().lerp(j.mid, (d - CLOSE) / (off - CLOSE)).addScaledVector(j.rise, far);
   const c = new THREE.PerspectiveCamera(30, w / h, 0.05, 400), t = Math.tan(Math.PI / 12); c.position.set(at.x, at.y + Math.sin(tilt) * d, at.z + Math.cos(tilt) * d); c.lookAt(at); c.updateMatrixWorld();

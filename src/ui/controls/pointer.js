@@ -38,7 +38,7 @@ export class Pointer {
       if (this.wanted && !this.refused && e.pointerType !== 'touch' && await this.lock()) return; act(e, false);
     });
     view.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch' && !this.locked) act(e, true); });
-    view.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+    view.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.008 : 0.0012))); }, { passive: false });
     document.addEventListener('keydown', (e) => { if (e.isTrusted && !e.repeat && !/^(Escape|Meta|Control|Alt|Shift)$/.test(e.key)) this.take(); }, true);
     document.addEventListener('mousemove', (e) => { if (this.locked) look(e.movementX * MOUSE, -e.movementY * MOUSE); });
     document.addEventListener('pointerlockchange', () => {

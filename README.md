@@ -74,7 +74,10 @@ key does the same, and under the middle of the screen is what can be done with w
 `;` looks at what is in the middle. Choosing any other spot on the map is done from above.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
-menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms.
+menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms, and pressing it
+goes in behind the hero's eyes or out again.
+
+The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes in behind the hero's eyes, and out again the other way; at the far end a little more opens the map.
 
 ## How it fits together
 
@@ -197,6 +200,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
+- `src/view/zoom.js` says how steeply the camera looks down from how far off (36° nearest, 44° as a rule, 66° furthest), and how hard one has to push past an end to get inside the hero's head or to the map.
 - `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
   roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
 - `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and
