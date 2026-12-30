@@ -19,7 +19,7 @@ import { Towns } from './town.js';
 
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal', tree: 'S_tree' };
 const FINER = [0, 55, 210], MOST = [Infinity, 14, 3], KEEP = [Infinity, 24, 4], SEEN = 30;      // how many dots there have to be to a unit for each cut, how many pieces have it at once, and how many are kept. SEEN: from when what stands on a floor is drawn
-const WARM = new THREE.Color(0xffc080), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), frustum = new THREE.Frustum();
+const WARM = new THREE.Color(0xffc080), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), frustum = new THREE.Frustum(), caster = new THREE.Raycaster();
 
 // Fired clay with its own colours, and the light of the lamps on every floor, which was worked out as it was cut.
 export function fired(options = {}) {
@@ -98,7 +98,10 @@ export class Cave {
     for (const t of land.things) { if (t.model === 'tree') { put(prop('trunk'), land.look.crown === 'pine' ? { ...t, scale: t.scale * 0.8 } : t); put(prop(land.look.crown), t, t.color); } else if (t.model === 'flower') { put(prop('stalk'), t); put(prop('flower'), t, t.color); } else if (t.model === 'stone') put({ kind: 'object', name: 'boulder', cls: 'rock', color: 7 }, t); else if (t.model === 'toadstool') put({ kind: 'decor', name: 'toadstool' }, t); else put(prop(t.model), t, t.color); }
     put(prop(`way-${land.door.style}`), { ...land.door, y: 0, scale: 0.9, turn: 0 });
   }
-  // The floor a line of sight meets first, or null.
-  floorAt(ray) { let best = null, far = Infinity; const mine = new THREE.Ray(); for (const p of this.pieces) { mine.copy(ray).applyMatrix4(M.copy(p.at).invert()); const at = mine.intersectBox(p.own, P), d = at && at.distanceTo(mine.origin); if (at && d < far) { far = d; best = p; } } return best?.storey && !best.storey.raw ? best.storey : null; }
+  // What a line of sight meets first: { storey, at, far }, or null. storey: the floor, if it is one. It is the clay itself that counts, as it was first cut: the box round a hill also holds the air over the floors that stand on it.
+  at(ray) {
+    let best = null, far = Infinity; caster.ray.copy(ray); const boxes = []; for (const p of this.pieces) { if (!p.cuts[0]) continue; const d = p.box.containsPoint(ray.origin) ? 0 : ray.intersectBox(p.box, P)?.distanceTo(ray.origin); if (d !== undefined) boxes.push([d, p]); }
+    for (const [d, p] of boxes.sort((a, b) => a[0] - b[0])) { if (d > far) break; const hit = caster.intersectObjects(p.cuts[0], false)[0]; if (hit && hit.distance < far) { far = hit.distance; best = { storey: p.storey || null, at: hit.point, far }; } } return best;
+  }
   done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); this.lawn?.geometry.dispose(); this.grass?.dispose(); for (const s of Object.values(this.skins)) s.dispose(); this.root.removeFromParent(); }
 }

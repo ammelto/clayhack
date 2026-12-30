@@ -76,10 +76,19 @@ export class View {
   slide(dx, dy) { const g = this.goal, k = (2 * tan * g.far) / this.stage.renderer.domElement.clientHeight, b = this.whole, c = Math.cos(g.turn), s = Math.sin(g.turn), fwd = (dy * k) / Math.max(0.35, Math.sin(g.tilt)), up = Math.sin(g.tilt) < 0.35 ? dy * k : 0, z = up ? 0 : fwd; g.x = clamp(g.x - dx * k * c - z * s, b.min.x, b.max.x); g.z = clamp(g.z + dx * k * s - z * c, b.min.z, b.max.z); g.y = clamp(g.y + up, 0, b.max.y); this.pace = 14; this.stage.dirty = true; }
   // Towards what is under the pointer, or away from it.
   zoom(by, x = null, y = null) { const g = this.goal, was = g.far, most = this.far().far * 1.4; g.far = clamp(was * by, NEAR, most); if (x !== null && by < 1) { const r = this.stage.renderer.domElement.getBoundingClientRect(), k = (1 - g.far / was) * 2 * tan * was, u = ((x - r.left) / r.width - 0.5) * this.camera.aspect * k, w = ((y - r.top) / r.height - 0.5) * k; const px = r.height / (2 * tan * g.far); this.slide(-u * px, -w * px); } this.pace = 9; this.stage.dirty = true; }
-  // What is under a point of the window: a treasure, or a level.
-  under(x, y) { if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, key = room.at(ray); if (key) return { index: this.stops.findIndex((s) => s.key === key) }; const s = cave?.floorAt(ray); return s ? { index: this.stops.findIndex((q) => q.s === (s.twin || s)) } : null; }
-  point(x, y) { if (this.held || !this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
-  pick(x, y) { if (this.onTablet(x, y)) { this.read(); return; } const it = this.under(x, y); if (!it || it.index < 0) { if (this.held) this.back(); return; } const again = it.index === this.index; if (this.stops[it.index].kind === 'treasure') { this.index = it.index; this.key = this.stops[it.index].key; this.leaf = 0; this.holdUp(); this.visit(it.index); } else if (!again) this.visit(it.index); }
+  // Which stop a point of the window belongs to. Whatever is seen there counts, and not what is hidden behind it: a treasure, the treasure room, or a level. The land between them, and all that stands
+  // on it, belongs to whichever of those is nearest, so there is no clay that does nothing. Null: there is no clay there.
+  under(x, y) {
+    if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, on = cave?.at(ray), stop = (f) => ({ index: this.stops.findIndex(f) });
+    if (room.before(ray, on?.far ?? Infinity)) { const key = room.at(ray); return key ? stop((s) => s.key === key) : { index: this.home + 1, bare: true }; } if (!on) return null;
+    let { storey } = on; if (!storey || storey.raw) { storey = null; let far = this.room.distanceToPoint(on.at); for (const p of cave.pieces) if (p.storey && !p.storey.raw) { const d = p.box.distanceToPoint(on.at); if (d < far) { far = d; storey = p.storey; } } } return storey ? stop((s) => s.s === (storey.twin || storey)) : { index: this.home + 1 };
+  }
+  point(x, y) { if (!this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
+  // A click goes to what is under it, wherever one is now, and also when one is there already but has looked away since. Beside the clay it goes one step back. A tablet that is held up is put down first by a click on nothing in particular.
+  pick(x, y) {
+    if (this.onTablet(x, y)) { this.read(); return; } const it = this.under(x, y), stop = it && this.stops[it.index]; if (!stop || (this.held && it.bare)) { if (this.held || this.index !== this.home) this.back(); return; }
+    if (stop.kind === 'treasure') { this.index = it.index; this.key = stop.key; this.leaf = 0; this.holdUp(); } this.visit(it.index);
+  }
 
   // ---- the tablet ----
   // The next page of what this treasure says; after the last it is put away.
