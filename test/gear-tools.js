@@ -21,3 +21,13 @@ export function wearing(role, level, names, kin) {
   g.traverse((o) => { if (!o.clay) return; let at = 'trunk', held; for (let p = o; p; p = p.parent) { if (/^(weapon|shield|off)$/.test(p.name)) { at = 'held'; held = p.name; break; } if (/^(arm|foot|leg|head)/.test(p.name)) { at = p.name; break; } } const { bounds: b } = o.clay; list.push({ ...o.clay, at, held, to: o.matrixWorld.clone().invert(), box: new THREE.Box3(new THREE.Vector3(...b.slice(0, 3)), new THREE.Vector3(...b.slice(3))).applyMatrix4(o.matrixWorld) }); });
   list.hands = Object.fromEntries(['weapon', 'shield', 'off'].map((n) => [n, g.getObjectByName(n)?.matrixWorld.clone()])); return list;
 }
+// Where a line first meets each piece: [{ color, at }], the nearest first.
+const p = new THREE.Vector3(), ray = new THREE.Ray();
+export function meets(list, from, way, far = 2) {
+  const out = []; ray.set(new THREE.Vector3(...from), new THREE.Vector3(...way).normalize());
+  for (const c of list) {
+    if (!ray.intersectBox(c.box, p) && !c.box.containsPoint(ray.origin)) continue; const b = c.bounds;
+    for (let t = c.box.containsPoint(ray.origin) ? 0 : p.distanceTo(ray.origin); t < far;) { ray.at(t, p); if (!c.box.containsPoint(p) && t > 0 && ray.direction.dot(c.box.getCenter(new THREE.Vector3()).sub(p)) < 0) break; p.applyMatrix4(c.to); const d = Math.max(c.f(p.x, p.y, p.z), b[0] - p.x, p.x - b[3], b[1] - p.y, p.y - b[4], b[2] - p.z, p.z - b[5]); if (d < 0.0005) { out.push({ color: c.color, at: t, c }); break; } t += Math.max(0.0015, d * 0.7); }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}

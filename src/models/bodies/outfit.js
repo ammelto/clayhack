@@ -15,7 +15,7 @@ const rings = (c) => (x, y, z) => (z > 0 && Math.abs(Math.hypot((((x + 1) * 11) 
 const wraps = (c) => (x, y) => (Math.sin((y + x * 0.2) * 70) > 0.75 ? dark(c, 0.8) : c);
 
 // How each of those is pressed into the clay, for the bodies that are made by the shape rules (marks.js).
-const CUT = new Map([[links, 'links'], [scales, 'scales'], [bands, 'bands'], [strips, 'strips'], [studs, 'studs'], [rings, 'rings'], [wraps, 'wraps']]);
+export const CUT = new Map([[links, 'links'], [scales, 'scales'], [bands, 'bands'], [strips, 'strips'], [studs, 'studs'], [rings, 'rings'], [wraps, 'wraps']]);
 
 // What a hero starts the game in keeps the hero's colours: splint mail is the Samurai's, and ring mail the Knight's.
 // Body armour: { coat, mark, shine, plates (true: the same colour), belt, gem, long }. Without a coat it is NetHack's colour.
@@ -32,11 +32,11 @@ const WORN_SUITS = {
 };
 const dots = (c, list, r) => (x, y, z) => { if (z > 0) for (const [k, a, b] of list) if (Math.hypot(x - a, y - b) < r) return k; return c; };
 // What is on a shirt: [colour, across, up]. A Tourist starts in the Hawaiian one, so it is their colours that everybody who wears it has on.
-const PRINTS = {
+export const PRINTS = {
   'Hawaiian shirt': [[0xffdf74, -0.09, 0.36], [0xffdf74, 0.07, 0.4], [0xffdf74, 0.11, 0.26], [0xfaf3e2, -0.12, 0.23], [0xffdf74, 0, 0.21], [0xfaf3e2, -0.01, 0.31]],
   'T-shirt': [[0xd1483f, -0.026, 0.4], [0xd1483f, 0.026, 0.4], [0xd1483f, 0, 0.37], [0xd1483f, 0, 0.35]],
 };
-const SHIRTS = { 'Hawaiian shirt': [0xe8604f, (c) => dots(c, PRINTS['Hawaiian shirt'], 0.034)], 'T-shirt': [0xf6f4f0, (c) => dots(c, PRINTS['T-shirt'], 0.034)] };
+export const SHIRTS = { 'Hawaiian shirt': [0xe8604f, (c) => dots(c, PRINTS['Hawaiian shirt'], 0.034)], 'T-shirt': [0xf6f4f0, (c) => dots(c, PRINTS['T-shirt'], 0.034)] };
 // [colour, what fastens it, its colour]. Those not named here can't be told apart: a gold pin on NetHack's colour.
 const CLOAKS = { 'elven cloak': [0x6a7a6a, 0x5fae5a], 'orcish cloak': [0x5a4a44, BONE], 'dwarvish cloak': [0x8a6a4a, 0x3a2a24], 'oilskin cloak': [0xf0c03a, 0x3a3440], 'leather cloak': [0x7a4a2c, STEEL] };
 const HATS = {
@@ -70,7 +70,7 @@ export function dressed(o, worn) {
   }
   if (body || shirt || (cloak && !mine)) p.sleeves = p.kilt = undefined;
   if (gloves) { p.gloves = color(gloves); over.cuffs = dark(p.gloves); }
-  if (boots) { p.boots = over.shafts = color(boots); }
+  if (boots) { p.boots = over.shafts = color(boots, boots.name === 'iron shoes' ? 0x9ea4b0 : undefined); }
   if (helmet?.name === 'nothing') p.hat = p.hat2 = undefined;      // a head that has to be bare
   else if (helmet && helmet.name === o.helm && helmet.tint == null) p.hat = o.hat;      // theirs from the first day
   else if (helmet) {

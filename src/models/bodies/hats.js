@@ -7,9 +7,11 @@ const BACK = -0.3;      // how far a straw hat is pushed back
 const GOLD = 0xe0ac3a, BONE = 0xf0e2c0, STEEL = 0xc4ccd6, RED = 0xc23a2e;
 // Hair stops where the hat begins, so far above the middle of the head. A hood goes over all of it.
 const BRIM = { straw: 0.1, fedora: 0.1, cone: 0.095, pot: 0.095, lamp: 0.095, helm: 0.095, horned: 0.095, robin: 0.095, crown: 0.115, hood: 0.4, band: 9, great: 0.095, mitre: 0.095, kabuto: 0.095, winged: 0.095, wizard: 0.1, cap: 0.095, bobby: 0.095, turban: 0.085, point: 0.095, topper: 0.095, laurel: 9, halo: 9, snakes: 0.4 };
+// Those with a brim that long ears would come up through: they press the ears down.
+export const WIDE = /^(straw|fedora|wizard|topper|kabuto|cone)$/;
 export const hatted = (kind) => { const y = BRIM[kind]; if (y === undefined) throw new Error(`no hat called ${kind} in the new shapes`); return y; };
 
-export function hat(P, [kind, a, b, more], { H, R, late }) {
+export function hat(P, [kind, a, b, more], { H, R, late, jaw, mask }) {
   const { stroke, depth, thumb } = rules(late), y = H + BRIM[kind], wide = mix(1.06, 1, late), box = (r, lo, hi, z = r) => [-r, lo, -z, r, hi, z];
   // A bowl over the top of the head, with its edge rolled over.
   const bowl = (r, up, edge = 0.024) => join(0.018, keep(0.016, ball(0, H + 0.03, -0.008, r, up, r), side([0, y, 0], [0, -1, 0])), sd.torus(0, y + 0.012, -0.008, r * 0.955, edge));
@@ -50,15 +52,15 @@ export function hat(P, [kind, a, b, more], { H, R, late }) {
       const at = (i, h, r) => [sin((i / 7) * TAU) * r, y + h, cos((i / 7) * TAU) * r - 0.005]; P.add(a ?? GOLD, box(0.25, y - 0.04, y + 0.16), join(0.012, sd.torus(0, y + 0.005, -0.005, R * 0.9, 0.031), Array.from({ length: 7 }, (_, i) => pull(at(i, 0.012, R * 0.91), at(i, 0.115, R * 1.02), 0.045, { side: [cos((i / 7) * TAU), 0, -sin((i / 7) * TAU)], flat: 0.6, tip: 0.3 }))), { detail: 54, melt: 0.02 });
       P.add(b ?? RED, [-0.06, y - 0.05, 0.08, 0.06, y + 0.06, 0.24], press([0, y + 0.005, R * 0.9 + 0.026], [0, 0.1, 1], 0.029, 0.022), { detail: 62, melt: 0.01 }); break;
     }
-    case 'hood': {
-      const f = minus(0.026, join(0.04, ball(0, H + 0.012, -0.02, R * 1.24, R * 1.25, R * 1.22), limb([[0, H + 0.16, -0.08, 0.09], [0, H + 0.2, -0.17, 0.05]]), limb([[0, 0.48, -0.015, 0.15], [0, 0.56, -0.02, 0.17]])), ball(0, H - 0.005, 0.215, 0.152, 0.16, 0.18)); P.add(a, box(0.26, 0.44, H + 0.29, 0.28), f, { detail: 48, fine: () => strokes(f, both2((s) => round([[s * 1.1, H + 0.12], [s * 1.35, H], [s * 1.5, H - 0.12]])), stroke, depth) }); break;
+    case 'hood': {      // wide enough for the cheeks and the jaw, unless a mask is over them already
+      const f = minus(0.026, join(0.04, ball(0, H + 0.012, -0.02, R * 1.24, R * 1.25, R * 1.22), limb([[0, H + 0.16, -0.08, 0.09], [0, H + 0.2, -0.17, 0.05]]), limb([[0, 0.48, -0.015, 0.15], [0, 0.56, -0.02, 0.17]]), !mask && ball(0, H - 0.07, mix(0.02, -0.01, late), R * mix(1.19, 1, late), R * 0.76, R * mix(1.03, 0.86, late)), !mask && jaw && ball(0, H - 0.1, 0.035, R * 1.12, 0.115, R * 0.97)), ball(0, H - 0.005, 0.215, 0.152, 0.16, 0.18)); P.add(a, box(0.26, 0.44, H + 0.29, 0.28), f, { detail: 48, fine: () => strokes(f, both2((s) => round([[s * 1.1, H + 0.12], [s * 1.35, H], [s * 1.5, H - 0.12]])), stroke, depth) }); break;
     }
     case 'band': {      // tied round the head, over the hair, with the two ends of it behind
       const up = H + 0.082, r = R * 1.05; P.add(a, [-0.25, up - 0.17, -0.33, 0.25, up + 0.06, 0.25], join(0.012, (x, u, z) => (hypot(max(abs(hypot(x, z + 0.006) - r) - 0.005, 0), max(abs(u - up - z * 0.03) - 0.014, 0)) - 0.014) * 0.88, ball(0, up, -0.215, 0.034), pull([0.01, up, -0.21], [0.075, up - 0.13, -0.27], 0.034, { flat: 0.6, tip: 0.6 }), pull([-0.01, up, -0.21], [-0.055, up - 0.15, -0.265], 0.034, { flat: 0.6, tip: 0.6 })), { detail: 52, melt: 0.02 });
       if (b) P.add(b, [-0.08, up - 0.07, 0.12, 0.08, up + 0.08, 0.28], press([0, up + 0.004, r + 0.012], [0, 0.1, 1], 0.045, 0.03), { detail: 58, melt: 0.014, shine: 0.5 }); break;
     }
     case 'great': {      // open in front, with the visor pushed up and a plume from the top of it
-      const f = join(0.022, bowl(0.206, 0.205), both(roll([[0.188, y, 0.03, 0.036], [0.195, H - 0.01, 0.045, 0.045], [0.165, H - 0.1, 0.085, 0.036]], { uneven: 0 })), keep(0.016, ball(0, H - 0.01, -0.03, 0.212, 0.15, 0.2), side([0, 0, -0.02], [0, 0, 1])));
+      const f = join(0.022, bowl(0.206, 0.205), both(roll([[0.188, y, 0.03, 0.036], [0.195, H - 0.01, 0.045, 0.045], [0.165, H - 0.1, 0.085, 0.036]], { uneven: 0 })), keep(0.016, ball(0, H - 0.005, -0.025, 0.224, 0.176, 0.212), (x, u, w) => max(w - 0.02, H - 0.13 - u)));
       P.add(a ?? STEEL, [-0.27, H - 0.17, -0.27, 0.27, H + 0.27, 0.25], f, { shine: 0.5, detail: 48, fine: beaten(f) });
       P.add(b ?? GOLD, [-0.25, y - 0.02, 0, 0.25, y + 0.11, 0.29], join(0.01, limb([-1.25, -0.75, -0.25, 0.25, 0.75, 1.25].map((t) => [sin(t) * 0.212, y + 0.045 + 0.02 * cos(t), cos(t) * 0.212, 0.026]))), { ...clothy, shine: 0.5 });
       const plume = roll([[0, H + 0.225, -0.01, 0.04], [0, H + 0.34, -0.05, 0.062], [0, H + 0.33, -0.17, 0.066], [0, H + 0.2, -0.27, 0.045], [0, H + 0.08, -0.3, 0.02]], { uneven: 0.12, seed: 5 }); P.add(RED, [-0.1, H + 0.04, -0.37, 0.1, H + 0.43, 0.07], plume, { detail: 50, fine: () => strokes(plume, [-0.02, 0.02].map((q) => [[[q, H + 0.6, 0.02], [0, -1, 0]], [[q, H + 0.6, -0.1], [0, -1, 0]], [[q, H + 0.45, -0.5], [0, -0.5, 0.86]], [[q, H + 0.2, -0.6], [0, 0, 1]]]), stroke, depth) }); break;

@@ -16,7 +16,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
-`effects`, `outfits`, `worn`, `spells`, `class`).
+`effects`, `outfits`, `worn`, `held`, `spells`, `class`).
 
 ## What is here
 
@@ -179,6 +179,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
   The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
   `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
+  `path.js` is the zoom: one motion from all of it to the level or the trophy room under the pointer, on to a figure, and back out. There are no buttons for
+  it: a level has its tablet held up whenever one is there, a click on a figure holds up its own, one on the tablet turns its pages, and zooming out puts it down. `test/closer.test.js` checks it.
 - `src/view/sculpture/halls/` has the building of each class, a file to each, at nine stages: a ruin, and one for every great deed. `index.js` says what such a file gives: its shapes, and where the slain, the prizes,
   the hero and the name have their places. `raise.js` makes clay of it, and `places.js` finds room on its ledges. `test/browser-halls.js` shows any of them. How far the land of the class spreads is in `scenes.js`.
 - `src/view/sculpture/room/` is what stands there. `plan.js` says what goes where, `cut.js` cuts the clay, `furnish.js` and `hoard.js` put in the treasure, `vows.js` what each kept vow brings, and `pose.js` measures how a
@@ -230,12 +232,14 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
 - `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
-  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors, the decor, the doors, the stairs, the furniture and the traps; objects, buildings and props are not yet.
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors, the decor, the doors, the stairs, the furniture, the traps and the objects; buildings and props are not yet.
   `wall.js` has the ways to build a wall, one for each part of the dungeon (loaves, scooped earth, field stones under turf, blind arches, coils, basalt, ribs), and `floor.js` those to lay a floor. Walls turn and join to whatever wall or door the
   player can see beside them, and run a little into it, so there is no seam; rock and squares nobody has seen look alike to them. Patterns that a hand pressed in are laid out in rows, and only what comes of itself, like moss, spreads in patches. `test/walls.test.js` keeps to all that, and `ornament.js` is the kit for decor.
   `way.js` has the doors, stairs and ladders. A frame is made as the walls of that place are, and its door is brown wood cut to the same arch; when it is shut the wood shows on top too, as that is all one sees of it in a side wall. NetHack does not say which way a doorway without a door goes, so it goes by the
   walls that have been seen beside it (`across` in `src/view/terrain.js`). Stairs down go through a hole in the floor tile into the slab, which `dig.js` digs deeper there, and stairs to another part of the dungeon have two posts with gold on them. `gallery.html?show=ways` has them all, and `test/ways.test.js` keeps to it.
   `fixture.js` has what stands in a room: fountains, altars, thrones, graves, sinks, trees, iron bars and drawbridges. Outline and colours say what a thing is and are the same everywhere, but it is built as the walls of its place are. Traps (`src/models/terrain/snares.js`) look the same in every place, so that they are known at once; contraptions stand still but for a twitch now and then, and only magic never rests. Pits, holes and trap doors go down through a real hole in the floor (`edgeOf` in `way.js`), and whoever or whatever is in a pit is at the bottom of it.
+  Objects (`src/models/objects/`) are formed with `item.js`, and `bits.js` has the small parts they share with the traps. The outline says what kind of thing it is, and one feature which: orcs make dark notched blades with bone, elves pale ones with gold, dwarves broad ones with bronze. How finely a thing
+  is made never says more than NetHack does: what looks alike until it is identified is one model, and what is told apart by its colour has that colour. `gallery.html?show=objects&only=blades` has those of one file, `?show=held` puts each in a hand, and `test/items.test.js` keeps to all that.
   `bodies/person.js` is the two-legged body: one trunk, and all that is worn is that trunk a little bigger, so it fits whoever wears it (`bodies/hats.js` has the hats,
   `hair.js` hair and beards, `held.js` what is in a hand, `kit.js` straps, bags and beads that go over armour). The other bodies are `beast.js` (four legs), `drake.js`, `serpent.js`, `lizard.js` and `bug.js`; `parts.js` has the horns, wings and eyes they share.
   Whoever fits none of them is in `creatures/blobs.js` or `oddities.js`.
@@ -277,7 +281,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/bodies/outfit.js` dresses the hero: worn things change the options of the two-legged body, so they fit everyone who
   has one. Where nothing is worn heroes keep their own clothes, except what they really start with and can take off (`real` in
   `heroes.js`), and what NetHack starts them in looks as their sculptor made it (`cloak`, `helm` and `shirt` there). Amulets and rings show in the bag only. `gallery.html?show=outfits` and `?show=worn&hero=knight` show it all.
-  Nothing may poke through: `test/gear.test.js` looks at every hero in 40 outfits from all round, and `test/held.test.js` tries every weapon and shield.
+  Nothing may poke through: `test/gear.test.js` looks at every hero in 40 outfits from all round, and `test/held.test.js` tries every weapon and shield. `test/covers.test.js` does it for what somebody comes with: no face through a mask, no cheek through a hood, no ear through a brim, no hair through a helmet or a high collar.
 
 ## Adding a model
 

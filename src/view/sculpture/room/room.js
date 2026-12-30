@@ -11,7 +11,7 @@ import { shapeOf } from './plan.js';
 import { Bench } from './tools.js';
 import { looksOf } from './types.js';
 
-const FINER = [0, 50, 190], LIFT = 0.1, ray = new THREE.Ray(), M = new THREE.Matrix4(), P = new THREE.Vector3(), box = new THREE.Box3(), caster = new THREE.Raycaster();
+const FINER = [0, 50, 190], LIFT = 0.1, ray = new THREE.Ray(), M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Vector3(), box = new THREE.Box3(), caster = new THREE.Raycaster();
 export class Room {
   // plan: what planOf gives. land: the layout's, for the colour of the ground it stands on; without it, it stands by itself. changed: called when there is something new to see.
   constructor({ won, plan, land = null, cutters = null, changed = () => {} }) {
@@ -36,16 +36,28 @@ export class Room {
   }
   get fine() { return !!this.things && this.parts.every((p) => p.shown >= (p.goal ?? 0)); }
 
+  // How far off a line of sight (caster, and ray in the room) meets this thing, or Infinity. One that is lifted is met where it is and where it stood, or it would slip away from under whoever points at
+  // it, and so go up and down for as long as they do.
+  meet(g) {
+    const { y } = g.position; box.copy(g.userData.box); box.max.y += Math.max(0, y); if (!box.containsPoint(ray.origin) && !ray.intersectBox(box, P)) return Infinity; const hit = () => caster.intersectObject(g, true)[0]?.distance ?? Infinity; let far = hit();
+    if (y) { g.position.y = 0; g.updateMatrixWorld(true); far = Math.min(far, hit()); g.position.y = y; g.updateMatrixWorld(true); } return far;
+  }
   // Whether a line of sight meets the building, or anything in it, before it is so far on.
   before(line, far) {
-    ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); const reach = (b) => b.containsPoint(ray.origin) || (ray.intersectBox(b, P)?.distanceTo(ray.origin) ?? Infinity) < far, meets = (o) => caster.intersectObject(o, true)[0]?.distance < far; caster.ray.copy(line);
-    return this.parts.some((p) => p.cuts[0]?.some(meets)) || [...(this.things?.values() || [])].some((g) => reach(g.userData.box) && meets(g));
+    ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); const meets = (o) => caster.intersectObject(o, true)[0]?.distance < far; caster.ray.copy(line);
+    return this.parts.some((p) => p.cuts[0]?.some(meets)) || [...(this.things?.values() || [])].some((g) => this.meet(g) < far);
   }
   // Which treasure a line of sight meets first, or null. The gold and the gems are wherever they lie on the court.
   at(line) {
     if (!this.things) return null; ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); if (!ray.intersectBox(this.box, P)) return null; caster.ray.copy(line); let best = null, far = this.parts.filter((p) => /^shell/.test(p.part)).reduce((d, p) => Math.min(d, caster.intersectObjects(p.cuts[0] || [], false)[0]?.distance ?? Infinity), Infinity);
-    for (const [key, g] of this.things) { if (key === 'gold' || key === 'gems' || !this.treasures.has(key) || !ray.intersectBox(g.userData.box, P)) continue; const hit = caster.intersectObject(g, true)[0]; if (hit && hit.distance < far + (best ? 0 : 0.12)) { far = hit.distance; best = key; } }
+    for (const [key, g] of this.things) { if (key === 'gold' || key === 'gems' || !this.treasures.has(key)) continue; const d = this.meet(g); if (d < far + (best ? 0 : 0.12)) { far = d; best = key; } }
     const { F } = this.plan, t = (F + 0.1 - ray.origin.y) / ray.direction.y; ray.at(t, P); if (!(t > 0 && t < far && this.shape.inside(P.x, P.z) > 0)) return best; if (this.shape.deeds) { if (this.shape.lies(P.x, P.z)) { const { h, kind } = this.shape.field(P.x, P.z), key = kind === 'gem' ? 'gems' : 'gold'; if (h > 0.03 && this.things.has(key)) return key; } } else for (const key of ['gold', 'gems']) if (this.things.has(key) && ray.intersectBox(this.things.get(key).userData.box, P)) return key; return best;
+  }
+  // Which treasure somebody means who has met none: many are small, or have a hole in them, like a ring. It is the one whose box they point into, or past by no more than `loose` for every square that it
+  // is away, and of several the one whose middle is nearest for its size. far: what is further off than that is hidden.
+  near(line, loose, far = Infinity) {
+    if (!this.things) return null; ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); caster.ray.copy(line); const k = this.root.matrixWorld.getMaxScaleOnAxis(); let best = null, least = Infinity; for (const p of this.parts) if (/^shell/.test(p.part)) far = Math.min(far, caster.intersectObjects(p.cuts[0] || [], false)[0]?.distance ?? Infinity);
+    for (const [key, g] of this.things) { if (/^(gold|gems)$/.test(key) || !this.treasures.has(key)) continue; g.userData.box.getCenter(C); const off = ray.origin.distanceTo(C), more = loose * off; if (!ray.intersectBox(box.copy(g.userData.box).expandByScalar(more), P) || P.distanceTo(ray.origin) * k > far + 0.12) continue; const d = ray.distanceToPoint(C) / (g.userData.box.getSize(P).length() / 2 + more); if (d < least) { least = d; best = key; } } return best;
   }
   // The middle of a treasure, in the room.
   spot(key) { const g = this.things?.get(key); return g ? g.userData.box.getCenter(new THREE.Vector3()) : new THREE.Vector3(this.plan.hx, this.plan.F + 0.6, this.plan.hz); }

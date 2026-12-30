@@ -35,7 +35,7 @@ describe('a dent', () => {
 
 describe('a blow', () => {
   it('has the point of the blade on the spot as it lands', () => {
-    for (const foe of FOES) for (const weapon of ['long sword', 'spear', 'mace']) {
+    for (const foe of FOES) for (const weapon of ['long sword', 'two-handed sword', 'mace', 'spear', 'elven spear', 'orcish spear', 'dwarvish spear', 'silver spear', 'javelin', 'trident', 'partisan', 'ranseur', 'spetum', 'halberd', 'lance']) {
       const { actors, stage, run, hit } = scene(foe, weapon); actors.play([[hit]]); const a = actors.all.get(1); let near = Infinity, short = 1; for (let i = 0; i < 7; i++) {
         run(); const spot = a.acts.find((k) => k.kind === 'attack')?.hit?.aim?.spot; if (!spot) continue; short = a.acts.find((k) => k.kind === 'attack').hit.aim.fix.short; stage.scene.updateMatrixWorld(true); const held = a.me.getObjectByName('weapon'); held.traverse((m) => { if (!m.isMesh) return; const p = new THREE.Vector3(), at = m.geometry.attributes.position; for (let k = 0; k < at.count; k++) near = Math.min(near, p.fromBufferAttribute(at, k).applyMatrix4(m.matrixWorld).distanceTo(spot)); }); }
       expect(near, `${weapon} on ${foe[0]}`).toBeLessThan(0.16); expect(short, `${weapon} on ${foe[0]}`).toBeLessThan(0.05);      // there are few points along a blade to go by
