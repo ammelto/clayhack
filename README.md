@@ -33,7 +33,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Two control schemes, and a view from above or through the hero's eyes. Pick them for a new game, or press Esc at any time.
+- Two control schemes: pick one for a new game, or press Esc at any time. Zoom to go from a view from above to the hero's own eyes.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -312,7 +312,7 @@ Chats do not run a page, they only read its head, so the words and the picture o
 part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and lays the card together in plain JavaScript from
 pictures of the real clay in `server/art`: the building of each class at every stage, the prizes, the heroes, and all that can be slain.
 
-- `npm start` runs it with the built site on plain Node. `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
+- `npm start` runs it with the built site on plain Node, which is how it is [hosted](#hosting). `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
 - `npm run dev` and `npm run preview` answer the same links.
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
@@ -375,6 +375,26 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 NetHack's licence needs the source, with these changes, to be public. The About page links to `SOURCE_URL` in
 `src/source.js`; if you host your own version, point it at your source. Push what you are about to host, then use
 `npm run release`, which will not build without that link.
+
+## Hosting
+
+The site is one service on [Railway](https://railway.com), at `clayhack.melton.io`. `Dockerfile` builds it with `npm run release`, and
+`server/serve.js` sends the game and makes the cards for shared dungeons, so the two always come from the same commit.
+**Whatever is pushed to `main` goes live.** To try the same thing here:
+
+```bash
+docker build -t clayhack . && docker run --rm -p 8080:8080 clayhack
+```
+
+The service needs these settings, which are kept in Railway:
+
+- `SITE` is `https://clayhack.melton.io`. The pictures of shared links are looked for there.
+- The health check is `/`.
+- Sleeping is off, since the first visitor to a sleeping service can get an error, and a chat only asks for a card once.
+- The CDN is on. It keeps the built files and the cards. The page of a shared dungeon is `no-cache`, so that is always made afresh.
+
+`npm run release` also puts a Brotli copy of the game beside it (`scripts/compress.mjs`), a quarter of the size, for browsers that can read it.
+Shared links hold the address they were made at, and saved games stay in the browser under it, so moving the site strands both.
 
 ## Licence
 
