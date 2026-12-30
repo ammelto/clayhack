@@ -35,7 +35,7 @@ export class Towns {
   model(name) { let m = this.models.get(name); if (!m) { const leafy = name.endsWith('~'), id = leafy ? name.slice(0, -1) : name, own = sceneryNamed(id); this.models.set(name, (m = { cuts: [], made: null, dyed: leafy ? 'leaves' : !!own?.tint })); const got = (made) => { m.made = made; this.worn = ''; if (!this.cave.gone) this.cave.changed(); }, it = shelf.get({ kind: own ? 'scenery' : 'decor', name: id }, got); if (it) m.made = it; } return m; }
   // How near each floor is, and so what is drawn of its world. Says whether anything changed.
   look() {
-    const { cave } = this, near = cave.pieces.filter((p) => p.world && p.dots > FROM[1]).sort((a, b) => b.dots - a.dots), count = [0, 0, 0], how = new Map(); for (const p of near) { let q = p.dots > FROM[2] ? 2 : 1; while (q && count[q] >= MANY[q]) q--; count[q]++; if (q && cave.grown >= 1) how.set(p, q); }
+    const { cave } = this, near = cave.pieces.filter((p) => p.world && p.dots > FROM[1]).sort((a, b) => b.dots - a.dots), count = [0, 0, 0], how = new Map(); for (const p of near) { let q = p.dots > FROM[2] ? 2 : 1; while (q && count[q] >= MANY[q]) q--; count[q]++; if (q) how.set(p, q); }
     const key = [...how].map(([p, q]) => `${p.id}:${q}`).join(); if (key === this.worn) return false; let waits = false; for (const p of [...how.keys()]) if (p.world.names.map((n) => this.model(n)).some((m) => !m.made)) { how.delete(p); waits = true; }
     for (const p of cave.pieces) if (p.world) { p.built = how.has(p); cave.shut(p); }
     const want = new Map(); for (const [p, q] of how) p.world.names.forEach((name, n) => { const id = `${name}/${q}`; if (!want.has(id)) want.set(id, { name, q, list: [] }); want.get(id).list.push([p, n]); });

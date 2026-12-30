@@ -6,6 +6,8 @@ export const RAW = 0xa8644a, RAWS = [0xa8644a, 0xb06c50, 0x9c5c44];
 const OAK = 0xc99a62, STEEL = 0xaab4c2, WHITE = 0xf6f1e6, BLUE = 0x3f86cc, YELLOW = 0xf2c230, CREAM = 0xf0dca8, RED = 0xb8443a;
 
 const one = (name, make) => ({ name: `class-${name}`, make(K) { const F = bench(K); make(F); return F.g; } }), slab = { d: 15, lumps: 1.1, shine: 0.25 };
+// Sets the hands of a clock (class-clock). hour: 0 to 24, with the minutes behind the dot.
+export const setClock = (o, hour) => { for (const [name, turns] of [['hour', hour / 12], ['minute', hour % 1]]) { const h = o.getObjectByName(name); if (h) h.rotation.z = -turns * 2 * Math.PI; } };
 export default [
   // ---- raw clay, on its way to be something ----
   one('coils', (F) => { F.put(RAW, [F.coil([[-1.3, 0.13, 0.5], [0.4, 0.13, 0.62], [0.95, 0.13, 0.35], [0.7, 0.13, 0.05], [-0.6, 0.13, 0.1], [-1.2, 0.13, -0.05]], 0.13), F.coil([[-0.7, 0.13, -0.62], [0.2, 0.13, -0.5], [1.2, 0.13, -0.7]], 0.13)], { k: 0.01, ...slab }); }),
@@ -52,5 +54,5 @@ export default [
     F.put(0xd8a05a, [F.cut(F.cut(F.cone(0, 0, 0, 0.42, 0.46, 0.85, 0.06), F.cone(0, 0.14, 0, 0.32, 0.36, 0.9, 0.04)), F.at(F.box(0, 0, 0, 0.05, 0.4, 0.3, 0.02), [0.05, 0.65, 0.42], { z: 0.25 }), 0.02), F.coil([[0.42, 0.62, 0], [0.75, 0.55, 0], [0.7, 0.3, 0.02]], 0.08)], { d: 20, shine: 0.9 });
     F.put(0xb65a78, [F.cut(F.cut(F.ball(1.5, 0.5, 0, 0.7, 0.5, 0.7), F.ball(1.5, 0.75, 0, 0.58, 0.55, 0.58)), F.box(1.9, 0.9, 0.35, 0.45, 0.5, 0.5, 0.05), 0.02)], { d: 18, shine: 1 });
   }),
-  one('clock', (F) => { F.put(0x3a3440, [F.at(F.ring(0, 0, 0, 0.95, 0.11), [0, 0, 0.12], { x: Math.PI / 2 })], { d: 16 }); F.put(WHITE, [F.at(F.disc(0, 0, 0, 0.93, 0.07, 0.02), [0, 0, 0.09], { x: Math.PI / 2 })], { d: 20, lumps: 0.4, paint: (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(x, y) / (Math.PI / 6); return r > 0.66 && r < 0.82 && Math.abs(a - Math.round(a)) < 0.12 ? 0x3a3440 : WHITE; } }); F.put(0x3a3440, [F.rod([0, 0, 0.2], [-0.42, 0.12, 0.2], 0.05), F.rod([0, 0, 0.2], [0.32, 0.55, 0.2], 0.035)], { d: 26 }); }),
+  one('clock', (F) => { F.put(0x3a3440, [F.at(F.ring(0, 0, 0, 0.95, 0.11), [0, 0, 0.12], { x: Math.PI / 2 })], { d: 16 }); F.put(WHITE, [F.at(F.disc(0, 0, 0, 0.93, 0.07, 0.02), [0, 0, 0.09], { x: Math.PI / 2 })], { d: 20, lumps: 0.4, paint: (x, y) => { const r = Math.hypot(x, y), a = Math.atan2(x, y) / (Math.PI / 6); return r > 0.66 && r < 0.82 && Math.abs(a - Math.round(a)) < 0.12 ? 0x3a3440 : WHITE; } }); for (const [name, long, r, turn] of [['hour', 0.44, 0.05, 1.29], ['minute', 0.64, 0.035, -0.53]]) { const h = F.put(0x3a3440, [F.rod([0, 0, 0.2], [0, long, 0.2], r)], { d: 26 }); h.name = name; h.rotation.z = turn; } }),
 ];

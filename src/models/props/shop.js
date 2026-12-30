@@ -17,6 +17,14 @@ const VASE = [[0, 0.36], [0.55, 0.62], [1.15, 0.28], [1.5, 0.4]], JAR = [[0, 0.4
 // A board on two brackets, with what stands on it.
 function board(F, half) { F.put(OAK, [F.box(0, -0.12, 0.85, half, 0.12, 0.85, 0.06)], { d: 9, lumps: 0.6 }); F.put(DARK, F.both((s) => [F.box(s * (half - 0.8), -0.75, 0.12, 0.13, 0.6, 0.12, 0.05), F.rod([s * (half - 0.8), -1.2, 0.18], [s * (half - 0.8), -0.28, 1.3], 0.11)]), { k: 0.08, d: 13 }); }
 
+// What is seen in a window: how it glows, and the colour of each place in it.
+const round = (x, y, x0, y0, r) => Math.hypot(x - x0, y - y0) < r, hills = (x) => -1.15 + 0.35 * Math.sin(x * 1.9), STARS = [[-1.4, 1.6], [-0.5, 1.1], [-1.2, 0.3], [0.2, 1.75], [-0.35, 0.05], [1.45, -0.1], [0.6, 0.2]];
+const PANES = {
+  '': [0x8a86b8, 0.45, (x, y) => (round(x, y, 0.95, 1.05, 0.42) ? 0xfff2c0 : y < hills(x) ? 0x4b5d86 : y < -0.2 ? 0xf0b0a0 : y < 0.6 ? 0xc0a4d8 : 0x8a9ade)],
+  '-day': [0x9cc4e8, 0.6, (x, y) => (y < hills(x) ? 0x6fa062 : round(x, y, -0.7, 0.7, 0.42) || round(x, y, -0.25, 0.85, 0.5) || round(x, y, 0.25, 0.68, 0.38) ? 0xffffff : y < -0.2 ? 0xcfe8f6 : 0x8cc4ee)],
+  '-dawn': [0xc08a90, 0.45, (x, y) => (y < hills(x) ? 0x4a4a78 : round(x, y, -0.9, -0.75, 0.45) ? 0xfff0b0 : y < -0.2 ? 0xffc494 : y < 0.7 ? 0xf0a4b4 : 0x9a94d0)],
+  '-night': [0x26356c, 0.5, (x, y) => (round(x, y, 0.95, 1.05, 0.4) && !round(x, y, 1.15, 1.15, 0.34) || STARS.some(([a, b]) => round(x, y, a, b, 0.1)) ? 0xfff6d0 : y < hills(x) ? 0x10162e : y < -0.2 ? 0x2c3a72 : 0x1c2654)],
+};
 export default [
   // The kiln: a beehive of bricks with a chimney. Its mouth is open, and what is being fired stands in the glow.
   one('kiln', (F) => {
@@ -65,12 +73,12 @@ export default [
     F.put(0xb9b7c4, [F.coil([[-2.16, -0.15, 0.36], [-2.45, -0.5, 0.36], [-2.38, -0.95, 0.36], [-1.94, -0.95, 0.36], [-1.87, -0.5, 0.36], [-2.16, -0.15, 0.36]], 0.06), F.box(1.08, -0.5, 0.36, 0.3, 0.55, 0.05, 0.04)], { k: 0.01, d: 18, shine: 0.9 });
     F.put(CREAM, [F.ball(-1.08, -0.6, 0.36, 0.13, 0.34, 0.12)], { d: 18 }); F.put(RED, [F.box(0, 0.3, 0.36, 0.33, 0.72, 0.09, 0.08)], { d: 15, lumps: 0.6 }); F.put(OAK, [F.at(F.ring(0, 0, 0, 0.42, 0.09), [2.16, 0.62, 0.36], { x: Math.PI / 2 }), F.rod([2.16, 0.2, 0.36], [2.16, -0.9, 0.36], 0.12)], { k: 0.05, d: 16 });
   }),
-  // A window, and the evening in it.
-  one('window', (F) => {
-    lit(F.put(0x9fb8e8, [F.box(0, 0, 0.05, 1.9, 2.1, 0.05, 0.02)], { d: 10, lumps: 0.3, paint: (x, y) => (Math.hypot(x - 0.95, y - 1.05) < 0.42 ? 0xfff2c0 : y < -1.15 + 0.35 * Math.sin(x * 1.9) ? 0x4b5d86 : y < -0.2 ? 0xf0b0a0 : y < 0.6 ? 0xc0a4d8 : 0x8a9ade) }), 0x8a86b8, 0.45);
+  // A window, and what there is in it: the evening, or another time of day (view/daylight.js).
+  ...Object.entries(PANES).map(([when, [glow, much, sky]]) => one(`window${when}`, (F) => {
+    lit(F.put(0x9fb8e8, [F.box(0, 0, 0.05, 1.9, 2.1, 0.05, 0.02)], { d: when === '-night' ? 34 : 16, lumps: 0.3, paint: sky }), glow, much);
     F.put(CREAM, [...F.both((s) => [F.box(s * 1.95, 0, 0.16, 0.2, 2.3, 0.2, 0.07), F.box(0, s * 2.15, 0.16, 2.1, 0.2, 0.2, 0.07)]), F.box(0, 0, 0.14, 0.09, 2.1, 0.12, 0.04), F.box(0, 0.1, 0.14, 1.9, 0.09, 0.12, 0.04), F.box(0, -2.4, 0.4, 2.4, 0.12, 0.42, 0.06)], { k: 0.04, d: 10 });
     pot(F, 1.2, -2.28, 0.45, POTTED.map(([h, r]) => [h * 0.7, r * 0.6]), BRICK, { d: 18, shine: 0.2, wall: 0.12 }); F.put(0x5c9c4c, [...F.round(6, (c, s) => F.ball(1.2 + c * 0.3, -1.35 + 0.1 * s, 0.45 + s * 0.2, 0.24, 0.3, 0.22)), F.ball(1.2, -1.1, 0.45, 0.26, 0.34, 0.24)], { k: 0.05, d: 16, lumps: 2 });
-  }),
+  })),
   one('door', (F) => {
     F.put(DARK, [...F.both((s) => F.box(s * 2.25, 4.1, 0.15, 0.25, 4.1, 0.25, 0.08)), F.box(0, 8.35, 0.15, 2.6, 0.28, 0.28, 0.08)], { k: 0.05, d: 8 }); F.put(TEAL, [F.box(0, 4.05, 0.08, 2.05, 4.05, 0.1, 0.04), F.box(0, 1.6, 0.2, 1.9, 0.25, 0.08, 0.05), F.box(0, 6.6, 0.2, 1.9, 0.25, 0.08, 0.05)], { k: 0.03, d: 9, lumps: 0.6, paint: (x, _, z) => (z < 0.22 && ((x + 9) % 0.82) < 0.1 ? 0x2c6f6a : TEAL) }); F.put(GOLD, [F.ball(1.55, 4.0, 0.42, 0.2)], { d: 18, shine: 1 });
   }),
