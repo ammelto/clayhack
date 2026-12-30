@@ -77,7 +77,7 @@ describe('the world on the clay', () => {
   });
   it('finishes what was left half done first, but not where somebody is at work, and goes nowhere that hands may not go', () => {
     const land = survey(mapOf(LEVEL)), world = grow(mapOf(LEVEL), theme, 5, { paid: 40 }), p = [...world.plots.values()].find((o) => workOf(o, theme, 5).parts.length); p.n = 0; expect(nextTask(world, land, theme, 5)).toEqual({ kind: 'grow', id: p.id }); expect(nextTask(world, land, theme, 5, { busy: new Set([p.id]) })?.id).not.toBe(p.id);
-    expect(nextTask(world, land, theme, 5, { may: () => false })).toBeNull(); expect(nextTask(emptyWorld(), land, theme, 5, { quiet: () => false })).toBeNull();
+    expect(nextTask(world, land, theme, 5, { may: () => false })).toBeNull(); const other = nextTask(emptyWorld(), land, theme, 5, { quiet: () => false }); expect(!other || isTrim(other.road)).toBe(true);      // only clay that is left over does not wait until it is quiet
   });
   it('leaves no clay bare once a level is known and the game is over, in any part of the dungeon', () => {
     const at = mapOf(LEVEL), land = survey(at, true); for (const [style, name] of [['main', 'Dlvl:3'], ['mines', 'Dlvl:4'], ['gehennom', 'Dlvl:35']]) {
@@ -105,8 +105,19 @@ describe('the world on the clay', () => {
     const open = mapOf(RING.filter(([x, y]) => !(x === 44 && y === 9) && !(x === 43 && y === 10))); expect(survey(open).cuts.flatMap((c) => c.list).some((q) => within(q % COLS, Math.floor(q / COLS)))).toBe(false);
     const step = [43, 9.6, 0, 'scree', 0.62], r = { a: 'trim', b: null }, known = found(mapOf(RING)); expect(stepClear(r, step, known, mapOf(RING))).toBe(true); expect(stepClear(r, step, known, open)).toBe(false);
   });
-  it('goes to clay that is to be trimmed only where hands may go, and once something was found there not at once', () => {
-    const land = survey(mapOf(RING)), like = (x, z) => (within(x, z) ? 3 : 0); for (const no of [{ may: (x, z) => !within(x, z) }, { quiet: (x, z) => !within(x, z) }]) { const task = nextTask(emptyWorld(), land, theme, 0, { like, ...no }); expect(!task?.road?.cut?.some((q) => within(q % COLS, Math.floor(q / COLS)))).toBe(true); expect(task?.road?.steps.some((t) => within(t[0], t[1])) || false).toBe(false); }
+  it('goes to clay that is to be trimmed only where hands may go, but as soon as it has been gone all round', () => {
+    const land = survey(mapOf(RING)), like = (x, z) => (within(x, z) ? 3 : 0), there = (task) => !!task?.road?.cut?.some((q) => within(q % COLS, Math.floor(q / COLS))); const no = nextTask(emptyWorld(), land, theme, 0, { like, may: (x, z) => !within(x, z) }); expect(there(no)).toBe(false); expect(no?.road?.steps.some((t) => within(t[0], t[1])) || false).toBe(false);
+    expect(there(nextTask(emptyWorld(), land, theme, 0, { like, quiet: () => false, only: true }))).toBe(true); expect(nextTask(emptyWorld(), land, theme, 0, { only: true })).toBeNull();
+  });
+  it('comes to it before anything that was left half done', () => {
+    const at = mapOf([...LEVEL, ...RING.map(([x, y, sym]) => [x, y, sym])]), land = survey(at); if (!land.cuts.length) return; const world = grow(at, theme, 5, { paid: 40 }), p = [...world.plots.values()].find((o) => workOf(o, theme, 5).parts.length); p.n = 0; for (const r of [...world.roads.values()]) if (isTrim(r)) world.roads.delete(r.id);
+    expect(nextTask(world, land, theme, 5)).toEqual({ kind: 'grow', id: p.id }); expect(isTrim(nextTask(world, land, theme, 5, { like: () => 3 }).road)).toBe(true);
+  });
+  it('knows what clay has been gone all round, and that it is not while there is a way on or it goes on to the edge', () => {
+    const { shut } = survey(mapOf(RING)); for (let y = 7; y <= 10; y++) for (let x = 42; x <= 45; x++) expect(shut(x, y), `${x},${y}`).toBe(true); expect(shut(41, 8)).toBe(false); expect(shut(30, 8)).toBe(false); expect(shut(-1, 8)).toBe(false);
+    expect(survey(mapOf(RING.filter(([x, y]) => !(x === 44 && y === 9) && !(x === 43 && y === 10) && !(x === 47 && y === 9)))).shut(43, 8)).toBe(false);
+    // However wide it is.
+    const big = []; for (let y = 3; y <= 17; y++) for (let x = 20; x <= 44; x++) { const way = (x === 21 || x === 43) && y > 3 && y < 17 || (y === 4 || y === 16) && x > 20 && x < 44; big.push([x, y, way ? 'S_corr' : 'S_stone']); } const wide0 = survey(mapOf(big)); expect(wide0.shut(32, 10)).toBe(true); expect(wide0.cuts.some((c) => c.list.includes(10 * COLS + 32))).toBe(false);
   });
   it('lets a town grow over wild land, but not over rails', () => {
     const mines = themeFor('mines', 'Dlvl:4'), at = mapOf(LEVEL), w = grow(at, mines, 1, { wild: true }), rails = [...w.roads.values()].filter((r) => r.a === 'rails'); expect(rails.length).toBeGreaterThan(0); for (const r of rails) { expect(r.steps.filter((s) => s[3] === 'cave')).toHaveLength(2); expect(r.steps.filter((s) => s[3] === 'track-cart')).toHaveLength(1); }
