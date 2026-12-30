@@ -9,6 +9,7 @@ import { HANDS } from './journey.js';
 import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
+import { handOf } from './sculptor.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15)), LIFE = 1 / 3;      // the tower is made of small slabs: BIG makes one of them as big as a level. LIFE: see journey.js
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
@@ -18,7 +19,8 @@ export class Passage {
   constructor(stage, terrain, actors) { Object.assign(this, { stage, terrain, actors, on: false, waiting: false, run: 0, lit: V(), mid: V(), look: V(), night: new THREE.Color() }); }
   // Have everything that does not depend on the way made, and known to the graphics card, before it is needed.
   warm() {
-    if (this.view) return; const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } }); for (const name of HANDS) shelf.get({ kind: 'prop', name });
+    for (const name of HANDS) shelf.get(handOf(name));      // for each game anew: they may be somebody else's
+    if (this.view) return; const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } });
     v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); v.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, V()); v.tower.visible = false; s.scene.add(v.tower);
     const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
   }

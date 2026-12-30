@@ -55,6 +55,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
+//   { kind: 'prop', name: 'hand-…', by }                              a hand, of the sculptor of that hero
 //   { kind: 'decor', name }                                           only for show: src/view/themes.js says where
 //   { kind: 'scenery', name }                                         what the sculptors build on the slab: src/view/diorama.js says where
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
@@ -64,7 +65,7 @@ export function modelKey(s) {
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': case 'scenery': return `${s.kind}:${s.name}`;
-    case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}`;
+    case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}${s.by ? `:${s.by}` : ''}`;
     case 'effect': return `effect:${s.name}:${s.color}`;
     case 'sign': return `sign:${s.letter}:${s.color}`;
     default: return `mark:${s.letter}:${s.color}`;

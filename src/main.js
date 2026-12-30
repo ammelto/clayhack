@@ -53,6 +53,7 @@ import { Passage } from './view/passage.js';
 import { furnish } from './view/shop.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
+import { hired } from './view/sculptor.js';
 import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
@@ -140,6 +141,8 @@ function climb(ask) {
   const t = trip; trip = null; if (!ask.tower) { map.clear(); return false; } if (waiting.length) map.clear(); else map.travel(ask, t, $('game'), sound.play, view); session.answer({ picks: null }); return true;
 }
 
+// The hands in a game belong to whoever made that hero. An old save may not say who that was.
+hired(() => { const role = atlas.begun?.role || playing?.role; return role ? roleOf(role).model : null; });
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   finale.close(); playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);

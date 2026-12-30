@@ -3,7 +3,7 @@
 All of NetHack 5.0.1, made of clay, in a browser. The rules are NetHack's own C code compiled to WebAssembly. The
 rest of this repository gives it a face. It is a non-commercial toy, not made or endorsed by the NetHack DevTeam.
 
-![The title screen: a drying rack in a clay class, with the name of the game, a Valkyrie, a kitten and some monsters on its shelves, and students at work on either side](docs/title.jpg)
+![The title screen: a drying rack in a clay class, with the name of the game, all thirteen heroes and some monsters on its shelves, and work left half done on the tables](docs/title.jpg)
 
 ![A clay Valkyrie stepping out of a room into a corridor](docs/dungeon.jpg)
 
@@ -123,10 +123,10 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   one (`dig.js`), only as far as the level has been seen: what nobody has seen is untouched clay. `src/view/rack.js` says where each stands on the tower,
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
-- The title is a clay class. Yesterday's work stands on a rack to dry, and for each role there is a student who is making that hero: choose another role and the
-  camera goes over to whoever makes that one. `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, the students are in
-  `src/models/bodies/student.js` and what lies around them in `src/models/props/classroom.js`. `test/classroom.test.js` checks that every role has a place, and that the
-  camera goes from any of them to any other through nothing.
+- The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one, who
+  hops to the edge. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them, and now and then an arm comes in from outside
+  of the picture: that of the sculptor who made the hero you are looking at, or of anybody in the class. `src/view/classroom.js` says where everything is and when an arm comes, `src/view/title.js` moves the camera and the arm, and `src/models/props/classroom.js` has what
+  lies around. `test/classroom.test.js` checks that every role has a place, and that the camera sees each of them and goes from any to any other through nothing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
   big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
@@ -203,6 +203,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/crew.js` is the sculptors at work: while the game is played, hands come in and build a world on the clay nobody walks on, the way potters join
   clay to a slab. They score the foot of a piece with a fork, brush on slip, press it down, work a coil into the seam, and set the small parts on it. Those are the only
   marks there are on the slab. With reduced motion the pieces are just there.
+  - Every hero was made by a different sculptor, and theirs are the hands that build while that hero is played, that put the next level on the table, and that see to them at the end. Thirteen pairs of
+    arms are in `src/models/props/hands.js`: a flowered shirt and a watch, a tattoo and nothing else, a robe with stars. `src/view/sculptor.js` knows whose turn it is. `gallery.html?show=sculptors` has all of them.
   - `src/view/diorama.js` has the rules: what is built in each part of the dungeon, where, and what comes next. One home becomes a hamlet, a village, a town and a city, or whatever a level's own
     creatures have instead, with wild land round it. Every floor that is found pays for a little more. The ground rises and dips, and `finish()` fills in what is left for the finished sculpture, so that no slab has bare clay. `test/diorama.test.js` keeps it so.
   - `src/view/unseen.js` works out, from what the player has seen and nothing else, which clay may still hide a room or a passage. That clay stays plain, as an unopened square does in Minesweeper. What looks finished is
