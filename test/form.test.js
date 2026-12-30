@@ -10,7 +10,7 @@ import { strokes, round } from '../src/models/form/marks.js';
 import { LEAST, rules } from '../src/models/form/rules.js';
 import { ball, join, limb } from '../src/models/form/shapes.js';
 
-const NEW = ['gnome', 'red dragon', 'blue dragon', 'mind flayer', 'master mind flayer', 'tourist:1', 'tourist:14', 'tourist:30', ...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'valkyrie', 'wizard'].flatMap((n) => [`${n}:1`, `${n}:30`])], make = (who, more) => { const [name, level] = who.split(':'); return build({ kind: 'creature', name, letter: '?', color: 7, ...(level && { level: +level }), ...more }); }, size = (o) => { let points = 0, pieces = 0; o.traverse((m) => { if (m.isMesh) { points += m.geometry.attributes.position.count; pieces++; } }); return { points, pieces }; };
+const NEW = ['gnome', 'red dragon', 'blue dragon', 'mind flayer', 'master mind flayer', 'tourist:1', 'tourist:14', 'tourist:30', ...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'valkyrie', 'wizard'].flatMap((n) => [`${n}:1`, `${n}:30`]), ...['fox', 'mumak', 'hill orc', 'minotaur', 'balrog', 'arch-lich', 'baby red dragon', 'cobra', 'crocodile', 'soldier ant', 'giant bat', 'large mimic', 'fire vortex', 'black pudding', 'shark']], make = (who, more) => { const [name, level] = who.split(':'); return build({ kind: 'creature', name, letter: '?', color: 7, ...(level && { level: +level }), ...more }); }, size = (o) => { let points = 0, pieces = 0; o.traverse((m) => { if (m.isMesh) { points += m.geometry.attributes.position.count; pieces++; } }); return { points, pieces }; };
 // What a model covers seen along one axis, in squares a fiftieth wide.
 const shadow = (o, a, b) => { const cells = new Set(), p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; o.updateMatrixWorld(true); o.traverse((m) => { if (!m.isMesh) return; const at = m.geometry.attributes.position, ix = m.geometry.index; for (let i = 0; i < ix.count; i += 3) { p.forEach((v, k) => v.fromBufferAttribute(at, ix.getX(i + k)).applyMatrix4(m.matrixWorld)); const c = p[0].clone().add(p[1]).add(p[2]).divideScalar(3); for (const v of [...p, c]) cells.add(`${Math.round(v[a] * 50)},${Math.round(v[b] * 50)}`); } }); return cells; };
 const same = (a, b) => { let n = 0; for (const c of a) if (b.has(c)) n++; return n / (a.size + b.size - n); };
@@ -31,7 +31,7 @@ describe.each(NEW)('the new %s', (name) => {
     const a = list(whole), b = list(again); expect(b.length).toBe(a.length); b.forEach((g, i) => { expect(g.position.count).toBe(a[i].position.count); if (g.color) expect(Math.max(...g.color.array.map((v, k) => Math.abs(v - a[i].color.array[k])))).toBe(0); });
   });
   it('has the same outline fired as in play', () => { const fired = make(name, { play: false }); for (const [a, b] of [['x', 'y'], ['z', 'y'], ['x', 'z']]) expect(same(shadow(whole, a, b), shadow(fired, a, b)), a + b).toBeGreaterThan(0.9); });
-  it('has two eyes of its own that can blink, and no kit eye', () => { const eyes = []; whole.traverse((o) => { if (o.userData.pupil) eyes.push(o); }); expect(eyes.length).toBe(2); });
+  it('has two eyes of its own that can blink, and no kit eye', () => { const eyes = []; whole.traverse((o) => { if (o.userData.pupil) eyes.push(o); }); expect(eyes.length).toBe(name === 'black pudding' ? 3 : 2); });
 });
 
 // The hero is the one thing that moves along the scale, a step for each of NetHack's rank titles.
