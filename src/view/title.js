@@ -9,7 +9,7 @@ import { OPENING } from '../game/clock.js';
 import { RAWS, setClock } from '../models/props/classroom.js';
 import * as shelf from '../models/shelf.js';
 import { Room } from './room.js';
-import { STILL } from './arrivals.js';
+import { STILL, narrowOf } from './arrivals.js';
 import { RACK, classOf, seatOf } from './classroom.js';
 import { daylight, paned } from './daylight.js';
 import { Shadows } from './shadows.js';
@@ -81,6 +81,6 @@ export class TitleSet {
   // The sun is not a point, so the shadow of somebody who walks by further off is softer than that of a figure on its board. All clay has this in common (claySet in claymation/kit).
   soften(much, span = 1) { (this.sample ||= clay(0)).userData.clay.uClayLamp.value.set((much * REACH) / (2 * span), (much * 28) / (2 * span)); }
   // Twelve times a second. This is the real world, where clay is clay: nothing on the shelves moves by itself, not even to blink. Only in play are they alive. All that moves here are the shadows of the class.
-  // In a tall picture there is no wall beside the rack, but much of it above: there the shadows are bigger, and heads and shoulders go by over the rack.
-  pose(t) { this.since ??= t; const a = this.stage.camera.aspect; this.shadows.show(this.stage.calm ? STILL : t - this.since, Math.max(1, Math.min(1.6, 1 + 1.2 * (1 - a))), Math.max(0, Math.min(1, (1.2 - a) * 5))); }
+  // In a square or tall picture there is no wall beside the rack, but much of it above: there the shadows are bigger, and heads and shoulders go by over the rack.
+  pose(t) { this.since ??= t; const a = this.stage.camera.aspect; this.shadows.show(this.stage.calm ? STILL : t - this.since, Math.max(1, Math.min(1.6, 1 + 1.2 * (1.17 - a))), narrowOf(a)); }
 }

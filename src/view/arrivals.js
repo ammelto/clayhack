@@ -23,7 +23,9 @@ export const DAY = [
   { who: 2, at: 22.5, side: 1, stops: [[9.8, 'sip', 6.4]], on: 1 }, { who: 3, at: 47, side: 1, stops: [[8.6, 'heave', 1.9]], on: 1 },
   { who: 5, at: 62, side: 1, stops: [[10.1, 'look', 3.8]], on: 1 }, { who: 4, at: 76, side: -1, stops: [[10.1, 'tie', 4.2]], on: 1 },
 ];
-// In a tall picture nothing beside the rack is to be seen, so there they stop in the middle, and show above it. tall: from 0 to 1.
+// The less wide the picture, the less of the wall beside the rack is to be seen. So they stop further to the left, and in a tall picture in the middle, where they show above the rack. narrow: from 0, as wide as 16:10 or
+// more, to 1, a square or a tall one. At 4:3 it is as much as brings a mug, or the second of two friends, back into the picture.
+export const narrowOf = (aspect) => cl((1.6 - aspect) / 0.6) ** 1.5;
 const place = (x, tall) => mix(x, (x - 9.7) * 1.6, tall), paceOf = (who) => SPEED * CLASS[who].tall * CAST;
 const lead = ({ who, side, stops }, tall) => abs(place(stops[0][0], tall) + side * EDGE) / paceOf(who);      // how long they walk until they are there
 
@@ -62,4 +64,12 @@ export function figure({ who, gone, near, act, k }) {
   if (has === 'mug') { const tip = (out.tip = 0.62 * sip), lips = [head[0] + 0.062 * cos(nod) - 0.03 * sin(nod), head[1] - 0.03 * cos(nod) - 0.062 * sin(nod)], [rx, ry] = [-MUG.r * cos(tip) - MUG.up * sin(tip), -MUG.r * sin(tip) + MUG.up * cos(tip)]; out.held = [mix(shoulder[0] + 0.17, lips[0] - rx, sip), mix(shoulder[1] - 0.045, lips[1] - ry, sip)]; for (const i of [0, 1]) at[i] = [out.held[0] - 0.004 + 0.02 * i, out.held[1] - 0.026]; }
   if (has === 'clay') { at[0][1] += 0.07 * heave; at[1][1] += 0.07 * heave; out.held = [at[1][0] - 0.03, at[1][1] + 0.05]; } else if (has === 'tote') out.held = from(0.02, -0.03); else if (has === 'backpack') out.held = from(0.19, -0.095);
   at.forEach((q, i) => { const [elbow, hand] = bend(shoulder, q, LIMBS.upper, LIMBS.fore, -1); out.arms.push({ shoulder, elbow, hand }); }); return out;
+}
+
+// What rises from the coffee of somebody held as f says: two threads that wind about each other, each a row of [x, y, how thick]. They begin in the mug, below its rim, and come out of the middle of it however it is
+// tilted. Their waves go up and they get thinner until there is nothing left, so they never end all at once, and they are there all the time. When the mug is at somebody's lips, they are lower and go away from the face.
+export const WISP = 18;
+export function steam(f, t) {
+  const turn = f.tip - f.lean, sip = cl(f.tip / 0.62), x = f.held[0] - MUG.up * sin(turn), y = f.held[1] + MUG.up * cos(turn) - 0.022;
+  return [[0, 0.2], [2.6, 0.165]].map(([from, high]) => Array.from({ length: WISP + 1 }, (_, i) => { const u = i / WISP, up = u * high * (1 - 0.35 * sip); return [x + (0.002 + 0.019 * u) * sin(from + 7 * u - 1.7 * t) + 0.5 * sip * up, y + up, 0.0115 * (1 - u) ** 0.6]; }));
 }
