@@ -5,6 +5,7 @@ import { KINDS } from '../../game/atlas.js';
 import { EDGE } from '../dig.js';
 import { SQUARE, tablet } from '../tablet.js';
 import { Dough } from './dough.js';
+import { wear } from './fights.js';
 import { BACK, FRONT, HALF, HIGH, REACH, UNDER, cellOf, dug, px, pz, rockOf } from './layout.js';
 import { PI, ball, cl, fr, laid, joint, n3, sm } from './relief.js';
 import { lanes } from './open.js';
@@ -28,16 +29,16 @@ export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8f
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
 export function jobOf(layout, s) {
   const { storeys } = s.part, up = storeys[s.i - 1], down = storeys[s.i + 1], side = (o) => o && { raw: o.raw, kind: o.theme?.kind, outside: o.outside }, near = up && !up.raw ? up : down && !down.raw ? down : null, theme = s.theme || near?.theme || storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
+  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, marks: s.marks, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
 }
 const shellFor = (o) => (!o ? null : o.raw ? RAW : SHELLS[o.kind][o.outside]);
 
 export function cutStorey(job, q = 0) {
   const fine = FINE[q], clay = new Dough(), slab = new Dough(), look = { th: job.theme, i: job.i, F: job.F, high: job.high, out: job.out, step: job.step, E: shellFor({ ...job, kind: job.theme.kind }), up: shellFor(job.up), down: shellFor(job.down), last: job.last };
   shell(clay, look, fine); if (job.raw) { closed(clay, look, fine); return { clay: clay.done([]) }; }
-  const s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); brow(clay, s, job.up ? look.up : look.E, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); lanes(clay, s, (x, z) => [x, s.F - UNDER, z, 0]); if (s.stairs) stairs(clay, s, fine, q);
+  const s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); brow(clay, s, job.up ? look.up : look.E, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); lanes(clay, s, (x, z) => [x, s.F - UNDER, z, 0]); if (s.stairs) stairs(clay, s, fine, q); const glaze = new Dough(); wear(clay, glaze, s, q);
   const F = job.F, lamps = [...[-2.7, 0, 2.7].map((x) => ({ x, y: F + HIGH - 0.4, z: FRONT - 0.3, power: 1.5, far: 4.4 })), ...[-1.9, 1.9].map((x) => ({ x, y: F + HIGH - 0.45, z: BACK + 1.15, power: 1.5, far: 3.6 }))];
-  return { slab: slab.done(lamps), clay: clay.done(lamps) };
+  return { slab: slab.done(lamps), clay: clay.done(lamps), ...(glaze.points && { glaze: glaze.done(lamps) }) };
 }
 
 export function floor(out, s, { slab: n }) {

@@ -46,7 +46,7 @@ export class Bench {
   done() { for (const g of this.own) g.dispose(); for (const m of this.clays.values()) m.dispose(); }
 }
 // Several meshes in one lump, as they lie in `inside`, or in the world.
-function joined(list, colors, inside = null) {
+export function joined(list, colors, inside = null) {
   let n = 0, k = 0; for (const { geometry: g } of list) { n += g.attributes.position.count; k += g.index ? g.index.count : g.attributes.position.count; } const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = colors && new Float32Array(n * 3).fill(1), idx = new Uint32Array(k), back = inside && new T.Matrix4().copy(inside.matrixWorld).invert(); let v = 0, at = 0;
   for (const o of list) {
     const { position: p, normal: q, color: c } = o.geometry.attributes, ix = o.geometry.index, turned = M.copy(o.matrixWorld).determinant() < 0; if (back) M.premultiply(back); N.getNormalMatrix(M);

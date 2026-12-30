@@ -10,7 +10,7 @@
 //   Gate   { x, z, turn, y, kind, by }      an arch a road goes through, or a portal
 //   Join   { from, to, kind, up }           a way from a floor of one part to one of another, as the dungeon has it
 //   Link   { from, to, by, way }            what one can follow from a floor to the next: stairs in a pile, steps, a bridge, a road, or the magic between two portals. way: which of land.ways
-//   Storey { id, level, floors, past, raw, part, at, y0, y1, F, i, open, foot, back, out, squares, near, soft, posts, way, stairs, theme, inside, outside }
+//   Storey { id, level, floors, past, raw, part, at, y0, y1, F, i, open, foot, back, out, squares, near, soft, posts, way, stairs, marks, theme, inside, outside }
 //      at: { x, z, turn } where it is. F: how high its floor is, y0 to y1 the room it takes up. raw: clay nobody dug, for floors the hero fell past. past: such floors as are not shown
 //      open: it is part of the land, bent by k (slabs.js), with what is left of a wall behind it, `back` high. lanes: from the holes on it to its rim. out: how far it stands out past the topmost floor
 //      near: for each square, how far the nearest thing is that was dug. soft: for each column of squares, the row where the rock behind begins
@@ -24,6 +24,7 @@ import { KINDS } from '../../game/atlas.js';
 import { COLS, ROWS } from '../../protocol.js';
 import { themeFor } from '../themes.js';
 import { BUILDS, choose } from './builds.js';
+import { marksOf, underOf } from './fights.js';
 import { clear } from './land.js';
 import { BACK, BAND, FRONT, HALF, HIGH, REACH, SQUARE } from './measures.js';
 import { cl } from './relief.js';
@@ -135,7 +136,7 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
       if (!s.raw) { Object.assign(s, survey(s.squares), { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (last && !last.raw && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
       p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
     }
-    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; }
+    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.marks = marksOf(s.squares, atlas.deeds?.get(s.level), s.id, underOf(s)); }
     p.y0 = Math.min(...p.storeys.map((s) => s.y0)); p.y1 = Math.max(...p.storeys.map((s) => s.y1)); parts.push(p); l.part = p;
   });
 
