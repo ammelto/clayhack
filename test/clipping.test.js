@@ -8,6 +8,7 @@ import { unsculpted } from '../src/models/form/figure.js';
 import { build, creatures } from '../src/models/registry.js';
 import { CLASS_NAMES } from '../src/protocol.js';
 import { clear } from '../src/view/hands.js';
+import { meets } from './gear-tools.js';
 
 const HEROES = [...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'].flatMap((n) => [n, `${n}:30`]), 'tourist:14'];      // with their level, for those who grow
 const HELMETS = ['helmet', 'orcish helm', 'dwarvish iron helm', 'elven leather helm', 'fedora', 'cornuthaum', 'dented pot'], SUITS = [null, 'plate mail', 'dwarvish mithril-coat', 'red dragon scale mail', 'leather armor'];
@@ -21,16 +22,6 @@ function wearing(who, names) {
   const g = unsculpted(() => creatures.find((d) => [].concat(d.name).includes(role)).make(K, { color: 0xffffff, level: +level })); g.updateMatrixWorld(true);
   g.traverse((o) => { if (!o.clay) return; let limb = false, held = false; for (let p = o; p; p = p.parent) { if (/^(weapon|shield|off)$/.test(p.name)) held = true; if (held || /^arm-(left|right)$/.test(p.name)) limb = true; } list.push({ ...o.clay, limb, held, to: o.matrixWorld.clone().invert(), box: new THREE.Box3(new THREE.Vector3(...o.clay.bounds.slice(0, 3)), new THREE.Vector3(...o.clay.bounds.slice(3))).applyMatrix4(o.matrixWorld) }); });
   return list;
-}
-// Where a line first meets each piece: [{ color, at }], the nearest first.
-const p = new THREE.Vector3(), ray = new THREE.Ray();
-function meets(list, from, way, far = 2) {
-  const out = []; ray.set(new THREE.Vector3(...from), new THREE.Vector3(...way).normalize());
-  for (const c of list) {
-    if (!ray.intersectBox(c.box, p) && !c.box.containsPoint(ray.origin)) continue; const b = c.bounds;
-    for (let t = c.box.containsPoint(ray.origin) ? 0 : p.distanceTo(ray.origin); t < far;) { ray.at(t, p); if (!c.box.containsPoint(p) && t > 0 && ray.direction.dot(c.box.getCenter(new THREE.Vector3()).sub(p)) < 0) break; p.applyMatrix4(c.to); const d = Math.max(c.f(p.x, p.y, p.z), b[0] - p.x, p.x - b[3], b[1] - p.y, p.y - b[4], b[2] - p.z, p.z - b[5]); if (d < 0.0005) { out.push({ color: c.color, at: t, c }); break; } t += Math.max(0.0015, d * 0.7); }
-  }
-  return out.sort((a, b) => a.at - b.at);
 }
 const hex = (m) => m && `0x${m.color.toString(16)}`, rounds = (n, f, from = 0, to = Math.PI * 2) => { for (let i = 0; i < n; i++) f(from + ((i + 0.5) / n) * (to - from)); };
 // At `aim` from every side of the back, at each of these heights.

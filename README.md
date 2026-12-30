@@ -267,7 +267,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/models/bodies/outfit.js` dresses the hero: worn things change the options of the two-legged body, so they fit everyone who
   has one. Where nothing is worn heroes keep their own clothes, except what they really start with and can take off (`real` in
   `heroes.js`), and what NetHack starts them in looks as their sculptor made it (`cloak`, `helm` and `shirt` there). Amulets and rings show in the bag only. `gallery.html?show=outfits` and `?show=worn&hero=knight` show it all.
-  Nothing may poke through: `test/gear.test.js` looks at every hero in 40 outfits from all round, and `test/held.test.js` tries every weapon and shield.
+  Nothing may poke through: `test/gear.test.js` looks at every hero in 40 outfits from all round, and `test/held.test.js` tries every weapon and shield. `test/covers.test.js` does it for what somebody comes with: no face through a mask, no cheek through a hood, no ear through a brim, no hair through a helmet or a high collar.
 
 ## Adding a model
 

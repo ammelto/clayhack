@@ -2,7 +2,7 @@
 import { one } from '../bodies/person.js';
 import { GOLD, INK, STEEL } from '../bodies/parts.js';
 import { beads, boss, hem, pouch, ruff, shoulder, stole, strap } from '../bodies/kit.js';
-import { TAU, ball, join, keep, limb, press, side, turned } from '../form/shapes.js';
+import { TAU, ball, join, keep, limb, press, side } from '../form/shapes.js';
 
 const person = (name, o) => one(name, { hero: true, ...o });
 const FAIR = 0xf0c096, TAN = 0xdc9f6e, BROWN = 0xa86f48, DEEP = 0x7a4c32, PALE = 0xf0d5bd, GREY = 0xd8d4dc, LEATHER = 0x85552f, DARK = 0x573a28, WHITE = 0xf6eedd, RED = 0xc23a2e, FANG = { ears: 'point', cross: true, teeth: 'fangs' };
@@ -79,7 +79,7 @@ export default [
   elf('elf-noble', 0x4b83e0, 0xf0dc9a, { hat: ['laurel', GOLD], hold: ['sword'], chain: GOLD, cuffs: GOLD }), elf('elven monarch', 0x9a4fc4, 0xf6ecc0, { hat: ['crown'], robe: 0x9a4fc4, hold: ['sword', 0xe8f4ff], chain: GOLD, belt: GOLD, cuffs: GOLD }),
   // It has not decided who to be: no nose, no ears, no hair and no colour.
   person('doppelganger', { skin: 0xe8e4ec, coat: 0xd8d4e0, legs: 0xc8c4d4, boots: 0xb8b4c8, belt: 0xb8b4c8, cuffs: 0xc8c4d4, face: { nose: 'none', ears: 'none', eye: 0x8a84a0, wide: 1.35, brow: false } }),
-  person('shopkeeper', { skin: FAIR, coat: 0xf4ead8, legs: 0x5a4c60, boots: INK, belt: LEATHER, fat: 1.5, stache: 0x6a4028, hair: ['fringe', 0x6a4028], cuffs: 0x4f9a8a, off: ['potion', 0xf2c23c], more: (P, B) => { const f = turned([[0.1, 0.225 * B.W], [0.2, 0.23 * B.W], [0.3, 0.215 * B.W], [0.42, 0.165 * B.W]], { sz: 0.98, k: 0.02, swell: (a, y) => 0.09 * Math.max(0, Math.cos(a)) ** 1.5 * Math.max(0, Math.sin(((y - 0.1) / 0.34) * Math.PI)) }); P.add(0x4f9a8a, [-0.24 * B.W, 0.08, 0, 0.24 * B.W, 0.45, 0.44 * B.W], keep(0.02, f, (x, y, z) => Math.max(Math.abs(x) - 0.16 * B.W, 0.08 - z, y - 0.4)), { detail: 50, melt: 0.024 }); } }),
+  person('shopkeeper', { skin: FAIR, coat: 0xf4ead8, legs: 0x5a4c60, boots: INK, belt: LEATHER, fat: 1.5, stache: 0x6a4028, hair: ['fringe', 0x6a4028], cuffs: 0x4f9a8a, off: ['potion', 0xf2c23c], more: (P, B) => P.add(0x4f9a8a, [-0.24 * B.W, 0.08, 0, 0.24 * B.W, 0.46, 0.46 * B.W], keep(0.016, (x, y, z) => B.trunk(x, y, z) - 0.018, (x, y, z) => Math.max(Math.abs(x) - 0.17 * B.W, 0.03 - z, y - 0.415)), { detail: 54, melt: 0.02 }) }),
   person('guard', { skin: TAN, coat: 0x4b6fc4, legs: 0x3a5494, boots: INK, belt: GOLD, armor: STEEL, cloth: { shine: 0.7 }, hat: ['helm', STEEL, 0x4b6fc4], face: cross, cuffs: 0x4b6fc4, hold: ['sword'], guard: ['kite', 0x4b6fc4] }),
   // Bands across the shirt, and a ball that is chained to one foot.
   person('prisoner', { skin: PALE, coat: 0xf0ebe0, legs: 0xf0ebe0, boots: PALE, hair: ['wild', 0x8a6a50], beard: [1, 0x8a6a50], cuffs: 0x5a5866, more: (P, B) => { P.add(0x4a4858, [-0.33 * B.W, 0.13, -0.3 * B.W, 0.33 * B.W, 0.48, 0.33 * B.W], join(0.001, [0.19, 0.28, 0.37].map((y) => limb(Array.from({ length: 13 }, (_, i) => [...B.on((i / 12) * TAU, y, 0.002), 0.021])))), { detail: 48, melt: 0.02 }); P.add(0x5a5866, [0.08, 0, 0.05, 0.46, 0.21, 0.4], join(0.012, ball(0.34, 0.098, 0.25, 0.098), limb([[0.12, 0.09, 0.09, 0.02], [0.17, 0.035, 0.17, 0.021], [0.24, 0.04, 0.24, 0.021]])), { detail: 50, shine: 0.5 }); } }),

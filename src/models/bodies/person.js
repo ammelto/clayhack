@@ -20,11 +20,11 @@ import { RUB, rules } from '../form/rules.js';
 import { PI, TAU, abs, atan2, ball, both, cl, cos, hypot, join, keep, limb, max, min, minus, mix, moved, press, pull, roll, sd, side, sin, sm, sqrt, turned, unit } from '../form/shapes.js';
 import { dressed, folds } from './outfit.js';
 import { beard, beardAt, hairdo } from './hair.js';
-import { hat, hatted } from './hats.js';
+import { WIDE, hat, hatted } from './hats.js';
 import { creed } from './kit.js';
 import { held } from './held.js';
 import { lateOf } from '../late.js';
-import { EARS, claws, coils, collar, ears, horns, mist, nose as noseOf, shade, tail, teeth, wings } from './parts.js';
+import { EARS, claws, coils, collar, ears, horns, inCollar, mist, nose as noseOf, shade, tail, teeth, wings } from './parts.js';
 
 const GOLD = 0xe0ac3a, BONE = 0xf0e2c0, EYE = 0x2a1c18, STEEL = 0xc4ccd6, CUFF = 0xf1ebdc;
 // [how high, how far out from the middle], for a coat that ends at the hip and for a robe that stands on the floor; and for monsters with nothing on, whose chest is broader than their hips, unless they are fat.
@@ -48,7 +48,7 @@ export function twoLegs(P, o, late) {
   const plain = turned(points, { sz: DEEP, swell, k: 0.035 }), far = (a, y) => plain.r(y) + swell(a, y) + (y > 0.2 ? vest : 0), on = (a, y, out = 0) => { const r = far(a, y) + out; return [sin(a) * r, y, cos(a) * r * DEEP]; };
   // A band round the trunk: its middle at y, half as high as h.
   const band = (y, h, t, out = 0) => (x, u, z) => { const a = atan2(x, z / DEEP), r = far(a, y) + out; return (hypot(max(abs(hypot(x, z / DEEP) - r) - t * 0.4, 0), max(abs(u - y) - h, 0)) - t) * 0.85; };
-  const box = (r, y0, y1) => [-r, y0, -r, r, y1, r], reach = 0.3 * broad(low) + 0.03, print = (a, y, r, t, q) => press(on(a, y, t * 0.3), [sin(a), 0.12, cos(a)], r, t, q), B = { late, W, H, R, top, on, print, trunk: plain, gem: v.gem, plates: v.plates, zip: v.zip, cap: (r, t, out = 0) => { const q = 0.0627 * L - 0.012 + out; return press([0.125 * W + 0.682 * q, 0.46 + 0.731 * q, 0], [0.682, 0.731, 0], r, t); } };      // cap: something that lies over the top of a sleeve, on the right
+  const box = (r, y0, y1) => [-r, y0, -r, r, y1, r], reach = 0.3 * broad(low) + 0.03, print = (a, y, r, t, q) => press(on(a, y, t * 0.3), [sin(a), 0.12, cos(a)], r, t, q), B = { late, W, H, R, top, on, print, trunk: plain, gem: v.gem, plates: v.plates, zip: v.zip, cap: (r, t, out = 0) => { const q = 0.0627 * L * (o.arm || 1) - 0.012 + out; return press([0.125 * W + 0.682 * q, (0.465 * (tall - 1) + 0.46 + 0.731 * q) / tall, 0], [0.682, 0.731, 0], r * mix(1, o.arm || 1, 0.7), t); } };      // cap: something that lies over the top of a sleeve, on the right, however thick the arm is and wherever it is set
   const thick = o.armor ? 0.022 : 0; B.out = thick || (beads ? 0.012 : 0);
 
   // ---- legs ----
@@ -76,7 +76,7 @@ export function twoLegs(P, o, late) {
     const over = (y) => max(o.kilt ? mix(0.236, 0.2, cl((y - o.kilt[1]) / 0.12)) * W + 0.008 : 0, v.long && !robe ? 0.224 * W : 0); P.as = 'on';
     creed(P, B, o.creed, { low: robe ? 0.055 : 0.05, front: (out) => turned([...(robe ? [] : [[0.04, 0.19 * W], [0.1, 0.185 * W]]), ...points].map(([y, r]) => [y, max(r, y < 0.3 ? over(y) : 0) + vest + (v.trim ? 0.018 : 0) + (o.belt && y > 0.25 && y < 0.33 ? 0.02 : 0) + out]), { sz: DEEP, swell, k: 0.03 }) }); P.as = 'gear';
   }
-  if (o.armor) P.add(o.armor, box(reach + 0.07, 0.31, 0.6), join(0.02, keep(0.02, turned(points.map(([y, r]) => [y, r + thick + vest]), { sz: DEEP, swell, k: 0.03 }), side([0, 0.335, 0], [0, -1, 0])), !v.mantle && both(v.plates ? B.cap(0.085, 0.036) : B.cap(0.076, 0.022))), { ...gloss, detail: 50, fine: () => strokes(plain, [round([[-0.02, 0.45], [0, 0.4], [0.02, 0.345]])], stroke, depth) });
+  if (o.armor) P.add(o.armor, box(reach + 0.07, 0.31, 0.6), join(0.02, keep(0.02, turned(points.map(([y, r]) => [y, r + thick + vest]), { sz: DEEP, swell, k: 0.03 }), side([0, 0.335, 0], [0, -1, 0])), !v.mantle && both(v.plates ? B.cap(0.085, 0.036) : B.cap(0.082, 0.03))), { ...gloss, detail: 50, fine: () => strokes(plain, [round([[-0.02, 0.45], [0, 0.4], [0.02, 0.345]])], stroke, depth) });
   if (v.zip) { P.add(v.zip, [-0.12, 0.38, 0, 0.12, 0.53, 0.26], both(roll([[...on(0.2, 0.4, 0.008), 0.022], [...on(0.5, 0.45, 0.012), 0.03], [...on(0.95, 0.485, 0.012), 0.022]])), { detail: 56 }); P.add(STEEL, [-0.04, 0.18, 0.05, 0.04, 0.47, 0.34], limb([0.2, 0.28, 0.36, 0.44].map((y) => [...on(0, y, 0.002), 0.017])), { detail: 60, melt: 0.014 }); }
   if (v.trim) P.add(v.trim, [-0.05, 0, 0.02, 0.05, 0.49, 0.36], limb([0.05, 0.13, 0.21, 0.29, 0.38, 0.46].map((y) => [...on(0, y, 0.008), 0.021])), { detail: 54, melt: 0.02 });
   // Studs and rings are pellets in rows, each pressed on by itself, a ring with a dent in it. So is what is on a shirt.
@@ -103,7 +103,7 @@ export function twoLegs(P, o, late) {
   if (o.cape) {      // it hangs behind, and is pinned to both shoulders
     const m = turned([[0.045, 0.31 * W], [0.14, 0.302 * W], [0.27, 0.268 * W], [0.38, 0.22 * W], [0.46, 0.17 * W], [0.53, 0.1]], { sz: 0.98, z: -0.02, k: 0.03, swell: (a) => 0.01 * cos(a * 7) });
     P.add(o.cape, [-0.35 * W, 0.045, -0.36 * W, 0.35 * W, 0.555, -0.035], keep(0.014, m, (x, y, z) => (z + 0.055) * 0.95), { detail: 44, fine: () => strokes(m, [1.9, 2.35, 2.85, -2.85, -2.35, -1.9].map((a) => round([[a, 0.42], [a, 0.28], [a, 0.1]])), stroke, depth) });
-    P.add(o.pins ?? GOLD, [-0.17 * W - 0.05, 0.41, -0.05, 0.17 * W + 0.05, 0.56, 0.17], both(press([0.13 * W, 0.482, 0.055], [0.7, 0.5, 0.7], 0.038, 0.032)), { detail: 56, melt: 0.014, shine: 0.45 });
+    P.add(o.pins ?? GOLD, [-0.17 * W - 0.05, 0.41, -0.05, 0.17 * W + 0.05, 0.56, 0.17], both(press([0.13 * W + thick * 0.7, 0.482 + thick * 0.5, 0.055 + thick * 1.6], [0.7, 0.5, 0.7], 0.038, 0.032)), { detail: 56, melt: 0.014, shine: 0.45 });
   }
   if (o.quiver) {      // over the right shoulder, with three arrows in it
     const z = o.cape ? -0.3 : -0.215; P.add(o.quiver, [-0.12, 0.22, z - 0.08, 0.2, 0.6, z + 0.09], roll([[-0.045, 0.29, z, 0.052], [0.04, 0.42, z, 0.056], [0.105, 0.53, z, 0.062]]), { detail: 50 });
@@ -151,20 +151,21 @@ export function twoLegs(P, o, late) {
 }
 
 // A head: cheeks low and heavy when it is early, one roll for the brow, a nose, and a bead in each of two thumb holes.
-function head(P, o, { late, H, R }) {
+function head(P, o, { late, H, R, W }) {
   const { stroke, depth } = rules(late), v = o.over || {}, face = o.face || {}, hair = o.hair, early = 1 - late, ey = H + 0.028, ex = 0.07, jowl = ball(0, H - mix(0.062, 0.074, early), 0.024, R * mix(0.8, 1.06, early), R * 0.62, R * mix(0.82, 0.9, early)), skull = join(0.04, ball(0, H + 0.01, -0.004, R * 0.95, R * 0.94, R * 0.94), jowl, limb([[0, 0.47, -0.005, 0.075], [0, 0.55, -0.002, 0.08]]));
-  const kind = face.nose && noseOf(P, face.nose, { H, R, skin: o.skin, color: face.tip }), nose = kind ? kind.of[0] : press([0, H - 0.022, 0.182], [0, 0.05, 1], mix(0.046, 0.056, early), 0.056, { long: mix(1.12, 0.95, early) }), lugs = ears(face.ears || 'round', { H, R }), [ew, eh] = EARS[face.ears || 'round'];
+  const kind = face.nose && noseOf(P, face.nose, { H, R, skin: o.skin, color: face.tip }), nose = kind ? kind.of[0] : press([0, H - 0.022, 0.182], [0, 0.05, 1], mix(0.046, 0.056, early), 0.056, { long: mix(1.12, 0.95, early) }), lugs = ears(face.ears || 'round', { H, R, low: WIDE.test(o.hat?.[0]) }), [ew, eh] = EARS[face.ears || 'round'];
   const eyes = face.eyes ?? 2, one = eyes === 1, q = face.wide ?? 1, hollows = one ? ball(0, ey + 0.012, 0.18, 0.058, 0.05, 0.038) : eyes ? both(ball(ex, ey, 0.176, 0.037 * q, 0.034 * q, 0.034)) : null, third = eyes === 3 && ball(0, ey + 0.066, 0.165, 0.035, 0.033, 0.034), jaw = face.jaw && ball(0, H - 0.1, 0.05, R * 0.98, 0.09, R * 0.86);
   P.add(o.skin, [-ew, 0.43, -0.21, ew, H + eh, kind ? 0.34 : 0.27], join(0.014, minus(0.02, jaw ? join(0.03, join(RUB, skull, lugs), jaw) : join(RUB, skull, lugs), [hollows, third, kind?.cut].flat().filter(Boolean)), nose), { ao: 0.6, detail: 53, paint: o.paint, fine: o.carve ? () => o.carve : kind?.of.length ? null : () => strokes(skull, [[-1, 1].map((s) => [0, 0.03, 0.06, 0.085].map((x) => x * (face.mouth || 1)).map((x) => [[s * x, H - 0.112 + (x / 0.085 / (face.mouth || 1)) ** 2 * 0.042, 0.5], [0, 0, -1]])).flat().sort((p, q) => p[0][0] - q[0][0])].map((l) => l.filter((p, i) => !i || p[0][0] - l[i - 1][0][0] > 0.001)), 0.0185, 0.62) });
   const seen = face.eye ?? EYE; if (!v.band && one) P.eye([0, ey + 0.01, 0.153], [0.037, 0.034, 0.024], seen); else if (!v.band && eyes) P.eyes([ex, ey, 0.151], [0.0205 * q, 0.0235 * q, 0.017 * q], seen); if (third) P.eye([0, ey + 0.066, 0.139], [0.0205, 0.0225, 0.017], seen);
   kind?.more?.(); face.more?.(P, { H, R, late }); if (face.teeth) teeth(P, face.teeth, { H }); if (o.horns) horns(P, o.horns, { H, late });
   if (o.stache && !o.beard) P.add(o.stache, [-0.18, H - 0.17, 0.08, 0.18, H - 0.02, 0.28], both(roll([[0.012, H - 0.074, 0.206, 0.028], [0.068, H - 0.084, 0.194, 0.031], [0.128, H - 0.118, 0.152, 0.0175]])), { detail: 56, melt: 0.02 });
   const worn = o.hat && hatted(o.hat[0]), brim = worn ? H + worn : 9;
-  if (hair) hairdo(P, hair, { H, R, late, brim, ties: [o.hat?.[0] === 'band' && [H + 0.082, R * 1.03, 0.026], v.band && [ey, R * 1.12, 0.046]].filter(Boolean) });
+  if (hair) hairdo(P, hair, { H, R, late, brim, open: o.hat?.[0] === 'crown', within: o.collar && inCollar(W), ties: [o.hat?.[0] === 'band' && [H + 0.082, R * 1.03, 0.026], v.band && [ey, R * 1.12, 0.046]].filter(Boolean) });
   if (o.beard) beard(P, o.beard, { H, late });
-  if (o.mask) P.add(o.mask, [-0.24, H - 0.17, -0.05, 0.24, H + 0.02, 0.28], keep(0.014, join(0.04, ball(0, H - 0.062, 0.026, R * 1.08, R * 0.72, R * 0.98), ball(0, H - 0.03, 0.12, 0.06, 0.05, 0.085)), (x, y, z) => max(y - H + 0.012 - 0.12 * abs(x), -0.02 - z)), { detail: 52, melt: 0.02 });      // a cloth tied over the nose
+  // A cloth tied over the nose. It is the face itself a little bigger, so no nose or jaw comes through it, and it dips under the eyes.
+  if (o.mask) { const under = join(0.04, skull, jaw || skull, nose); P.add(o.mask, [-0.25, H - 0.22, -0.05, 0.25, H + 0.07, 0.32], keep(0.012, (x, y, z) => under(x, y, z) - 0.019, (x, y, z) => max(y - H + 0.014 - 0.052 * Math.exp(-((x / 0.036) ** 2)) - 0.16 * max(0, abs(x) - 0.1), H - 0.2 - y, -0.02 - z)), { detail: 54, melt: 0.02 }); }
   if (!v.band && face.brow !== false) P.add(typeof face.brow === 'number' ? face.brow : hair?.[1] ?? (kind || o.bare ? shade(o.skin, 0.6) : 0x5a4030), [-0.15, ey + 0.01, 0.06, 0.15, ey + 0.095, 0.24], one ? roll([[-0.075, ey + 0.066, 0.165, 0.019], [0, ey + 0.078, 0.186, 0.024], [0.075, ey + 0.066, 0.165, 0.019]]) : join(0.004, both(roll([[0.032, ey + (face.cross ? 0.04 : 0.064), 0.176, 0.0165], [0.074, ey + (face.cross ? 0.052 : 0.063), 0.163, 0.0205], [0.118, ey + (face.cross ? 0.05 : 0.034), 0.136, 0.0135]]))), { detail: 62, melt: 0.024 });
   if (face.glasses) P.add(face.glasses, [-0.16, ey - 0.075, 0.05, 0.16, ey + 0.06, 0.24], join(0.008, both(moved(sd.torus(0, 0, 0, 0.044, 0.0125), [ex, ey - 0.008, 0.18], { x: PI / 2, y: 0.22 })), roll([[-0.03, ey - 0.004, 0.196, 0.0125], [0, ey, 0.2, 0.0125], [0.03, ey - 0.004, 0.196, 0.0125]], { uneven: 0 })), { detail: 66, melt: 0.01 });
   if (v.band) P.add(v.band, [-0.25, ey - 0.13, -0.33, 0.25, ey + 0.07, 0.26], join(0.012, keep(0.014, join(0.03, ball(0, H + 0.01, hair ? -0.012 : 0, R * (hair ? 1.15 : 1.1), R * 1.08, R * (hair ? 1.17 : 1.1)), ball(0, H - 0.04, 0.03, R * 1.06, R * 0.8, R * 1.04)), (x, y) => abs(y - ey) - 0.042), !/^(hood|kabuto|great)$/.test(o.hat?.[0]) && [pull([0.015, ey, -0.19], [0.09, ey - 0.1, -0.27], 0.036, { flat: 0.6, tip: 0.6 }), pull([-0.015, ey, -0.19], [-0.05, ey - 0.12, -0.27], 0.036, { flat: 0.6, tip: 0.6 })]), { detail: 54, melt: 0.014 });
-  if (o.hat) { P.as = 'on'; hat(P, o.hat, { H, R, late }); P.as = ''; } else o.tuck?.(P, { H, R, late });
+  if (o.hat) { P.as = 'on'; hat(P, o.hat, { H, R, late, jaw: !!face.jaw, mask: !!o.mask }); P.as = ''; } else o.tuck?.(P, { H, R, late });
 }

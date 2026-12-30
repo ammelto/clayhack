@@ -1,7 +1,7 @@
 // What monsters have and heroes do not: horns, wings, tails, claws, and noses and ears of every kind. In the new shapes (models/form), for anybody who walks on two legs or on four.
 // Each is made in one go by a pair of hands: rolled out, pulled to a point, or pressed on flat.
 import { rules } from '../form/rules.js';
-import { PI, TAU, abs, atan2, ball, both, cos, hypot, join, keep, land, limb, max, min, minus, mix, press, pull, roll, rows, side, sin, sm, tri, turned } from '../form/shapes.js';
+import { PI, TAU, abs, atan2, ball, both, cl, cos, hypot, join, keep, land, limb, max, min, minus, mix, press, pull, roll, rows, side, sin, sm, tri, turned } from '../form/shapes.js';
 
 export const BONE = 0xf0e2c0, GOLD = 0xe0ac3a, STEEL = 0xc4ccd6, INK = 0x35303d;
 // The same colour, darker (below 1) or lighter.
@@ -20,15 +20,16 @@ const ROOM = { small: [0.2, 0.3], up: [0.27, 0.42], side: [0.38, 0.32], ram: [0.
 export function horns(P, [kind, color = BONE], { H, late = 0 }) { const [w, up] = ROOM[kind], [f] = HORNS[kind](H), n = 7; P.add(color, [-w, H - 0.11, -0.22, w, H + up, 0.27], kind === 'one' ? f : both(f), { detail: 52, melt: 0.024, fine: late > 0.35 && f.where ? () => (x, y, z) => { const q = f(abs(x), y, z); return q > 0.02 ? 0 : 0.008 * rows(f.where(abs(x), y, z).t * n, 0.22); } : null }); }
 
 // Ears, for the head they belong to: they are the same clay as it is.
-export const ears = (kind, { H, R }) => ({
+// low: under the brim of a hat.
+export const ears = (kind, { H, R, low }) => ({
   round: () => both(press([R * 0.97, H - 0.012, -0.005], [0.8, 0, 0.5], 0.036, 0.028, { long: 1.25 })), none: () => null,
-  point: () => both(pull([R * 0.84, H - 0.005, 0], [R * 1.72, H + 0.115, -0.055], 0.058, { side: [0, 0, 1], flat: 0.5, tip: 0.24 })),
-  big: () => both(join(0.02, pull([R * 0.8, H + 0.01, 0], [R * 2.0, H + 0.07, -0.06], 0.092, { side: [0, 0, 1], flat: 0.36, tip: 0.2 }), pull([R * 0.8, H - 0.03, 0], [R * 1.6, H - 0.02, -0.04], 0.06, { side: [0, 0, 1], flat: 0.5, tip: 0.3 }))),
+  point: () => both(pull([R * 0.84, H - 0.005, 0], [R * 1.72, H + (low ? -0.02 : 0.115), -0.055], 0.058, { side: [0, 0, 1], flat: 0.62, tip: 0.42 })),
+  big: () => both(join(0.02, pull([R * 0.8, H + 0.01, 0], [R * 2.0, H + 0.07, -0.06], 0.092, { side: [0, 0, 1], flat: 0.42, tip: 0.36 }), pull([R * 0.8, H - 0.03, 0], [R * 1.6, H - 0.02, -0.04], 0.06, { side: [0, 0, 1], flat: 0.5, tip: 0.3 }))),
   // An elf's sweep back, low enough to go under the brim of a hat. A gnome's stand out like the handles of a cup.
-  leaf: () => both(pull([R * 0.84, H - 0.02, 0], [R * 2.02, H + 0.045, -0.085], 0.058, { side: [0, 0, 1], flat: 0.5, tip: 0.22 })),
+  leaf: () => both(pull([R * 0.84, H - 0.02, 0], [R * 2.02, H + (low ? -0.02 : 0.045), -0.085], 0.058, { side: [0, 0, 1], flat: 0.62, tip: 0.4 })),
   cup: () => both(minus(0.014, press([R * 1.13, H - 0.018, -0.01], [0.35, 0, 1], 0.063, 0.036, { long: 1.12 }), ball(R * 1.17, H - 0.018, 0.03, 0.03, 0.036, 0.022))),
-  up: () => both(pull([0.1, H + 0.115, -0.02], [0.155, H + 0.295, -0.03], 0.072, { side: [0, 0, 1], flat: 0.45, tip: 0.24 })),
-  bear: () => both(press([0.135, H + 0.148, -0.015], [0.1, 0.1, 1], 0.058, 0.032)), fin: () => both(join(0.012, pull([R * 0.85, H + 0.01, -0.02], [R * 1.7, H + 0.13, -0.08], 0.05, { side: [0, 0, 1], flat: 0.45, tip: 0.3 }), pull([R * 0.85, H - 0.03, -0.02], [R * 1.6, H - 0.03, -0.08], 0.045, { side: [0, 0, 1], flat: 0.45, tip: 0.3 }))),
+  up: () => both(pull([0.1, H + 0.115, -0.02], [0.155, H + 0.295, -0.03], 0.072, { side: [0, 0, 1], flat: 0.55, tip: 0.36 })),
+  bear: () => both(press([0.135, H + 0.148, -0.015], [0.1, 0.1, 1], 0.058, 0.032)), fin: () => both(join(0.012, pull([R * 0.85, H + 0.01, -0.02], [R * 1.7, H + 0.13, -0.08], 0.05, { side: [0, 0, 1], flat: 0.6, tip: 0.44 }), pull([R * 0.85, H - 0.03, -0.02], [R * 1.6, H - 0.03, -0.08], 0.045, { side: [0, 0, 1], flat: 0.6, tip: 0.46 }))),
 })[kind]();
 export const EARS = { round: [0.25, 0.21], none: [0.25, 0.21], point: [0.36, 0.21], leaf: [0.42, 0.21], cup: [0.31, 0.21], big: [0.42, 0.21], up: [0.25, 0.32], bear: [0.25, 0.24], fin: [0.35, 0.21] };
 
@@ -83,8 +84,10 @@ export const claws = (P, color, s, c, r) => P.add(color, [c[0] - r * 1.7, c[1] -
 export const mist = (W, low = 0.2) => join(0.05, turned([[0.12, 0.085], [0.17, 0.13 * W], [low + 0.05, 0.185 * W], [0.33, 0.18 * W]], { sz: 0.9, k: 0.05 }), limb([[0, 0.2, 0, 0.13 * W], [0.035, 0.12, -0.03, 0.1 * W], [-0.03, 0.065, -0.05, 0.066], [-0.12, 0.045, -0.01, 0.043], [-0.17, 0.05, 0.075, 0.024]]));
 // A snake from the waist down: one roll of clay, laid round and round and up into the middle.
 export const coils = (P, color, W) => { const f = limb(Array.from({ length: 22 }, (_, i) => { const t = i / 21, a = t * TAU * 1.5 + 2.4, r = t < 0.86 ? mix(0.36, 0.2, t) : mix(0.2, 0, (t - 0.86) / 0.14); return [sin(a) * r, 0.08 + 0.17 * sm(0.15, 1, t), cos(a) * r, mix(0.026, 0.105, sm(0, 0.55, t))]; }), 44); P.add(color, [-0.47, 0, -0.47, 0.47, 0.36, 0.47], f, { detail: 40 }); };
-// A collar that stands up behind the head, pinched to a point on each side.
-export const collar = (P, color, { W, on }) => P.add(color, [-0.3 * W, 0.4, -0.27, 0.3 * W, 0.76, 0.13], join(0.02, [-1, 1].map((s) => join(0.024, tri([s * 0.13, 0.45, 0.0], [s * 0.27, 0.7, -0.09], [s * 0.05, 0.45, -0.13], 0.021), tri([s * 0.05, 0.45, -0.13], [s * 0.27, 0.7, -0.09], [0, 0.6, -0.21], 0.021), tri([s * 0.05, 0.45, -0.13], [0, 0.6, -0.21], [0, 0.45, -0.13], 0.021))), limb([1.05, 1.7, 2.4, PI, 3.88, 4.58, 5.23].map((a) => [...on(a, 0.468, 0.008), 0.0255]))), { detail: 50 });
+// A collar that stands up behind the head, pinched to a point on each side. It flares, so that hair and ears have room in it; hair that hangs goes down inside it.
+const FLARE = (W, y) => mix(0.16 * W, max(0.305, 0.18 * W), cl((y - 0.45) / 0.28) ** 0.7);
+export const inCollar = (W) => (x, y, z) => (y > 0.73 ? -1 : (hypot(x, z + 0.01) - FLARE(W, y) + 0.026) * 0.75);
+export const collar = (P, color, { W, on }) => P.add(color, [-0.36 * max(1, W), 0.4, -0.37 * max(1, W), 0.36 * max(1, W), 0.8, 0.13], join(0.02, keep(0.018, (x, y, z) => (abs(hypot(x, z + 0.01) - FLARE(W, y)) - 0.021) * 0.75, (x, y, z) => { const a = atan2(abs(x), -z - 0.01); return max((a - mix(1.7, 1.04, cl((y - 0.45) / 0.28))) * 0.2, (y - 0.61 - 0.125 * sm(0.35, 0.98, a)) * 0.7, 0.44 - y); }), limb([1.05, 1.7, 2.4, PI, 3.88, 4.58, 5.23].map((a) => [...on(a, 0.468, 0.008), 0.0255]))), { detail: 50 });
 
 // A crown: a strip bent into a ring, with five points pinched out of it. at: the middle of it.
 export const crown = (P, [x, y, z], r = 0.075, color = GOLD) => P.add(color, [x - r - 0.04, y - 0.04, z - r - 0.04, x + r + 0.04, y + 0.12, z + r + 0.04], join(0.012, (a, b, c) => max(abs(hypot(a - x, c - z) - r) - 0.0165, abs(b - y) - 0.024) - 0.002, Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * TAU, u = [sin(a), cos(a)]; return pull([x + u[0] * r, y + 0.01, z + u[1] * r], [x + u[0] * r * 1.15, y + 0.095, z + u[1] * r * 1.15], 0.029, { side: [u[1], 0, -u[0]], flat: 0.65, tip: 0.4 }); })), { detail: 60, melt: 0.014, shine: 0.5 });
