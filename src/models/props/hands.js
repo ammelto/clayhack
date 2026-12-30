@@ -1,6 +1,7 @@
 // The hands of the sculptor, who puts the slab of each level on the table (src/view/journey.js) who builds on it while the game goes on (crew.js), and puts all of it together when it is over (ending.js). Whose they are goes by who the hero is
 // (view/sculptor.js). Each is a left hand whose arm comes in
 // from the left, or from the front; the right one is the same, mirrored. Sizes are the map's: a level is 8 wide.
+// Those at the table when the hero takes some stairs belong to somebody who is standing there (view/person.js). They end at the wrist, and the arm is two pieces with an elbow between them.
 import { bench } from '../bodies/tools.js';
 const RAW = 0xa8644a, SLIP = 0xc9a27c, GOLD = 0xe9b83c, WHITE = 0xf8f3e6;
 
@@ -29,6 +30,8 @@ export const SCULPTORS = {
 // Those of a game of which nobody knows any more who it was played as.
 const STRANGER = { hand: 0xfff1da, seam: 0xe6cfae, sleeve: (s) => (Math.sin((s + 1.1) * 7) > 0.35 ? 0xf3cd4b : 0xd8604c), cuff: 0xd8604c };
 
+// How long an arm is from the wrist to the elbow, and from there to the shoulder: a hand is 1.2, and an arm is three of those. WRIST: where it is on a hand, which is turned about its own middle.
+export const FORE = 1.75, UPPER = 1.85, WRIST = { 'hand-hold': [0, 0.22, 0.68], 'hand-carry': [0.28, 1.18, 0.52] };
 // make(F, W): W has the look of whoever it is. W.glove(shapes, isTip, more) is the hand itself, W.seam(shapes) what is sewn on it, and W.arm(from, to, r, on) the arm that it is on, as far as out of the picture.
 const one = (name, make) => ({ name, make(K, { by } = {}) { const F = bench(K); make(F, wearer(F, SCULPTORS[by] || STRANGER)); return F.g; } });
 function wearer(F, L) {
@@ -52,19 +55,39 @@ function wearer(F, L) {
         watch: (s, c) => { F.put(c, [F.coil(hoop(s, r * 0.95), 0.085)], { k: 0.01, d: 24 }); F.put(GOLD, [F.ball(...back(s, r * 1.0), 0.2, 0.2, 0.13)], { d: 26, shine: 1 }); F.put(WHITE, [F.ball(...back(s, r * 1.12), 0.145, 0.145, 0.1)], { d: 30 }); },
       });
     },
+    wrist: (at) => F.put(L.hand, [F.ball(...at, 0.25)], { d: 18 }),
+    // A piece of an arm that bends, from s0 to s1 behind the wrist. It stands on its end that is nearer to the hand, at y = 0, and its outside is towards +z. Both pieces are as thick as each other, and round, where they meet.
+    limb(s0, s1, r = 0.29) {
+      const wide = r * (L.thick || 1), bare = L.bare ?? 0.75, none = bare > FORE + UPPER, hem = wide * (L.bell || 1.14), at = (s) => [0, s - s0, 0], round = (x, z) => ((Math.atan2(x, z) / Math.PI + 1) / 2) * PLAITS;
+      const skin = (s) => (none ? wide * Math.min(1.3, 0.92 + 0.13 * s) : r * (0.88 + 0.06 * s)), cloth = (s) => { const t = s - bare; return t < 1.3 ? hem + (wide * 1.12 - hem) * Math.max(0, t / 1.3) : wide * Math.min(1.24, 1.12 + 0.08 * (t - 1.3)); };
+      const rods = (a, b, size) => F.many(3, (i) => F.rod(at(a + ((b - a) * i) / 3), at(a + ((b - a) * (i + 1)) / 3), size(a + ((b - a) * i) / 3), size(a + ((b - a) * (i + 1)) / 3)));
+      const end = none ? s1 : Math.min(s1, bare + 0.3); if (end > s0) F.put(L.hand, rods(s0, end, skin), { d: 20, paint: L.arm ? (x, y, z) => L.arm(y + s0, round(x, z)) ?? L.ink?.(y + s0, round(x, z)) ?? L.hand : null });
+      if (!none && s1 > bare) {
+        const own = typeof L.sleeve === 'function' ? L.sleeve : () => L.sleeve, from = Math.max(s0, bare + 0.12); F.put(own(9, 0), rods(from, s1, cloth), { k: 0.1, d: 22, lumps: L.lumps ?? 2, paint: (x, y, z) => own(y + s0 - bare, round(x, z)) });
+        if (bare >= s0) F.put(L.cuff, [F.coil(ring(bare + 0.08 - s0, hem), 0.075), F.rod(at(bare + 0.08), at(bare + 0.2), hem, hem)], { k: 0.05, d: 20, lumps: L.lumps ?? 1.5 });
+      }
+      if (s0 === 0) L.on?.({
+        cord: (s, c) => F.put(c, [F.coil(ring(s, r * 0.98), 0.055)], { k: 0.01, d: 26, shine: 0.8 }), beads: (s, c, one) => ring(s, r * 1.02, 11).slice(1).forEach((p, i) => F.put(i === 3 ? one : c, [F.ball(...p, i === 3 ? 0.13 : 0.105)], { d: 22, shine: 0.8 })),
+        watch: (s, c) => { F.put(c, [F.coil(ring(s, r * 0.95), 0.085)], { k: 0.01, d: 24 }); F.put(GOLD, [F.ball(0, s, r, 0.2, 0.2, 0.13)], { d: 26, shine: 1 }); F.put(WHITE, [F.ball(0, s, r * 1.12 + 0.02, 0.145, 0.145, 0.1)], { d: 30 }); },
+      });
+    },
   }; return W;
 }
+const ring = (y, R, n = 12) => Array.from({ length: n + 1 }, (_, i) => [R * Math.cos((i / n) * 2 * Math.PI), y, R * Math.sin((i / n) * 2 * Math.PI)]);
+// Finger and thumb, whose tips meet at the middle of everything.
+const pinch = (F, W) => W.glove([F.coil([[0.13, 0.02, -0.02], [0.3, 0.34, -0.12], [0.24, 0.78, 0.12]], 0.105, 0.16), F.coil([[-0.13, 0.02, 0.04], [-0.24, 0.34, 0.16], [-0.06, 0.72, 0.4]], 0.115, 0.17), F.ball(0.2, 0.92, 0.42, 0.36, 0.34, 0.36), ...F.many(3, (i) => F.coil([[0.4 + i * 0.13, 0.86, 0.14 + i * 0.1], [0.52 + i * 0.12, 0.54, 0.1 + i * 0.12], [0.38 + i * 0.1, 0.42, 0.34 + i * 0.1]], 0.135, 0.12))], (x, y) => y < 0.24, { k: 0.04, d: 26, lumps: 1.3 });
 export default [
-  // Holding a small slab by its front edge, which is at z = 0 with the clay behind it: the thumb on top, at y = 0.125, and the fingers under it. The arm comes from where we are.
+  // Holding a small slab by its front edge, which is at z = 0 with the clay behind it: the thumb on top, at y = 0.125, and the fingers under it. It ends at the wrist.
   one('hand-hold', (F, W) => {
     W.glove([F.ball(0.02, 0.1, 0.4, 0.42, 0.24, 0.3), ...F.many(4, (i) => F.coil([[-0.3 + i * 0.21, 0.06, 0.28], [-0.33 + i * 0.22, -0.2, 0.06], [-0.34 + i * 0.225, -0.23, -0.3 - Math.abs(i - 3) * 0.03]], 0.125, 0.11)), F.coil([[0.3, 0.2, 0.42], [0.36, 0.34, 0.12], [0.24, 0.265, -0.3]], 0.16, 0.135)], (x, y, z) => z < 0, { k: 0.05, d: 26, lumps: 1.3 });
-    W.seam(F.many(3, (i) => F.rod([-0.2 + i * 0.16, 0.33, 0.28], [-0.17 + i * 0.14, 0.33, 0.54], 0.03))); W.arm([-0.06, 0.24, 0.72], [-4.6, 4.6, 7], 0.29);
+    W.seam(F.many(3, (i) => F.rod([-0.2 + i * 0.16, 0.33, 0.28], [-0.17 + i * 0.14, 0.33, 0.54], 0.03))); W.wrist(WRIST['hand-hold']);
   }),
   // Holding something small between finger and thumb, whose tips meet at the middle of everything. The arm comes from above.
-  one('hand-pinch', (F, W) => {
-    W.glove([F.coil([[0.13, 0.02, -0.02], [0.3, 0.34, -0.12], [0.24, 0.78, 0.12]], 0.105, 0.16), F.coil([[-0.13, 0.02, 0.04], [-0.24, 0.34, 0.16], [-0.06, 0.72, 0.4]], 0.115, 0.17), F.ball(0.2, 0.92, 0.42, 0.36, 0.34, 0.36), ...F.many(3, (i) => F.coil([[0.4 + i * 0.13, 0.86, 0.14 + i * 0.1], [0.52 + i * 0.12, 0.54, 0.1 + i * 0.12], [0.38 + i * 0.1, 0.42, 0.34 + i * 0.1]], 0.135, 0.12))], (x, y) => y < 0.24, { k: 0.04, d: 26, lumps: 1.3 });
-    W.arm([0.3, 1.24, 0.56], [2.4, 13, 4.4], 0.29, true);
-  }),
+  one('hand-pinch', (F, W) => { pinch(F, W); W.arm([0.3, 1.24, 0.56], [2.4, 13, 4.4], 0.29, true); }),
+  // The same, but it ends at the wrist: a right hand, for the hero.
+  one('hand-carry', (F, W) => { pinch(F, W); W.wrist(WRIST['hand-carry']); }),
+  // The arm that goes with those two that end at the wrist.
+  one('arm-fore', (F, W) => W.limb(0, FORE)), one('arm-upper', (F, W) => W.limb(FORE, FORE + UPPER)),
   // The four that build on the slab while the game is played (view/crew.js). Their arms go up and out of the picture, past the camera.
   // On the left side of a piece that is being set down, which begins at x = 0: palm on its side, fingers away from us, the least of them at y = 0.
   one('hand-set', (F, W) => {
