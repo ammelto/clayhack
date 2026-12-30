@@ -48,3 +48,6 @@ export function bookShape(cols, rows) {
   const k = cols / 4, left = 0.66 * k, right = 0.42 * k, head = 0.98 * k, foot = 1.62 * k; return { k, left, head, foot, width: left + cols + right, height: head + rows + foot };
 }
 export const rowsFor = (n, cols) => Math.max(3, Math.ceil(n / cols));
+// Where a picture's own z = 0 is, on a square whose face is FACE high. lift: how far it is held off the square. When it is pressed flat it goes flat against that face,
+// so that no more of it is inside the square than before.
+export const FACE = 0.115, REST = 0.02; export const seat = (flat, lift = 0) => FACE - (FACE - REST) * flat + lift;
