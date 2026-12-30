@@ -13,11 +13,9 @@ const path = (x, z, pts, w) => Math.min(...pts.slice(1).map((p, i) => seg(x, z, 
 const crack = (x, z) => Math.min(path(x, z, [[-0.5, -0.1], [-0.22, 0.05], [0.02, -0.04], [0.2, 0.14], [0.5, 0.08]], 0.017), path(x, z, [[0.02, -0.04], [0.1, -0.22], [0.05, -0.5]], 0.014), path(x, z, [[-0.22, 0.05], [-0.26, 0.26]], 0.011));
 const { PI, abs, cos, sin, floor, hypot, max, min } = Math, rnd = (i, j, v) => { const n = sin(i * 127.1 + j * 311.7 + v * 74.7) * 43758.5453; return n - floor(n); };
 const ease = (a, b, t) => { const u = max(0, min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, bowl = (r) => (abs(r) < 1 ? (1 - r * r) ** 2 : 0), groove = (t) => 0.5 + 0.5 * cos(2 * PI * t);
-// The deepest of a few marks, set out in rows by hand: each a little off its place, and turned a little.
-const rows = (n, m, v, f) => (x, z) => { let h = 0; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const px = ((i + 0.5 + (j % 2 ? 0.2 : -0.2)) / n - 0.5) * 0.86 + (rnd(i, j, v) - 0.5) * 0.05, pz = ((j + 0.5) / m - 0.5) * 0.84 + (rnd(j, i, v + 5) - 0.5) * 0.05, a = (rnd(i, j, v + 9) - 0.5) * 0.7, dx = x - px, dz = z - pz; h = max(h, f(dx * cos(a) + dz * sin(a), dz * cos(a) - dx * sin(a))); } return h; };
-const THUMBS = [0, 1, 2].map((v) => rows(3, 3, v, (x, z) => bowl(hypot(x / 0.125, z / 0.155))));
 const PRESSED = {
-  thumbs: { press: (x, z, v) => THUMBS[v](x, z), deep: 0.05 },
+  // Thumbs side by side all round the edge, which is how a tile is seated in its bed.
+  thumbs: { press: (x, z, v) => { const a = abs(x), b = abs(z), [u, w] = a > b ? [z, a] : [x, b], i = max(-1, min(1, Math.round(u / 0.27))); return bowl(hypot((u - i * 0.27 - 0.012 * (rnd(i, a > b ? 1 : 2, v) - 0.5)) / 0.125, (w - 0.345) / 0.13)); }, deep: 0.05 },
   // A toothed rib, pulled a little way and then across, like a basket's weave.
   combed: { press: (x, z, v) => { const w = 0.3, i = Math.round(x / w), j = Math.round(z / w), a = x - i * w, b = z - j * w, [u, t] = (i + j + v) % 2 ? [a, b] : [b, a]; return abs(i) > 1 || abs(j) > 1 ? 0 : groove(u / 0.1) * ease(0.15, 0.115, abs(u)) * ease(0.148, 0.09, abs(t)); }, deep: 0.04, detail: 46 },
   // A paddle wound with twisted cord, beaten all over it.
@@ -43,14 +41,14 @@ export const MARKS = {
   corners: { d: (x, z) => { const a = Math.abs(x) - 0.27, b = Math.abs(z) - 0.27; return Math.max(Math.min(box(a, b - 0.09, 0.12, 0.03), box(a - 0.09, b, 0.03, 0.12)), -0.5); }, line: true, mix: 0.6, accent: true },
   checker: { d: () => -1, mix: 0.4, accent: true },
 };
-const TOP = 0.25;
 // The tile `f`, of clay coloured `base`, with a pattern in it: what to carve, and what to paint.
-export function marked({ THREE, op }, f, base, name, accent, v = 0) {
+export function marked({ THREE }, f, base, name, accent, v = 0) {
   const m = MARKS[name], plain = new THREE.Color(base), other = new THREE.Color(m.accent ? accent : m.color ?? 0x3a2a2a), c = new THREE.Color(), soft = m.soft || 0.02;
   if (m.press || m.tint) return {
-    f: m.press ? (x, y, z) => f(x, y + (y < 0.1 ? 0 : m.deep * m.press(x, z, v) * ease(0.1, 0.2, y)), z) : f,
+    detail: m.detail || 30, f: m.press ? (x, y, z) => f(x, y + (y < 0.1 ? 0 : m.deep * m.press(x, z, v) * ease(0.1, 0.2, y)), z) : f,
     paint: (x, y, z) => c.copy(plain).lerp(other, y < 0.12 ? 0 : m.tint ? m.mix * m.tint(x, z, v) : 0.22 * m.press(x, z, v)).getHex(),
   };
-  const dent = m.line ? (x, y, z) => Math.max(Math.abs(m.d(x, z)) - 0.012, TOP - 0.03 - y) : m.cut ? (x, y, z) => Math.max(m.d(x, z), TOP - 0.035 - y) : null;
-  return { f: dent ? op.carve(0.014, f, dent) : f, paint: (x, y, z) => { const in_ = y < 0.12 ? 0 : 1 - THREE.MathUtils.smoothstep(m.d(x, z), -soft, soft); return c.copy(plain).lerp(other, in_ * m.mix).getHex(); } };
+  // Pressed in along a line, with a finger or the end of a stick: its sides slope, so that it is as smooth as the rest of the tile.
+  const press = m.line ? (x, z) => ease(0.036, 0.004, abs(m.d(x, z))) : m.cut ? (x, z) => ease(0.026, -0.016, m.d(x, z)) : null;
+  return { detail: m.detail || (press ? 40 : 30), f: press ? (x, y, z) => f(x, y + (y < 0.1 ? 0 : 0.042 * press(x, z) * ease(0.1, 0.2, y)), z) : f, paint: (x, y, z) => c.copy(plain).lerp(other, m.mix * (y < 0.12 ? 0 : press ? press(x, z) : ease(soft, -soft, m.d(x, z)))).getHex() };
 }

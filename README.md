@@ -209,13 +209,15 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
   - `src/view/memory.js` is what the clay remembers of each level: footprints, the furrows of whatever crawls, dents from blows and from
     heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
-    cracked by lava, and works the walls with each theme's own `tool`.
+    cracked by lava, and leaves the marks of the sculptor's own tool (`tool` in `src/models/props/hands.js`) along the foot of the walls, where they were joined to the slab.
   - `src/view/feet.js` finds what a doll stands on, chooses where its feet come down and has the legs reach for that spot. A print is pressed there as the foot lands.
     How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
 - `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
-  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way; objects, terrain, decor and props are not yet.
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. Every creature is made this way, and so are the walls, the floors and the decor; objects, buildings, furniture, doors, stairs, traps and props are not yet.
+  `wall.js` has the ways to build a wall, one for each part of the dungeon (loaves, scooped earth, field stones under turf, blind arches, coils, basalt, ribs), and `floor.js` those to lay a floor. Walls turn and join to whatever wall or door the
+  player can see beside them, and run a little into it, so there is no seam; rock and squares nobody has seen look alike to them. Patterns that a hand pressed in are laid out in rows, and only what comes of itself, like moss, spreads in patches. `test/walls.test.js` keeps to all that, and `ornament.js` is the kit for decor.
   `bodies/person.js` is the two-legged body: one trunk, and all that is worn is that trunk a little bigger, so it fits whoever wears it (`bodies/hats.js` has the hats,
   `hair.js` hair and beards, `held.js` what is in a hand, `kit.js` straps, bags and beads that go over armour). The other bodies are `beast.js` (four legs), `drake.js`, `serpent.js`, `lizard.js` and `bug.js`; `parts.js` has the horns, wings and eyes they share.
   Whoever fits none of them is in `creatures/blobs.js` or `oddities.js`.
@@ -232,8 +234,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   or rises to take one back. Rock the hero has looked at beside a floor is a finished wall, with courses pressed into it and a rolled rim. Where a floor borders on squares nobody has
   looked at yet the clay is left raw, and its rim is still being pinched open like that of a pot, thumb press beside thumb press; a hidden passage looks like rock to the player, so it has a finished wall. `test/slab.test.js` keeps it so. The graphics card works out its shape, and only again where something changed.
 - `src/view/crew.js` is the sculptors at work: while the game is played, hands come in and build a world on the clay nobody walks on, the way potters join
-  clay to a slab. They score the foot of a piece with a fork, brush on slip, press it down, work a coil into the seam, and set the small parts on it. Those are the only
-  marks there are on the slab. With reduced motion the pieces are just there.
+  clay to a slab. They score the foot of a piece with a fork, brush on slip, press it down, work a coil into the seam, and set the small parts on it. Besides the strokes of the
+  fingers that smeared the slab smooth, which go round whatever was dug (`handled` in `slab.js`), those are the only marks there are on it. With reduced motion the pieces are just there.
   - Every hero was made by a different sculptor, and theirs are the hands that build while that hero is played, that put the next level on the table, and that see to them at the end. Only the two who carry the slabs are others. Thirteen pairs of
     arms are in `src/models/props/hands.js`: a flowered shirt and a watch, a tattoo and nothing else, a robe with stars. `src/view/sculptor.js` knows whose turn it is. `gallery.html?show=sculptors` has all of them.
   - `src/view/diorama.js` has the rules: what is built in each part of the dungeon, where, and what comes next. One home becomes a hamlet, a village, a town and a city, or whatever a level's own
