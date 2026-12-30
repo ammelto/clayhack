@@ -9,7 +9,7 @@ import { build, creatures } from '../src/models/registry.js';
 import { CLASS_NAMES } from '../src/protocol.js';
 import { clear } from '../src/view/hands.js';
 
-const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'tourist:14', 'tourist:30', 'valkyrie', 'wizard'];      // with their level, for those who grow
+const HEROES = [...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'].flatMap((n) => [n, `${n}:30`]), 'tourist:14'];      // with their level, for those who grow
 const HELMETS = ['helmet', 'orcish helm', 'dwarvish iron helm', 'elven leather helm', 'fedora', 'cornuthaum', 'dented pot'], SUITS = [null, 'plate mail', 'dwarvish mithril-coat', 'red dragon scale mail', 'leather armor'];
 const HAT = 0x010101, CLOAK = 0x020202, SUIT = 0x030303, GEM = 0x040404, LENSES = 0x050505, SPOTS = 0x9ccb4f, TINTS = { helmet: HAT, cloak: CLOAK, body: SUIT, amulet: GEM, eyes: LENSES };
 

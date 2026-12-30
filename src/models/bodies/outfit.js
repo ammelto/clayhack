@@ -18,12 +18,13 @@ const wraps = (c) => (x, y) => (Math.sin((y + x * 0.2) * 70) > 0.75 ? dark(c, 0.
 // How each of those is pressed into the clay, for the bodies that are made by the shape rules (marks.js).
 const CUT = new Map([[links, 'links'], [scales, 'scales'], [bands, 'bands'], [strips, 'strips'], [studs, 'studs'], [rings, 'rings'], [wraps, 'wraps']]);
 
+// What a hero starts the game in keeps the hero's colours: splint mail is the Samurai's, and ring mail the Knight's.
 // Body armour: { coat, mark, shine, plates (true: the same colour), belt, gem, long }. Without a coat it is NetHack's colour.
 export const SUITS = {
   'plate mail': { shine: 0.9, plates: true, coat: 0xb8c0cc, gem: GOLD }, 'crystal plate mail': { shine: 1, plates: 0xf0fcff, coat: 0xbfeaf6, gem: 0x8ad4f0 }, 'bronze plate mail': { shine: 0.9, plates: true, coat: 0xc88a44 },
-  'splint mail': { mark: strips, shine: 0.8 }, 'banded mail': { mark: bands, shine: 0.8 }, 'chain mail': { mark: links, shine: 0.8 }, 'orcish chain mail': { mark: links, coat: 0x6a6870 }, 'scale mail': { mark: scales, shine: 0.8 },
+  'splint mail': { mark: strips, shine: 0.8, coat: 0xb8342e, belt: 0x35303d }, 'banded mail': { mark: bands, shine: 0.8 }, 'chain mail': { mark: links, shine: 0.8 }, 'orcish chain mail': { mark: links, coat: 0x6a6870 }, 'scale mail': { mark: scales, shine: 0.8 },
   'elven mithril-coat': { mark: links, shine: 1, coat: 0xd8e8ec, belt: 0x5fae7a, gem: 0x9af0c0, long: true }, 'dwarvish mithril-coat': { mark: links, shine: 1, coat: 0xe4ecfa, belt: 0x4a72c4, gem: GOLD, long: true },
-  'studded leather armor': { mark: studs, coat: 0x9a6238 }, 'ring mail': { mark: rings }, 'orcish ring mail': { mark: rings, coat: 0x6a5a50 }, 'leather armor': { coat: 0xa8703f, plates: 0x8f5a30 },
+  'studded leather armor': { mark: studs, coat: 0x9a6238 }, 'ring mail': { mark: rings, coat: 0x8f99a8 }, 'orcish ring mail': { mark: rings, coat: 0x6a5a50 }, 'leather armor': { coat: 0xa8703f, plates: 0x8f5a30 },
 };
 export const HIDE = { gray: 0x9a9aa8, gold: 0xf2c23c, silver: 0xc8d0dc, red: 0xd1402f, white: 0xf6f4f0, orange: 0xf0822c, black: 0x3a3446, blue: 0x3f74d8, green: 0x4fa84a, yellow: 0xf2e04a };
 const WORN_SUITS = {
@@ -54,22 +55,25 @@ export function seen(worn) {
 // A body's options with real clothes on. What the sculptor gave them stays where nothing is worn, except what stands for
 // something they really start with and could take off: `real: { slot: options without it }`.
 export function dressed(o, worn) {
-  const p = Object.assign({ ...o }, ...Object.values(o.real || {})), { helmet, eyes, amulet, body, shirt, cloak, gloves, boots } = worn, color = (t, own) => t.tint ?? own ?? clayColor(t.color ?? 7), over = p.over = { covered: !!(body || cloak || (shirt && shirt.name !== o.shirt)) };
+  const p = Object.assign({ ...o }, ...Object.values(o.real || {})), mine = worn.cloak && worn.cloak.name === o.cloak && worn.cloak.tint == null && !(worn.body && o.robe), { helmet, eyes, amulet, body, shirt, cloak, gloves, boots } = worn, color = (t, own) => t.tint ?? own ?? clayColor(t.color ?? 7), over = p.over = { covered: !!(body || (cloak && !mine) || (shirt && shirt.name !== o.shirt)) };
   if (shirt) { const [own, mark] = SHIRTS[shirt.name] || []; p.bare = false; p.coat = color(shirt, own); p.cloth = shirt.name === o.shirt ? {} : { paint: mark?.(p.coat), dots: PRINTS[shirt.name] }; p.armor = p.badge = p.sash = undefined; if (p.robe) over.vest = true; }
   if (body) {
     const s = WORN_SUITS[body.name] || {}, c = color(body, s.coat); p.bare = false; p.coat = c; p.cloth = { paint: s.mark?.(c), shine: s.shine, cut: CUT.get(s.mark) };
     p.armor = s.plates === true ? c : s.plates; p.belt = s.belt ?? BELT; p.buckle = s.gem; p.sash = p.badge = p.chain = p.collar = undefined; if (p.robe) over.vest = true; Object.assign(over, { spikes: s.spikes, zip: s.zip, long: s.long && c });
   }
-  if (cloak) {
+  if (mine) for (const k of o.robe ? ['robe', 'coat', 'sash', 'belt'] : ['cape']) p[k] = o[k];      // the robe or cloak NetHack gives them is the one the sculptor made
+  else if (cloak) {
     const c = color(cloak, CLOAKS[cloak.name]?.[0]); p.cape = p.collar = p.quiver = p.badge = undefined;
     if (cloak.name === 'robe') { Object.assign(p, { robe: c, coat: c, bare: false, cloth: {}, belt: GOLD, buckle: undefined, armor: undefined, sash: undefined, badge: undefined }); over.trim = GOLD; }
     else if (cloak.name === 'mummy wrapping') { const w = color(cloak, 0xf0e6cc); Object.assign(p, { robe: undefined, coat: w, legs: w, bare: false, cloth: { paint: wraps(w), cut: 'wraps' }, wrapped: true, belt: undefined, armor: undefined, sash: undefined, badge: undefined }); }
     else if (cloak.name === 'alchemy smock') { over.apron = color(cloak, 0xf6f4f0); p.buckle = p.sash = p.badge = over.zip = undefined; }      // what is under it can't be seen
     else { over.mantle = [c, CLOAKS[cloak.name]?.[1] ?? GOLD]; if (cloak.name === 'dwarvish cloak' && !helmet) { p.hat = ['hood', c]; if (p.hair) p.hair = ['short', p.hair[1]]; } }
   }
+  if (body || shirt || (cloak && !mine)) p.sleeves = p.kilt = undefined;
   if (gloves) { p.gloves = color(gloves); p.hand = (p.hand ?? 0.056) * 1.12; over.cuffs = dark(p.gloves); }
   if (boots) { p.boots = over.shafts = color(boots); }
   if (helmet?.name === 'nothing') p.hat = p.hat2 = undefined;      // a head that has to be bare
+  else if (helmet && helmet.name === o.helm && helmet.tint == null) p.hat = o.hat;      // theirs from the first day
   else if (helmet) {
     const c = color(helmet), own = HATS[helmet.name]?.(); p.hat = own ? [own[0], helmet.tint ?? own[1], own[2]] : ['helm', c, c]; p.hat2 = undefined;
     if (p.hair && !/^(long|braids|short|fringe)$/.test(p.hair[0])) p.hair = ['short', p.hair[1]];      // or it would stick out through the top

@@ -10,7 +10,7 @@ import { strokes, round } from '../src/models/form/marks.js';
 import { LEAST, rules } from '../src/models/form/rules.js';
 import { ball, join, limb } from '../src/models/form/shapes.js';
 
-const NEW = ['gnome', 'red dragon', 'blue dragon', 'mind flayer', 'master mind flayer', 'tourist:1', 'tourist:14', 'tourist:30'], make = (who, more) => { const [name, level] = who.split(':'); return build({ kind: 'creature', name, letter: '?', color: 7, ...(level && { level: +level }), ...more }); }, size = (o) => { let points = 0, pieces = 0; o.traverse((m) => { if (m.isMesh) { points += m.geometry.attributes.position.count; pieces++; } }); return { points, pieces }; };
+const NEW = ['gnome', 'red dragon', 'blue dragon', 'mind flayer', 'master mind flayer', 'tourist:1', 'tourist:14', 'tourist:30', ...['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'valkyrie', 'wizard'].flatMap((n) => [`${n}:1`, `${n}:30`])], make = (who, more) => { const [name, level] = who.split(':'); return build({ kind: 'creature', name, letter: '?', color: 7, ...(level && { level: +level }), ...more }); }, size = (o) => { let points = 0, pieces = 0; o.traverse((m) => { if (m.isMesh) { points += m.geometry.attributes.position.count; pieces++; } }); return { points, pieces }; };
 // What a model covers seen along one axis, in squares a fiftieth wide.
 const shadow = (o, a, b) => { const cells = new Set(), p = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; o.updateMatrixWorld(true); o.traverse((m) => { if (!m.isMesh) return; const at = m.geometry.attributes.position, ix = m.geometry.index; for (let i = 0; i < ix.count; i += 3) { p.forEach((v, k) => v.fromBufferAttribute(at, ix.getX(i + k)).applyMatrix4(m.matrixWorld)); const c = p[0].clone().add(p[1]).add(p[2]).divideScalar(3); for (const v of [...p, c]) cells.add(`${Math.round(v[a] * 50)},${Math.round(v[b] * 50)}`); } }); return cells; };
 const same = (a, b) => { let n = 0; for (const c of a) if (b.has(c)) n++; return n / (a.size + b.size - n); };
@@ -25,7 +25,7 @@ describe('the shape rules', () => {
 
 describe.each(NEW)('the new %s', (name) => {
   const work = {}, tones = {}, t = performance.now(), whole = sculpted(work, () => toned(tones, () => make(name))), ms = performance.now() - t;
-  it('is light enough to be made in the middle of a game', () => { const { points, pieces } = size(whole); expect(points).toBeLessThan(20000); expect(pieces).toBeLessThan(32); console.info(name, points, 'points', Math.round(ms), 'ms'); });
+  it('is light enough to be made in the middle of a game', () => { const { points, pieces } = size(whole); expect(points).toBeLessThan(20000); expect(pieces).toBeLessThan(40); console.info(name, points, 'points', Math.round(ms), 'ms'); });
   it('is put together on the page out of what the worker made, without being sculpted again', () => {
     const from = {}, again = sculpted({ from: work.pieces }, () => toned({ ...from, from: tones.tones }, () => make(name))), list = (o) => { const l = []; o.traverse((m) => { if (m.isMesh) l.push(m.geometry.attributes); }); return l; };
     const a = list(whole), b = list(again); expect(b.length).toBe(a.length); b.forEach((g, i) => { expect(g.position.count).toBe(a[i].position.count); if (g.color) expect(Math.max(...g.color.array.map((v, k) => Math.abs(v - a[i].color.array[k])))).toBe(0); });

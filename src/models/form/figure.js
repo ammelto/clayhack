@@ -32,7 +32,7 @@ export function figure(make, { play = true, shine = 0.2 } = {}) {
   const g = new THREE.Group(), all = [], skins = new Map(), skin = (s) => { if (!skins.has(s)) skins.set(s, clay(0xffffff, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: s, boil: 0.003 })); return skins.get(s); }, c = new THREE.Color(); let here = g, room = null;
   const P = {
     g, play,
-    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7 } = {}) { all.push({ color, paint, gloss, tight: bounds, form, fine, detail, melt, ao, into: here, room }); },
+    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7 } = {}) { all.push({ as: P.as, color, paint, gloss, tight: bounds, form, fine, detail, melt, ao, into: here, room }); },
     hang(o) { here.add(o); return o; },
     apart(o, run) { const was = [here, room]; here = room = o; run(); [here, room] = was; },
     part(name, [x, y, z], run) { const o = new THREE.Group(), in_ = new THREE.Group(), was = here; o.name = name; o.position.set(x, y, z); in_.position.set(-x, -y, -z); o.add(in_); was.add(o); here = in_; run(); here = was; return in_; },
@@ -53,7 +53,7 @@ export function figure(make, { play = true, shine = 0.2 } = {}) {
       }
       if (!play || !fine) return d - up + dive; carved ||= fine(); return d - up + dive + carved(x, y, z) * (1 - edge);
     };
-    if (plain) { const o = new THREE.Object3D(); o.clay = { f, bounds, color }; into.add(o); continue; }
+    if (plain) { const o = new THREE.Object3D(); o.clay = { f, bounds, color, as: me.as }; into.add(o); continue; }
     const geo = sculpt(f, bounds, { detail, ao, aoReach: 0.12, floor: 0 }), C = geo.attributes.color, had = book?.from?.[book.tones.length];
     if (had?.length === C.array.length) C.array.set(had);
     else {

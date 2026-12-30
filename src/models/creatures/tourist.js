@@ -17,7 +17,7 @@ function camera(P) {
 // Where a flower is pressed on the shirt: [how far round, how high]. The first are there from the start.
 const FLOWERS = [[0.42, 0.405], [-0.5, 0.36], [0.1, 0.235], [2.6, 0.38], [-0.95, 0.225], [-2.5, 0.28], [1.0, 0.25], [3.1, 0.24], [-0.05, 0.36], [1.75, 0.2], [-1.75, 0.2]];
 function more(P, { late, print, on, W, gem }) {
-  const rank = Math.round(late * (RANKS - 1)), some = FLOWERS.slice(0, 5 + Math.ceil(rank * 0.4)), size = mix(0.049, 0.038, late), box = [-0.33 * W, 0.14, -0.27 * W, 0.33 * W, 0.47, 0.33 * W];
+  const rank = Math.round(late * (RANKS - 1)), some = FLOWERS.slice(0, 5 + Math.ceil(rank * 0.4)).filter(([a, y]) => !gem || Math.hypot(a * 0.18, y - 0.4) > 0.09), size = mix(0.049, 0.038, late), box = [-0.33 * W, 0.14, -0.27 * W, 0.33 * W, 0.47, 0.33 * W];
   // At first a flower is one flat pellet. Later it is five petals, each laid on by itself, and then there are leaves.
   const petals = ([a, y]) => (rank < 3 ? [print(a, y, size, 0.017)] : [0, 1, 2, 3, 4].map((i) => { const t = (i / 5) * TAU + a * 3, r = size * 0.72; return print(a + (sin(t) * r) / 0.2, y + cos(t) * r, size * 0.52, 0.016); }));
   P.add(FLOWER, box, join(0.004, some.flatMap(petals)), { detail: 54, melt: 0.014 });
