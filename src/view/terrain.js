@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { COPIES, joined } from '../models/form/wall.js';
+import { DOWN } from '../models/form/way.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
 import { TRAP } from '../game/state.js';
 import { heal, worn } from '../models/bodies/dented.js';
@@ -249,7 +250,7 @@ export class Terrain {
   under(x, y) { const sq = y * COLS + x, c = this.known.get(sq), thing = this.shared(sq) && c && (c.thing?.kind === 'effect' ? c.under : c.thing); return thing && ['object', 'corpse', 'statue'].includes(thing.kind) ? { thing, to: tall(thing) ? TALL : ASIDE } : null; }
 
   // How what lies there is lying: how high, which way it is turned, how big it is, and how far it has been nudged aside so far (0 to 1). `body`: whose corpse it is, if they fell here.
-  rest(x, y, t) { const body = this.bodyOf(y * COLS + x, t); return { body, floor: this.height(x, y), turn: body?.turn ?? (hash(x, y, 8) - 0.5) * 1.2, size: t?.kind === 'corpse' ? LAIN[t.size] ?? 1 : 0.95, by: this.shoved.get(y * COLS + x) || 0, to: t && tall(t) ? TALL : ASIDE }; }
+  rest(x, y, t) { const body = this.bodyOf(y * COLS + x, t); return { body, floor: Math.max(0, this.height(x, y)), turn: body?.turn ?? (hash(x, y, 8) - 0.5) * 1.2, size: t?.kind === 'corpse' ? LAIN[t.size] ?? 1 : 0.95, by: this.shoved.get(y * COLS + x) || 0, to: t && tall(t) ? TALL : ASIDE }; }
 
   // `place` is the level that comes next: the clay remembers each of them.
   reset(place = null) { this.stage.stale = true; this.memory.enter(place); this.newly.clear(); this.rolling.clear(); this.lies.clear(); this.push = null; this.stirring.clear(); this.seeds.clear(); this.trims.clear(); this.perched.clear(); this.slab.reset(); this.crew.reset(); this.soaked = true; this.known.clear(); this.shoved.clear(); this.held.clear(); this.stood.clear(); this.aims.clear(); this.frame(); for (const sq of [...this.squares.keys()]) this.clear(sq); this.due.clear(); this.strip(); }
@@ -309,8 +310,8 @@ export class Terrain {
     if (is !== was) { const p = this.rolled; if (p && p.is !== is && p.at === now && Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) === 1) { this.rolled = null; const a = { x, y, fresh: blank(old?.terrain) }, [from, to] = is ? [p, a] : [a, p]; this.roll({ x: from.x, y: from.y }, { x: to.x, y: to.y }, to.fresh); } else this.rolled = { x, y, is, at: now, fresh: blank(old?.terrain) }; }
     if (thing?.kind === 'effect' && thing.sym === 'S_expl_mc' && !(this.blew?.x === x && this.blew.y === y && now - this.blew.at < 1)) { this.blew = { x, y, at: now }; C.set(clayColor(thing.color ?? 1)); const fire = [1, 9, 11].includes(thing.color); this.memory.blast(x, y, C.lerp(SOOT, fire ? 0.9 : 0.35).getHex()); this.brush(x, y, 'shake', 3.5); }
   }
-  // Where a creature's feet go. Things that swim sit down in the water.
-  height(x, y, swims) { const s = this.known.get(y * COLS + x)?.terrain.sym; return TOP[s] ?? (swims && /pool|water|lava$/.test(s) ? -0.18 : this.clay(x, y)); }
+  // Where a creature's feet go. Things that swim sit down in the water. On some stairs that go down one stands a little lower, but what lies there lies across them.
+  height(x, y, swims) { const s = this.known.get(y * COLS + x)?.terrain.sym; return TOP[s] ?? (s && terrainFor(s).hole === 'well' ? DOWN : null) ?? (swims && /pool|water|lava$/.test(s) ? -0.18 : this.clay(x, y)); }
   // How high the clay is where nothing has been dug, for whatever shows up on top of it. 0 where something has.
   clay(x, y) { return blank(this.cell(x, y)?.terrain) ? Math.max(0, heightAt(x, y, this.cell, this.tall)) : 0; }
   // What lies on top of the clay goes down with it when something is dug close by.
@@ -322,6 +323,11 @@ export class Terrain {
 
   // Which way a wall goes on: into any other wall or door that has been seen beside it. Rock the hero has looked at says nothing, whatever is hidden in it.
   joins(x, y) { const on = (i, j) => { const s = this.cell(x + i, y + j)?.terrain; return !blank(s) && (terrainFor(s.sym).forms === 'walls' || /door$/.test(s.sym)); }; return joined({ E: on(1, 0), S: on(0, 1), W: on(-1, 0), N: on(0, -1) }); }
+
+  // Which way a doorway goes that has lost its door: NetHack does not say, but the walls beside it do, once they have been seen. '' as long as they have not.
+  across(x, y) { const on = (i, j) => { const s = this.cell(x + i, y + j)?.terrain; return !blank(s) && terrainFor(s.sym).forms === 'walls' ? 1 : 0; }, h = on(1, 0) + on(-1, 0), v = on(0, 1) + on(0, -1); return h === v ? '' : (h > v ? 'h' : 'v') + (this.tall ? 'i' : ''); }
+  // How a door or some stairs are made here (models/form/way.js).
+  way(x, y, sym) { const t = this.theme, hex = (c) => c.toString(16).padStart(6, '0'), side = sym === 'S_ndoor' && this.across(x, y); return `${t.walls}/${hex(t.wall)}/${hex(t.floor)}${side ? `/${side}` : ''}`; }
 
   // Words that are cut into the floor of a square: { on, text }, {} if nobody has read them, or null. The hero covers what they have just written themselves,
   // and NetHack does not say that it is there, so what has been read counts too.
@@ -335,7 +341,7 @@ export class Terrain {
   tile(x, y) { const have = this.squares.get(y * COLS + x), one = have?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color, cut: have.cut, fixed: have.props.filter((o) => o.userData.fixed).map((o) => { const c = o.clone(); c.position.y = o.userData.rest; return c; }) } : null; }
 
   draw(cell, fly) {
-    const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), body = this.bodyOf(sq, thing) || this.bodyOf(sq, cell.under), sig = `${body ? `${body.id}!` : ''}${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}${JSON.stringify(this.joins(x, y))}` : ''}`;
+    const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), body = this.bodyOf(sq, thing) || this.bodyOf(sq, cell.under), sig = `${body ? `${body.id}!` : ''}${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrain.sym === 'S_ndoor' ? this.across(x, y) : ''}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}${JSON.stringify(this.joins(x, y))}` : ''}`;
     const same = this.squares.get(sq); if (same?.sig === sig) { if (cell.stood) same.stood = true; return; }
     this.clear(sq); this.stage.dirty = true;
     if (blank(terrain)) { if (!thing) return; this.perched.add(sq); }
@@ -344,15 +350,15 @@ export class Terrain {
     if (terrain.sym !== 'S_stone') {
       if (cut && /engr/.test(terrain.sym) && this.icy(x, y, cut.on)) this.lay(sq, x, y, { sym: 'S_ice', color: 7 }, terrainFor('S_ice'), have);
       else if (def.tile) { this.lay(sq, x, y, terrain, def, have); const up = def.forms === 'walls' && this.course(x, y); if (up) this.lay(sq, x, y, terrain, def, have, { up }); }
-      else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color }, x, y, have, { own: terrain.tint }); if (this.tall && /door$/.test(terrain.sym)) this.lay(sq, x, y, { sym: 'S_vwall', color: 7 }, terrainFor('S_vwall'), have, { up: 1.12, high: 0.5, join: { join: 's', turn: /^S_v/.test(terrain.sym) ? 1 : 0 } }); }
+      else { this.lay(sq, x, y, { sym: 'S_room', color: 7 }, terrainFor('S_room'), have, { hole: def.hole }); this.stand(sq, sig, { kind: 'terrain', sym: terrain.sym, color: terrain.color, ...(def.way && { form: this.way(x, y, terrain.sym) }) }, x, y, have, { own: terrain.tint }); if (this.tall && /door$/.test(terrain.sym)) this.lay(sq, x, y, { sym: 'S_vwall', color: 7 }, terrainFor('S_vwall'), have, { up: 1.12, high: 0.5, join: { join: 's', turn: /^S_v/.test(terrain.sym) ? 1 : 0 } }); }
     }
     if (thing?.kind === 'effect' && cell.under) this.thing(sq, sig, cell.under, x, y, have);
     if (thing) this.thing(sq, sig, thing, x, y, have, fly);
   }
 
   // `up` is for a block that is not on the ground: the upper half of a wall, or what is over a door.
-  lay(sq, x, y, terrain, def, have, { up = 0, high = this.tall && def.raised && def.forms !== 'walls' ? 2 : 1, join = def.forms === 'walls' ? this.joins(x, y) : null } = {}) {
-    const variant = Math.floor(hash(x, y, 1) * (join ? COPIES[join.join] : def.variants)), mark = def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[def.forms] + (join ? `/${join.join}/${!up && this.course(x, y) ? 'foot' : 'head'}` : mark ? `/${mark}/${this.theme.accent.toString(16)}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
+  lay(sq, x, y, terrain, def, have, { up = 0, high = this.tall && def.raised && def.forms !== 'walls' ? 2 : 1, join = def.forms === 'walls' ? this.joins(x, y) : null, hole = null } = {}) {
+    const variant = hole ? 0 : Math.floor(hash(x, y, 1) * (join ? COPIES[join.join] : def.variants)), mark = !hole && def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[def.forms] + (join ? `/${join.join}/${!up && this.course(x, y) ? 'foot' : 'head'}` : mark ? `/${mark}/${this.theme.accent.toString(16)}` : hole ? `/${hole}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
     const slot = up ? `${sq}+` : sq; have.tiles.push([key, slot]);
     if (/^lava/.test(def.liquid) && (x + 2 * y) % 5 === 0) this.stage.fires.set(`lava${sq}`, [{ x, y: 0.5, z: y, power: 0.9 }]);
     const put = (own, color) => { const one = { key, slot, up, own: own.clone(), color: color.clone() }; have.laid.push(one); this.tiles.get(key).put(slot, this.lifted(one.own, this.rising(sq, this.raised(sq)), up), color); this.stage.dirty = true; };
@@ -360,7 +366,7 @@ export class Terrain {
       // Liquids lie exactly flat and square, or they would not join.
       if (def.liquid && !def.raised) { put(M.compose(P.set(x, def.sunk ? -0.32 : -0.25, y), Q.identity(), V.set(1, 1, 1)), terrain.tint != null ? C.set(terrain.tint).lerp(WHITE, 0.25).multiplyScalar(1.6) : C.setRGB(1, 1, 1)); return; }
       // A wall is one piece of clay: it stands straight, and has the same colour all along but for what the hands left uneven.
-      if (join) E.set(0, join.turn * Math.PI / 2, 0); else E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
+      if (hole) E.set(0, 0, 0); else if (join) E.set(0, join.turn * Math.PI / 2, 0); else E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (join ? 0 : (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02)) + up, y);
       put(M.compose(P, Q.setFromEuler(E), V.set(1, high, 1)), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((join ? 0.98 : 0.92 + 0.12 * hash(x, y, 7)) * dim));
       if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); this.ground.set(m, this.rising(sq, false)?.y || 0); m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
