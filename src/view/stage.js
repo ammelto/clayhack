@@ -2,20 +2,20 @@
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
+import { onTable } from './daylight.js';
 import { EIGHTH, RIGS, facingOf } from './rigs.js';
 import { Heat } from './heat.js';
 
 export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
-// [key colour, strength, direction, sky, ground, strength, rim colour, strength, exposure]
-const DUNGEON = [0xffdcb4, 2.1, [3.2, 4.4, 2.2], 0xa9a4e0, 0x8a6a70, 0.75, 0xffd9a8, 0.8, 1.0];
+const EXPOSURE = 1, SET = 14, HASTE = 0.9;      // SET: how big it is. HASTE: how many hours go by in a second when it has become later (tell)
 
 export class Stage {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(NIGHT); this.scene.fog = new THREE.Fog(NIGHT, 17, 32);
     this.camera = new THREE.PerspectiveCamera(30, 1, RIGS.third.near, RIGS.third.far);
-    this.set = claySet(this.scene, { light: DUNGEON, size: 14, shadowSize: 10 }); this.set.backdrop.visible = false;
+    this.hour = this.hourGoal = 8; const l = onTable(this.hour); this.set = claySet(this.scene, { light: [l.sun, l.bright, l.from, l.sky, l.ground, l.soft, l.edge, l.rim, EXPOSURE], size: SET, shadowSize: 10 }); this.set.backdrop.visible = false;
     setupRenderer(r, this.set); r.shadowMap.autoUpdate = false;
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
@@ -38,7 +38,7 @@ export class Stage {
   }
   // Lends the whole picture to somebody with a scene of their own: { scene, camera, lens, exposure, step(dt), pose(time), place(), resized(wide, high) } (sculpture/view.js). The dungeon stands still until it is
   // given back, with null.
-  lend(guest) { this.guest = guest; const [first] = this.lens.composer.passes; first.scene = guest?.scene || this.scene; first.camera = guest?.camera || this.camera; this.heat.enabled = !guest; this.lens.set(guest?.lens || this.rig.lens); this.renderer.toneMappingExposure = guest?.exposure ?? DUNGEON[8]; this.resize(); }
+  lend(guest) { this.guest = guest; const [first] = this.lens.composer.passes; first.scene = guest?.scene || this.scene; first.camera = guest?.camera || this.camera; this.heat.enabled = !guest; this.lens.set(guest?.lens || this.rig.lens); this.renderer.toneMappingExposure = guest?.exposure ?? EXPOSURE; this.resize(); }
   // Nothing is drawn while nothing in there changes.
   host(dt) {
     const g = this.guest, frame = Math.floor(this.time * FPS); if (g.step(dt)) this.dirty = true; if (this.guest !== g) return; if (frame !== this.frame) { this.frame = frame; if (g.pose(frame / FPS)) this.dirty = true; } if (this.guest !== g || !this.dirty) return;
@@ -48,8 +48,11 @@ export class Stage {
   mood(flags) {
     this.flags = flags; const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater'); this.heat.sway = this.calm ? 0 : this.wet ? 0.0035 : this.dizzy ? 0.005 : 0;
     const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : this.night ?? NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
-    this.set.key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : DUNGEON[0]); this.set.key.intensity = DUNGEON[1] * this.dark * (this.day ? 1.35 : 1); this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
+    const { key, fill, rim } = this.set, l = this.sun = onTable(this.hour); key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : l.sun); key.intensity = l.bright * this.dark * (this.day ? 1.35 : 1);
+    fill.color.set(l.sky); fill.groundColor.set(l.ground); fill.intensity = l.soft; rim.color.set(l.edge); rim.intensity = l.rim; if (!this.shot) key.position.set(...l.from).multiplyScalar(SET / 4);      // whoever has the camera has the lamp this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
+  // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
+  tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.
   setting({ kind, night }) { this.day = kind === 'Air' || kind === 'Astral Plane'; this.night = night; this.mood(this.flags || []); }
   look(x, z, now = false) { this.goal.set(x, 0, z); if (now) this.at.copy(this.goal); this.dirty = true; }
@@ -78,6 +81,7 @@ export class Stage {
     if (this.jabIn > 0 && (this.jabIn -= dt) <= 0) this.lunge = 0.22;
     if (stirring) { this.yaw += swing * (1 - Math.exp(-dt * 16)); this.floor += step * (1 - Math.exp(-dt * 11)); this.lunge *= Math.exp(-dt * 9); }
     if (pose) {
+      const late = this.hourGoal - this.hour; if (late) { const most = HASTE / FPS; this.hour = Math.abs(late) < most ? this.hourGoal : this.hour + Math.sign(late) * most; this.mood(this.flags || []); }
       this.frame = frame; boil(this.shot?.dry ? 0 : frame);      // clay that nobody is working on, and that is not alive, keeps its fingerprints
       // `stale`: the clay changed all at once (terrain.js), so what was posed before it is posed again. No picture is ever half one level and half the next.
       for (let n = 0; n < 2; n++) { this.stale = false; for (const f of this.onPose) f(frame / FPS, frame); if (!this.stale) break; }
