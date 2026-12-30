@@ -317,6 +317,8 @@ pictures of the real clay in `server/art`: the building of each class at every s
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
+A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed.
+
 After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them, `?only=heroes,statues` those that show a hero or a creature, and `?only=halls&who=wizard,knight` only those of some classes. There are pictures of each hero early, midway and late, and a card takes the one for the level they got to.
 
 ## Checking a change
@@ -388,7 +390,7 @@ docker build -t clayhack . && docker run --rm -p 8080:8080 clayhack
 
 The service needs these settings, which are kept in Railway:
 
-- `SITE` is `https://clayhack.melton.io`. The pictures of shared links are looked for there.
+- `SITE` is `https://clayhack.melton.io`. The pictures of shared links are looked for there. The home page has that address in its head too (`index.html`), for its own picture.
 - The health check is `/`.
 - Sleeping is off, since the first visitor to a sleeping service can get an error, and a chat only asks for a card once.
 - The CDN is on. It keeps the built files and the cards. The page of a shared dungeon is `no-cache`, so that is always made afresh.

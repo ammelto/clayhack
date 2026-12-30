@@ -29,10 +29,11 @@ export class TitleSet {
     stage.onPose.push((t) => { if (this.on) this.pose(t); });      // dry: see stage.js
   }
   // Put everything where it belongs, once. The rack comes first, since that is what is looked at first.
-  furnish() {
-    if (this.set.room) return; const y = RACK.boards[RACK.sign], z = RACK.z;
+  // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js).
+  furnish(room = classOf(), y = RACK.boards[RACK.sign]) {
+    if (this.set.room) return; const z = RACK.z;
     SIGN.forEach((letter, i) => this.put({ kind: 'sign', letter, color: COLORS[i] }, (o) => { o.position.x = -(o.userData.left + o.userData.width / 2); const g = this.stand(o, (i - 3.5) * 1.8, y, z + 0.25, 0, LETTER); g.rotation.z = Math.sin(i * 2.3) * 0.045; }));
-    this.set.raise(paned(classOf(), daylight(OPENING).pane), (o, t) => {
+    this.set.raise(paned(room, daylight(OPENING).pane), (o, t) => {
       if (t.name === 'class-clock') setClock(o, OPENING);
       if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]);
       if (t.hero !== undefined) { const h = Object.assign(this.heroes[t.hero], { o, x: t.x, y: t.y, z: t.z, size: t.size }); if (h.kin) this.remake(t.hero, t.creature, h.kin); }
