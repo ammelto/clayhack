@@ -199,7 +199,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - What makes the set feel alive is only in the picture too, and `test/living.test.js` keeps it so. It goes by what the player has seen, never holds up a
   key, and is over soon; with the system's "reduce motion" on, only the blinks are left.
   - `src/view/memory.js` is what the clay remembers of each level: footprints, the furrows of whatever crawls, dents from blows and from
-    heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
+    heavy things that were thrown, the groove behind a boulder, scorched craters, what was in a bottle that broke, the colour of whoever sank into the floor there. Whoever flies or floats leaves nothing. They smooth out as the hero walks on. Footprints that a boulder rolls over are smeared along its groove, and later ones are pressed into it. `src/view/worked.js` presses them into the tiles themselves, makes clay wet by water and
     cracked by lava, and works the walls with each theme's own `tool`.
   - `src/view/feet.js` finds what a doll stands on, chooses where its feet come down and has the legs reach for that spot. A print is pressed there as the foot lands.
     How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.

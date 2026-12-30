@@ -7,9 +7,12 @@
 //   - The dents in a creature do not close up. They stay in it for as long as the game lasts, and in the body it leaves behind.
 //
 // A mark is { kind, x, z, turn, w, l, deep, color, mix, seed, born }: w and l are half its width and length in squares, turn is the way it points.
-export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit', 'thud', 'splash', 'nick'];      // worked.js goes by their place in this list
+export const KINDS = ['boot', 'paw', 'drag', 'gouge', 'groove', 'crater', 'smear', 'pad', 'pit', 'thud', 'splash', 'nick', 'smudge'];      // worked.js goes by their place in this list
 // How many of the hero's steps each one lasts.
-export const LIFE = { boot: 60, paw: 45, drag: 45, gouge: 80, groove: 150, crater: 260, smear: 180, pad: 45, pit: 120, thud: 140, splash: 160, nick: 70 };
+export const LIFE = { boot: 60, paw: 45, drag: 45, gouge: 80, groove: 150, crater: 260, smear: 180, pad: 45, pit: 120, thud: 140, splash: 160, nick: 70, smudge: 45 };
+// These shape the ground itself. All the others are pressed into it, however deep it lies there by then.
+export const GROUND = ['groove', 'crater'];
+const PRINTS = ['boot', 'paw', 'pad'];
 export const MOST = 1400, LEVELS = 40;
 
 // What touches the floor as a creature gets about: 'feet', its 'belly', or null for whoever flies or floats, and whoever is only sensed.
@@ -19,6 +22,12 @@ const DEEP = { boot: 0.022, paw: 0.017, pad: 0.013 };
 // How deep a thing that was thrown goes in, by its heft (scripts/gen-tables.c). Only what is as heavy as a rock leaves a pit. There are few steps to
 // it, so that a pit says no more about a thing than the thing itself does.
 export const pitOf = (heft = 0) => (heft < 10 ? 0 : heft < 60 ? 0.032 : heft < 300 ? 0.05 : 0.08);
+
+// A footprint that something heavy has rolled over, the way of `turn`.
+function smudged(m, turn) {
+  const s = Math.sin(m.turn - turn), c = Math.cos(m.turn - turn), long = Math.hypot(m.l * c, m.w * s), l = long * 2.3, on = l - long;
+  return { ...m, kind: 'smudge', turn, x: m.x + Math.sin(turn) * on, z: m.z + Math.cos(turn) * on, w: Math.hypot(m.w * c, m.l * s), l, deep: m.deep * 0.9 };
+}
 
 export class Memory {
   constructor() { this.levels = new Map(); this.hurt = new Map(); this.blank(); }
@@ -63,7 +72,15 @@ export class Memory {
   // Something heavy is rolled from one place to the next. As with drag(), what it gives back is the groove so far.
   roll(from, to, mark = null) {
     const dx = to.x - from.x, dy = to.y - from.y; if (!mark || !this.marks.includes(mark)) { this.add('groove', from.x, from.y, { w: 0.27, deep: 0.07 }); mark = this.marks.at(-1); }
-    Object.assign(mark, { x: (from.x + to.x) / 2, z: (from.y + to.y) / 2, turn: Math.atan2(dx, dy), l: 0.5 * Math.hypot(dx, dy) + 0.1 }); this.version++; return mark;
+    Object.assign(mark, { x: (from.x + to.x) / 2, z: (from.y + to.y) / 2, turn: Math.atan2(dx, dy), l: 0.5 * Math.hypot(dx, dy) + 0.1 }); this.rub(mark); this.version++; return mark;
+  }
+  // The footprints that were there before this groove are rubbed out along it: what is left of each is longer, a little shallower, and lies the way the groove
+  // goes. They come after it in the list, or it would cover them, and before all that was pressed into it since.
+  rub(groove) {
+    const at = this.marks.indexOf(groove), s = Math.sin(groove.turn), c = Math.cos(groove.turn), rubbed = [];
+    const under = (m) => { const x = m.x - groove.x, z = m.z - groove.z; return Math.abs(x * c - z * s) < groove.w && Math.abs(x * s + z * c) < groove.l * (m.kind === 'smudge' ? 1.25 : 1); };      // its ends fade out as far as that: what is rubbed already must not go with them
+    const kept = this.marks.slice(0, at).filter((m) => { if (!(m.kind === 'smudge' || PRINTS.includes(m.kind)) || !under(m)) return true; rubbed.push(m); return false; }); if (!rubbed.length) return;
+    this.marks = [...kept, groove, ...rubbed.map((m) => (m.kind === 'smudge' ? m : smudged(m, groove.turn))), ...this.marks.slice(at + 1)];
   }
   // A blast, with its middle here: a wide shallow hollow, and its colour burnt in.
   blast(x, y, color) { this.add('crater', x, y, { turn: this.seeds, w: 1.35, l: 1.35, deep: 0.11, color, mix: 0.86 }); }

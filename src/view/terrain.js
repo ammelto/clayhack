@@ -160,6 +160,7 @@ export class Terrain {
   // One that has fallen behind goes on from the last square, as creatures do (actors.js), or it would roll through whoever pushes it.
   roll(from, to, fresh) {
     const a = from.y * COLS + from.x, sq = to.y * COLS + to.x, on = this.rolling.get(a), was = on && Math.hypot(on.now.x - from.x, on.now.y - from.y) < 0.7 ? on : null, start = was ? was.now : { x: from.x, y: from.y }, lay = was?.lay || this.lies.get(a) || seat.yaw(this.yawOf(from.x, from.y)); this.rolling.delete(a); this.lies.delete(a);
+    if (on && !on.done && !was) this.memory.roll(on.from, on.to, on.groove);      // it had not been seen to get here, but its groove goes all the way
     const dx = to.x - start.x, dy = to.y - start.y; this.lies.set(sq, rollBy(lay, dx, dy)); this.brush(to.x, to.y, 'shake', 2); if (this.stage.calm) { this.memory.roll(from, to); return; }
     if (this.push) { const { sq: b } = this.push; if (this.slab.to[b]) this.slab.open[b] = Math.max(0.88, this.slab.open[b]); this.slab.shove(null); this.push = null; }
     const r = { from: start, to, dx, dy, first: lay, lay, now: start, at: (this.now || 0) - 1 / 24, groove: null }; this.rolling.set(sq, r); if (fresh || (dx && dy)) this.push = r; r.sq = sq; r.p = 0; if (this.newly.delete(sq)) this.heave(sq);

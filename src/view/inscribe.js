@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { LOOKS } from '../game/reading.js';
 import { plaque } from './plaque.js';
 import { wideOf } from './strokes.js';
-import { worked } from './worked.js';
+import { UNEVEN, worked } from './worked.js';
 import { COLS, ROWS } from '../protocol.js';
 
 const W = 0.8, H = 0.76, MOST = 0.24, CAP = 0.7, LINE = 1.3, N = 32, OVER = 0.007, V = new THREE.Vector3();
@@ -39,7 +39,7 @@ export function press(m, geometry, own, x, z, w, h, deep = 9, u = worked) {
   const a = m.material; a.polygonOffset = true; a.polygonOffsetFactor = a.polygonOffsetUnits = -2;
   a.onBeforeCompile = (s) => {      // dents, as the tiles have them (worked.js)
     Object.assign(s.uniforms, { uDents: u.uDents, uAt: { value: new THREE.Vector2(x, z) } });
-    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform sampler2D uDents; uniform vec2 uAt;\nvoid main() {').replace('#include <project_vertex>', `transformed.y += texture2D(uDents, (position.xz + uAt + 0.5) / vec2(${COLS}.0, ${ROWS}.0)).r;\n#include <project_vertex>`);
+    s.vertexShader = s.vertexShader.replace('void main() {', `${UNEVEN}\nuniform sampler2D uDents; uniform vec2 uAt;\nvoid main() {`).replace('#include <project_vertex>', `transformed.y += uneven(texture2D(uDents, (position.xz + uAt + 0.5) / vec2(${COLS}.0, ${ROWS}.0)).rg);\n#include <project_vertex>`);
   };
   a.customProgramCacheKey = () => 'inscribed'; return m;
 }
