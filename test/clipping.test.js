@@ -19,7 +19,7 @@ function wearing(who, names) {
   const wears = seen(Object.fromEntries(Object.entries(names).filter(([, name]) => name).map(([slot, name]) => [slot, { name, color: 7, tint: TINTS[slot] }]))), list = [];
   const piece = (f, bounds, color) => { const o = new THREE.Object3D(); o.clay = { f, bounds, color }; return o; }, K = { THREE, kit, sd: kit.sd, op: kit.op, piece, eye: () => new THREE.Object3D(), bead: kit.bead, clay: kit.clay, wears };
   const g = unsculpted(() => creatures.find((d) => [].concat(d.name).includes(role)).make(K, { color: 0xffffff, level: +level })); g.updateMatrixWorld(true);
-  g.traverse((o) => { if (!o.clay) return; let limb = false; for (let p = o; p; p = p.parent) if (/^(weapon|shield|off|arm-left|arm-right)$/.test(p.name)) limb = true; list.push({ ...o.clay, limb, to: o.matrixWorld.clone().invert(), box: new THREE.Box3(new THREE.Vector3(...o.clay.bounds.slice(0, 3)), new THREE.Vector3(...o.clay.bounds.slice(3))).applyMatrix4(o.matrixWorld) }); });
+  g.traverse((o) => { if (!o.clay) return; let limb = false, held = false; for (let p = o; p; p = p.parent) { if (/^(weapon|shield|off)$/.test(p.name)) held = true; if (held || /^arm-(left|right)$/.test(p.name)) limb = true; } list.push({ ...o.clay, limb, held, to: o.matrixWorld.clone().invert(), box: new THREE.Box3(new THREE.Vector3(...o.clay.bounds.slice(0, 3)), new THREE.Vector3(...o.clay.bounds.slice(3))).applyMatrix4(o.matrixWorld) }); });
   return list;
 }
 // Where a line first meets each piece: [{ color, at }], the nearest first.
@@ -62,6 +62,14 @@ describe('nothing worn comes out through anything else', () => {
   it('on the knight: a cape that hangs behind, not through', () => {
     const cape = wearing('knight', { body: 'plate mail' }).find((c) => c.box.max.z < 0 && c.box.min.y < 0.1 && c.box.max.y > 0.4).color; for (const body of SUITS.slice(1)) expect([body, outside(wearing('knight', { body }), cape, Math.PI * 0.75, Math.PI * 1.25)]).toEqual([body, []]);
   });
+  // Everybody else holds what they were made with.
+  it('keeps what a monster holds out of its body', () => {
+    const through = [], at = new THREE.Vector3(), q = new THREE.Vector3(), STEP = 0.016; let held = 0;
+    for (const d of creatures) {
+      const name = [].concat(d.name)[0], list = wearing(name, {}), rest = list.filter((c) => !c.limb);
+      for (const h of list.filter((c) => c.held)) { held++; for (const r of rest) { const b = h.box.clone().intersect(r.box); if (b.isEmpty()) continue; let n = 0; for (let x = b.min.x; x <= b.max.x; x += STEP) for (let y = b.min.y; y <= b.max.y; y += STEP) for (let z = b.min.z; z <= b.max.z; z += STEP) if (h.f(...q.copy(at.set(x, y, z)).applyMatrix4(h.to)) < 0 && r.f(...q.copy(at).applyMatrix4(r.to)) < -0.006) n++; if (n > 5) through.push([name, hex(h), hex(r)]); } }
+    } expect(held).toBeGreaterThan(150); expect(through).toEqual([]);
+  }, 60000);
   it('holds every weapon clear of a cloak: never far below the hand', () => {
     const low = [], b = new THREE.Box3(); for (const [name, c, color] of tables.objects) {
       if (CLASS_NAMES[c] !== 'weapon' || /^generic/.test(name)) continue; const m = build({ kind: 'object', name, cls: 'weapon', color }), turned = new THREE.Group(), g = new THREE.Group(); m.rotation.y = -(m.userData.yaw || 0); turned.add(m); if (m.userData.flat) turned.rotation.x = -Math.PI / 2;

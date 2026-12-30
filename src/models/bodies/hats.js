@@ -1,12 +1,12 @@
 // Hats, in the new shapes. The skull fills each of them: the brim is pressed on to the head with thumbs, and nothing floats.
 import { ring, round, strokes } from '../form/marks.js';
 import { rules } from '../form/rules.js';
-import { TAU, abs, atan2, ball, both, cos, hypot, join, keep, limb, max, minus, mix, moved, press, pull, roll, rows, sd, side, sin, turned } from '../form/shapes.js';
+import { TAU, abs, ball, both, cos, hypot, join, keep, limb, max, minus, mix, moved, press, pull, roll, rows, sd, side, sin, turned } from '../form/shapes.js';
 
 const BACK = -0.3;      // how far a straw hat is pushed back
 const GOLD = 0xe0ac3a, BONE = 0xf0e2c0, STEEL = 0xc4ccd6, RED = 0xc23a2e;
 // Hair stops where the hat begins, so far above the middle of the head. A hood goes over all of it.
-const BRIM = { straw: 0.1, fedora: 0.1, cone: 0.095, pot: 0.095, lamp: 0.095, helm: 0.095, horned: 0.095, robin: 0.095, crown: 0.115, hood: 0.4, band: 9, great: 0.095, mitre: 0.095, kabuto: 0.095, winged: 0.095, wizard: 0.1 };
+const BRIM = { straw: 0.1, fedora: 0.1, cone: 0.095, pot: 0.095, lamp: 0.095, helm: 0.095, horned: 0.095, robin: 0.095, crown: 0.115, hood: 0.4, band: 9, great: 0.095, mitre: 0.095, kabuto: 0.095, winged: 0.095, wizard: 0.1, cap: 0.095, bobby: 0.095, turban: 0.085, point: 0.095, topper: 0.095, laurel: 9, halo: 9, snakes: 0.4 };
 export const hatted = (kind) => { const y = BRIM[kind]; if (y === undefined) throw new Error(`no hat called ${kind} in the new shapes`); return y; };
 
 export function hat(P, [kind, a, b, more], { H, R, late }) {
@@ -76,6 +76,32 @@ export function hat(P, [kind, a, b, more], { H, R, late }) {
     case 'winged': {      // three feathers a side, each pulled out by itself
       const f = bowl(0.206, 0.205); P.add(a ?? STEEL, box(0.26, y - 0.03, H + 0.29), join(0.012, f, ball(0, H + 0.238, -0.008, 0.034)), { shine: 0.5, detail: 48, fine: beaten(f) });
       const feather = (up, out, r) => pull([0.19, y + 0.03 + up * 0.03, -0.015], [out, y + 0.09 + up * 0.1, -0.075], r, { side: [0, 0, 1], flat: 0.45, tip: 0.55 }); P.add(b ?? 0xf6eedd, [-0.38, y - 0.03, -0.17, 0.38, y + 0.36, 0.07], join(0.004, both(feather(2.1, 0.315, 0.05)), both(feather(1, 0.33, 0.046)), both(feather(0, 0.3, 0.041))), { detail: 50, melt: 0.02 }); break;
+    }
+    case 'cap': {      // a flat top, a badge, and a peak pulled out in front
+      const f = join(0.02, keep(0.03, turned([[y - 0.005, 0.2], [y + 0.05, 0.208], [y + 0.1, 0.222], [y + 0.135, 0.2]], { k: 0.03 }), side([0, y + 0.13, 0], [0, 1, -0.12])), pull([0, y + 0.012, 0.14], [0, y - 0.004, 0.27], 0.135, { side: [1, 0, 0], flat: 0.2, tip: 0.8 })); P.add(a, box(0.26, y - 0.04, y + 0.17, 0.31), f, { detail: 48 });
+      if (b) P.add(b, [-0.07, y, 0.13, 0.07, y + 0.13, 0.28], press([0, y + 0.068, 0.212], [0, 0.1, 1], 0.036, 0.024), { detail: 58, melt: 0.014, shine: 0.45 }); break;
+    }
+    case 'bobby': {      // tall and round, as a policeman has it
+      const f = join(0.02, turned([[y - 0.005, 0.204], [y + 0.06, 0.196], [y + 0.15, 0.158], [y + 0.21, 0.1], [y + 0.235, 0.03]], { k: 0.025 }), sd.torus(0, y + 0.01, 0, 0.206, 0.024), ball(0, y + 0.235, 0, 0.032)); P.add(a, box(0.26, y - 0.03, y + 0.29), f, { detail: 48, fine: () => strokes(f, [0.8, 2.2, 3.1, 4.1, 5.5].map((t) => round([[t, y + 0.2], [t, y + 0.12], [t, y + 0.05]])), stroke, depth) });
+      P.add(b ?? GOLD, [-0.08, y, 0.1, 0.08, y + 0.15, 0.28], press([0, y + 0.075, 0.19], [0, 0.3, 1], 0.046, 0.028), { detail: 58, melt: 0.014, shine: 0.45 }); break;
+    }
+    case 'turban': {      // one long roll, wound round and round
+      const f = join(0.02, ball(0, y + 0.07, -0.01, 0.16, 0.1, 0.16), [[0.03, 0.182, 0.13], [0.085, 0.168, -0.16], [0.135, 0.12, 0.12]].map(([h, r, tilt]) => moved(sd.torus(0, 0, 0, r, 0.044), [0, y + h, -0.01], { z: tilt }))); P.add(a, box(0.26, y - 0.07, y + 0.24), f, { detail: 50 });
+      P.add(b ?? RED, [-0.07, y - 0.02, 0.13, 0.07, y + 0.12, 0.28], press([0, y + 0.055, 0.215], [0, 0.15, 1], 0.038, 0.028), { detail: 58, melt: 0.014, shine: 0.5 }); break;
+    }
+    case 'point': { const f = limb([[0, y + 0.02, 0, 0.19], [0, y + 0.12, -0.01, 0.135], [0.02, y + 0.22, -0.03, 0.08], [0.085, y + 0.27, -0.05, 0.045], [0.14, y + 0.22, -0.05, 0.03]]), g = join(0.02, keep(0.02, f, side([0, y - 0.005, 0], [0, -1, 0])), sd.torus(0, y + 0.012, 0, 0.192, 0.026)); P.add(a, box(0.25, y - 0.03, y + 0.33), g, { detail: 48, fine: () => ring(g, 9, y + 0.05, thumb * 0.8, { deep: 0.7 }) }); break; }
+    case 'topper': {
+      const f = join(0.022, flat(0.275, 0.02, 0), keep(0.02, turned([[y, 0.19], [y + 0.07, 0.172], [y + 0.16, 0.176], [y + 0.21, 0.186]], { k: 0.024 }), side([0, y + 0.2, 0], [0, 1, 0]))); P.add(a, box(0.31, y - 0.03, y + 0.23), f, { detail: 48 });
+      P.add(b ?? 0x35303d, box(0.24, y + 0.02, y + 0.1), belt(0.182, 0.055, 0.018), clothy); P.add(GOLD, [-0.09, y - 0.01, 0.12, 0.09, y + 0.13, 0.27], minus(0.008, moved(sd.box(0, 0, 0, 0.05, 0.044, 0.018, 0.014), [0, y + 0.056, 0.2]), moved(sd.box(0, 0, 0, 0.022, 0.017, 0.04, 0.008), [0, y + 0.056, 0.215])), { detail: 62, melt: 0.014, shine: 0.45 }); break;
+    }
+    case 'laurel': {      // leaves, each pressed flat and laid over the end of the one before
+      const up = H + 0.095, leaf = (t, s) => { const q = R * 1.04; return pull([sin(t) * q, up, cos(t) * q - 0.006], [sin(t - s * 0.42) * q * 1.1, up + 0.055, cos(t - s * 0.42) * q * 1.1 - 0.006], 0.036, { side: [0, 1, 0], flat: 0.6, tip: 0.35 }); };
+      P.add(a ?? 0x6fae4c, [-0.27, up - 0.06, -0.27, 0.27, up + 0.12, 0.26], join(0.006, (x, u, z) => (hypot(hypot(x, z + 0.006) - R * 1.02, u - up) - 0.019) * 0.92, [0.45, 0.95, 1.45, 1.95, 2.45].flatMap((t) => [leaf(t, 1), leaf(-t, -1)])), { detail: 54, melt: 0.014 }); if (b) P.add(b, [-0.06, up - 0.05, 0.12, 0.06, up + 0.06, 0.27], press([0, up, R + 0.02], [0, 0.1, 1], 0.034, 0.026), { detail: 58, melt: 0.014 }); break;
+    }
+    case 'halo': P.add(a ?? 0xf2ce5a, [-0.31, H - 0.24, -0.23, 0.31, H + 0.35, -0.09], join(0.02, moved(sd.torus(0, 0, 0, 0.255, 0.029), [0, H + 0.06, -0.16], { x: TAU / 4 }), limb([[0, H + 0.1, -0.12, 0.05], [0, H - 0.03, -0.16, 0.05], [0, H - 0.16, -0.16, 0.036]])), { detail: 48, melt: 0.02, shine: 0.5 }); break;      // a ring that stands behind the head, as it is painted in churches
+    case 'snakes': {
+      const heads = [[0.3, 0.27, 0.17], [-0.42, 0.29, 0.12], [1.05, 0.2, 0.25], [-1.15, 0.22, 0.24], [1.75, 0.08, 0.28], [-1.8, 0.09, 0.27], [2.55, 0.2, 0.2], [-2.6, 0.19, 0.21], [0.1, 0.34, 0.02]], one = ([t, up, out], i) => { const s = sin(t), c = cos(t), w = i % 2 ? 1 : -1; return join(0.012, roll([[s * 0.1, H + 0.09, c * 0.1 - 0.02, 0.043], [s * out * 0.75 + w * 0.02, H + 0.08 + up * 0.35, c * out * 0.6 - 0.02, 0.036], [s * out - w * 0.02, H + 0.04 + up * 0.75, c * out * 0.8 - 0.03, 0.03], [s * out, H + 0.05 + up, c * out * 0.8, 0.026]], { uneven: 0.03 }), press([s * out * 1.03, H + 0.055 + up, c * out * 0.8 + 0.022], [0, 1, 0.3], 0.036, 0.027, { long: 1.35, up: [s * 0.5, 0, 1] })); };
+      P.add(a, [-0.34, H - 0.1, -0.31, 0.34, H + 0.45, 0.28], join(0.016, keep(0.02, ball(0, H + 0.03, -0.02, R * 1.05, R * 1.02, R * 1.02), (x, u, z) => z - 0.05 - max(0, H + 0.13 - u) * -1.2), heads.map(one)), { detail: 52 }); break;
     }
     case 'wizard': {      // a tall one that has been sat on now and then
       const f = join(0.03, flat(0.285 * wide, 0.021, 0.02), turned([[y - 0.01, 0.2], [y + 0.05, 0.182], [y + 0.16, 0.128], [y + 0.25, 0.08]], { k: 0.03 }), limb([[0, y + 0.22, 0, 0.082], [0.015, y + 0.32, -0.02, 0.056], [0.07, y + 0.4, -0.055, 0.037], [0.135, y + 0.405, -0.075, 0.02]])), back = (g) => moved((x, u, z) => g(x, u + y, z), [0, y + 0.004, -0.012], { x: -0.2 }); on = back;

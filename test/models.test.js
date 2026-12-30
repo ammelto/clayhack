@@ -4,6 +4,7 @@ import { build, creatures, effects, hasOwnModel, modelKey, objects, props, terra
 import { monsters } from '../src/engine/glyphs.js';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
+import { loose } from './loose.js';
 
 const first = (v) => [].concat(v)[0], bounds = (o) => new THREE.Box3().setFromObject(o);
 const sound = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh) { n++; expect(m.geometry.attributes.position.count).toBeGreaterThan(0); expect(Number.isFinite(m.geometry.attributes.position.array[0])).toBe(true); } }); expect(n).toBeGreaterThan(0); };
@@ -11,7 +12,7 @@ const sound = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh) { n++; expec
 describe('the models', () => {
   it('only names monsters NetHack has', () => { const real = new Set(monsters.map((m) => m.name)); expect(creatures.flatMap((d) => [].concat(d.name)).filter((n) => !real.has(n.replace(/^(were\w+)@$/, '$1')))).toEqual([]); });
   it('only names objects NetHack has', () => { const real = new Set(tables.objects.map((o) => o[0])); expect(objects.flatMap((d) => [].concat(d.name ?? [])).filter((n) => !real.has(n))).toEqual([]); });
-  it.each(creatures.map((d) => [first(d.name)]))('%s fits its square', (name) => { const o = build({ kind: 'creature', name, letter: '?', color: 7 }), b = bounds(o); sound(o); expect(b.min.y).toBeGreaterThan(-0.05); expect(b.max.y).toBeLessThan(1.25); expect(b.max.x - b.min.x).toBeLessThan(1.3); });
+  it.each(creatures.map((d) => [first(d.name)]))('%s fits its square, and nothing of it hangs in the air', (name) => { const o = build({ kind: 'creature', name, letter: '?', color: 7 }), b = bounds(o); sound(o); expect(b.min.y).toBeGreaterThan(-0.05); expect(b.max.y).toBeLessThan(1.25); expect(b.max.x - b.min.x).toBeLessThan(1.3); expect(loose(o)).toEqual([]); });
   it('has a model of its own for every monster in NetHack', () => { expect(monsters.filter((m) => !hasOwnModel(m.name)).map((m) => m.name)).toEqual([]); });
   it('has a letter for every kind of monster', () => { for (const letter of new Set(monsters.map((m) => m.letter))) if (letter !== ' ') sound(build({ kind: 'creature', name: 'nobody', letter, color: 3 })); }, 60000);
   it('has a model for every class of object and every map symbol', () => {

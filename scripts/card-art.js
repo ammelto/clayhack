@@ -5,6 +5,8 @@
 // What differs from game to game is photographed by itself and laid over it: the hero, what they slew, the prizes, and the words.
 import * as THREE from 'three';
 import * as kit from 'claymation/kit';
+import { heroPicture } from '../server/card.js';
+import { GROWN } from '../src/game/facts.js';
 import { ROLES } from '../src/game/roles.js';
 import { letterShape } from '../src/models/letters.js';
 import { creatures } from '../src/models/registry.js';
@@ -70,13 +72,14 @@ async function halls() {
 }
 
 // ---- by themselves ----
-// Each hero as the kiln leaves them, on what they stand on. In heroes.json: [x, y, high] where in its picture their feet are, and how high somebody of their size is.
+// Each hero as the kiln leaves them, on what they stand on: early in their life, in the middle of it and late. In heroes.json: [x, y, high] where in its picture their feet are, and how high somebody of their size is.
 const edge = (d, w, h) => { let x0 = w, x1 = 0, y0 = h, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1 - x0 + 1, y1 - y0 + 1]; };
 async function heroes() {
-  const at = {}; for (const { model } of ROLES) for (const fate of ['glazed', 'bare', 'cracked', 'burst']) {
-    const dead = fate === 'cracked' || fate === 'burst', bare = fate === 'bare', won = game({ role: model, deeds: bare ? DEEDS : 1, vows: bare ? ['nudist'] : [], ...(dead && { how: 'died', posed: false, end: fate, xl: fate === 'burst' ? 2 : 12 }), hero: { kind: 'creature', name: model, letter: '@', color: 15, ...(bare && { wears: {} }) } }), plan = planOf(won), shape = shapeOf(plan), specs = modelsOf(won, plan), models = {};
-    for (const [k, s] of specs) models[k] = await shelf.want(s); const root = new THREE.Group(), b = new Bench(root, models); b.specs = specs; furnish(b, { won, plan, shape, looks: looksOf(plan) }); b.bake(); for (const o of root.children) o.visible = o === b.groups.get('hero'); aim(plan); hall.scene.background = null; hall.scene.add(root); const M = 4; shot(M); const c = r.domElement, box = edge(dots(small(WIDE, HIGH)), WIDE, HIGH), pad = 2, [x, y] = [box[0] - pad, box[1] - pad], [w, h] = [box[2] + 2 * pad, box[3] + 2 * pad], k = 2;
-    const name = `hero-${model.replace(' ', '-')}-${fate}`; await send(`${name}.png`, small(w * k, h * k, c, x * M, y * M, w * M, h * M)); const top = plan.F + plan.rings * 0.085, [u, v] = pixel(plan.hx, top, plan.hz), [, t] = pixel(plan.hx, top + plan.big, plan.hz); at[name] = [(u - x) * k, (v - y) * k, (v - t) * k].map((q) => Math.round(q * 10) / 10); root.removeFromParent(); b.done();
+  const at = {}; for (const { model } of ROLES) for (const fate of ['glazed', 'bare', 'cracked', 'burst']) for (const [grown, level] of GROWN.entries()) {
+    if ((fate === 'burst' && grown > 0) || (fate === 'bare' && grown < 2)) continue;
+    const dead = fate === 'cracked' || fate === 'burst', bare = fate === 'bare', won = game({ role: model, deeds: bare ? DEEDS : 1, vows: bare ? ['nudist'] : [], ...(dead && { how: 'died', posed: false, end: fate, xl: level }), hero: { kind: 'creature', name: model, letter: '@', color: 15, level, ...(bare && { wears: {} }) } }), plan = planOf(won), shape = shapeOf(plan), specs = modelsOf(won, plan), models = {};
+    for (const [k, s] of specs) models[k] = await shelf.want(s); const root = new THREE.Group(), b = new Bench(root, models); b.specs = specs; furnish(b, { won, plan, shape, looks: looksOf(plan) }); b.bake(); for (const o of root.children) o.visible = o === b.groups.get('hero'); aim(plan); hall.scene.background = null; hall.scene.add(root); const M = 4; shot(M); const c = r.domElement, box = edge(dots(small(WIDE, HIGH)), WIDE, HIGH), pad = 2, [x, y] = [box[0] - pad, box[1] - pad], [w, h] = [box[2] + 2 * pad, box[3] + 2 * pad], k = 1.4;
+    const name = heroPicture(model, fate, grown); await send(`${name}.png`, small(w * k, h * k, c, x * M, y * M, w * M, h * M)); const top = plan.F + plan.rings * 0.085, [u, v] = pixel(plan.hx, top, plan.hz), [, t] = pixel(plan.hx, top + plan.big, plan.hz); at[name] = [(u - x) * k, (v - y) * k, (v - t) * k].map((q) => Math.round(q * 10) / 10); root.removeFromParent(); b.done();
   }
   await post('heroes.json', JSON.stringify(at));
 }

@@ -1,7 +1,7 @@
 // The card a shared run has in a chat: a photograph of the building that hero's class has, as far as their great deeds have built it, with the hero in the middle of it, what they slew on its ledges, their
 // prizes, and who they were and what became of them on a board in front. No server has a way to draw the clay itself, so it is laid together from pictures of it (server/art, made by
 // scripts/card-art.mjs). art(name) gives one of those files.
-import { deepest } from '../src/game/facts.js';
+import { deepest, grownOf } from '../src/game/facts.js';
 import { ROLES } from '../src/game/roles.js';
 import { HARD } from '../src/view/sculpture/room/worth.js';
 import { blank, jpeg, lay, readJpeg, readPng } from './picture.js';
@@ -47,8 +47,10 @@ async function fallen({ to, at, vows }, f, art) {
 async function won({ to, at, deeds }, f, art) {
   const put = (p, [x, y, h]) => { const w = (p.w * h) / p.h; lay(to, p, x - w / 2, y - h, w, h); }, cup = await picture(art, 'cup.png'), own = await Promise.all(deeds.map((d) => picture(art, `prize-${d}.png`))); own.forEach((p, i) => at.first[i] && put(p, at.first[i])); for (const q of at.cups.slice(0, Math.max(0, (f.cups || 0) - deeds.length))) put(cup, q);
 }
+// There is one of whoever burst, who had not grown yet, and one of whoever did all there is to do in no armour, who had.
+export const heroPicture = (model, fate, grown) => `hero-${model.replace(' ', '-')}-${fate}${fate === 'burst' || fate === 'bare' ? '' : `-${grown}`}`;
 async function hero({ to, at, vows }, f, art) {
-  const fate = fateOf(f), model = modelOf(f), [x, y, high] = at.hero; if (!fate) return; const name = model ? `hero-${model.replace(' ', '-')}-${vows.includes('nudist') ? 'bare' : fate}` : 'grave', p = await picture(art, `${name}.png`), [u, v, size] = model ? (await list(art, 'heroes.json'))[name] : [p.w / 2, p.h - 6, p.h], k = high / size;
+  const fate = fateOf(f), model = modelOf(f), [x, y, high] = at.hero; if (!fate) return; const name = model ? heroPicture(model, vows.includes('nudist') ? 'bare' : fate, grownOf(f.level)) : 'grave', p = await picture(art, `${name}.png`), [u, v, size] = model ? (await list(art, 'heroes.json'))[name] : [p.w / 2, p.h - 6, p.h], k = high / size;
   lay(to, p, x - u * k + 4, y - v * k + 2, p.w * k, p.h * k, { tint: SHADE, solid: 0.35, flat: true }); lay(to, p, x - u * k, y - v * k, p.w * k, p.h * k);
 }
 

@@ -1,1 +1,0 @@
-export default { name: 'fox', make: ({ critter, forward }) => forward(critter({ ears: 'fox', muzzle: 0.75, tail: 'brush', legs: 0.4, plump: 0.95, seed: 9, colors: { coat: 0xe8632a, belly: 0xfff3e4, points: 0x33221f, nose: 0x1d1513, eye: 0x15110e } }).group, 0.8) };
