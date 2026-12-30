@@ -1,6 +1,6 @@
 // The clay class, which the title takes place in. Yesterday's work stands on a rack at the back to dry: the name of the game, and under it every hero there is to be, on two boards, in the
 // order of game/roles.js. Nobody of the class is ever seen. What they left tells of them: a stool that is pushed back, a cardigan, glasses, tea, a drawing, and work that is only half done.
-// Now and then an arm comes in from outside of the picture, does something to a figure, and goes (title.js). What the room is built of is in room.js. Sizes are those of the
+// It is early in the morning, and they are just coming in: their shadows are on the wall (arrivals.js). What the room is built of is in room.js. Sizes are those of the
 // workshop: a figure is one high, a table 4.6. The floor is at y = 0, the back wall at z = 0, and the middle of the rack at x = 0.
 import { ROLES } from '../game/roles.js';
 import { BENCH } from './room.js';
@@ -11,8 +11,8 @@ const ROW = 7, APART = 2.05, BIG = 1.55, L = Math.PI / 2, INNER = 7.3, DEEP = 4.
 
 // Where hero n stands. The board below has one less, and a kitten in the middle.
 export function seatOf(n) { const row = n < ROW ? 0 : 1, i = row ? n - ROW + (n - ROW > 2 ? 1 : 0) : n; return { n, row, x: (i - 3) * APART, y: RACK.boards[RACK.cast[row]], z: RACK.z - 0.25 }; }
-// Where on the tables there is something for an arm to do: at which figure, and from which side.
-export const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
+// What stands half done on the tables, on either side.
+const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
 
 export function classOf() {
   const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }), W = 17.5, z1 = 42, [low, , , letters, top] = RACK.boards;
@@ -37,15 +37,4 @@ export function classOf() {
   put({ make: 'rack', x: 12.9, z: 1.5, w: 7, d: 2.3, high: 10.6, boards: [2.2, 5, 7.8] }, 'back'); put({ name: 'class-whoops', x: 12.6, y: 7.8, z: 1.5 }, 'back'); put({ name: 'class-bricks', x: 11.9, y: 5, z: 1.5 }, 'back'); put({ name: 'class-cylinder', x: 11, y: 2.2, z: 1.5 }, 'back'); put({ name: 'class-slab', x: 14, y: 2.2, z: 1.5 }, 'back'); card('WHOOPS SHELF', 12.7, 7.35, 0.04, { z: 2.85, w: 3.6, h: 0.72 });
   const wall = (name, side, y, z, more) => put({ name: `shop-${name}`, x: side * W, y, z, turn: -side * L, ...more }, side < 0 ? 'left' : 'right'); wall('shelf-raw', -1, 9.6, 9); wall('window', -1, 9.6, 18, { size: 1.35 }); wall('shelf-glazed', 1, 9.6, 9); wall('window', 1, 9.6, 18, { size: 1.35 });
   return { x0: -W, x1: W, y0: 0, y1: 40, z0: 0, z1, things };
-}
-
-// Whose arm it is, the nth time: somebody else each time, until all of them have been here.
-export const whose = (n) => ROLES[(n * 5 + 11) % ROLES.length].model;
-// When an arm comes, t seconds after somebody began to look, at twelve poses to the second: null while there is none, or how far away it still is (off, 1 is out of the picture), how far the
-// hand is lifted, and how many times one has been here before. It is there for a moment only, and gone for much longer.
-const EVERY = 13, FIRST = 4, STAY = 3.4, IN = 0.5, DAB = [0, 0.5, 1, 0.5, 0, 0.15, 0.6, 0.2, 0, 0, 0.5, 1, 0.45, 0, 0, 0.3];
-export const comes = (t) => Math.max(0, Math.floor(t / EVERY));      // which time it is, or will be next
-export function visit(t, fps = 12) {
-  const n = Math.floor(t / EVERY), at = Math.floor((t - n * EVERY - FIRST) * fps + 1e-6) / fps; if (t < 0 || at < 0 || at >= STAY) return null;
-  const far = Math.max(0, 1 - at / IN, 1 - (STAY - at) / IN); return { n, off: far * far * (3 - 2 * far), lift: far ? 0.6 : DAB[Math.floor((at - IN) * fps + 1e-6)] ?? 0 };
 }

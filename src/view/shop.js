@@ -2,7 +2,9 @@
 // and their clay, pots and tools are all round. On the right is a table of the clay class (classroom.js), who have just left it. It is as wide as the tower needs it to be, and as high.
 // What it is built of, and what a wall is, is in room.js.
 import * as THREE from 'three';
+import { setClock } from '../models/props/classroom.js';
 import { PUSHED } from './classroom.js';
+import { daylight, paned } from './daylight.js';
 import { BOARD } from './rack.js';
 import { BENCH, Room, prepare } from './room.js';
 import { DESK } from './table.js';
@@ -45,12 +47,12 @@ export function shopOf(rack, work) {
 }
 
 // Have all of it made, before anyone comes to look.
-export function furnish() { prepare(shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, new THREE.Vector3())); }
+export function furnish(hour = 8) { prepare(paned(shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, new THREE.Vector3()), daylight(hour).pane)); }
 
 export class Shop extends Room {
   constructor(changed) { super(changed); this.key = null; this.fire = new THREE.PointLight(0xff8a3c, 0, 17, 1.4); }      // it is always somewhere: the number of lamps never changes
-  // Around a tower and a table. It stays as it is when they are no bigger or smaller.
-  fit(rack, work) { const room = shopOf(rack, work), key = [room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)).join(); if (key === this.key) return; this.raise(room); this.key = key; this.fire.position.copy(room.fire); }
+  // Around a tower and a table, at some hour. It stays as it is when they are no bigger or smaller, and there is nothing else to see in the windows.
+  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); if (key === this.key) return; this.dial = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); }); this.key = key; this.fire.position.copy(room.fire); }
   // The fire in the kiln, at a pose of the clock.
   burn(frame) { this.fire.intensity = 26 * (1 + 0.1 * Math.sin(frame * 1.9) + 0.07 * Math.sin(frame * 0.8 + 2)); }
   clear() { super.clear(); this.key = null; }

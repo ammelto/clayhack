@@ -1,11 +1,13 @@
 // Looking at the finished sculpture (trophy.js). It has a scene of its own, and the stage lends it the picture. One can turn it, come closer and go along it, and there are stops: the whole of it in
 // the middle, on one side the building of the hero's class and every treasure in it, on the other every level from the top down. A treasure that is looked at is lifted a little, and what it has to tell is
-// cut into a tablet, which is held up beside it. The light is that of the time of day it is for whoever is looking (daylight.js). The end of a game (ending.js) shows it in here, and sets the hero in it.
+// cut into a tablet, which is held up beside it. It is evening or night in the class by then (game/clock.js, daylight.js), and three lamps are on it, like on anything in a gallery (lamps.js). The end of a game (ending.js) shows it in here, and sets the hero in it.
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
+import { closing } from '../../game/clock.js';
 import { nameOf } from '../../game/tower.js';
 import { RAWS, setClock } from '../../models/props/classroom.js';
-import { daylight } from '../daylight.js';
+import { daylight, paned } from '../daylight.js';
+import { Lamps } from '../lamps.js';
 import { plinthOf } from '../plinth.js';
 import { fold, plaque, wipe } from '../plaque.js';
 import { BENCH, Room } from '../room.js';
@@ -13,34 +15,32 @@ import { tint } from '../tint.js';
 import { hallOf } from './halls/index.js';
 import { Trophy } from './trophy.js';
 
-const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, V = new THREE.Vector3();
 const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1;      // the tablet: how many lines go on it, how long they are, and how far from the camera it is held
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // What is still to be painted is the colour of its clay.
 const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
-// A room with what there is to see in its windows at some hour (daylight.js).
-export const paned = (room, pane) => { for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
 // An angle as near to another as it can be.
 export const near = (a, b) => { const d = (b - a) % (2 * Math.PI); return a + (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d); };
 
 export class View {
-  constructor(stage) { this.stage = stage; this.on = false; this.clock = () => new Date(); this.onMove = this.onOpen = () => {}; }
+  constructor(stage) { this.stage = stage; this.on = false; this.clock = (game) => closing(game.atlas); this.onMove = this.onOpen = () => {}; }
 
   // ---- open and shut ----
   // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely.
   open(game) {
-    this.close(); const st = this.stage, day = (this.day = daylight(this.clock())), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
-    const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.power = { key: set.key.intensity };
+    this.close(); const st = this.stage, day = (this.day = daylight(this.clock(game))), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
+    const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.away = false; this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
-    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
+    this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
-    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); scene.fog = new THREE.Fog(day.dark, 100, 200);
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
     st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
     return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; t.lamps(day.lamps); this.stopsOf(); return t; });
   }
   // Things in the room as they are at this hour: what is not painted yet, and the clock.
   placed(o, t) { dry(o, t); if (t.name === 'class-clock') setClock(o, this.day.hour); }
-  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class.clear(); this.trophy.done(); this.trophy = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
+  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class.clear(); this.trophy.done(); this.trophy = null; this.trio.done(); this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {
@@ -77,10 +77,19 @@ export class View {
   slide(dx, dy) { const g = this.goal, k = (2 * tan * g.far) / this.stage.renderer.domElement.clientHeight, b = this.whole, c = Math.cos(g.turn), s = Math.sin(g.turn), fwd = (dy * k) / Math.max(0.35, Math.sin(g.tilt)), up = Math.sin(g.tilt) < 0.35 ? dy * k : 0, z = up ? 0 : fwd; g.x = clamp(g.x - dx * k * c - z * s, b.min.x, b.max.x); g.z = clamp(g.z + dx * k * s - z * c, b.min.z, b.max.z); g.y = clamp(g.y + up, 0, b.max.y); this.pace = 14; this.stage.dirty = true; }
   // Towards what is under the pointer, or away from it.
   zoom(by, x = null, y = null) { const g = this.goal, was = g.far, most = this.far().far * 1.4; g.far = clamp(was * by, NEAR, most); if (x !== null && by < 1) { const r = this.stage.renderer.domElement.getBoundingClientRect(), k = (1 - g.far / was) * 2 * tan * was, u = ((x - r.left) / r.width - 0.5) * this.camera.aspect * k, w = ((y - r.top) / r.height - 0.5) * k; const px = r.height / (2 * tan * g.far); this.slide(-u * px, -w * px); } this.pace = 9; this.stage.dirty = true; }
-  // What is under a point of the window: a treasure, or a level.
-  under(x, y) { if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, key = room.at(ray); if (key) return { index: this.stops.findIndex((s) => s.key === key) }; const s = cave?.floorAt(ray); return s ? { index: this.stops.findIndex((q) => q.s === (s.twin || s)) } : null; }
-  point(x, y) { if (this.held || !this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
-  pick(x, y) { if (this.onTablet(x, y)) { this.read(); return; } const it = this.under(x, y); if (!it || it.index < 0) { if (this.held) this.back(); return; } const again = it.index === this.index; if (this.stops[it.index].kind === 'treasure') { this.index = it.index; this.key = this.stops[it.index].key; this.leaf = 0; this.holdUp(); this.visit(it.index); } else if (!again) this.visit(it.index); }
+  // Which stop a point of the window belongs to. Whatever is seen there counts, and not what is hidden behind it: a treasure, the treasure room, or a level. The land between them, and all that stands
+  // on it, belongs to whichever of those is nearest, so there is no clay that does nothing. Null: there is no clay there.
+  under(x, y) {
+    if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, on = cave?.at(ray), stop = (f) => ({ index: this.stops.findIndex(f) });
+    if (room.before(ray, on?.far ?? Infinity)) { const key = room.at(ray); return key ? stop((s) => s.key === key) : { index: this.home + 1, bare: true }; } if (!on) return null;
+    let { storey } = on; if (!storey || storey.raw) { storey = null; let far = this.room.distanceToPoint(on.at); for (const p of cave.pieces) if (p.storey && !p.storey.raw) { const d = p.box.distanceToPoint(on.at); if (d < far) { far = d; storey = p.storey; } } } return storey ? stop((s) => s.s === (storey.twin || storey)) : { index: this.home + 1 };
+  }
+  point(x, y) { if (!this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
+  // A click goes to what is under it, wherever one is now, and also when one is there already but has looked away since. Beside the clay it goes one step back. A tablet that is held up is put down first by a click on nothing in particular.
+  pick(x, y) {
+    if (this.onTablet(x, y)) { this.read(); return; } const it = this.under(x, y), stop = it && this.stops[it.index]; if (!stop || (this.held && it.bare)) { if (this.held || this.index !== this.home) this.back(); return; }
+    if (stop.kind === 'treasure') { this.index = it.index; this.key = stop.key; this.leaf = 0; this.holdUp(); } this.visit(it.index);
+  }
 
   // ---- the tablet ----
   // The next page of what this treasure says; after the last it is put away.
@@ -109,7 +118,9 @@ export class View {
     const { camera: c, at: v, set, light } = this, el = this.stage.renderer.domElement, W = el.clientWidth, H = el.clientHeight, a = this.aside; c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z); const g = this.class.g.position; this.class.face({ x: (c.position.x - g.x) / this.k, z: (c.position.z - g.z) / this.k }, false, 4);
     // The picture is shifted, so that the tablet covers nothing. When there is none it goes up a little, for the buttons.
     const down = 0.035 * H, [ox, oy] = this.wide ? [0.215 * W * a, down] : [0, down - 0.24 * H * a]; this.scene.fog.near = v.far + this.reach * 1.2; this.scene.fog.far = v.far + this.reach * 4.2; c.near = clamp(v.far * 0.02, 0.1, 6); if (v.far > 90) c.near = v.far * 0.2; c.far = v.far + Math.max(150, this.reach * 5); c.setViewOffset(W, H, ox, oy, W, H);
-    const r = clamp(v.far * 0.26 + 1.5, 3, 42), s = set.key.shadow.camera; Object.assign(s, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); s.updateProjectionMatrix(); set.key.target.position.set(v.x, v.y, v.z); set.key.position.copy(this.beam).applyAxisAngle(UP, v.turn * 0.6).multiplyScalar(110).add(set.key.target.position); set.key.target.updateMatrixWorld(); set.key.intensity = this.power.key * light;
+    // What comes in at the windows falls on all of the sculpture. The sharp shadows are those of the lamps, around what is looked at. At the kiln (away) there are no lamps.
+    const r = clamp(v.far * 0.26 + 1.5, 3, 42), all = this.away ? r : this.reach + 1, to = set.key.target.position, s = set.key.shadow.camera; Object.assign(s, { left: -all, right: all, top: all, bottom: -all, near: 1, far: 260 }); s.updateProjectionMatrix(); if (this.away) to.set(v.x, v.y, v.z); else this.whole.getCenter(to);
+    set.key.position.copy(this.beam).multiplyScalar(110).add(to); set.key.target.updateMatrixWorld(); set.key.intensity = this.power.key * light; this.trio.look(v, r, this.away);
     if (this.tablet) { const [l, t, w] = this.frame, k = (2 * tan * FAR) / H, g = this.tablet, { w: tw, h: th } = g.userData, size = (w / tw) * k, rise = this.stage.calm ? 0 : (1 - a) * 0.5; g.scale.setScalar(size); g.position.set((l + w / 2 + ox - W / 2) * k, -(t + (th * w) / tw / 2 + oy - H / 2) * k - rise * (this.wide ? 1 : -1), -FAR); g.rotation.set(-0.05, this.wide ? -0.1 : 0, 0); }
     this.trophy.look(this.ahead?.() || c, el.height);
   }

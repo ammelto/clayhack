@@ -36,6 +36,11 @@ export class Room {
   }
   get fine() { return !!this.things && this.parts.every((p) => p.shown >= (p.goal ?? 0)); }
 
+  // Whether a line of sight meets the building, or anything in it, before it is so far on.
+  before(line, far) {
+    ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); const reach = (b) => b.containsPoint(ray.origin) || (ray.intersectBox(b, P)?.distanceTo(ray.origin) ?? Infinity) < far, meets = (o) => caster.intersectObject(o, true)[0]?.distance < far; caster.ray.copy(line);
+    return this.parts.some((p) => p.cuts[0]?.some(meets)) || [...(this.things?.values() || [])].some((g) => reach(g.userData.box) && meets(g));
+  }
   // Which treasure a line of sight meets first, or null. The gold and the gems are wherever they lie on the court.
   at(line) {
     if (!this.things) return null; ray.copy(line).applyMatrix4(M.copy(this.root.matrixWorld).invert()); if (!ray.intersectBox(this.box, P)) return null; caster.ray.copy(line); let best = null, far = this.parts.filter((p) => /^shell/.test(p.part)).reduce((d, p) => Math.min(d, caster.intersectObjects(p.cuts[0] || [], false)[0]?.distance ?? Infinity), Infinity);

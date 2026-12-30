@@ -6,11 +6,13 @@
 import * as THREE from 'three';
 import { clay, claySet, hop, setupRenderer } from 'claymation/kit';
 import { ITEMS, KINDS, roomAt } from '../game/atlas.js';
+import { hourOf } from '../game/clock.js';
 import { meadow } from '../game/meadow.js';
 import { turf } from '../models/bodies/lawn.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
 import { COLS, ROWS } from '../protocol.js';
+import { onTable } from './daylight.js';
 import { Journey } from './journey.js';
 import { SHAPES, all, garnish, pieces } from './garnish.js';
 import { FRONT, STOREY, WING, airy, frame, placeOf, rackOf } from './rack.js';
@@ -30,7 +32,7 @@ const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough wher
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
 const BLANK = new Uint8Array(COLS * ROWS);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), PALE = new THREE.Color(0xffffff);
 const STYLE = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', Gehennom: 'gehennom', "Vlad's Tower": 'gehennom', 'Fort Ludios': 'ludios' };
 // A floor nobody has drawn yet still has the clay of its part of the dungeon.
 const themeOf = (floor, level) => (level ? themeFor(level.style, level.name) : themeFor(STYLE[floor?.dungeon] || 'main', floor?.dungeon === 'The Quest' ? `Home ${floor.n}` : floor?.dungeon === 'The Elemental Planes' ? floor.title.replace('Plane of ', '') : `Dlvl:${floor?.n || 1}`));
@@ -122,6 +124,9 @@ export class TowerView {
     set.key.shadow.camera.far = 60; set.key.shadow.camera.updateProjectionMatrix(); this.sun = set.key.position.clone().multiplyScalar(1.6); this.back = set.rim.position.clone(); this.night = new THREE.Color(NIGHT); this.fog = new THREE.Fog(NIGHT, 1, 2);
   }
 
+  // The light of some hour of the day.
+  light(hour) { if (!this.set || hour === this.hour) return; this.hour = hour; const { key, fill, rim } = this.set, l = onTable(hour); key.color.set(l.sun); fill.color.set(l.sky).lerp(PALE, 0.55); fill.groundColor.set(l.ground).lerp(PALE, 0.3); rim.color.set(l.edge); this.dirty = true; this.wake(); }
+
   // How big the canvas is, and where in it the middle of the picture goes.
   fit(w, h, cx = w / 2, cy = h / 2) {
     if (w === this.w && h === this.h && cx === this.cx && cy === this.cy) return; const was = this.w === w && this.h === h && this.open && this.span ? this.room[0] : 0, from = this.shift || [this.cx, this.cy]; Object.assign(this, { w, h, cx, cy, dirty: true });
@@ -166,7 +171,7 @@ export class TowerView {
   // The table is the one in the game, seen from further off: whatever lies on it is just as far from the slab that is being worked on. The workshop is around it.
   setTable() {
     this.table ||= table(this.changed); (this.renderer ? this.scene : this.tower).add(this.table); this.table.visible = true; this.table.scale.setScalar(SQUARE); const [x, z] = flat(0, 0); this.table.position.set(this.work.x + x, this.work.y, this.work.z + z);
-    this.shop.fit(this.rack, this.work); this.shop.g.visible = true; this.shop.burn(0); if (this.renderer) { this.scene.background = this.night; this.scene.fog = this.fog; }
+    const hour = hourOf(this.atlas); this.light(hour); this.shop.fit(this.rack, this.work, hour); this.shop.g.visible = true; this.shop.burn(0); if (this.renderer) { this.scene.background = this.night; this.scene.fog = this.fog; }
   }
   // What joins a part of the dungeon to another is a string of beads, hung on the posts from the one level to the other.
   beads(j) {
