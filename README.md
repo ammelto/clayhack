@@ -123,8 +123,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   one (`dig.js`), only as far as the level has been seen: what nobody has seen is untouched clay. `src/view/rack.js` says where each stands on the tower,
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
-- The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one, who
-  hops to the edge. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them, and now and then an arm comes in from outside
+- The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one.
+  This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them, and now and then an arm comes in from outside
   of the picture: that of the sculptor who made the hero you are looking at, or of anybody in the class. `src/view/classroom.js` says where everything is and when an arm comes, `src/view/title.js` moves the camera and the arm, and `src/models/props/classroom.js` has what
   lies around. `test/classroom.test.js` checks that every role has a place, and that the camera sees each of them and goes from any to any other through nothing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
