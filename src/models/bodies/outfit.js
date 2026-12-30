@@ -28,7 +28,7 @@ export const SUITS = {
 };
 export const HIDE = { gray: 0x9a9aa8, gold: 0xf2c23c, silver: 0xc8d0dc, red: 0xd1402f, white: 0xf6f4f0, orange: 0xf0822c, black: 0x3a3446, blue: 0x3f74d8, green: 0x4fa84a, yellow: 0xf2e04a };
 const WORN_SUITS = {
-  ...SUITS, 'leather jacket': { coat: 0x3a3038, shine: 0.8, zip: 0x4a3f48 },
+  ...SUITS, 'leather jacket': { coat: 0x7a4c2e, shine: 0.5, zip: 0x93643c },
   ...Object.fromEntries(Object.entries(HIDE).flatMap(([c, coat]) => [[`${c} dragon scale mail`, { coat, mark: scales, shine: 0.9, belt: GOLD, gem: GOLD, spikes: true }], [`${c} dragon scales`, { coat, mark: scales, shine: 0.9 }]])),
 };
 const dots = (c, list, r) => (x, y, z) => { if (z > 0) for (const [k, a, b] of list) if (Math.hypot(x - a, y - b) < r) return k; return c; };
@@ -59,7 +59,7 @@ export function dressed(o, worn) {
   if (shirt) { const [own, mark] = SHIRTS[shirt.name] || []; p.bare = false; p.coat = color(shirt, own); p.cloth = shirt.name === o.shirt ? {} : { paint: mark?.(p.coat), dots: PRINTS[shirt.name] }; p.armor = p.badge = p.sash = undefined; if (p.robe) over.vest = true; }
   if (body) {
     const s = WORN_SUITS[body.name] || {}, c = color(body, s.coat); p.bare = false; p.coat = c; p.cloth = { paint: s.mark?.(c), shine: s.shine, cut: CUT.get(s.mark) };
-    p.armor = s.plates === true ? c : s.plates; p.belt = s.belt ?? BELT; p.buckle = s.gem; p.sash = p.badge = p.chain = p.collar = undefined; if (p.robe) over.vest = true; Object.assign(over, { spikes: s.spikes, zip: s.zip, long: s.long && c });
+    p.armor = s.plates === true ? c : s.plates; p.belt = s.belt ?? BELT; p.buckle = s.gem; p.sash = p.badge = p.chain = p.collar = undefined; if (p.robe) over.vest = true; Object.assign(over, { spikes: s.spikes, zip: s.zip, long: s.long && c, plates: !!p.armor });
   }
   if (mine) for (const k of o.robe ? ['robe', 'coat', 'sash', 'belt'] : ['cape']) p[k] = o[k];      // the robe or cloak NetHack gives them is the one the sculptor made
   else if (cloak) {

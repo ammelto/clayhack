@@ -21,7 +21,7 @@ const WEAR = [{}, { body: 'plate mail', helmet: 'cornuthaum', gloves: 'leather g
 
 it.each(HEROES)('nothing a %s holds goes into them', (role) => {
   const bad = [], q = V();
-  for (const level of [1, 30]) for (const names of WEAR) {
+  for (const level of [1, 3, 6, 10, 14, 18, 22, 26, 30]) for (const names of WEAR) {
     const list = wearing(role, level, names), body = list.filter((c) => c.at !== 'held' && !/^arm/.test(c.at)), fist = list.filter((c) => c.at === 'arm-left').flatMap((c) => skin(c)), who = `${level} ${Object.values(names)}`;
     const own = list.filter((c) => c.at === 'held').map((c) => ({ name: `own ${c.held} ${c.color.toString(16)}`, slot: c.held, pts: skin(c).map((p) => p.applyMatrix4(list.hands[c.held].clone().invert())) }));
     for (const { name, slot, pts } of [...things, ...own]) {

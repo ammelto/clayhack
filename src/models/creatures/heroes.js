@@ -53,7 +53,7 @@ export default [
     skin: FAIR, coat: STEEL, armor: STEEL, gloves: STEEL, legs: 0x9aa4b4, boots: 0x7a8494, belt: 0x4b6fc4, buckle: GOLD, cape: 0x4b6fc4, hat: ['great', STEEL], helm: 'helm of brilliance', hold: ['sword'], guard: ['kite', 0x4b6fc4], cuffs: n >= 4 ? GOLD : null, cloth: { shine: 0.8 },
     real: { helmet: { hat: undefined, hair: ['short', 0xc08a4c] }, body: { armor: undefined, cloth: undefined, coat: 0x4b6fc4, legs: 0x6a5a50, boots: LEATHER, belt: LEATHER }, gloves: { gloves: undefined } },
   }), { kit: [
-    [1, (P, B) => boss(P, B, GOLD, 0, 0.4, 0.04, 0.026)], [2, (P, B) => shoulder(P, B, STEEL, { r: 0.09, t: 0.045, shine: 0.5 })], [3, (P, B) => pouch(P, B, LEATHER, 1.8, 0.215)], [5, (P, B) => strap(P, B, RED, 1, 0.022)], [6, (P, B) => beads(P, B, [GOLD], { n: 13, r: 0.034, drop: 0.07 })], [7, (P, B) => boss(P, B, RED, 0, 0.4, 0.02, 0.05)],
+    [1, (P, B, n) => boss(P, B, GOLD, 0, n >= 6 ? 0.374 : 0.4, 0.038, 0.026, { out: n >= 5 ? 0.03 : 0 })], [2, (P, B) => shoulder(P, B, STEEL, { r: 0.09, shine: 0.5 })], [3, (P, B) => pouch(P, B, LEATHER, 1.8, 0.215)], [5, (P, B) => strap(P, B, RED, 1, 0.022)], [6, (P, B) => beads(P, B, [GOLD], { n: 13, r: 0.034, drop: 0.07, over: 0.01 })], [7, (P, B) => boss(P, B, RED, 0, 0.374, 0.02, 0.05, { out: 0.03 })],
   ], own: [[8, (P, B) => spots(P, B, GOLD, Array.from({ length: 11 }, (_, i) => [(i / 11) * TAU, 0.165, 0.026]))]] }),
 
   hero('monk', (n) => ({      // nothing in their hands but fists
@@ -71,33 +71,33 @@ export default [
   hero('ranger', (n) => ({      // a bow, and arrows over the shoulder
     skin: FAIR, coat: 0x4f8f4a, legs: 0x6a4c34, boots: 0x4a3424, cape: 0x3a6a3c, cloak: 'cloak of protection', pins: 0x9ab85a, hair: ['tail', 0xb8602c, 0x4a3424], hat: ['robin', 0x3f8a4a], quiver: 0x7a4c30, hold: ['dagger'], off: ['bow'], belt: n >= 1 ? DARK : null, cuffs: n >= 4 ? LEATHER : null, kilt: n >= 5 ? [0x3f7a40, 0.15] : null, real: { cloak: { cape: undefined } },
   }), { kit: [
-    [0, (P, B) => strap(P, B, 0x7a4c30, 1)], [2, (P, B) => pouch(P, B, LEATHER, -1.15, 0.215)], [3, (P, B) => boss(P, B, GOLD, 0.05, 0.4, 0.032, 0.026)], [6, (P, B) => stick(P, B, BONE, [0.8, 0.225], [1.35, 0.31], 0.03)], [7, (P, B) => shoulder(P, B, LEATHER, { r: 0.078, t: 0.042 })],
+    [0, (P, B) => strap(P, B, 0x7a4c30, 1)], [2, (P, B) => pouch(P, B, LEATHER, -1.15, 0.215)], [3, (P, B) => boss(P, B, GOLD, 0.05, 0.4, 0.032, 0.026)], [6, (P, B) => stick(P, B, BONE, [0.8, 0.225], [1.35, 0.31], 0.03)], [7, (P, B) => shoulder(P, B, LEATHER, { r: 0.078 })],
   ], own: [[8, (P, B) => ruff(P, B, 0x9ab85a, 11, 0.036)]] }),
 
   hero('rogue', (n) => ({      // a cloth over the nose, and a dagger in each hand
     skin: TAN, coat: 0x5a5070, legs: 0x3f394c, boots: INK, belt: LEATHER, buckle: STEEL, hat: ['hood', 0x443d55], mask: 0x9a3b46, face: { brow: 0x3a2a26, cross: true }, hold: ['dagger'], off: ['dagger'], cuffs: n >= 5 ? LEATHER : null,
   }), { kit: [
     [1, (P, B) => strap(P, B, LEATHER, 1, 0.021)], [2, (P, B) => pouch(P, B, 0x9a6a3c, 1.75, 0.215)], [3, (P, B) => P.add(STEEL, [-0.3 * B.W, 0.28, 0, 0.3 * B.W, 0.52, 0.36 * B.W], join(0.001, (B.gem ? [0.62, null, -0.5] : [0.5, 0.05, -0.42]).map((a, i) => a !== null && pull(B.on(a, 0.485 - i * 0.055, B.out + 0.03), B.on(a - 0.06, 0.405 - i * 0.055, B.out + 0.026), 0.024, { flat: 0.8, tip: 0.35 })).filter(Boolean)), { detail: 56, melt: 0.014, shine: 0.5 })],
-    [4, (P, B) => shoulder(P, B, LEATHER, { r: 0.078, t: 0.042 })], [6, (P, B) => pouch(P, B, 0x7a5236, -1.25, 0.215, 0.85)], [8, (P, B) => boss(P, B, GOLD, 1.75, 0.22, 0.022, 0.12)],
+    [4, (P, B) => shoulder(P, B, LEATHER, { r: 0.078 })], [6, (P, B) => pouch(P, B, 0x7a5236, -1.25, 0.215, 0.85)], [8, (P, B) => boss(P, B, GOLD, 1.75, 0.22, 0.022, 0.12)],
   ], own: [[7, (P, B) => hem(P, B, 0x9a3b46, 0.175, { r: 0.019 })]] }),
 
   hero('samurai', (n) => ({      // a new moon on the helmet
     skin: FAIR, coat: 0xb8342e, armor: 0xc83c34, legs: 0x3f3f55, boots: INK, belt: INK, face: { brow: INK, cross: true }, hair: ['topknot', INK, WHITE], hat: ['kabuto', 0x4a4458], hold: ['saber'], kilt: n >= 1 ? [0xc83c34, 0.145] : null, cuffs: n >= 4 ? INK : null, real: { body: { armor: undefined } },
   }), { kit: [
-    [2, (P, B) => shoulder(P, B, 0x4a4458, { r: 0.092, t: 0.045 })], [3, (P, B) => stick(P, B, INK, [0.55, 0.3], [1.45, 0.25], 0.024)], [5, (P, B) => boss(P, B, GOLD, 0, 0.405, 0.044, 0.026)], [6, (P, B) => shoulder(P, B, GOLD, { r: 0.045, t: 0.085 })], [7, (P, B) => P.add(WHITE, [-0.3 * B.W, 0.24, 0, 0.3 * B.W, 0.34, 0.36 * B.W], join(0.01, press(B.on(-0.1, 0.29, B.out + 0.024), [-0.1, 0, 1], 0.038, 0.034), press(B.on(0.14, 0.29, B.out + 0.02), [0.14, 0, 1], 0.03, 0.03, { long: 1.4, up: [1, 0.3, 0] })), { detail: 56, melt: 0.014 })],
+    [2, (P, B) => shoulder(P, B, 0x4a4458, { r: 0.092 })], [3, (P, B) => stick(P, B, INK, [0.55, 0.3], [1.45, 0.25], 0.024)], [5, (P, B) => boss(P, B, GOLD, 0, 0.405, 0.044, 0.026)], [6, (P, B) => shoulder(P, B, GOLD, { r: 0.04, t: 0.05 })], [7, (P, B) => P.add(WHITE, [-0.3 * B.W, 0.24, 0, 0.3 * B.W, 0.34, 0.36 * B.W], join(0.01, press(B.on(-0.1, 0.29, B.out + 0.024), [-0.1, 0, 1], 0.038, 0.034), press(B.on(0.14, 0.29, B.out + 0.02), [0.14, 0, 1], 0.03, 0.03, { long: 1.4, up: [1, 0.3, 0] })), { detail: 56, melt: 0.014 })],
   ], own: [[8, (P, B) => laces(P, B, GOLD, 0.195)]] }),
 
   hero('valkyrie', (n) => ({      // wings on the helmet, and two blond braids
     skin: FAIR, coat: 0x4f8fd0, legs: LEATHER, boots: LEATHER, belt: LEATHER, buckle: GOLD, hair: ['braids', 0xe8bb4a, RED], hat: ['winged', STEEL], hold: ['sword'], guard: ['shield', RED], kilt: n >= 2 ? [0x3f78b8, 0.15] : null, cuffs: n >= 4 ? GOLD : null, cape: n >= 6 ? 0xe9e2d3 : null, pins: GOLD,
   }), { kit: [
-    [1, (P, B) => ruff(P, B, 0xe9e2d3, 11, 0.045)], [3, (P, B) => shoulder(P, B, STEEL, { r: 0.082, t: 0.042, shine: 0.5 })], [5, (P, B) => pouch(P, B, 0x9a6a3c, 1.8, 0.215)], [8, (P, B) => strap(P, B, 0x6a4028, 1, 0.021)],
+    [1, (P, B) => ruff(P, B, 0xe9e2d3, 11, 0.045)], [3, (P, B) => shoulder(P, B, STEEL, { r: 0.082, shine: 0.5 })], [5, (P, B) => pouch(P, B, 0x9a6a3c, 1.8, 0.215)], [8, (P, B) => strap(P, B, 0x6a4028, 1, 0.021)],
   ], own: [[7, (P, B) => hem(P, B, GOLD, 0.19, { waves: 8, out: 0.042, high: 0.018, r: 0.019 })]] }),
 
   hero('wizard', (n) => ({      // a tall hat, and a white beard down to the belt
     skin: PALE, coat: 0x5b4bb8, robe: 0x5b4bb8, cloak: 'cloak of protection', legs: 0x3a3070, boots: 0x3a3070, belt: GOLD, bell: true, beard: [1.3, WHITE], face: { brow: WHITE }, hold: ['staff'], cuffs: n >= 4 ? GOLD : null,
     hat: ['wizard', 0x4a3aa8, n >= 1 ? GOLD : null, n < 3 ? null : (P, { y, on }) => P.add(GOLD, [-0.27, y + 0.02, -0.3, 0.27, y + 0.32, 0.27], on(join(0.001, [[0.15, 0.125, 0.034], [1.3, 0.17, 0.03], [-1.2, 0.15, 0.032], [2.7, 0.14, 0.032]].map(([a, h, r]) => { const q = 0.202 - h * 0.44; return star([sin(a) * q, y + h, cos(a) * q], [sin(a), 0.45, cos(a)], r); }))), { detail: 56, melt: 0.014 })],
   }), { kit: [
-    [5, (P, B) => stick(P, B, BONE, [0.95, 0.235], [1.45, 0.325], 0.028)], [6, (P, B) => pouch(P, B, 0x8a6ad0, -1.15, 0.215)], [7, (P, B) => shoulder(P, B, 0x7a68d8, { r: 0.09, t: 0.045 })], [8, (P, B) => boss(P, B, 0x7fd0f0, 0, 0.29, 0.04, 0.032, { shine: 0.5 })],
+    [5, (P, B) => stick(P, B, BONE, [0.95, 0.235], [1.45, 0.325], 0.028)], [6, (P, B) => pouch(P, B, 0x8a6ad0, -1.15, 0.215)], [7, (P, B) => shoulder(P, B, 0x7a68d8, { r: 0.09 })], [8, (P, B) => boss(P, B, 0x7fd0f0, 0, 0.29, 0.04, 0.032, { shine: 0.5, out: 0.02 })],
   ], own: [
     [0, (P, B, n) => stars(P, B, GOLD, [[-0.5, 0.17, 0.045], [0.55, 0.22, 0.04], [0.15, 0.08, 0.038], [2.5, 0.25, 0.045], [-2.4, 0.15, 0.045], [-1.35, 0.1, 0.038], [1.5, 0.11, 0.038], [3.1, 0.12, 0.038]].slice(0, 5 + Math.ceil(n / 3)))],
     [2, (P, B) => spots(P, B, 0x9fe0f4, [[-0.2, 0.24, 0.022], [0.85, 0.12, 0.024], [-0.85, 0.24, 0.022], [2.0, 0.17, 0.024], [-2.9, 0.28, 0.022], [-0.35, 0.06, 0.022]])],

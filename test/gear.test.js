@@ -1,9 +1,9 @@
-// Nothing a hero has on comes out through what is worn over it. Each outfit is looked at from all round, a line of sight at a time: the first thing met may not be one that belongs underneath, with the thing worn over it just behind.
+// Nothing a hero has on comes out through what is worn over it, or is lost just under the face of it. The first and the last rank wear everything, and those between take turns. Each outfit is looked at from all round, a line of sight at a time: the first thing met may not be one that belongs underneath, with the thing worn over it just behind.
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
 import { HEROES, SLOT, wearing } from './gear-tools.js';
 
-const NEAR = 0.004, FAR = 0.06, FEW = 3;      // how far behind it the other is, and how many lines of sight are only the edge of something
+const BETWEEN = [3, 6, 10, 14, 18, 22, 26], NEAR = 0.004, FAR = 0.06, FEW = 3;      // how far behind it the other is, and how many lines of sight are only the edge of something
 const V = (...a) => new THREE.Vector3(...a), p = V(), o = V(), d = V(), ray = new THREE.Ray();
 // Everything a line of sight goes into, nearest first.
 function meets(list, from, way, far) {
@@ -48,14 +48,17 @@ function under(worn, names, a, at) {
 
 it.each(HEROES)('nothing comes out through what a %s wears', (role) => {
   const bad = [];
-  for (const level of [1, 30]) for (const names of OUTFITS) {
-    const list = wearing(role, level, names), seen = new Map();
+  for (const [i, names] of OUTFITS.entries()) for (const level of [1, 30, BETWEEN[i % 7]]) {
+    const list = wearing(role, level, names), seen = new Map(), lost = new Map();
     for (const s of spots(list)) for (const w of WAYS) {
       const way = w.clone().negate(), from = s.clone().addScaledVector(w, 1.2), hits = meets(list, from, way, 1.6); if (hits.length < 2) continue;
-      const [t, a] = hits[0]; if (SLOT.has(a.color) || a.at === 'held' || a.as === 'on') continue;
+      const [t, a] = hits[0];
+      for (const [u, c] of hits) if (c.as === 'kit' && (u === t || (u - t < 0.02 && SLOT.get(a.color) === 'body'))) { const n = lost.get(c) || [0, 0]; n[u === t ? 0 : 1]++; lost.set(c, n); }
+      if (SLOT.has(a.color) || a.at === 'held' || a.as === 'on') continue;
       const at = from.addScaledVector(way, t), over = hits.slice(1).find(([u, b]) => u - t >= NEAR && u - t <= FAR && b.at === a.at && SLOT.has(b.color) && under(SLOT.get(b.color), names, a, at)); if (!over) continue;
       const what = `${a.as || 'their own'} ${a.color.toString(16)} (${a.at}) through ${names[SLOT.get(over[1].color)]}`; seen.set(what, [...(seen.get(what) || []), at.toArray().map((v) => v.toFixed(2)).join(' ')]);
     }
+    for (const [c, [out, in_]] of lost) if (in_ > 20 && in_ > out) bad.push(`${level} ${Object.values(names)}: ${c.color.toString(16)} is lost in what they wear, ${in_} times of ${in_ + out}`);
     for (const [what, at] of seen) if (at.length > FEW) bad.push(`${level} ${Object.values(names)}: ${what}, ${at.length} times, first at ${at[0]}`);
   }
   expect(bad).toEqual([]);
