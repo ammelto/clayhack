@@ -133,8 +133,6 @@ export const spent = ({ plots, roads }) => { let n = 0; for (const p of plots.va
 // A stretch of wild land, or of rails, is kept like a path that goes from nobody to nobody. It costs nothing: how far it reaches is what has to be earned. Rails stay when a town wants to grow, and the rest makes way.
 export const isWild = (r) => r.b === null, soft = (r) => isWild(r) && r.a !== 'rails', reaches = (floors) => (floors ? 3 + floors * 0.06 : 0);
 export const emptyWorld = () => ({ plots: new Map(), roads: new Map(), next: 1 });
-// Another one that is the same, to go on with while the first stays as it is.
-export const copyOf = (w) => ({ plots: new Map([...w.plots].map(([id, p]) => [id, { ...p }])), roads: new Map([...w.roads].map(([id, r]) => [id, { ...r, steps: [...r.steps] }])), next: w.next });
 
 // ---- Paths. They go over whole clay only, well clear of what is dug, and round whatever stands there.
 const PACE = 0.52, FAR = 14;

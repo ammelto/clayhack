@@ -1,4 +1,4 @@
-// A finished game as a link: all that the hall of trophies shows, in the link itself, so that no server has to keep it.
+// A finished game as a link: all that the clay dungeon and its treasure room show, in the link itself, so that no server has to keep it.
 //
 //   Run { m: { text, pages, events }, who, atlas }      as main.js has them when NetHack is done
 //   seal(run) promises { code, left }, and open(code) promises { ...run, left }      left: what there was no room for, in words
@@ -12,7 +12,7 @@ import { CLASS_NAMES, COLS, ROWS } from '../protocol.js';
 import { Atlas, extent } from './atlas.js';
 import { able, lost, open2, pack2, words2 } from './run2.js';
 import { fromLetters, Squeeze, toLetters } from './squeeze.js';
-import { ending, grave } from './trophies.js';
+import { ending, grave } from './closing.js';
 import phrases from '../data/phrases.json' with { type: 'json' };
 
 const WAY = '1', NEXT = '2';

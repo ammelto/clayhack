@@ -100,13 +100,13 @@ class Place {
 }
 
 export class TowerView {
-  // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show (hall.js), with the workshop around it or not (passage.js).
+  // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show, with the workshop around it or not (passage.js).
   // real(f): whether they show the level of floor f themselves. changed() is called when something more has been put in.
   constructor({ picture = true, shop = picture, changed = () => { this.dirty = true; this.wake(); } } = {}) {
     this.changed = changed; this.real = () => false;
 
     this.scene = new THREE.Scene(); if (picture) this.frameUp();
-    const rough = picture ? 1 : 0.4;      // the lamp in the hall is low, and makes more of every mark in the clay
+    const rough = picture ? 1 : 0.4;      // the lamps on the stage are low, and make more of every mark in the clay
     this.clay = clay(0xffffff, { vertexColors: true, scale: 7, prints: rough, detail: rough, shine: 0.4, boil: 0 }); this.cream = clay(CREAM, { scale: 3, prints: 0.8, shine: 0.3, boil: 0 }); this.lumps = clay(0xffffff, { scale: 9, prints: rough * 0.6, detail: rough * 0.6, shine: 0.3, boil: 0 });
     this.grown = (level) => all(this.atlas?.built?.get(level.level)); this.seed = () => this.atlas?.seed ?? 0;      // what has been built on a level: of the one that is being played, main.js knows it better
     this.here = new Slab(this); this.corner = new THREE.Group(); this.corner.add(this.here.g); this.tower = new THREE.Group(); this.holder = new THREE.Group(); this.tower.add(this.holder); this.scene.add(this.corner, this.tower);

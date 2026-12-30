@@ -1,4 +1,4 @@
-// The Share button in the hall of trophies: makes the link (game/run.js) and hands it over, by the phone's own list of places to
+// The Share button at the end of a game: makes the link (game/run.js) and hands it over, by the phone's own list of places to
 // send things, or by copying it. Nothing is sent anywhere until the player does so.
 import { seal } from '../game/run.js';
 const $ = (id) => document.getElementById(id), LONGEST = 1950;      // of the whole link: see MOST in game/run.js

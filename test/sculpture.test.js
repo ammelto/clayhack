@@ -1,6 +1,6 @@
 // The finished dungeon as one piece of clay (view/sculpture): would it stand, and could it be fired?
 import { describe, expect, it } from 'vitest';
-import { KINDS } from '../src/game/atlas.js';
+import { Atlas, KINDS } from '../src/game/atlas.js';
 import { dungeonOf } from '../src/game/whole.js';
 import { BUILDS } from '../src/view/sculpture/builds.js';
 import { BACK, EIGHT, FRONT, HALF, HIGH, dug, layoutOf, px, pz } from '../src/view/sculpture/layout.js';
@@ -78,6 +78,15 @@ describe.each([...each, ...others])('a %s game', (_, { atlas, whole, layout, roo
   it('has its roads on the ground, or on a bridge', () => { for (const l of both) for (const w of l.land.ways) { if (w.kind === 'brook') continue; for (const [i, p] of w.pts.entries()) { if (p[3]) { expect(w.spans.some((s) => i > s.from && i < s.to)).toBe(true); continue; } if (clear(l.land, p[0], p[2]) < 0.3 || l.land.ways.some((o) => o !== w && o.pts.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < 1.8))) continue; const g = ground(l.land, p[0], p[2]); expect(Math.abs(g.y - p[1])).toBeLessThan(0.4); expect(g.wet).toBe(0); } } for (const b of layout.bridges) expect(b.y1).toBeGreaterThan(b.y0 - 0.2); });
   it('never has the same outside on two floors in a row', () => { for (const p of parts) for (let k = 1; k < p.storeys.length; k++) { const [a, b] = [p.storeys[k - 1], p.storeys[k]]; if (!a.raw && !b.raw && a.theme.kind === b.theme.kind) expect(a.outside).not.toBe(b.outside); } });
   it('leans in by no more than clay can bear', () => { for (const s of storeys) expect(s.out).toBeLessThanOrEqual(0.4); expect(joins.every((j) => j.from.part !== j.to.part)).toBe(true); expect(SOLE).toBeGreaterThan(1); });
+});
+
+describe('a game with few maps', () => {
+  // A link leaves out maps it has no room for. NetHack's list still tells of those levels.
+  const { whole, atlas } = made.whole, only = (keep) => new Atlas({ seed: 5, levels: [...atlas.levels.values()].filter(keep) }), cases = { 'no map of any branch': (l) => l.style === 'main', 'the maps of one branch alone': (l) => l.style === 'mines', 'one map': (l) => l.level === 9, 'none at all': () => false };
+  for (const [name, keep] of Object.entries(cases)) it(`still stands with ${name}`, () => {
+    const few = only(keep), l = layoutOf(whole, few, 5, ROOM); expect(l.storeys.filter((s) => !s.raw).length).toBe([...few.levels.values()].filter((o) => whole.floors.concat(whole.sky).some((f) => f.level === o.level)).length); expect(l.storeys.flatMap((s) => [...s.floors, ...s.past]).length).toBe(whole.floors.length + whole.sky.length);
+    for (const job of [...l.storeys.filter((s) => s.raw).map((s) => jobOf(l, s)), ...restOf(l).filter((j) => /turret|deck|crag/.test(j.what))]) for (const p of Object.values(cut(job, 0))) if (p) for (let i = 0; i < p.position.length; i += 7) if (!Number.isFinite(p.position[i])) throw new Error(`${job.what || 'floor'} has a hole in it`);
+  }, 40000);
 });
 
 describe('the clay', () => {

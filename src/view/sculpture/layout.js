@@ -85,6 +85,8 @@ function touch(a, b, gap) {
 const wetness = (squares, kind) => { const k = KINDS.indexOf(kind); let n = 0; for (const q of squares) if (q === k) n++; return n / squares.length; };
 const X = (squares, kind) => { const it = every(squares, kind)[0]; return it ? px(it[0]) : 0; };
 
+// What a dungeon is dug in, where there is no map of any of its levels to say so: NetHack told of them, but a link had no room for the maps.
+const EARTH = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', 'Fort Ludios': 'ludios', Gehennom: 'gehennom', "Vlad's Tower": 'gehennom' };
 // Which floors are built together, and how: [{ name, main, sky, build, list, made }], each dungeon from the top down.
 function lots(whole, mapped, r, high) {
   const named = new Map(), out = [], used = {}; for (const f of [...whole.floors].sort((a, b) => a.row - b.row)) { if (!named.has(f.dungeon)) named.set(f.dungeon, []); named.get(f.dungeon).push(f); } if (whole.sky.length) named.set('sky', whole.sky);
@@ -92,7 +94,7 @@ function lots(whole, mapped, r, high) {
   for (const [name, floors] of named) {
     const sky = name === 'sky', main = !sky && !floors[0].col, rest = []; let past = [];
     for (const f of floors) { const l = mapped(f); if (!l) { past.push(f); continue; } const theme = themeFor(l.style, l.name); rest.push({ f, l, past, theme, up: X(l.squares, 'up') || X(l.squares, 'portal'), dn: X(l.squares, 'down') || X(l.squares, 'portal'), wet: wetness(l.squares, 'water') > 0.2, hot: wetness(l.squares, 'lava') > 0.12 }); past = []; }
-    for (const s of rest) s.fork = whole.joins.some((j) => whole.floors[j.from] === s.f || whole.floors[j.to] === s.f); if (!rest.length) { out.push({ name, main, sky, home: name === deepest, build: 'tower', list: [{ raw: true, high: BAND, past }] }); continue; } rest.at(-1).past.push(...past); let begun = false;
+    for (const s of rest) s.fork = whole.joins.some((j) => whole.floors[j.from] === s.f || whole.floors[j.to] === s.f); if (!rest.length) { out.push({ name, main, sky, home: name === deepest, build: 'tower', list: [{ raw: true, high: BAND, past, theme: themeFor(sky ? 'main' : EARTH[name] || 'main', sky ? 'Earth' : 'Dlvl:5') }] }); continue; } rest.at(-1).past.push(...past); let begun = false;
     while (rest.length) { const lot = choose(rest, r, { last, used, only: sky ? 'clouds' : null, most: name === deepest && rest.length <= 6 ? Math.max(2, high) : 9 }); last = lot.build; used[last] = (used[last] || 0) + 1; out.push({ name, main, sky, first: main && !begun && name === [...named.keys()][0], ...lot }); begun = true; } if (name === deepest) out.at(-1).home = true;
   }
   for (const lot of out) {
@@ -133,7 +135,7 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
     const { made } = l, p = { tale: taleOf(l), n, name: l.name, build: l.build, x: l.x, z: l.z, turn: l.turn, y: l.y, w: l.box.w, d: l.box.d, main: l.main, sky: l.sky, home: l === home, lawn: !!l.first && /tower|cliff/.test(l.build), storeys: [], more: made.more, box: l.box }; let last = null;
     for (const { s: e, u, v, turn, F, k = 0, open, back = 0 } of made.floors) {
       const high = e.raw ? e.high : HIGH, y = p.y + F, s = { id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : [e.f], past: e.raw ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + high, i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], out: open ? 0 : step * p.storeys.length, theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.l?.squares || null, items: e.l?.items || null };
-      if (!s.raw) { Object.assign(s, survey(s.squares), { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (last && !last.raw && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
+      if (s.theme) Object.assign(s, { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (!s.raw) { Object.assign(s, survey(s.squares)); if (last && !last.raw && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
       p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
     }
     const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.marks = marksOf(s.squares, atlas.deeds?.get(s.level), s.id, underOf(s)); }

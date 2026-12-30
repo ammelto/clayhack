@@ -5,7 +5,6 @@ import { Atlas } from '../src/game/atlas.js';
 import { decorNamed, sceneryNamed } from '../src/models/registry.js';
 import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, allowed, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isWild, lieOf, liftAt, modelsOf, moveTimes, moving, nextTask, placeFor, progress, rise, roadClear, setAt, spent, spotsOf, stepClear, strokes, styleOf, survey, towns, wide, wildRoom, workOf } from '../src/view/diorama.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
-import { Clay } from '../src/view/sculpt.js';
 import { themeFor } from '../src/view/themes.js';
 
 // Two rooms and a hallway between them, as the player gets to know them: the first, then the hallway, then the second.
@@ -112,10 +111,6 @@ describe('the world on the clay', () => {
   });
   it('goes on with the next part after it was moved half done', () => { const w = workOf({ id: 1, name: 'stairtower', x: 5, z: 5, turn: 0, n: -1 }, theme); for (const n of [0, 1]) expect(progress(w, setAt(n))).toMatchObject({ doing: 'set', on: n + 1 }); });
   it('builds each level in one of three styles, and all three turn up', () => { const all = new Set(); for (let n = 1; n < 30; n++) all.add(styleOf(themeFor('main', `Dlvl:${n}`), 7)); expect([...all].sort()).toEqual([0, 1, 2]); });
-  it('goes down with the slab at the end of a game, and what stands on a wall does not', () => {
-    const mesh = (rides) => ({ count: 1, userData: { rides }, instanceMatrix: { array: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 30, TOP, 5, 1]) } }), on = mesh(true), off = mesh(false);
-    new Clay({ tiles: [on, off] }, { x: 5, y: 5 }).work(3, 0, { back: -4, front: 4 }, 2); expect(on.instanceMatrix.array[13]).toBeCloseTo(TOP - 2); expect(off.instanceMatrix.array[13]).toBeCloseTo(TOP);
-  });
   it('is kept with the game, and a game from before there was one still loads', () => {
     const at = mapOf(LEVEL), world = grow(at, theme, 5), a = new Atlas(); Object.assign(a.builtOn(3), world); a.builtOn(5); const b = new Atlas(JSON.parse(JSON.stringify(a.save()))); expect(b.builtOn(3)).toEqual(world); expect(kept(grow(at, theme, 5, { world: b.builtOn(3), budget: 90 }))).toEqual(kept(grow(at, theme, 5, { world, budget: 90 }))); expect(b.builtOn(5).plots.size).toBe(0); expect(a.save().built).toHaveLength(1);
     const { built: _, ...old } = a.save(); expect(new Atlas(old).builtOn(3).plots.size).toBe(0); expect(a.builtOn(undefined)).toBeNull();

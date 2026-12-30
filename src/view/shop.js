@@ -15,7 +15,7 @@ export const SIDES = { back: [0, 0, 1], left: [1, 0, 0], right: [-1, 0, 0], fron
 const BEHIND = 4.2, ROOM = 13.5, BEFORE = 13, LEAST = 32, OVER = 14, PAST = 12, DUSK = 12, STOREY = 15, BOARDS = 3.4, TILE = 2.6;      // from the tower to the back wall, on the right of it, and from the table to the front wall. LEAST: the lowest the walls are, and OVER how far they go past the tower. PAST: how far the walls and the floor go on past the corners, where they are lost in the dark, as the walls are DUSK below their tops. STOREY: from one row of windows to the next
 const PLASTER = 0x54767c, STONE = 0x6f6470, WOOD = 0x7a5234;
 const LOW = [[['bags', -2.45, 0.05, 0.95], ['block', 1.6, -0.12, 0.85], ['bucket-glaze', 3.4, 2.4, 0.72]], [['bucket-slip', -3.35, 0.6, 0.72], ['block', -1.25, 0.1, 0.85], ['bags', 1.5, -0.05, 0.95]]];      // which, how far from the middle, how it is turned and how big
-const FIGURES = ['kitten', 'gnome lord', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
+const FIGURES = ['kitten', 'gnome leader', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
 
 // Where the table is, in the sizes of the small slabs: [x0, x1, z0, z1].
 export function deskAt(work) { const [x, z] = flat(0, 0); return [work.x + x + DESK.x0 * SQUARE, work.x + x + DESK.x1 * SQUARE, work.z + z + DESK.z0 * SQUARE, work.z + z + DESK.z1 * SQUARE]; }

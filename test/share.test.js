@@ -6,7 +6,7 @@ import { Atlas, KINDS } from '../src/game/atlas.js';
 import { facts, inShort, packFacts, unpackFacts } from '../src/game/facts.js';
 import { MOST, pack, unpack } from '../src/game/run.js';
 import { State } from '../src/game/state.js';
-import { trophies } from '../src/game/trophies.js';
+import { earned } from '../src/game/earned.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { card } from '../server/card.js';
 import { blank, jpeg, lay, readPng } from '../server/picture.js';
@@ -14,8 +14,8 @@ import { share } from '../server/share.js';
 import { hunter, play } from './player.mjs';
 
 const art = (name) => readFile(new URL(`../server/art/${name}`, import.meta.url)), seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
-// How big a creature is and how it fights are not in a link, and nothing in the hall depends on them.
-const seen = (m) => JSON.parse(JSON.stringify(trophies({ ...m, events: [] }), (k, v) => (k === 'size' || k === 'fights' ? undefined : v)));
+// How big a creature is and how it fights are not in a link, and nothing in the treasure room depends on them.
+const seen = (m) => JSON.parse(JSON.stringify((({ treasures, ...e }) => [e, ...treasures.values()])(earned({ m: { ...m, events: [] }, atlas: new Atlas({ seed: 5, levels: [] }) })), (k, v) => (k === 'size' || k === 'fights' ? undefined : v)));
 // A level as busy as they get, so that a link has to leave some out.
 const level = (n) => { const r = seeded(n * 77 + 5), squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS); for (let i = 0; i < squares.length; i++) if (r() < 0.8) { squares[i] = Math.floor(r() * KINDS.length); if (r() < 0.1) items[i] = 1 + Math.floor(r() * 10); } return { level: n, name: `Dlvl:${n}`, style: 'main', squares, items }; };
 // One small room, for the link that has to go on working.
@@ -51,7 +51,7 @@ describe('a run in a link', () => {
     expect(createHash('sha256').update(phrases.text).digest('hex')).toBe('5ea816e33ec198eb9362d94f7b95ffd4232842fea440050ab6015c39a338d135'); const old = '1ADxpOByeKOAc-AjzyLVwZg29vUOsRqFWtF344Gbd4KoAGQQCP9D5S_45MIsPM6cjcuxu7sStw0qwHeuhtqGI0GOpcuJ4cxPXegAisMQvTrQUJw9kKptDIh1TMDeTEMP9bdkrw_3MNa9wka2H7dPlBn4Wy98awDiHAnpLANLLuzQKSccqYgcdVVjCsPHVsWQawyo_wIJL-cuHU-eLUB5IQahI2t5nHbM3';
     const back = unpack(old), at = facts(back); expect(at).toMatchObject({ name: 'Zoë <b>', title: 'Wizard', end: 'Killed by a newt', points: 1204, turns: 2187, level: 4, cups: 1 }); expect(seen(back.m)).toEqual(seen(RUN.m)); expect(back.atlas.get(3)).toEqual(room()); expect(unpackFacts('1ADxpOByeKOAc-AjruDSlsxLIgkeuGfQpEUPQrr4Dx9151_Q0NKgxNEW5YwESVko')).toEqual(at);
   });
-  it('knows a broken link', () => { for (const bad of [null, '', '1', '2abc', '1zzzz', '1!!', 'x'.repeat(9000), `${pack(RUN).code[0]}${'A'.repeat(300)}`]) expect(() => trophies(unpack(bad).m) && facts(unpack(bad)).wings.length && unpack(bad)).not.toThrow(RangeError); expect(() => unpack('2abc')).toThrow(); expect(() => unpack(null)).toThrow(); });
+  it('knows a broken link', () => { for (const bad of [null, '', '1', '2abc', '1zzzz', '1!!', 'x'.repeat(9000), `${pack(RUN).code[0]}${'A'.repeat(300)}`]) expect(() => earned(unpack(bad)) && facts(unpack(bad)).wings.length && unpack(bad)).not.toThrow(RangeError); expect(() => unpack('2abc')).toThrow(); expect(() => unpack(null)).toThrow(); });
 });
 
 describe('the card of a run', () => {

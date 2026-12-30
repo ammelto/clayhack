@@ -10,7 +10,7 @@
 //            hero health power hourglass gold gems shield plate words scores score seats odds, and with a number after them: urn cup rosette statue gone item chest clay find
 import { KINDS } from './atlas.js';
 import { SKY, nameOf } from './tower.js';
-import { ending, grave, sections, strength, tell, together } from './trophies.js';
+import { ending, grave, sections, strength, tell, together } from './closing.js';
 import { dungeonOf } from './whole.js';
 
 export const SEASONED = 5, SHOWN = 14, CHESTS = 5;      // from what level a hero no longer bursts in the kiln; how many things are out on show, and how many chests the rest goes in
@@ -48,7 +48,7 @@ export function earned({ m, atlas, who = null, scores = [] }) {
   }
   function self(lines) {
     put('hero', 'The hero', lines.find((l) => l.trim()).replace(/:$/, '')); for (const s of sections(together(lines.slice(lines.findIndex((l) => l.trim()) + 1)))) for (const { text: l } of s.lines) {
-      const t = l.trim(); let q; if (/Characteristics$/.test(s.head || '') && strength(l)) { put(`urn ${out.six.length}`, 'Attribute', t); out.six.push(Math.round(strength(l).high * 25)); } else if (/^You (had|have) .*hit points?\b/.test(t)) { put('health', 'Health', t); out.hp ||= num(/(\d+) hit/.exec(t)?.[1] || 0); }
+      const t = l.trim(); let q; if (/Characteristics$/.test(s.head || '') && strength(l)) { put(`urn ${out.six.length}`, (/^Your (\w)(\w+)/.exec(t) || []).slice(1).map((c, i) => (i ? c : c.toUpperCase())).join('') || 'Attribute', t); out.six.push(Math.round(strength(l) * 25)); } else if (/^You (had|have) .*hit points?\b/.test(t)) { put('health', 'Health', t); out.hp ||= num(/(\d+) hit/.exec(t)?.[1] || 0); }
       else if (/energy points?|spell power/.test(t)) { put('power', 'Power', t); out.power = num(/(\d+) energy/.exec(t)?.[1] || 0); } else if ((q = /armor class (?:was|is) (-?\d+)/.exec(t))) { put('shield', 'Armour', t); out.ac = +q[1]; } else if (/^Your wallet|zorkmid/.test(t)) put('gold', 'Gold', t); else if (/^You entered the dungeon \d+ turns? ago/.test(t)) put('hourglass', 'Time', t); else put('hero', 'The hero', t, s.head);
     }
   }

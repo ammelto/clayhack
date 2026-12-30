@@ -6,15 +6,17 @@
 // Any of them can be missing: NetHack tells no more than the player lets it (its `disclose` option).
 import { SKY } from './tower.js';
 import { fromLetters, Squeeze, toLetters } from './squeeze.js';
-import { trophies } from './trophies.js';
+import { ending, grave, sections } from './closing.js';
+import { dungeonOf } from './whole.js';
 import phrases from '../data/phrases.json' with { type: 'json' };
 
 const upper = (s) => s && s[0].toUpperCase() + s.slice(1), number = (s) => (s === undefined ? null : +s.replace(/,/g, ''));
-export function facts(run) {
-  const room = trophies(run.m), all = [...room.middle, ...room.left, ...room.right], tale = all.filter((p) => p.title === 'How it ended').flatMap((p) => p.lines.map((l) => l.text)).join(' '), stone = room.title === 'Rest in peace' ? room.epitaph : null;
-  const bye = /^\S.*? (\S.*?) the ([^.]+)\.\.\./.exec(tale), end = stone ? stone.slice(1).filter((l) => !/^-?\d+ Au$|^-?\d{4}$/.test(l)).join(' ') : { ascended: 'ascended to demigodhood', escaped: 'got out alive', quit: 'gave up' }[room.how] || 'died', wings = [];
-  for (const f of all.filter((p) => p.kind === 'world').flatMap((p) => p.plan.floors)) { if (f.blank) continue; const name = f.dungeon; let w = wings.find((o) => o.name === name); if (!w) wings.push((w = { name, col: f.col, from: f.row, to: f.row, here: null, n: f.n })); w.from = Math.min(w.from, f.row); w.to = Math.max(w.to, f.row); if (f.here) { w.here = f.row; w.n = f.n; } }
-  return { name: stone?.[0] || bye?.[1] || 'Somebody', title: bye?.[2] || '', how: room.how, end: upper(end), points: number(/with (-?[\d,]+) points?/.exec(tale)?.[1]), turns: number(/after ([\d,]+) moves?/.exec(tale)?.[1]), level: number(/You were level (\d+) /.exec(tale)?.[1]), who: run.who?.name || '', wings, cups: all.filter((p) => p.title === 'Achievements').reduce((n, p) => n + p.items.length, 0) };
+const NOWHERE = { levels: new Map() }, AWAY = { ascended: 'ascended to demigodhood', escaped: 'got out alive', quit: 'gave up' };
+export function facts({ m, who }) {
+  const { words, after } = grave([ending(m)].flat()), tale = after.join(' '), did = /You were level \d+ .* when you (.*?)\./.exec(tale)?.[1], how = AWAY[did] ? did : 'died', bye = /^\S.*? (\S.*?) the ([^.]+)\.\.\./.exec(tale), { sky, floors } = dungeonOf({ m, atlas: NOWHERE }), wings = [];
+  const end = AWAY[how] || (words.length ? words.slice(1).filter((l) => !/^-?\d+ Au$|^-?\d{4}$/.test(l)).join(' ') : 'died'), cups = (m.pages || []).filter((p) => p.lines).flatMap((p) => sections(p.lines)).filter((s) => /^Achievement/.test(s.head || '')).reduce((n, s) => n + s.lines.length, 0);
+  for (const f of [...sky, ...floors]) { if (f.blank) continue; const name = f.dungeon; let w = wings.find((o) => o.name === name); if (!w) wings.push((w = { name, col: f.col, from: f.row, to: f.row, here: null, n: f.n })); w.from = Math.min(w.from, f.row); w.to = Math.max(w.to, f.row); if (f.here) { w.here = f.row; w.n = f.n; } }
+  return { name: words[0] || bye?.[1] || 'Somebody', title: bye?.[2] || '', how, end: upper(end), points: number(/with (-?[\d,]+) points?/.exec(tale)?.[1]), turns: number(/after ([\d,]+) moves?/.exec(tale)?.[1]), level: number(/You were level (\d+) /.exec(tale)?.[1]), who: who?.name || '', wings, cups };
 }
 
 // "Alex the Valkyrie", "reached level 12 of the dungeon", and all the rest in a sentence or two.
