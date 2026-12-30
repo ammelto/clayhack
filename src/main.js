@@ -67,19 +67,19 @@ const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), 
 // What lies at the hero's feet, on a copy of the tile. Not for a hero who cannot see it, or is somewhere else than on the map.
 const pile = new Pile({ can: () => !!heap?.warm() && !settings.get('text') && !!director.state.hero && !director.state.here?.hidden && !director.state.gear?.flags.includes('blind') });
 const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(false), hud: $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
-const map = new TowerMap({ dock: $('map'), hero, walk: (x, y) => { going = { x, y }; } });
+const map = new TowerMap({ hero, walk: (x, y) => { going = { x, y }; } });
 // The spell book. What the player does while NetHack asks for a spell, other than picking one, happens `later`: as soon as that menu is out of the way.
 let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
 // The belt, which works the same way.
 const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: () => director.state.shots, then: (f) => { later = f; }, room: beltRoom, opened: () => { if (spells.open && tight()) book.close(); }, send: (make) => { if (session?.ask?.kind === 'command') session.answer(make()); else if (!session?.ask) later = () => session.answer(make()); } });
 // Everything else there is to throw, in the pouch at the end of the belt. It opens where the belt is, and borrows the picture of an open box.
 const pouch = new Pouch({ belt, view: () => (box.warm() ? box.view : null), room: beltRoom, tossed: () => panel.view?.cheer('else') });
-// Where the book may go: at the right, between the map in the corner and the buttons. A list of what the hero carries that is always open is in the way
+// Where the book may go: at the right, between the top of the window and the buttons. A list of what the hero carries that is always open is in the way
 // there. Then the book goes beside it, or, where that would hide the hero in the middle of the window, at the left, between the messages and the hero's card.
 function clear(pads = true) {      // pads: whether the walking pad is in the way too
-  const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('tools'), corner = box('map'), pack = box('pack'), pad = pads && box('pad'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
+  const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('tools'), pack = box('pack'), pad = pads && box('pad'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
   if (pack && !small && innerWidth / 2 - beside(pack) < 350) return { left: 14, top: 176, bottom: innerHeight - (box('hud')?.top ?? innerHeight) + 12 };
-  return { top: Math.max(corner?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
+  return { top: (small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
 }
 // The belt goes there too, but it is wide, and must not hide the hero in the middle. With the book open it goes to the other side, unless there is no
 // room for both: then the one opened last is there. On a phone it is one
@@ -92,7 +92,7 @@ function beltRoom() {
   if (innerHeight <= 500) return pad || spells.open || r.left != null ? { left: 14, top: 60, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
   if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
-{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'map', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
+{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
@@ -281,7 +281,7 @@ const gamepad = new Gamepad({
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (!session?.save()) hud.say(['Answer the question first, then save.']); };
-$('map').onclick = $('mapButton').onclick = openMap;
+$('mapButton').onclick = openMap;
 // The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
 $('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
 let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('cameraButton').dataset.astray = strayed = stage.astray; }); if (stage) picture($('cameraButton').firstChild, { kind: 'prop', name: 'camera' });
@@ -312,9 +312,7 @@ function scores() {
 // Settings that belong to this browser.
 $('letters').onchange = (e) => { settings.set('text', e.target.checked); letters(); };
 const letters = () => { const on = !!settings.get('text'); $('letters').checked = on; textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
-const corner = () => { $('showMap').checked = settings.get('map'); document.body.dataset.map = settings.get('map'); map.settle(); };
 $('showStairs').checked = settings.get('stairs'); $('showStairs').onchange = (e) => settings.set('stairs', e.target.checked);
-$('showMap').onchange = (e) => { settings.set('map', e.target.checked); corner(); }; corner();
 const card = new SettingsCard({ onClose: () => { view(); if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });

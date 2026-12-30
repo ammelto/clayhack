@@ -52,7 +52,7 @@ export function courseOf(x, y, at) {
   return !lowAt(x, y, at) ? COURSE : floor(at(x, y + 1)?.terrain) ? HALF : 0;
 }
 
-// How high the clay stands at a place, leaving out what fingers did to it. slab.js has the same in its shader, and tablet.js makes the map in the corner with it.
+// How high the clay stands at a place, leaving out what fingers did to it. slab.js has the same in its shader, and tablet.js makes the small slabs with it.
 // near: which sides are the near ones, if the camera is not where it is as a rule.
 export const heightAt = (x, z, at, inside = false, near = SOUTH) => heightFrom(x, z, (a, b) => cutOf(a, b, at, inside), inside ? INSIDE : TOP, near);
 // The same, where cut(x, y) is what cutOf says of a square, and `most` how high the slab is.

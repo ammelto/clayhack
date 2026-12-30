@@ -12,7 +12,6 @@
     <div id="text" role="region" aria-label="The dungeon in letters" hidden></div>
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
-    <button id="map" title="The dungeon so far (Ctrl+O)" aria-label="Map. Open the whole dungeon"></button>
     <div id="pack" tabindex="-1" role="region" aria-label="What you carry" hidden></div>
     <div id="hud" title="Click for the rest">
       <div class="top"><strong id="who"></strong><span id="place"></span></div>
@@ -38,7 +37,7 @@
   <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
   <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2>
     <div class="scroll"><div id="choices"></div>
-      <label class="field" id="lookRow"><span>Look speed</span><input type="range" id="lookSpeed" min="0.3" max="2.5" step="0.1"></label><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><label class="field"><span>Text map</span><input type="checkbox" id="letters"></label><label class="field"><span>Map in the corner</span><input type="checkbox" id="showMap"></label><label class="field"><span>Show the stairs taken</span><input type="checkbox" id="showStairs"></label>
+      <label class="field" id="lookRow"><span>Look speed</span><input type="range" id="lookSpeed" min="0.3" max="2.5" step="0.1"></label><label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><label class="field"><span>Text map</span><input type="checkbox" id="letters"></label><label class="field"><span>Show the stairs taken</span><input type="checkbox" id="showStairs"></label>
       <dl id="keyList" aria-label="Keys"></dl>
       <p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions. The text map uses NetHack's symset option.</p></div>
     <div class="foot"><button class="btn main close" type="button">Done</button><button class="btn" id="saveStop" type="button">Save and stop</button></div></dialog>

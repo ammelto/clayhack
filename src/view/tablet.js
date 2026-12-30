@@ -1,4 +1,4 @@
-// The slab a level is dug into (slab.js), made again small enough to hold: for the corner, for the tower (tower.js), and for the sculptor's hands to carry
+// The slab a level is dug into (slab.js), made again small enough to hold: for the map and the rack (tower.js), and for the sculptor's hands to carry
 // (journey.js). It is cut by the same rules (dig.js), from what the hero has seen of the level, so it says no more than the big one does. Squares are
 // SQUARE wide, floors are at y = 0, and its middle is at x = 0, z = 0.
 import * as THREE from 'three';

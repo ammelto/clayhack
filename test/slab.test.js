@@ -65,7 +65,7 @@ describe('what the slab lies on', () => {
   it('has its tools', () => { for (const n of ['loop-tool', 'water-bowl']) expect(propNamed(`table-${n}`), n).toBeTruthy(); });
 });
 
-describe('the map in the corner', () => {
+describe('a small slab', () => {
   const squares = (map) => { const s = new Uint8Array(COLS * ROWS); map.forEach((l, y) => [...l].forEach((c, x) => { s[y * COLS + x] = KINDS.indexOf(c === ' ' ? 'none' : /[-|1-4]/.test(c) ? 'wall' : c === '#' ? 'hall' : c === '+' ? 'doorway' : c === '}' ? 'water' : 'floor'); })); return s; };
   const theme = themeFor('main', 'Dlvl:3'), g = tablet(squares(MAP), theme), p = g.attributes.position, near = (x, y, r = 0.02) => { const [a, b] = flat(x, y), out = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - a) < r && Math.abs(p.getZ(i) - b) < r) out.push(p.getY(i) * 10); return out; };
   it('is the same slab, whatever has been seen of the level', () => { for (const s of [new Uint8Array(COLS * ROWS), squares(MAP)]) { const t = tablet(s, theme); t.computeBoundingBox(); const { min, max } = t.boundingBox; for (const [a, b] of [[min.x, SIZE.x0], [max.x, SIZE.x1], [min.z, SIZE.z0], [max.z, SIZE.z1], [min.y, SIZE.y0]]) expect(a).toBeCloseTo(b, 2); } });

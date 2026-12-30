@@ -1,5 +1,5 @@
-// The map: a small slab of this level in the corner, which opens into the tower: the slabs of every level the hero has been to, on a rack, and
-// this one on the table in front of it. It opens looking down on this one, with all of its rooms to see, and goes out to the tower from there. What is in it is NetHack's own #overview menu. Which floors there are and what is said of them comes from there, and writing a
+// The map: the slabs of every level the hero has been to, on a rack, and this one on the table in front of it. Whoever goes far enough away from the hero comes to it (view/zoom.js).
+// It opens looking down on this one, with all of its rooms to see, and goes out to the tower from there. What is in it is NetHack's own #overview menu. Which floors there are and what is said of them comes from there, and writing a
 // note on one picks it from that menu. The maps on the floors come from game/atlas.js.
 import { ITEMS, KINDS, find } from '../game/atlas.js';
 import { build, nameOf } from '../game/tower.js';
@@ -15,11 +15,11 @@ const WIDE = 900, MOST = 13, PAUSE = 250, RUNS = 700, STAIRS = ['up', 'down', 'b
 const MANY = { armor: 'armour', food: 'food', coin: 'gold', weapon: 'weapons', ball: 'iron balls', chain: 'iron chains', statue: 'statues', illegal: 'odd things' };
 
 export class TowerMap {
-  // dock is the corner; hero() is who to stand on the map; walk(x, y) sends them somewhere on this level.
-  constructor({ dock, hero, walk }) { Object.assign(this, { dock, hero, walk, passage: null, game: null, leaving: null, scrolled: false, held: 0, wheeled: 0, topped: 0 });      // passage: shows the way on the stairs (view/passage.js), if anything can. game: the stage, which has the dial (view/zoom.js). leaving: the map, when it has been closed and the camera is still on its way down into the game. held, wheeled, topped: when it came to rest on the whole slab, when the wheel was last turned, and since when it has been at that end
+  // hero() is who to stand on the map; walk(x, y) sends them somewhere on this level.
+  constructor({ hero, walk }) { Object.assign(this, { hero, walk, passage: null, game: null, leaving: null, scrolled: false, held: 0, wheeled: 0, topped: 0 });      // passage: shows the way on the stairs (view/passage.js), if anything can. game: the stage, which has the dial (view/zoom.js). leaving: the map, when it has been closed and the camera is still on its way down into the game. held, wheeled, topped: when it came to rest on the whole slab, when the wheel was last turned, and since when it has been at that end
     this.box = null; this.atlas = null; this.focus = null; addEventListener('resize', () => { if (this.box) this.refit(); else this.settle(); }); }
   // Without WebGL to spare there is no picture, and the tower is a plain list.
-  warm() { if (this.view === undefined) try { this.view = new TowerView(); if (this.grown) { this.view.grown = this.grown; this.view.seed = () => this.atlas?.seed ?? 0; } this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; this.dock.hidden = true; } return !!this.view; }
+  warm() { if (this.view === undefined) try { this.view = new TowerView(); if (this.grown) { this.view.grown = this.grown; this.view.seed = () => this.atlas?.seed ?? 0; } this.view.onDraw = () => this.follow(); this.settle(); } catch (e) { console.warn(e); this.view = null; } return !!this.view; }
   // A new game, or one taken up again.
   start(atlas) { this.clear(); if (this.leaving) this.finish(); this.atlas = atlas; this.focus = this.now = null; this.view?.level(null); }
   prepare() { if (!this.box && !this.leaving && !this.trip) this.view?.prepare(this.atlas); }
@@ -28,8 +28,9 @@ export class TowerMap {
     this.now = level; if (!this.view || !level) return; this.view.light(hourOf(this.atlas)); const h = this.hero(); this.view.stand(h, h?.x, h?.y, h && KINDS[level.squares[h.y * COLS + h.x]]); this.view.level(level);
   }
   // What stands on the slab is not as it was.
-  grow() { if (!this.view || !this.now) return; if (this.view.open) { this.view.dirty = true; this.view.wake(); } else this.view.showCorner(); }
-  settle() { if (!this.view || this.box) return; if (this.leaving) { this.finish(); return; } if (this.view.small.parentElement !== this.dock) this.dock.prepend(this.view.small); const w = this.dock.clientWidth, h = this.dock.clientHeight; if (w && h) { this.view.fit(w, h); this.view.level(this.now); } }
+  grow() { if (!this.view || !this.now) return; if (this.view.open) { this.view.dirty = true; this.view.wake(); } }
+  // It is as big as the window beforehand, too: another size takes a moment, and that is not to be waited for on the way there.
+  settle() { if (!this.view || this.box) return; if (this.leaving) { this.finish(); return; } this.view.fit(innerWidth, innerHeight); }
 
   // ---- on the stairs ----
   // Shows the hero's way from one level to another, where the game itself is shown (view/passage.js). It asks nothing: the game goes on when
