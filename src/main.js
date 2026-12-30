@@ -198,7 +198,7 @@ async function farewell(m) {
 }
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }

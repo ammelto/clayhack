@@ -117,7 +117,7 @@ export class Terrain {
     this.perched = new Set(); this.use(new Ground(this, worked)); this.crew = new Crew(this); this.dressUp(); stage.onPose.push((t) => { this.goRound(); flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.crew.pose(t); this.slab.pose(); }); stage.onView.push((first) => { this.tall = first; this.up = first ? 0 : 1; this.dressUp(); this.hang(); }); stage.onDeep.push((up) => this.grow(up));
   }
 
-  use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; if (this.crew) this.slab.root.add(this.crew.root); ground.group.visible = true; }
+  use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; this.slab.facing(this.near); if (this.crew) this.slab.root.add(this.crew.root); ground.group.visible = true; }
 
   // The hero is about to go to `place`. If that is to be shown (`keeping`), the level they are on stays as it is now, and the next is made beside it.
   // Returns what is kept: its Ground, the squares of it, its fires, the dark around it, and where the camera was. Whoever was there is for actors.js to add.
@@ -279,7 +279,7 @@ export class Terrain {
   // What stood on a wall stands on its upper block. Where there is a roof over the hero it rests on the walls, so nothing stands there.
   raise(list, x, y) { const up = this.course(x, y), high = list.filter((d) => d.y <= 0.5 || !this.tall || !this.theme.roof).map((d) => (d.y > 0.5 ? { ...d, y: d.y + up } : d)); return this.tall ? high.concat(roofFor(x, y, this.at, this.theme)) : high; }
   // Letters and marks are flat: from inside, they turn to whoever is looking.
-  turnFlats() { const { x, z } = this.stage.at, { angle } = this.stage; if (!this.tall) { if (angle === this.turned) return; this.turned = angle; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = angle; return; } this.turned = null; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
+  turnFlats() { const { x, z } = this.stage.at, { angle } = this.stage; if (!this.tall) { if (!angle && !this.turned) return; this.turned = angle; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = angle; return; } this.turned = null; for (const sq of this.squares.values()) for (const o of sq.props) if (o.userData.facesCamera) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
   // Whether something on a square, or the clay it is in, is in the way of a look that passes over it at this height.
   stops(x, y, h) { const c = this.known.get(y * COLS + x); if (!c || c.terrain.unknown) return false; const s = c.terrain.sym; return s === 'S_stone' || terrainFor(s).raised || /cdoor$|tree|bars|cdbridge$/.test(s) ? h < 2 : (c.thing && h < (c.thing.name === 'boulder' || c.thing.kind === 'statue' ? 0.8 : 0.3)) || h < (TOP[s] || 0); }
   // Whoever goes round to the other side finds something on the walls there too. No lamps: a floor is as light as it was.
