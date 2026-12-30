@@ -2,7 +2,7 @@
 // They work the way a potter joins clay to a slab. A fork scratches the foot of the piece crosswise, a brush puts slip on the scratches, two hands
 // press the piece down with a wiggle, a finger works a coil into the seam, and then what belongs on it is set on, one part at a time. A path is pressed in pebble by pebble, and what stands in a yard is pinched on.
 //
-// What there is to do is paid for by exploring (allowed() in diorama.js). When that is used up the hands stay away until more is found. If the player finds things faster than one
+// How far the towns may grow goes by how much has been explored (planOf() in diorama.js). When they have come that far the hands stay away until more is found. If the player finds things faster than one
 // pair of hands can keep up with, more of them come, but no more than two are ever in the picture (SHOWN).
 //
 // They must never be in the way of the game. Each arm leans so that it covers neither the hero nor a floor round them (arms.js), and where it cannot, nobody works. When a large room is
@@ -21,7 +21,7 @@ import * as THREE from 'three';
 import * as shelf from '../models/shelf.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import { TOP, heightAt } from './dig.js';
-import { allowed, bareOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isWild, liftAt, lieOf, middleOf, modelsOf, moveTimes, moving, nextTask, placeFor, progress, seatOf, setAt, sizeOf, spent, spotsOf, stepClear, strokes, styleOf, survey, wide, wildRoom, workOf } from './diorama.js';
+import { bareOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isWild, liftAt, lieOf, middleOf, modelsOf, moveTimes, moving, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, strokes, styleOf, survey, wide, wildRoom, workOf } from './diorama.js';
 import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
 import { LEANS, NEVER, armOf, inPicture, leanFor, wayOut } from './arms.js';
@@ -103,7 +103,7 @@ export class Crew {
   }
   // Takes in what is known by now: how much more may be built, and what stands where it may not stay.
   plan() {
-    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = allowed(known.floors.length); if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)) this.withdraw(j); } this.floors = known.floors;
+    this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)) this.withdraw(j); } this.floors = known.floors;
     if (T.known.size) this.asked ||= [...modelsOf(theme, styleOf(theme, game))];
     for (const list of [known.floors, known.walls]) for (const [x, y] of list) counts[patch(x, y)]++; const news = !this.counts.some((n) => n); counts.forEach((n, k) => { if (n !== this.counts[k] && !news) this.stirred[k] = this.news = this.now; }); this.counts = counts;
     for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && workOf(k, theme, game); if (w) this.add(w); else world.plots.delete(id); }
@@ -178,12 +178,12 @@ export class Crew {
   start(kind, w, more = {}) { const { free } = this, a = free.sort((p, q) => p.rest - q.rest)[0], j = { kind, w, a, ...more }; j.a.job = j; if (kind === 'move') { j.b = free[1]; j.b.job = j; } w.job = j; this.jobs.push(j); for (const p of [j.a, j.b]) if (p) { p.arms = []; p.last = []; this.steer(p, j, true); } return j; }
   leave(j) { for (const p of [j.a, j.b]) if (p) { p.job = null; p.hide(); if (j.kind === 'build' || j.kind === 'lay') p.rest = this.now + REST * (this.left > 36 ? 0.5 : 1) * (0.7 + 0.6 * hash(this.visits++, 7, 3)); } j.w.job = null; this.jobs = this.jobs.filter((o) => o !== j); this.idle = false; this.stale = true; }
   // How much there is still to do that nobody is at.
-  get left() { let n = this.budget - spent(this.world); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
+  get left() { let n = owing(this.world, this.land ||= survey(this.terrain.cell), this.terrain.theme, this.game(), this.budget); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
   // Whether somebody is putting something right already. One is enough to look at: whatever else has lost its clay goes down with it.
   get mending() { return this.jobs.some((j) => j.kind === 'move' || j.kind === 'rub'); }
   sinkIn(w, dt) { w.sunk += dt; const p = w.sunk / 0.4; if (p < 1) { w.squash = 0.95 * p; this.place(w); return; } this.world.plots.delete(w.id); this.drop(w); this.touch(); }
   get settled() { return this.now - this.news > SETTLED; }
-  // How much bare clay there is that should not be, in the same measure as what the towns cost.
+  // How much bare clay there is that should not be, in the same measure as what is to be done for the towns.
   wildLeft(avoid) { const now = this.settled; if (this.stale || !this.land || now !== this.was) { this.stale = false; this.was = now; this.bare = bareOf(wildRoom(this.world, this.land ||= survey(this.terrain.cell), { avoid, settled: now })); } return now && this.bare ? Math.max(3, this.bare / 12) : this.bare / 12; }
   give() {
     const { calm } = this.stage, { terrain: T, world } = this;
@@ -193,7 +193,7 @@ export class Crew {
       // One pair is enough as a rule, and it rests between visits, but there are more when a great deal has been found. What is hardly worth coming for waits until there is more of it.
       const avoid = [...this.jobs.filter((j) => j.scar).map((j) => j.scar), ...[...this.roads.values()].filter((r) => r.spot).map((r) => r.spot)], left = this.left, at = this.jobs.filter((j) => j.kind === 'build' || j.kind === 'lay').length, busy = at + this.free.filter((p) => p.rest > this.now).length; const shown = this.jobs.filter((j) => !this.out(j.w.steps ? { x: j.w.steps[0]?.[0] ?? 0, z: j.w.steps[0]?.[1] ?? 0 } : j.w)).length >= SHOWN; if (!calm && (busy >= handsFor(Math.max(0, left) + this.wildLeft(avoid) + 6 * at) || !this.free.length)) return;
       const { goal } = this.stage, away = (x, z) => Math.hypot(x - goal.x, z - goal.z), known = [...this.works.values()].filter((w) => w.job || w.lost || !w.put.size);
-      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { left, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), quiet: (x, z) => calm || this.quiet(x, z), may: (x, z, r, two = false) => calm || (away(x, z) > NEAR + r && (!shown || this.out({ x, z })) && this.reachable(x, z, two ? r : 0)) }); if (!task) { this.idle = true; this.retry = this.now + 3; return; } this.stale = true;
+      const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { paid: this.budget, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), quiet: (x, z) => calm || this.quiet(x, z), may: (x, z, r, two = false) => calm || (away(x, z) > NEAR + r && (!shown || this.out({ x, z })) && this.reachable(x, z, two ? r : 0)) }); if (!task) { this.idle = true; this.retry = this.now + 3; return; } this.stale = true;
       if (task.kind !== 'grow' && !(task.road && isWild(task.road) && task.road.a !== 'rails')) {
         const list = this.hindrance(spotsOf(task)); if (!list) return; if (list.length) { if (task.kind === 'plot' && !this.ready(workOf(task.plot, T.theme, this.game()))) return; const { plot } = task, spot = plot && { ...plot, r: workOf(plot, T.theme, this.game()).r }; this.unmake(this.apart(list, plot && (() => this.begin(plot)), spot)); if (calm) continue; return; }
       }

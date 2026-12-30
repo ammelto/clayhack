@@ -8,8 +8,11 @@ import { Dough } from './dough.js';
 import { wear } from './fights.js';
 import { BACK, FRONT, HALF, HIGH, REACH, UNDER, cellOf, dug, px, pz, rockOf } from './layout.js';
 import { PI, ball, cl, fr, laid, joint, n3, sm } from './relief.js';
+import { landBy } from './land.js';
 import { lanes } from './open.js';
 import { SHELLS } from './shells.js';
+import { cellAt, onLane } from './slabs.js';
+import { rise } from '../swell.js';
 
 // How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, post: round a post and up it.
 export const FINE = [
@@ -29,7 +32,7 @@ export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8f
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
 export function jobOf(layout, s) {
   const { storeys } = s.part, up = storeys[s.i - 1], down = storeys[s.i + 1], side = (o) => o && { raw: o.raw, kind: o.theme?.kind, outside: o.outside }, near = up && !up.raw ? up : down && !down.raw ? down : null, theme = s.theme || near?.theme || storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, marks: s.marks, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
+  return { id: s.id, raw: s.raw, i: s.i, F: s.F, y1: s.y1, high: s.y1 - s.y0, out: s.out, step: layout.step, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], way: s.way, stairs: s.stairs, marks: s.marks, inside: s.inside, outside: s.outside, up: side(up), down: side(down), last: !down, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, world: s.world, items: s.items, on: s.at, land: s.open && !s.part.sky ? landBy(layout.land, s.at.x - 7, s.at.z - 7, 14, 14) : null, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
 }
 const shellFor = (o) => (!o ? null : o.raw ? RAW : SHELLS[o.kind][o.outside]);
 
@@ -41,9 +44,11 @@ export function cutStorey(job, q = 0) {
   return { slab: slab.done(lamps), clay: clay.done(lamps), ...(glaze.points && { glaze: glaze.done(lamps) }) };
 }
 
+// How far the clay of a slab has been drawn up or pressed in, where nobody dug. Not where a lane goes over it.
+export const swellOf = (s, x, z) => { if (!s.world) return 0; const [a, b] = cellAt(x, z), n = s.near[cellOf(x, z)]; return SQUARE * rise(a, b, s.world) * sm(1.4, 4.6, n) * sm(0, 0.2, Math.min(HALF - Math.abs(x), z - BACK, FRONT - z)) * sm(0.1, 0.34, onLane(s.lanes, x, z)); };
 export function floor(out, s, { slab: n }) {
   const g = tablet(s.squares, s.theme, { n }), p = g.attributes.position, b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -HALF + b || x > HALF - b || z < BACK + b || z > FRONT - b; let v = y; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += sm(1.4, 4, s.near[c]) * (0.03 + 0.05 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.03 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -HALF + b || x > HALF - b || z < BACK + b || z > FRONT - b; let v = y; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += swellOf(s, x, z) + sm(1.4, 4, s.near[c]) * (0.012 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.014 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
   g.computeVertexNormals(); out.geometry(g, { y: y0 });
 }
 

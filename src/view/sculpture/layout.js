@@ -27,7 +27,7 @@ import { BUILDS, choose } from './builds.js';
 import { marksOf, underOf } from './fights.js';
 import { clear } from './land.js';
 import { BACK, BAND, FRONT, HALF, HIGH, REACH, SQUARE } from './measures.js';
-import { cl } from './relief.js';
+import { cl, sm } from './relief.js';
 import { Router } from './route.js';
 import { SHELLS } from './shells.js';
 import { REACH as MARKS } from './marks.js';
@@ -44,7 +44,7 @@ const NONE = KINDS.indexOf('none'), WALL = KINDS.indexOf('wall');
 export const dug = (s, x, z) => { const k = s.squares[cellOf(x, z)]; return k !== NONE && k !== WALL; };
 const every = (squares, kind) => { const k = KINDS.indexOf(kind), out = []; squares.forEach((q, i) => { if (q === k) out.push([i % COLS, Math.floor(i / COLS)]); }); return out; };
 
-// The rock stands right behind the rearmost thing dug in each column, or far forward where nothing was.
+// The rock stands right behind the rearmost thing dug in each column where stairs come down along it. Everywhere else it is as far back as it can be, for that is where the towns are (world.js).
 function survey(squares) {
   const raw = [], near = new Float32Array(COLS * ROWS).fill(5);
   for (let x = 0; x < COLS; x++) { let m = ROWS * 0.62; for (let y = 0; y < ROWS; y++) if (squares[y * COLS + x]) { m = y; break; } raw.push(Math.min(m, ROWS * 0.62)); }
@@ -134,11 +134,11 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   all.forEach((l, n) => {
     const { made } = l, p = { tale: taleOf(l), n, name: l.name, build: l.build, x: l.x, z: l.z, turn: l.turn, y: l.y, w: l.box.w, d: l.box.d, main: l.main, sky: l.sky, home: l === home, lawn: !!l.first && /tower|cliff/.test(l.build), storeys: [], more: made.more, box: l.box }; let last = null;
     for (const { s: e, u, v, turn, F, k = 0, open, back = 0 } of made.floors) {
-      const high = e.raw ? e.high : HIGH, y = p.y + F, s = { id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : [e.f], past: e.raw ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + high, i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], out: open ? 0 : step * p.storeys.length, theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.l?.squares || null, items: e.l?.items || null };
+      const high = e.raw ? e.high : HIGH, y = p.y + F, s = { id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : [e.f], past: e.raw ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + high, i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], out: open ? 0 : step * p.storeys.length, theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.l?.squares || null, items: e.l?.items || null, world: e.theme && e.theme.slab !== false ? { kind: e.theme.kind, seed: e.theme.seed, game } : null };
       if (s.theme) Object.assign(s, { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (!s.raw) { Object.assign(s, survey(s.squares)); if (last && !last.raw && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
       p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
     }
-    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.marks = marksOf(s.squares, atlas.deeds?.get(s.level), s.id, underOf(s)); }
+    const real = p.storeys.filter((s) => !s.raw), piled = !p.storeys[0].open, at5 = piled && real.length ? spots(real) : []; for (const s of real) { s.posts = at5.map((q) => postOf(s, q)); const above = p.storeys[s.i - 1]; s.stairs = piled && above && !above.raw ? stairsOf(above, s) : null; s.way = s.stairs && [Math.min(px(s.stairs.from[0]), px(s.stairs.to[0])) - 0.16, Math.max(px(s.stairs.from[0]), px(s.stairs.to[0])) + 0.16]; s.soft = s.soft.map((v, x) => v + (Math.min(v, 2) - v) * sm(3, 9, s.way ? Math.max(0, s.way[0] - px(x), px(x) - s.way[1]) / SQUARE : 9)); s.marks = marksOf(s.squares, atlas.deeds?.get(s.level), s.id, underOf(s)); }
     p.y0 = Math.min(...p.storeys.map((s) => s.y0)); p.y1 = Math.max(...p.storeys.map((s) => s.y1)); parts.push(p); l.part = p;
   });
 
@@ -177,7 +177,7 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   const cube = (o, u, v, more) => ({ ...spin(o, u, v), turn: o.turn, ...more }), land = { seed: Math.abs(Math.floor(+game || 0)) % 2147483000, pads: [], spots: [], mesas: [], fronts: [], lakes: [], ways: [], belts: [], margin: 0.95 + 1.2 * r(), block: 0.45 + 0.55 * r(), wild: 0.5 + 1.3 * r(), room: room ? { w: room.wide, z: room.back, high: room.high } : null, country, regions };
   for (const l of all) {
     const p = l.part, { made } = l, kind = p.storeys.find((s) => s.theme)?.theme.kind || 'cellar'; for (const q of made.spots) land.spots.push({ ...cube(p, q.u, q.v), turn: p.turn + q.turn, w: q.w, d: q.d, y: p.y + q.y, hug: l.build === 'cliff' });
-    for (const s of p.storeys) if (s.open) { land.pads.push({ x: s.at.x, z: s.at.z, y: p.y + (p.sky ? 0 : Math.max(0, s.F - p.y)), kind: p.sky ? 'clouds' : s.theme.kind, reach: 2.5 }); if (!p.sky) land.spots.push({ ...s.at, w: HALF, d: (FRONT - BACK) / 2, y: s.F + 0.2, slab: { F: s.F, k: s.k, sway: s.sway, id: s.id, near: s.near, lanes: s.lanes, wall: s.theme.wall } }); } if (!p.storeys[0].open) land.pads.push({ x: p.x, z: p.z, y: p.y, kind, reach: 3 }); land.fronts.push({ ...cube(p, 0, made.D), w: Math.min(made.L, made.R), y: p.y + 0.1 });
+    for (const s of p.storeys) if (s.open) { land.pads.push({ x: s.at.x, z: s.at.z, y: p.y + (p.sky ? 0 : Math.max(0, s.F - p.y)), kind: p.sky ? 'clouds' : s.theme.kind, reach: 2.5 }); if (!p.sky) land.spots.push({ ...s.at, w: HALF, d: (FRONT - BACK) / 2, y: s.F + 0.2, slab: { F: s.F, k: s.k, sway: s.sway, id: s.id, near: s.near, lanes: s.lanes, wall: s.theme.wall, world: s.world } }); } if (!p.storeys[0].open) land.pads.push({ x: p.x, z: p.z, y: p.y, kind, reach: 3 }); land.fronts.push({ ...cube(p, 0, made.D), w: Math.min(made.L, made.R), y: p.y + 0.1 });
     const { mesa, lake, ring } = made.more; if (mesa) land.mesas.push({ ...cube(p, mesa.u, mesa.v), w: mesa.w, d: mesa.d, y: p.y + mesa.y }); if (lake) land.lakes.push({ ...cube(p, lake.u, lake.v), rx: lake.rx, rz: lake.rz, y: p.y + lake.y, kind: lake.kind }); if (ring?.kind === 'plaza') land.spots.push({ ...cube(p, ring.u, ring.v), w: ring.r * 0.75, d: ring.r * 0.75, y: p.y }); else if (ring) land.lakes.push({ ...cube(p, ring.u, ring.v), rx: ring.r - 0.4, rz: ring.r - 0.4, y: p.y - 0.12, kind: ring.kind });
   }
   for (const f of flights) if (!f.sky) { const h = f.long / 2 + 0.1, s = Math.sin(f.turn), c = Math.cos(f.turn); land.ways.push({ kind: 'steps', wide: 0.16, pts: [[f.x - s * h, f.hi, f.z - c * h, 0, 0], [f.x + s * h, f.lo, f.z + c * h, 0, 2 * h]], spans: [] }); } const cut = land.ways.length;

@@ -9,13 +9,13 @@ import { BACK, FRONT, HALF, HIGH, UNDER, cellOf, rockOf } from './layout.js';
 import { PI, cl, fr, hs, n3, sm } from './relief.js';
 import { SHELLS } from './shells.js';
 import { SKIN, bend, swayOf } from './slabs.js';
-import { FINE, HOT, PALE, carve, mossOf } from './storey.js';
+import { FINE, HOT, PALE, carve, mossOf, swellOf } from './storey.js';
 
 export function cutOpen(job, q = 0) {
   const fine = FINE[q], clay = new Dough(), slab = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab }), p = g.attributes.position, c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
   // The skin is pressed about where nobody dug, and takes the colours of the ground the farther it is from what was dug.
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = job.near[cellOf(x, z)], [X, Z] = bend(k, x, z), free = y > 0.05 ? sm(1.2, 4, n) : 0; let v = y; if (KINDS[job.squares[cellOf(x, z)]] === 'wall' && y > 0) v = y * 0.85; else v += free * (0.02 + 0.045 * n3(x * 2.2, z * 2.6, job.id, 4) + 0.02 * n3(x * 6, z * 6, job.id, 2)); p.setXYZ(i, X, FL + swayOf(s, x, z) + v, Z);
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = job.near[cellOf(x, z)], [X, Z] = bend(k, x, z), free = y > 0.05 ? sm(1.2, 4, n) : 0; let v = y; if (KINDS[job.squares[cellOf(x, z)]] === 'wall' && y > 0) v = y * 0.85; else v += swellOf(job, x, z) + free * (0.02 + 0.025 * n3(x * 2.2, z * 2.6, job.id, 4) + 0.015 * n3(x * 6, z * 6, job.id, 2)); p.setXYZ(i, X, FL + swayOf(s, x, z) + v, Z);
     if (free > 0) { const patch = n3(x * 0.9, z * 1.1, job.id % 29, 7) + 0.35 * n3(x * 3.3, z * 3.3, 4, job.id % 17); tone.copy(rock).lerp(top, sm(0.55 - job.ground.cover, 0.9 - job.ground.cover, patch + 0.2)); was.setRGB(c.getX(i), c.getY(i), c.getZ(i)).lerp(tone, sky ? 0.3 * free : 0.75 * sm(0.1, 0.8, free + 0.3 * patch)); c.setXYZ(i, was.r, was.g, was.b); }
   }
   g.computeVertexNormals(); slab.geometry(g); lanes(clay, s, (x, z) => { const [X, Z, t] = bend(k, x, z); return [X, FL + swayOf(s, x, z), Z, t]; });

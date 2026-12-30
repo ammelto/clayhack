@@ -1,12 +1,13 @@
 // The ground the finished dungeon stands on, as on the table of a model railway: broken rock, meadows and ash, by what lies near, with level places where something stands, roads from
-// one part to the next, a brook and lakes. How high the clay is at any place, and what grows there. It is all worked out from plain numbers. No three.js here.
+// one part to the next, a brook and lakes. How high the clay is at any place; what grows there is in wilds.js. It is all worked out from plain numbers. No three.js here.
 //
 //   Land { seed, pads: [{ x, z, y, kind }], spots: [{ x, z, turn, w, d, y, sunk }], mesas, fronts, lakes: [{ x, z, rx, rz, turn, y, kind }], ways: [{ kind, pts: [[x, y, z, air]] }], belts, margin, block, wild, room, country, regions }      the last two: what the land is like, and what has happened to it (scenes.js)
 //      spots: where the ground has to be level. One with `slab`, { F, k, near, lanes, id, sway, wall }, is a level that is part of the land (slabs.js). fronts: { x, z, turn, w, y } what is open to the front, so that no hill may stand before it. air: the road is on a bridge there. belts: { x0, z0, x1, z1, r } where
 //      the table goes on between two things
 import { COLS, ROWS } from '../../protocol.js';
+import { rise } from '../swell.js';
+import { SQUARE } from './measures.js';
 import { cl, hs, n3, sm } from './relief.js';
-import { growsAt } from './scenes.js';
 import { MID, SKIN, cellAt, floorAt, onLane, unbend } from './slabs.js';
 
 export const SOLE = 1.5, ROAD = 0.24, STREAM = 0.5;      // how thick the ground is at the front, and how wide a road and a brook are to each side
@@ -20,11 +21,16 @@ export const away = (o, x, z) => { const [u, v] = inside(o, x, z); return Math.h
 // what was dug.
 function over(o, x, z) {
   const { slab: s } = o, [u, v] = inside(o, x, z), U = cl(u, -o.w, o.w), V = cl(v, -o.d, o.d), [a, b] = cellAt(U, V + MID), X = cl(a, 0, COLS - 1.001), Z = cl(b, 0, ROWS - 1.001), i = Math.floor(X), j = Math.floor(Z), f = X - i, g = Z - j, n = (p, q) => s.near[q * COLS + p], out = Math.hypot(u - U, v - V), room = Math.min(9, (n(i, j) * (1 - f) + n(i + 1, j) * f) * (1 - g) + (n(i, j + 1) * (1 - f) + n(i + 1, j + 1) * f) * g + Math.hypot(a - X, b - Z)) + 30 * out;
-  const from = Math.max(0.9, 1.7 + 1.5 * n3(x * 1.1, z * 1.1, s.id % 23, 6) + 0.5 * n3(x * 4, z * 4, s.id % 23, 2)), lap = sm(from, from + 1.2, room), lane = onLane(s.lanes, u, v + MID), top = floorAt(s, U, V + MID) + SKIN, bump = 0.03 + sm(from, from + 5, room) * (0.1 + 0.17 * n3(x * 0.9, z * 0.9, s.id % 19, 3) + 0.05 * n3(x * 3, z * 3, 4, s.id % 13)), y = top + bump, low = top - 0.03; return { y: (lane < 0.32 ? low + (y - low) * sm(0.09, 0.32, lane) : y) * lap + (top - 0.42) * (1 - lap), lap, room, seam: sm(from + 5, from + 0.5, room), out };
+  const from = Math.max(0.9, 1.7 + 1.5 * n3(x * 1.1, z * 1.1, s.id % 23, 6) + 0.5 * n3(x * 4, z * 4, s.id % 23, 2)), lap = sm(from, from + 1.2, room), lane = onLane(s.lanes, u, v + MID), top = floorAt(s, U, V + MID) + SKIN, bump = 0.03 + (s.world ? SQUARE * rise(a, b, s.world) * sm(1.4, 4.6, room) * sm(0.1, 0.34, lane) : 0) + sm(from, from + 5, room) * (0.1 + 0.17 * n3(x * 0.9, z * 0.9, s.id % 19, 3) + 0.05 * n3(x * 3, z * 3, 4, s.id % 13)), y = top + bump, low = top - 0.03; return { y: (lane < 0.32 ? low + (y - low) * sm(0.09, 0.32, lane) : y) * lap + (top - 0.42) * (1 - lap), lap, room, seam: sm(from + 5, from + 0.5, room), out };
 }
 const inLake = (o, x, z) => { const [u, v] = local(o, x, z), a = Math.atan2(v / o.rz, u / o.rx); return Math.hypot(u / o.rx, v / o.rz) / (1 + (o.even ? 0 : 0.07 * Math.sin(3 * a + o.x) + 0.05 * Math.sin(5 * a + o.z))); };      // 1 at the shore
 // No nearer than this, which is quicker to say than how far it is.
 const spans = new WeakMap(), least = (o, x, z) => { let r = spans.get(o); if (r === undefined) spans.set(o, (r = Math.hypot(o.w, o.d) + (o.slab ? 1.7 : 0))); return Math.hypot(x - o.x, z - o.z) - r; };
+// What of the land matters to whatever lies between here and there.
+export function landBy(land, a0, b0, dx, dz) {
+  const by = (o, far) => o.x > a0 - far && o.x < a0 + dx + far && o.z > b0 - far && o.z < b0 + dz + far, ways = land.ways.flatMap((w) => { if (w.kind === 'steps') return w.pts.some((p) => by({ x: p[0], z: p[2] }, 6)) ? [w] : []; const list = []; let run = null; for (const p of w.pts) { if (by({ x: p[0], z: p[2] }, 4.5)) (run ||= []).push(p); else if (run) { list.push(run); run = null; } } if (run) list.push(run); return list.filter((l) => l.length > 1).map((pts) => ({ kind: w.kind, hot: w.hot, wide: w.wide, pts })); });
+  return { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d)))), fronts: land.fronts.filter((o) => by(o, 20)) };
+}
 export const clear = (land, x, z) => { let best = 99; for (const o of land.spots) if (least(o, x, z) < best) best = Math.min(best, away(o, x, z)); return best; };
 
 // How high the land is by itself, before anything is done to it: what stands near, and mountains where nothing does.
@@ -63,15 +69,4 @@ export function ground(land, x, z, keep = new Map(), roads = true) {
   if (free > 0.3) y = Math.max(y, bank); let past = free - land.margin; for (const o of land.lakes) past = Math.min(past, (inLake(o, x, z) - 1) * Math.min(o.rx, o.rz) - 1.3); for (const o of land.belts) { const dx = o.x1 - o.x0, dz = o.z1 - o.z0, t = cl(((x - o.x0) * dx + (z - o.z0) * dz) / (dx * dx + dz * dz || 1)); past = Math.min(past, Math.hypot(x - o.x0 - t * dx, z - o.z0 - t * dz) - o.r + 1); } if (past > -3) for (const w of land.ways) { const o = onWay(w, x, z, 6); if (o) past = Math.min(past, o.off - 1.3); }
   past += 0.7 * n3(x * 0.2, z * 0.2, 9, 5) + 0.15 * n3(x * 0.9, z * 0.9, 9, 5); const sole = -SOLE, lean = 0.9 + 0.22 * (y + SOLE), fall = cl(past / lean); y += (sole - y) * sm(0, 1, fall); if (fall > 0.15) wet = 0;
   return { y: Math.max(sole, y), slab, seam, tone, fall, past: past - lean, out: fall >= 1, wet, hot, road, free, shore, bank, id: b.id, crack: sm(0, 0.1, b.e) };
-}
-// What grows on it or lies about, for whoever has the models: [{ kind, x, y, z, turn, scale, hue }]. Nothing grows on a road, or in front of the treasure room.
-export function growth(land, { x0, x1, z0, z1 }) {
-  const out = [], many = Math.min(1100, Math.round((x1 - x0) * (z1 - z0) * 0.34)); let seed = (Math.abs(land.seed | 0) % 2147483000) + 17; const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }, keep = new Map(); for (let k = 0; k < 5; k++) r();
-  for (let k = 0; k < many * 3 && out.length < many; k++) {
-    const x = x0 + (x1 - x0) * r(), z = z0 + (z1 - z0) * r(), pick = r(), turn = r() * 6.28, size = r(), hue = r(), thick = 0.5 + 0.9 * n3(x * 0.17, z * 0.17, 5, 2); if (land.room && z > land.room.z && Math.abs(x) < land.room.w + 1) continue; const g = ground(land, x, z, keep); if (g.fall > 0.05 || g.wet || g.road || g.shore < 0.35) continue;
-    const tale = growsAt(land, x, z, r()), list = Object.entries(tale.grow || land.country.grow), all = list.reduce((a, q) => a + q[1], 0); let t = pick * all, kind = list[0][0]; for (const [name, w] of list) { t -= w; if (t <= 0) { kind = name; break; } } const big = /tree|pillar|horns|spikes/.test(kind); const on = g.slab && g.free < 0.35; if (on ? big || g.slab.room < 4.5 || hue > 0.6 : g.free < (big ? 0.6 : 0.35) || (big && hue > thick)) continue;
-    const e = 0.22, steep = Math.hypot(ground(land, x + e, z, keep).y - ground(land, x - e, z, keep).y, ground(land, x, z + e, keep).y - ground(land, x, z - e, keep).y) / (2 * e); if (steep > (big ? 0.5 : 0.8)) continue;
-    // Nothing tall hides what is behind it.
-    if (big && land.fronts.some((f) => { const [u, v] = local(f, x, z); return v > 0 && v < 4 && Math.abs(u) < f.w; })) continue; if (out.some((o) => Math.hypot(o.x - x, o.z - z) < (big && /tree|pillar|horns|spikes/.test(o.kind) ? 0.78 : 0.42))) continue; out.push({ kind, x, y: g.y, z, turn, scale: 0.8 + 0.6 * size, hue, leaves: tale.leaves === undefined ? land.country.leaves : tale.leaves, crown: tale.crown || land.country.crown });
-  } return out;
 }

@@ -1,7 +1,13 @@
 // A worker that cuts the clay of the finished dungeon (storey.js, rest.js), so that nothing on the page waits for it. Each point is packed small: a tower has millions.
+// Asked for the town of a floor it works out the world that was built on it, and of a piece of the ground what is out there (world.js).
 import { pack } from './dough.js';
 import { cut } from './rest.js';
+import { thingsOf } from './world.js';
 
+const lump = (out, name, piece) => { if (piece.index.length) out[name] = pack(piece); };
 self.onmessage = ({ data: { key, job, q } }) => {
-  try { const out = {}; for (const [name, piece] of Object.entries(cut(job, q))) if (piece.index.length) out[name] = pack(piece); self.postMessage({ key, out }, Object.values(out).flatMap((p) => [p.position.buffer, p.normal.buffer, p.color.buffer, p.index.buffer])); } catch (e) { self.postMessage({ key, error: String(e?.stack || e) }); }
+  try {
+    const out = {}; let things = null; if (q === 'town') { const all = thingsOf(job); ({ things } = all); lump(out, 'town', all.town); } else for (const [name, piece] of Object.entries(cut(job, q))) lump(out, name, piece);
+    self.postMessage({ key, out, things }, [...Object.values(out).flatMap((p) => [p.position.buffer, p.normal.buffer, p.color.buffer, p.index.buffer]), ...(things ? [things.at.buffer, things.tint.buffer] : [])]);
+  } catch (e) { self.postMessage({ key, error: String(e?.stack || e) }); }
 };

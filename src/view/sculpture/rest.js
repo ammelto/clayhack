@@ -2,7 +2,7 @@
 // a deep room, what is on the roofs, and the clouds under the Planes. Like the floors (storey.js, open.js) it is cut in a worker from plain numbers, each thing as it lies in its own place.
 import { Color, SRGBColorSpace } from 'three';
 import { Dough } from './dough.js';
-import { SOLE, STREAM, ground, onWay } from './land.js';
+import { SOLE, STREAM, ground, landBy, onWay } from './land.js';
 import { BACK, FRONT, HALF, HIGH, UNDER, rockOf } from './layout.js';
 import { cutOpen, walled } from './open.js';
 import { highOf, mark } from './marks.js';
@@ -35,8 +35,7 @@ export function restOf(layout) {
   // The ground, in tiles. Each is told only of what is near it.
   const { x0, x1, z0, z1 } = layout.box, nx = Math.ceil((x1 - x0) / TILE), nz = Math.ceil((z1 - z0) / TILE), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-    const a0 = x0 + i * dx, b0 = z0 + j * dz, by = (o, far) => o.x > a0 - far && o.x < a0 + dx + far && o.z > b0 - far && o.z < b0 + dz + far, ways = land.ways.flatMap((w) => { if (w.kind === 'steps') return w.pts.some((p) => by({ x: p[0], z: p[2] }, 6)) ? [w] : []; const list = []; let run = null; for (const p of w.pts) { if (by({ x: p[0], z: p[2] }, 4.5)) (run ||= []).push(p); else if (run) { list.push(run); run = null; } } if (run) list.push(run); return list.filter((l) => l.length > 1).map((pts) => ({ kind: w.kind, hot: w.hot, wide: w.wide, pts })); });
-    const mine = { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d)))), fronts: land.fronts.filter((o) => by(o, 20)) }; let high = -SOLE, any = false; const keep = new Map(); for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6; v++) { const g = ground(mine, a0 + (u * dx) / 6, b0 + (v * dz) / 6, keep); any ||= !g.out; high = Math.max(high, g.y); } if (!any) continue; for (const o of [...land.spots, ...land.mesas]) if (by(o, 8)) high = Math.max(high, o.y + 0.6); out.push({ what: 'hill', on: flat, box: [a0, b0, a0 + dx, b0 + dz], y0: -SOLE, y1: high + 1.2, land: mine });
+    const a0 = x0 + i * dx, b0 = z0 + j * dz, by = (o, far) => o.x > a0 - far && o.x < a0 + dx + far && o.z > b0 - far && o.z < b0 + dz + far, mine = landBy(land, a0, b0, dx, dz); let high = -SOLE, any = false; const keep = new Map(); for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6; v++) { const g = ground(mine, a0 + (u * dx) / 6, b0 + (v * dz) / 6, keep); any ||= !g.out; high = Math.max(high, g.y); } if (!any) continue; for (const o of [...land.spots, ...land.mesas]) if (by(o, 8)) high = Math.max(high, o.y + 0.6); out.push({ what: 'hill', on: flat, box: [a0, b0, a0 + dx, b0 + dz], y0: -SOLE, y1: high + 1.2, land: mine });
   }
   return out.map((o, n) => ({ ...o, on: { x: o.on.x, z: o.on.z, turn: o.on.turn }, id: layout.storeys.length + n }));
 }
@@ -111,10 +110,11 @@ function plaza(out, { y0, r: R, theme, seed }, { ds, post: [round] }, q, wet) {
 }
 
 // ---- on top of a section ----
-// Rough rock with moss on it, higher behind than in front.
-function crag(out, { y1, wide: A, theme, seed, sky }, { ds }) {
-  const base = sky ? CLOUD : new Color(theme.wall), D = (DEEP[1] - DEEP[0]) / 2 + 0.05, N = Math.round((2 * A) / ds / 1.4), M = Math.round((2 * D) / ds / 1.4);
-  out.grid(N, M, (a, b, p, c) => { const x = (a / N - 0.5) * 2 * A, z = (0.5 - b / M) * 2 * D, e = cl(Math.min(A - Math.abs(x), D - Math.abs(z)) / 0.5), n = n3(x * 0.6, z * 0.8, seed, 2), ridge = 1 - 2 * Math.abs(n3(x * 0.9, z * 1.1, seed, 5)), y = -0.12 + (0.3 + 0.16 * n + 0.6 * Math.max(0, -z / D) * (0.6 + 0.4 * n3(x * 0.8, 1, seed, 1)) + (sky ? 0 : 0.14 * ridge) + 0.05 * n3(x * 3, z * 3, seed, 7)) * Math.sqrt(e); p.set(x, y1 + y, ZM + z); c.copy(base).lerp(PALE, 0.1 + 0.25 * Math.max(0, y) + 0.06 * n); if (!sky) c.lerp(mossOf(theme), 0.7 * sm(-0.1, 0.35, n3(x * 0.8, z, seed, 9)) * sm(0.75, 0.2, ridge)); });
+// Rough rock with moss on it, higher behind than in front: how high it is at x, and z from its middle, and how much of a ridge there is.
+export function cragAt({ y1, wide: A, seed, sky }) { const D = (DEEP[1] - DEEP[0]) / 2 + 0.05; return (x, z) => { const e = cl(Math.min(A - Math.abs(x), D - Math.abs(z)) / 0.5), n = n3(x * 0.6, z * 0.8, seed, 2), ridge = 1 - 2 * Math.abs(n3(x * 0.9, z * 1.1, seed, 5)); return { y: y1 - 0.12 + (0.3 + 0.16 * n + 0.6 * Math.max(0, -z / D) * (0.6 + 0.4 * n3(x * 0.8, 1, seed, 1)) + (sky ? 0 : 0.14 * ridge) + 0.05 * n3(x * 3, z * 3, seed, 7)) * Math.sqrt(e), e, n, ridge, D, mid: ZM }; }; }
+function crag(out, job, { ds }) {
+  const { y1, wide: A, theme, seed, sky } = job, base = sky ? CLOUD : new Color(theme.wall), high = cragAt(job), { D } = high(0, 0), N = Math.round((2 * A) / ds / 1.4), M = Math.round((2 * D) / ds / 1.4);
+  out.grid(N, M, (a, b, p, c) => { const x = (a / N - 0.5) * 2 * A, z = (0.5 - b / M) * 2 * D, { y, n, ridge } = high(x, z); p.set(x, y, ZM + z); c.copy(base).lerp(PALE, 0.1 + 0.25 * Math.max(0, y - y1) + 0.06 * n); if (!sky) c.lerp(mossOf(theme), 0.7 * sm(-0.1, 0.35, n3(x * 0.8, z, seed, 9)) * sm(0.75, 0.2, ridge)); });
 }
 // A way over the roof, between two walls with teeth.
 function deck(out, { y1, wide: A, theme }, { ds }) {
