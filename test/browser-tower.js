@@ -44,6 +44,6 @@ export function sheet(times = [], wide = 640, cols = 3) {
 }
 // Goes through all of a trip that is held, with the camera of the game, and tells when the shoulder of somebody at the table was in the picture (view/person.js): there should be none.
 export function shoulders() {
-  const { stage: s, map } = g(), p = map.passage, j = p.journey, out = []; for (let t = 0; t < j.end; t += 1 / 12) { shot(t); for (const [who, q] of [['the sculptor', j.sculptor], ['the other one', j.mate]]) if (q.g.visible) for (const a of q.arms) { const v = p.view.tower.localToWorld(a.shoulder.clone()).project(s.camera); if (Math.abs(v.z) < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) out.push([who, a.s, +t.toFixed(2), +v.x.toFixed(2), +v.y.toFixed(2)]); } } return out;
+  const { stage: s, map } = g(), p = map.passage, j = p.journey, out = []; for (let t = 0; t < j.end; t += 1 / 12) { shot(t); for (const [who, q] of [['the sculptor', j.sculptor], ['on the left', j.mates[0]], ['on the right', j.mates[1]]]) if (q.g.visible) for (const a of q.arms) { const v = p.view.tower.localToWorld(a.shoulder.clone()).project(s.camera); if (Math.abs(v.z) < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) out.push([who, a.s, +t.toFixed(2), +v.x.toFixed(2), +v.y.toFixed(2)]); } } return out;
 }
 export function free() { sheet(); if (live) g().stage.hidden = live; live = null; g().map.clear(); }
