@@ -200,6 +200,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
     How a creature gets about (`moves`) and how heavy a thing is (`heft`) come from `scripts/gen-tables.c`. Things that look alike have the same heft, so that a dent gives nothing away.
 - `src/models/late.js` says how far along the game a creature belongs, from 0 to 1, by the difficulty NetHack gives it. Early things are to be heavy and warm, later ones more intricate and uneasy.
   A creature keeps its place wherever it is met. Only the hero moves along it, one step with each of NetHack's nine rank titles.
+- `src/models/form/` is how everything is to be made in the end, instead of with the kit's own animals and eyes: `shapes.js` has what hands make of clay, `marks.js` what fingers leave on it,
+  `rules.js` the measures from early to late, and `figure.js` puts it together, with seams rubbed over. So far the gnome (`creatures/gnome.js`) and the grown dragons (`bodies/drake.js`) are.
+  A creature has to stay under 20,000 points, since it is sculpted while you play (`test/form.test.js`).
   - `src/view/boulder.js` is how a boulder lies and turns over. Where nothing has been dug yet it shoves the clay up before it (`shoving` in `stir.js`, drawn by `slab.js`).
   - `src/view/stir.js` has how new squares come up out of the clay, and how banners, mushrooms and urns give when somebody passes or something explodes.
   - `src/view/rooms.js` tells shops, temples and throne rooms apart, once the player can, so that their walls get a trim (`src/models/decor/trims.js`).
