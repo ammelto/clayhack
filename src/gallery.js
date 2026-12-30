@@ -1,4 +1,4 @@
-// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | hands | sculptors | class | spells, or ?name=newt
+// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | lots | hands | sculptors | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
@@ -15,7 +15,9 @@ import { wornOn } from './game/pack.js';
 import { everyone, roleOf } from './game/roles.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
+import { BITS, LOTS, STYLES, WILD, WORLDS, workOf } from './view/diorama.js';
 import { arm } from './view/hands.js';
+import { tones } from './view/tablet.js';
 import { THEME_NAMES, themeFor } from './view/themes.js';
 
 const WAYS = THEME_NAMES.map((n) => themeFor(n, n)).filter((t, i, l) => t.walls !== 'plain' && l.findIndex((o) => o.walls === t.walls) === i).map((t) => `${t.walls}/${t.wall.toString(16)}/${t.floor.toString(16)}`);
@@ -23,6 +25,15 @@ const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], 
 const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 6, tool: 3, rock: 7, chain: 6, ball: 6 };
 const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
 const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], ['low boots']], [['red dragon scale mail'], ['cloak of protection', 13], ['dwarvish iron helm'], ['x amulet', 6]], [['robe', 1], ['cornuthaum'], ['speed boots'], ['x ring', 1, 'ring1'], ['x ring', 4, 'ring2']], [['Hawaiian shirt'], ['alchemy smock', 15], ['fedora'], ['blindfold']]];
+// Whole buildings as they stand on the slab of their place, all their parts set on, in its colour: ?show=lots&kind=mines,garden. With &wild=1 it is what lies about there.
+function lotsOf(kinds) {
+  return kinds.flatMap((kind) => { const own = WORLDS[kind], theme = themeFor(kind, kind); if (q.get('wild')) return [...new Set([...WILD[kind], ...own.bits])].map((name) => ({ theme, name, lot: [{ model: name, big: BITS[name][0], x: 0, y: 0, z: 0, turn: 0 }] })); return [...new Set([...own.homes, ...own.more, ...own.great, own.wonder])].flatMap((name) => (LOTS[name].base === 'pillar' ? STYLES[kind].map((label, style) => [label, style]) : [[name, 0]]).map(([label, style]) => { let game = 0, w; do w = workOf({ name }, theme, game++); while (LOTS[name].base === 'pillar' && !w.base.includes(`-${style}-`)); return { theme, name: label, lot: [{ model: w.base, big: w.big, x: 0, y: 0, z: 0, turn: 0 }, ...w.parts] }; })); });
+}
+async function build({ lot, theme }) {
+  const g = new THREE.Group(), { pale, cream } = tones(theme), tint = pale.clone().lerp(cream, 0.14); g.scale.setScalar(+q.get('big') || 0.4);
+  for (const { model, big: k, x, y, z, turn } of lot) { const def = scenery.find((d) => d.name === model), m = (await shelf.want({ kind: def ? 'scenery' : 'decor', name: model })).clone(); let one = !!def?.tint; m.traverse((o) => { if (!o.isMesh || !one) return; one = false; o.material = o.material.clone(); o.material.color.multiply(tint); }); m.scale.setScalar(k); m.position.set(x, y, z); m.rotation.y = turn; g.add(m); }
+  return g;
+}
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]
   : show === 'ranks' ? [1, 3, 6, 10, 14, 18, 22, 26, 30].map((level) => ({ kind: 'creature', name: q.get('hero') || 'tourist', letter: '@', color: 15, level, label: `Level ${level}` }))
   : show === 'heroes' ? (q.get('levels') || '1,14,30').split(',').flatMap((level) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, level: +level, label: `${name} ${level}`, ...(q.get('wear') && { wears: Object.fromEntries(q.get('wear').split(',').map((n) => [wornOn(object(n)), object(n, n === 'x amulet' ? 6 : 3)])) }) })))
@@ -39,6 +50,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-carry', 'arm-fore', 'arm-upper', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
   : show === 'sculptors' ? Object.keys(SCULPTORS).map((by) => ({ kind: 'prop', name: q.get('hand') || 'hand-brush', by, label: by }))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
+  : show === 'lots' ? lotsOf((q.get('kind') || 'mines').split(','))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^class-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))
   : show === 'spells' ? props.filter((d) => /^spell:/.test(d.name)).map((d) => ({ kind: 'prop', name: d.name, label: d.name.slice(6), lift: 0.45 }))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
@@ -56,7 +68,7 @@ r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeigh
 const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'sculptors' ? 0.3 : 1, wide = cols * 1.25 + 0.2, apart = +q.get('apart') || 1.9, tall = rows * apart * 0.79, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
 cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); if (q.get('apart')) cam.position.set(0, dist * 0.72, dist * 0.72); cam.lookAt(0, q.get('apart') ? 0 : 0.3, 0); cam.updateMatrixWorld(); let left = specs.length;
 specs.forEach(async (s, i) => {
-  const m = (await shelf.want(s.holds ? { ...s, holds: undefined } : s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * apart; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); if (q.get('up') && m.userData.flat) { m.rotation.set(1.1, 0, 0); m.position.y += 0.4; } if (s.holds) arm(m, (slot) => s.holds[slot], false); scene.add(m);
+  const m = s.lot ? await build(s) : (await shelf.want(s.holds ? { ...s, holds: undefined } : s)).clone(), x = (i % cols - (cols - 1) / 2) * 1.25, z = (Math.floor(i / cols) - (rows - 1) / 2) * apart; m.position.set(x, s.lift || 0, z); if (big !== 1) m.scale.multiplyScalar(big); m.rotation.y += m.userData.facesCamera ? 0 : +(q.get('turn') ?? 0.3); if (q.get('up') && m.userData.flat) { m.rotation.set(1.1, 0, 0); m.position.y += 0.4; } if (s.holds) arm(m, (slot) => s.holds[slot], false); scene.add(m);
   const n = document.createElement('span'), p = new THREE.Vector3(x, 0, z + (q.get('apart') ? 0.42 : 0.5)).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 let f = 0; setInterval(() => { boil(f++); r.render(scene, cam); }, 1000 / 12);
