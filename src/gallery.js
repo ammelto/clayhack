@@ -5,6 +5,8 @@ import { SCULPTORS } from './models/props/hands.js';
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { MARKS } from './models/bodies/marks.js';
+import { FLOORS } from './models/form/floor.js';
+import { WALLS } from './models/form/wall.js';
 import { wornOn } from './game/pack.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
@@ -31,7 +33,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'spells' ? props.filter((d) => /^spell:/.test(d.name)).map((d) => ({ kind: 'prop', name: d.name, label: d.name.slice(6), lift: 0.45 }))
   : show === 'sack' ? [{ kind: 'prop', name: 'pocket' }]
   : show === 'floors' ? Object.keys(MARKS).flatMap((m) => [0, 1, 2].map((variant) => ({ kind: 'terrain', sym: 'S_room', form: `slab/${m}/${q.get('accent') || '4a72c4'}`, variant, name: variant ? '' : m })))
-  : show === 'decor' ? [...decor.filter((d) => !d.bed).map((d) => ({ kind: 'decor', name: d.name })), ...['brick', 'rock', 'block', 'spike'].map((form) => ({ kind: 'terrain', sym: 'S_hwall', form, variant: 0, name: form })), ...['flag', 'earth', ...Object.keys(MARKS).map((m) => `slab/${m}/c8503c`)].map((form) => ({ kind: 'terrain', sym: 'S_room', form, variant: 0, name: form }))]
+  : show === 'decor' ? [...decor.filter((d) => !d.bed).map((d) => ({ kind: 'decor', name: d.name })), ...WALLS.map((form) => ({ kind: 'terrain', sym: 'S_hwall', form: `${form}/s/head`, variant: 0, name: form })), ...[...FLOORS, ...Object.keys(MARKS).map((m) => `slab/${m}/c8503c`)].map((form) => ({ kind: 'terrain', sym: 'S_room', form, variant: 0, name: form }))]
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
 const from = +q.get('from') || 0, specs = all.slice(from, from + (+q.get('n') || 999));

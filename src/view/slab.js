@@ -55,8 +55,20 @@ float grain(vec2 p){
 const SHAPE = /* glsl */`${BASICS}${SITES}${GRAIN}
 uniform sampler2D uCells; uniform float uMost; uniform float uBank; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
 vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, and whether it is a floor, with how raw it is, in eighths, times two on top
-// A slab is rolled out and then ribbed, which leaves it smooth: slow lumps, and the long faint lines of the rib. tools is how much is left of those.
-float handled(vec2 p, float tools){ return 0.05 * sNoise(p * 0.4 + 5.0) + 0.012 * sNoise(p * 1.1 + 60.0) + tools * 0.007 * sNoise(vec2(p.x * 0.22 + 3.0, (p.y + 0.35 * sin(p.x * 0.16)) * 6.5)); }
+// A slab is pressed together out of lumps, and then smeared smooth with the fingers, one stroke beside the other: each is a shallow trough as wide as two fingers, deepest where the hand came
+// down, and leaves a low ridge of clay between itself and the next. Where something was dug the hand went round it, so there the strokes follow the edge. tools is how much is left of them,
+// d how far it is to the nearest floor.
+float smear(float along, float across, float seed){
+  float row = floor(across), v = fract(across) - 0.5, u = along / 3.1 + 0.62 * row + 0.5 * sHash(vec2(row, seed)), t = fract(u), n = floor(u), firm = 0.75 + 0.5 * sHash(vec2(n, row + seed));
+  float trough = 1.0 - 4.0 * v * v, fade = sSoft((t - 0.25 * v * v) / 0.16) * sSoft((1.0 - t) / 0.75);      // it runs out slowly
+  return -trough * fade * firm;
+}
+float handled(vec2 p, float tools, float d){
+  float lumps = 0.05 * sNoise(p * 0.4 + 5.0) + 0.02 * sNoise(p * 1.1 + 60.0), near = 1.0 - sSoft((d - 1.5) / 0.5), far = 0.0, round_ = 0.0;
+  if (near < 1.0) { vec2 q = vec2(p.x * 0.866 + p.y * 0.5, p.y * 0.866 - p.x * 0.5); q.y += 1.1 * sNoise(p * 0.17 + 3.0) + 0.12 * sNoise(p * 0.7); far = smear(q.x, q.y / 0.54, 1.0); }
+  if (near > 0.0) round_ = smear(p.x - p.y, (d - 0.42 + 0.03 * sNoise(p * 1.3)) / 0.36, 9.0) * sSoft((d - 0.42) / 0.1);
+  return lumps + tools * mix(0.026 * far, 0.032 * round_, near);
+}
 // The only marks there are: where a piece is joined on (diorama.js). x: how much higher that leaves the clay, y: how much of its own lumps it keeps.
 vec2 joined(vec2 p, vec4 s){
   if (s.a <= 0.0) return vec2(0.0, 1.0); vec2 o = p - s.xy, scar = scarAt(p); float l = length(o), r = footAt(p, o), in_ = l - r, h = 0.0, torn = scar.g, still = left(p, s);
@@ -104,7 +116,7 @@ void main(){
     if (q.b < 8.0) top = min(top, mix(uMost, q.b + ${f(CLIMB)} * max(0.0, o.y - 0.5) + 14.0 * max(0.0, 0.5 - o.y) + (q.a > 0.5 ? 3.5 : 4.5) * u, down));
     if (q.r > 0.0 && q.a > 0.5 && j > -3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
-  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x)); vec4 site = siteAt(p); vec2 join = joined(p, site), ground = groundAt(p); if (ground.g > 0.0) w += grain(p) * ground.g * sSoft((d - 0.7) / 0.6) * (1.0 - raw); w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
+  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x), d); vec4 site = siteAt(p); vec2 join = joined(p, site), ground = groundAt(p); if (ground.g > 0.0) w += grain(p) * ground.g * sSoft((d - 0.7) / 0.6) * (1.0 - raw); w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
   float rim = (d - 0.3) / 0.085; h += 0.055 * exp(-rim * rim) * (1.0 - raw);      // a finished edge is rolled
   if (shoved) {
     vec2 way = uPush.zw - uPush.xy, o = p - uPush.zw; float l = length(way), far = max(0.0, length(p - uPush.xy - way * (l > 0.0 ? clamp(dot(p - uPush.xy, way) / (l * l), 0.0, 1.0) : 0.0)) - 0.38) - 0.12 + rough, r = length(o), front = sSoft(0.7 + dot(o, l > 0.0 ? way / l : vec2(0.0)) / max(r, 0.01)), lie = (r - 0.74) / 0.2;
@@ -172,7 +184,7 @@ export class Slab {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
     this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = 1 / k;
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: u.uCells, uBank: u.uBank, uGround: u.uGround, uGrain: u.uGrain, uSites: u.uSites, uWhere: u.uWhere, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
-    const m = clay(0xffffff, { scale: 1.6, prints: 0.25, shine: 0.4, boil: 0 }), compile = m.onBeforeCompile;
+    const m = clay(0xffffff, { scale: 2.6, prints: 0, detail: 1.3, shine: 0.12, boil: 0 }), compile = m.onBeforeCompile;
     m.onBeforeCompile = (s, r2) => {
       compile(s, r2); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = leanAt(inSlab(position.xz + instanceMatrix[3].xz), 0.04);'); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\nvClayPos = vMap;\n#include <project_vertex>`);
       swap(s, 'fragmentShader', 'void main() {', `${LOOKUP}\nuniform sampler2D uCells; uniform float uBank; uniform vec3 uBase; uniform vec3 uCut; uniform vec3 uPale; uniform vec3 uCream;\nvoid main() {`);
@@ -181,14 +193,14 @@ export class Slab {
         normal = nonPerturbedNormal = normalize((viewMatrix * vec4(lean, 0.0)).xyz);`);
       // Dug clay is paler than the skin of the slab, and shows how it was laid. Where it is finished it is in courses, and has a light lip where it goes over the edge.
       swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `float wall = 0.0, side = 0.0, slip = 0.0; { vec2 p = vMap.xz; vec4 t = texture2D(uShape, onShape(p)); float dug = 1.0 - sSoft((t.g - 0.14) / 0.1), y = vMap.y + 0.05 * sNoise(p * 0.8 + 9.0);
-        vec3 c = uBase * 0.64 * (1.0 + 0.1 * sNoise(p * vec2(0.25, 0.6) + 7.0) + 1.6 * clamp(t.b, -0.12, 0.05)); if (uBank > 0.0) { ivec2 C = ivec2(floor(p + 0.5)); float o = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 n = C + ivec2(i, j); if (n.x < 0 || n.y < 0 || n.x >= ${COLS} || n.y >= ${ROWS}) continue; vec4 q = texelFetch(uCells, n, 0); if (q.r > 0.0 && mod(q.a, 2.0) < 0.5) o = min(o, length(max(abs(p - vec2(n)) - 0.5, 0.0)) + 1.0 - q.r); } c = mix(c, uBase * 0.98, 0.8 * (1.0 - sSoft((o - 0.05 + 0.12 * sNoise(p * 2.6)) / 0.85))); }      // and it takes on the colour of the wall
+        vec3 c = uBase * 0.64 * (1.0 + 0.05 * sNoise(p * 0.5 + 7.0) + 2.2 * clamp(t.b, -0.12, 0.06)); if (uBank > 0.0) { ivec2 C = ivec2(floor(p + 0.5)); float o = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 n = C + ivec2(i, j); if (n.x < 0 || n.y < 0 || n.x >= ${COLS} || n.y >= ${ROWS}) continue; vec4 q = texelFetch(uCells, n, 0); if (q.r > 0.0 && mod(q.a, 2.0) < 0.5) o = min(o, length(max(abs(p - vec2(n)) - 0.5, 0.0)) + 1.0 - q.r); } c = mix(c, uBase * 0.98, 0.8 * (1.0 - sSoft((o - 0.05 + 0.12 * sNoise(p * 2.6)) / 0.85))); }      // and it takes on the colour of the wall
         c = mix(c, uCut * (0.92 + 0.05 * sin(y * 17.0)), dug * (1.0 - 0.7 * t.a)); c = mix(c, uCream, 0.5 * sSoft(1.0 - abs(t.g - 0.21) / 0.09) * (1.0 - t.a));
         vec3 n = abs(leanAt(p, 0.06)); side = step(n.z, n.x); wall = dug * sSoft((max(n.x, n.z) - 0.55) / 0.3) * sSoft((vMap.y - 0.02) / 0.1) * (1.0 - sSoft((t.g - 0.09) / 0.07)) * (1.0 - t.a); c *= 1.0 - 0.26 * wall * coursed(side > 0.5 ? p.y : p.x, vMap.y);
         c = mix(c, uPale, 0.75 * sSoft((${f(B + 0.22)} - toEdge(p)) / 0.25)); slip = slipped(p, siteAt(p)); c *= 1.0 - 0.3 * slip; diffuseColor.rgb *= c; }\n#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, slip);`);
     };
     m.customProgramCacheKey = () => 'slab'; const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); shade.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\n#include <project_vertex>`); }; shade.customProgramCacheKey = () => 'slabshade';
     [this.fine, this.plain] = [SHARP, SMOOTH].map((n) => { const o = new THREE.InstancedMesh(patch(n), m, W * D); o.customDepthMaterial = shade; o.count = 0; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); return o; });
-    edge ||= rim(); const g = edge.g.clone(); this.look = edge.look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 1.6, prints: 1, shine: 0.4, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
+    edge ||= rim(); const g = edge.g.clone(); this.look = edge.look; this.side = new THREE.Mesh(g, clay(0xffffff, { vertexColors: true, scale: 2.6, prints: 0, detail: 1.3, shine: 0.12, boil: 0 })); this.side.castShadow = this.side.receiveShadow = true;
     this.root.add(this.side);
   }
 

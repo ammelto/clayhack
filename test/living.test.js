@@ -10,7 +10,6 @@ import { KINDS, LIFE, MOST, Memory, damp, gaitOf, pitOf } from '../src/view/memo
 import { roomTrims } from '../src/view/rooms.js';
 import { BURIED, STIRS, delay, opening, rise, stir } from '../src/view/stir.js';
 import { THEME_NAMES, decorFor, themeFor } from '../src/view/themes.js';
-import { TOOLS } from '../src/view/worked.js';
 
 const dog = { letter: 'd', name: 'jackal', size: 1, moves: 'feet' }, man = { letter: '@', name: 'human', size: 2, moves: 'feet' }, foot = { kind: 'boot', w: 0.07, l: 0.12 };
 describe('the clay remembers', () => {

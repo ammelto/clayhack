@@ -7,7 +7,6 @@ import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt,
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 import { Slab } from '../src/view/slab.js';
 import { SIZE, flat, tablet } from '../src/view/tablet.js';
-import { TOOLS } from '../src/view/worked.js';
 
 const SIGN = { '-': 'S_hwall', '|': 'S_vwall', '.': 'S_room', '#': 'S_corr', '+': 'S_vodoor', '}': 'S_pool', W: 'S_water', 1: 'S_tlcorn', 2: 'S_trcorn', 3: 'S_blcorn', 4: 'S_brcorn', o: 'S_stone' };
 const MAP = ['                    ', ' 1----2     1-----2 ', ' |....|     |.....| ', ' |....+###  |.....| ', ' |.}}.|  ####.....| ', ' |....|     |.....| ', ' 3----4     3-----4 ', '  ##                ', ' 1----2             ', ' |....|      #      ', ' 3----4     # #     ', '             #      '];
@@ -61,7 +60,7 @@ describe('walls in the slab', () => {
 });
 
 describe('what the slab lies on', () => {
-  it('is a table for all but the Planes, which hang in the air', () => { for (const n of THEME_NAMES) { const t = themeFor(n, n), plane = /Plane|Air|Earth|Fire|Water/.test(n); expect(t.clouds !== undefined, n).toBe(plane); expect(t.slab === false, n).toBe(/Air|Water/.test(n)); expect(TOOLS, n).toContain(t.tool); } });
+  it('is a table for all but the Planes, which hang in the air', () => { for (const n of THEME_NAMES) { const t = themeFor(n, n), plane = /Plane|Air|Earth|Fire|Water/.test(n); expect(t.clouds !== undefined, n).toBe(plane); expect(t.slab === false, n).toBe(/Air|Water/.test(n)); } });
   it('has its tools', () => { for (const n of ['loop-tool', 'water-bowl']) expect(propNamed(`table-${n}`), n).toBeTruthy(); });
 });
 

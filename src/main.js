@@ -312,6 +312,6 @@ window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { r
 if (stage) {
   // Sculpt what every game needs while the title is up.
   for (const [name, letter, color] of [['valkyrie', '@', 15], ['kitten', 'f', 15]]) shelf.get({ kind: 'creature', name, letter, color });
-  shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); for (const sym of ['S_room', 'S_vwall', 'S_corr']) for (let variant = 0; variant < 3; variant++) shelf.get({ kind: 'terrain', sym, color: 7, variant });
+  shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); for (const [sym, ...forms] of [['S_room', 'flag'], ['S_vwall', 'loaf/s/head', 'loaf/s/foot'], ['S_corr', undefined]]) for (const form of forms) for (let variant = 0; variant < 3; variant++) shelf.get({ kind: 'terrain', sym, color: 7, variant, form });
   title();
 }
