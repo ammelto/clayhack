@@ -3,7 +3,7 @@
 All of NetHack 5.0.1, made of clay, in a browser. The rules are NetHack's own C code compiled to WebAssembly. The
 rest of this repository gives it a face. It is a non-commercial toy, not made or endorsed by the NetHack DevTeam.
 
-![The title screen: ClayHack in clay letters, with a Valkyrie, a kitten and some monsters](docs/title.jpg)
+![The title screen: a drying rack in a clay class, with the name of the game, a Valkyrie, a kitten and some monsters on its shelves, and students at work on either side](docs/title.jpg)
 
 ![A clay Valkyrie stepping out of a room into a corridor](docs/dungeon.jpg)
 
@@ -16,7 +16,7 @@ npm start          # serves dist/, with a picture for every shared trophy room (
 ```
 
 `gallery.html` on the dev server shows every model (`?show=creatures`, `letters`, `objects`, `terrain`, `corpses`,
-`effects`, `outfits`, `worn`, `spells`).
+`effects`, `outfits`, `worn`, `spells`, `class`).
 
 ## What is here
 
@@ -121,8 +121,13 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   one (`dig.js`), only as far as the level has been seen: what nobody has seen is untouched clay. `src/view/rack.js` says where each stands on the tower,
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
+- The title is a clay class. Yesterday's work stands on a rack to dry, and for each role there is a student who is making that hero: choose another role and the
+  camera goes over to whoever makes that one. `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, the students are in
+  `src/models/bodies/student.js` and what lies around them in `src/models/props/classroom.js`. `test/classroom.test.js` checks that every role has a place, and that the
+  camera goes from any of them to any other through nothing.
+- `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - All of it is in the sculptors' workshop. The tower stands on the floor, on legs that reach past the table, so its lowest slab is always above the tabletop.
-  `src/view/shop.js` says where the kiln, the potter's wheel, the shelves and the rest go, and makes the room as wide and as high as the tower needs; the models
+  `src/view/shop.js` says where the kiln, the potter's wheel, a table of the class and the rest go, and makes the room as wide and as high as the tower needs; the models
   are in `src/models/props/shop.js`. A wall is only there for a camera on the inner side of it, so nothing comes between when you go round the table.
   `test/shop.test.js` checks that no two things are in the same place. In the game itself the floor can be seen, far down, past the edge of the table.
 - `src/game/meadow.js` makes up the land on the slab at the very top, with the way into the dungeon: trees, hills, a stream, a path.

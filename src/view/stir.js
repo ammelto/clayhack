@@ -35,7 +35,7 @@ export const STIRS = {
   mushrooms: { at: 0, pass: FLINCH, shake: FLINCH }, toadstool: { at: 0, pass: FLINCH, shake: FLINCH },
   urn: { at: 0, shake: WOBBLE }, ball: { at: 0, shake: hop(0, 0.12, 0.17, 0.1, 0, 0.03, 0) }, blocks: { at: 0, shake: hop(0, 0.07, 0.05, 0) },
   chains: { at: 0.66, pass: RATTLE.slice(2), shake: RATTLE }, lantern: { at: 0.66, shake: RATTLE }, 'lantern-out': { at: 0.66, shake: RATTLE }, skull: { at: 0.6, shake: RATTLE }, crest: { at: 0.6, shake: RATTLE.slice(2) },
-  'trim-shop': { at: 0.7, pass: swing(0.12, 0.2, 0.05, 0.1, 0.02), shake: swing(0.1, 0.03, 0.06) }, 'trim-throne': { at: 0.7, pass: swing(0.12, 0.2, 0.05, 0.1, 0.02), shake: swing(0.1, 0.03, 0.06) },
+  'trim-shop': { at: 0.7, shake: RATTLE.slice(2) }, 'trim-throne': { at: 0.7, pass: swing(0.12, 0.2, 0.05, 0.1, 0.02), shake: swing(0.1, 0.03, 0.06) },
 };
 // How one piece stands so long after it was stirred, or null when it is over. `luck`, 0 to 1, makes no two quite alike.
 export function stir(model, how, age, luck = 0.5) {

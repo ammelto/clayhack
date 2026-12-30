@@ -12,6 +12,7 @@ import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
 import { Pile } from './game/pile.js';
+import { roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
 import { Belt } from './game/belt.js';
 import { Spells, signOf } from './game/spells.js';
@@ -191,10 +192,10 @@ async function farewell(m) {
   hall.open({ room, atlas, who, at, hero: me, stood, clay, dent: (...a) => terrain.slab.hit(...a), sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; } });
 }
 // What there is of the dungeon for the hands to work on. The bed is the slab it is dug into, and the table.
-const clay = () => { const beds = [terrain.slab.root], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && !beds.includes(o) && ![hall.root, titleSet.root, titleSet.stand, stage.set.root].includes(o)) }; };
+const clay = () => { const beds = [terrain.slab.root], all = terrain.scene.children; return { beds, tiles: all.filter((o) => o.isInstancedMesh && !beds.includes(o)), things: all.filter((o) => o.isGroup && !beds.includes(o) && ![hall.root, titleSet.root, stage.set.root].includes(o)) }; };
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); hall.close(); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(roleOf(settings.get('hero')?.role).model); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -284,9 +285,9 @@ addEventListener('visibilitychange', () => { if (document.hidden) check(true); }
 
 // Who to be, then in.
 const beside = () => (innerWidth >= 900 ? Math.min(560, innerWidth * 0.5) : 0);
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { titleSet.choose(model); frame(); } });
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model) => { frame(); titleSet.choose(model); } });
 // Keep the hero clear of the form, beside it or above it, also when a phone is turned.
-const frame = () => { stage.aside(beside()); stage.look(stage.goal.x, beside() ? 0.1 : 1.9, true); };
+const frame = () => { titleSet.low = !beside(); stage.aside(beside()); };
 addEventListener('resize', () => { if (document.body.dataset.screen === 'hero') frame(); });
 function choose() { hall.close(); show('hero'); chooser.open(); }
 function scores() {
