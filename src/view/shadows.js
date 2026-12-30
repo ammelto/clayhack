@@ -2,7 +2,7 @@
 // so its shadow goes over the wall, the rack and all that stands there, just as a real one would. Each of them is made only once.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAST, CLASS, LIMBS, MUG, arrivals, figure } from './arrivals.js';
+import { CAST, CLASS, LIMBS, MUG, WISP, arrivals, figure, steam } from './arrivals.js';
 
 const DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), SUNK = 1.6, THIN = 0.4, SIDE = 0.02;      // SUNK: how far below the foot of the wall their feet are, as they are nearer to us. THIN: how thick they are from shoulder to shoulder, since the light comes at a slant and would make them stout. SIDE: how far an arm or a leg is to its side. Any more, and that same light would part a hand from what is in it
 const ball = (x, y, z, a, b = a, c = a) => new THREE.SphereGeometry(1, 14, 10).scale(a, b, c).translate(x, y, z), box = (x, y, z, a, b, c) => new THREE.BoxGeometry(a, b, c).toNonIndexed().translate(x, y, z);
@@ -32,15 +32,16 @@ const HAS = {
   mug: () => all(new THREE.CylinderGeometry(MUG.r, MUG.r * 0.92, 2 * MUG.up, 16), new THREE.TorusGeometry(0.021, 0.008, 8, 16).translate(MUG.r + 0.006, 0.004, 0)), clay: () => all(ball(0, 0, 0, 0.11, 0.075, 0.12), ball(-0.03, 0.02, 0, 0.09, 0.07, 0.1), ball(0.07, 0.05, 0, 0.03, 0.05, 0.05)),
 };
 
-// What rises from hot coffee: two thin threads that wind about each other.
-const steam = () => all(...[[0, 0.15], [2.4, 0.115]].map(([from, high], n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => new THREE.Vector3((n ? 0.012 : -0.01) + Math.sin(from + i * 0.95) * (0.004 + 0.0016 * i), (high * i) / 8, 0))), 24, 0.0075, 6)));
+// A thread of steam: rings of points, one above the other, which are put anew each time (wind), as the steam goes up all the while.
+const RING = 6, ringed = () => { const g = new THREE.BufferGeometry(), at = []; for (let i = 0; i < WISP; i++) for (let j = 0; j < RING; j++) { const a = i * RING + j, b = i * RING + ((j + 1) % RING); at.push(a, a + RING, b, b, a + RING, b + RING); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((WISP + 1) * RING * 3), 3)); g.setIndex(at); return g; };
+const wind = ({ geometry: { attributes: { position: p } } }, row) => { row.forEach(([x, y, r], i) => { for (let j = 0; j < RING; j++) { const a = (j / RING) * 2 * Math.PI; p.setXYZ(i * RING + j, x + r * Math.cos(a), y, r * Math.sin(a)); } }); p.needsUpdate = true; };
 
 class Shadow {
   constructor(who) {
     const { hair, wears, has, broad: b } = CLASS[who]; this.upright = has === 'tote'; const put = (geo, into = this.g) => { const m = new THREE.Mesh(geo, DARK); m.castShadow = true; m.frustumCulled = false; into.add(m); return m; }; this.g = new THREE.Group(); this.g.visible = false;
     this.body = new THREE.Group(); this.g.add(this.body); put(turned([[0, -0.05], [0.06, -0.045], [0.072, 0], [0.062, 0.09], [0.074, 0.22], [0.066, 0.3], [0.03, 0.34], [0.027, 0.37], [0, 0.37]], b, 1.35 * b), this.body); put(WEARS[wears](), this.body).scale.set(b, 1, b);
     this.head = put(all(ball(0, 0, 0, 0.05, 0.062, 0.046), ball(0.022, -0.036, 0, 0.026, 0.024, 0.026), ball(0.053, -0.008, 0, 0.012, 0.012, 0.01), ...HAIR[hair]())); this.limbs = { thigh: [0, 1].map(() => put(limb(LIMBS.thigh, 0.052 * b, 0.036 * b))), shin: [0, 1].map(() => put(limb(LIMBS.shin, 0.036 * b, 0.023))), foot: [0, 1].map(() => put(all(limbAt([-0.02, -0.008], [0.085, -0.014], 0.024, 0.017)))), upper: [0, 1].map(() => put(limb(LIMBS.upper, 0.036 * b, 0.031 * b))), fore: [0, 1].map(() => put(all(limb(LIMBS.fore, 0.031, 0.021), ball(0, LIMBS.fore + 0.02, 0, 0.024, 0.036, 0.016)))) };
-    this.has = has ? put(HAS[has]()) : null; this.steam = has === 'mug' ? put(steam()) : null; this.head.scale.setScalar(1.12);
+    this.has = has ? put(HAS[has]()) : null; this.steam = has === 'mug' ? [0, 1].map(() => put(ringed())) : null; this.head.scale.setScalar(1.12);
   }
   lay(m, [x0, y0], [x1, y1], z) { m.position.set(x0, y0, z); m.quaternion.setFromUnitVectors(UP, D.set(x1 - x0, y1 - y0, 0).normalize()); }
   // t: seconds, for what goes on by itself.
@@ -48,7 +49,7 @@ class Shadow {
     const { limbs: L } = this; this.body.position.set(f.hip[0], f.hip[1], 0); this.body.rotation.z = -f.lean; this.head.position.set(f.head[0], f.head[1], 0); this.head.rotation.z = -f.nod;
     f.legs.forEach((l, i) => { const z = i ? -SIDE : SIDE; this.lay(L.thigh[i], l.hip, l.knee, z); this.lay(L.shin[i], l.knee, l.ankle, z); L.foot[i].position.set(l.ankle[0], l.ankle[1], z); L.foot[i].rotation.z = Math.atan2(l.toe[1] - l.ankle[1] + 0.02, l.toe[0] - l.ankle[0]); });
     f.arms.forEach((a, i) => { const z = i ? -SIDE : SIDE; this.lay(L.upper[i], a.shoulder, a.elbow, z); this.lay(L.fore[i], a.elbow, a.hand, z); }); if (this.has && f.held) { this.has.position.set(f.held[0], f.held[1], 0); this.has.rotation.z = this.upright ? 0 : f.tip - f.lean; }
-    if (this.steam) { this.steam.position.set(f.held[0] + 0.004, f.held[1] + MUG.up + 0.012, 0); this.steam.rotation.y = t * 0.9; this.steam.scale.y = 1 + 0.12 * Math.sin(t * 1.3); this.steam.visible = f.tip < 0.2; }
+    if (this.steam) steam(f, t).forEach((row, i) => wind(this.steam[i], row));
   }
 }
 
