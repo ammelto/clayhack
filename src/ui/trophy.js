@@ -1,5 +1,5 @@
 // Getting round the finished sculpture (view/sculpture/view.js), at the end of a game (main.js) and for somebody else's (visit.js). Drag to turn it, drag with the other button or two fingers to go
-// along it, scroll or pinch to come closer. A click on a treasure opens what it says, and one on a level goes there. The arrows go from one stop to the next, and Enter opens. While it is being
+// along it, scroll or pinch to come closer. A click on a treasure opens what it says, and one on a level goes there, from wherever one is; one beside the clay goes a step back, and there is always a button for the whole dungeon. The arrows go from one stop to the next, and Enter opens. While it is being
 // built, any key or click ends the acting.
 const $ = (id) => document.getElementById(id);
 // Everything the treasures have to tell (game/earned.js) as plain words, for those who listen to the page.
@@ -8,9 +8,9 @@ export const inWords = (treasures) => $('trophyText').replaceChildren(...[...tre
 export function tour(view) {
   const o = $('overScreen'), fingers = new Map(); let moved = 0, apart = 0, over = null;
   view.onMove = ({ name, kind, first, last, open, leaf, leaves, lines }) => {
-    $('stopName').textContent = name; $('stopBack').disabled = first; $('stopNext').disabled = last; const b = $('stopOpen'); b.hidden = kind === 'level'; b.textContent = kind === 'whole' ? 'Go to the treasure' : kind === 'room' ? 'See the whole dungeon' : !open ? 'Read it' : leaf < leaves - 1 ? 'Read on' : 'Put it down'; $('stopWords').textContent = open ? lines.map((l) => l.text).join('. ') : '';
+    $('stopName').textContent = name; $('stopBack').disabled = first; $('stopNext').disabled = last; const b = $('stopOpen'); $('stopOut').hidden = kind !== 'treasure'; b.textContent = kind === 'whole' ? 'Go to the treasure' : kind !== 'treasure' ? 'See the whole dungeon' : !open ? 'Read it' : leaf < leaves - 1 ? 'Read on' : 'Put it down'; $('stopWords').textContent = open ? lines.map((l) => l.text).join('. ') : '';
   };
-  $('stopBack').onclick = () => view.go(-1); $('stopNext').onclick = () => view.go(1); $('stopOpen').onclick = () => { if (view.stops[view.index]?.kind === 'room') view.visit(view.home); else view.closer(); };
+  $('stopBack').onclick = () => view.go(-1); $('stopNext').onclick = () => view.go(1); $('stopOut').onclick = () => view.visit(view.home); $('stopOpen').onclick = () => { if (/room|level/.test(view.stops[view.index]?.kind)) view.visit(view.home); else view.closer(); };
   const shown = () => document.body.dataset.screen === 'over' && !document.querySelector('dialog[open]');
   addEventListener('keydown', (e) => {
     if (!shown() || e.ctrlKey || e.metaKey || e.altKey) return; const pad = document.body.dataset.pad && !e.isTrusted, done = () => { e.preventDefault(); e.stopImmediatePropagation(); };

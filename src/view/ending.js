@@ -1,16 +1,16 @@
 // The end of a game. The hands are the sculptor's. One takes the hero out of the dungeon and puts them in the kiln, and the kiln shows what they were made of: a beginner bursts, whoever had some
 // experience cracks, and whoever got out alive comes out glazed. By then the sculptor has long made all of the dungeon that was seen into one piece (sculpture/trophy.js), and it stands there finished,
-// in the light of the hour it is (daylight.js). The hand drops the hero, or what is left of them, in front of the building of their class. Whoever gave up has no statue, so that goes without the kiln and the hand.
+// lit by the lamps, as it is evening by now, or night for whoever got far (game/clock.js). The hand drops the hero, or what is left of them, in front of the building of their class. Whoever gave up has no statue, so that goes without the kiln and the hand.
 // The engine is done by now, so nothing waits for this. Any key puts an end to the acting, and then one can walk round (sculpture/view.js).
 import * as THREE from 'three';
 import { earned } from '../game/earned.js';
 import * as shelf from '../models/shelf.js';
-import { daylight } from './daylight.js';
+import { paned } from './daylight.js';
 import { kilnCorner } from './plinth.js';
 import { Room, prepare } from './room.js';
 import { shatter } from './sculpture/room/remains.js';
 import { HARD } from './sculpture/room/worth.js';
-import { View, near, paned } from './sculpture/view.js';
+import { View, near } from './sculpture/view.js';
 import { handOf } from './sculptor.js';
 
 const prop = (name) => (/^hand-/.test(name) ? handOf(name) : { kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
@@ -21,7 +21,7 @@ const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t -
 
 export class Ending extends View {
   constructor(stage) { super(stage); stage.onPose.push(() => this.taking && this.take()); }
-  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`)]) shelf.get(prop(n)); prepare(paned(kilnCorner(), daylight(this.clock()).pane)); }
+  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`), 'shop-window', 'shop-window-night']) shelf.get(prop(n)); prepare(kilnCorner()); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
   // the dungeon any more. done: called once the acting is over, or failed, with what went wrong.
@@ -60,7 +60,7 @@ export class Ending extends View {
     const c = (this.crew = new THREE.Group()); this.setter = this.hand('pinch', 1, c, 1); this.scene.add(c);
   }
   enter(name) {
-    this.phase = name; this.t = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
+    this.phase = name; this.away = name === 'kiln'; this.t = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
     this.show(name !== 'kiln');
     if (name === 'set') { this.shop.removeFromParent(); this.dim(); this.light = 1; this.stage.renderer.toneMappingExposure = 0; this.hero = this.trophy.room.things.get('hero') || null; if (this.hero) this.hero.visible = false; this.at = this.far(...FIRST); this.goal = this.far(); this.pace = 0.5; this.going = false; if (!this.trophy.cave) { this.t = LOOK - 0.4; this.goIn(); this.at = { ...this.goal }; } }
     this.stage.dirty = true;

@@ -13,6 +13,7 @@ import { handOf, matesOf } from './sculptor.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
+const LAMP = [3.2, 4.4, 2.2].map((v) => v * 3.5);      // where the lamp is once the camera has drawn back, whatever the hour: the shadows of those who carry the slabs are to fall where they can be seen (person.js)
 const mix = (a, b, t) => a + (b - a) * t, V = () => new THREE.Vector3(), turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class Passage {
@@ -38,7 +39,7 @@ export class Passage {
   }
   begin(plan, atlas, trip, kept, sound, done) {
     const { stage: s, terrain: T, actors: A, view: v } = this, c = s.renderer.domElement, w = c.clientWidth, h = c.clientHeight, a = kept.hero, b = A.all.get(HERO); if (!a || !b) return false;
-    Object.assign(this, { on: true, trip, kept, posed: null, back: s.back, dark: s.scene.fog.color.clone(), key: s.set.key.position.clone(), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });
+    Object.assign(this, { on: true, trip, kept, posed: null, back: s.back, dark: s.scene.fog.color.clone(), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });
     // Where the hero was on the one, and will be on the other, as they stand in the game.
     const at = (x, y, z) => { const [fx, fz] = flat(x, z); return new THREE.Vector3(fx, y * SQUARE, fz); }, spot = b.spot(T.under(b.to.x, b.to.y)), left = at(a.group.position.x, a.group.position.y, a.group.position.z), came = at(spot.x, A.footing(b), spot.z);
     v.spotOn = () => left; v.spot = { x: b.to.x, y: b.to.y, at: came }; v.table = T.slab.table; v.hero.clear(); v.hero.visible = true; this.dress(a, b); this.floor = v.table.getObjectByName('below'); if (this.floor) this.floor.visible = false;
@@ -73,7 +74,8 @@ export class Passage {
     const { stage: s, far, view: v } = this, g = this.terrain.ground, t = s.torch, l = s.lamps.at(-1), key = s.set.key, cam = key.shadow.camera, span = Math.max(10, 10 * (this.dist / this.close));
     t.position.set(this.lit.x, this.lit.y + 2.1, this.lit.z + 0.9); t.distance = 9; if (g.sag) for (const a of this.actors.all.values()) a.group.position.y -= g.sag * hang(a.group.position.x);
     if (far > 0.4) { l.position.copy(this.world(v.shop.room.fire.clone())); l.distance = GLOW; l.intensity = FIRE * (far - 0.4) / 0.6 * (1 + 0.1 * Math.sin(frame * 1.9) + 0.07 * Math.sin(frame * 0.8 + 2)); } else { l.distance = 4.6; l.intensity *= 1 - far / 0.4; }
-    if (Math.abs(cam.right - span) > 0.02 * span) { const k = span / 10; Object.assign(cam, { left: -span, right: span, top: span, bottom: -span, far: 84 * k }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02 * k; key.position.copy(this.key).multiplyScalar(k); }
+    if (Math.abs(cam.right - span) > 0.02 * span) { const k = span / 10; Object.assign(cam, { left: -span, right: span, top: span, bottom: -span, far: 84 * k }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02 * k; }
+    const way = Math.min(1, far * 2); key.position.set(...s.sun.from.map((v, i) => mix(v * 3.5, LAMP[i], way))).multiplyScalar(cam.right / 10);
     this.shade();
   }
   // The dark of the one part of the dungeon turns into that of the other.
@@ -89,7 +91,7 @@ export class Passage {
     this.run++; this.waiting = false; const { stage: s, terrain: T, actors: A, view: v } = this; T.keeping = false; if (!this.on) { T.drop(); return; }
     if (fade) this.fade(); this.on = false; v.close(); v.hero.clear(); v.hero.removeFromParent(); v.tower.visible = false; v.table = null; if (this.floor) this.floor.visible = true; T.slab.table.scale.setScalar(1); T.slab.table.position.set(0, 0, 0); T.slab.root.add(T.slab.table);
     for (const g of [this.kept.ground, T.ground]) g.slab.bare = false; T.ground.bend(0); T.scene.position.set(0, 0, 0); T.scene.visible = true; T.drop(); A.hidden = null; this.train = []; this.kept = this.journey = null;
-    const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; key.position.copy(this.key); s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
+    const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
     s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.zoom = 1; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
   }
   fade() { const p = this.stage.still(); p.className = 'fading'; p.setAttribute('aria-hidden', 'true'); this.stage.renderer.domElement.after(p); setTimeout(() => p.remove(), 260); }
