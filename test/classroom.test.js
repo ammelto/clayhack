@@ -10,7 +10,7 @@ beforeAll(async () => {
   globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ||= class { postMessage() {} }; C = await import('../src/view/classroom.js'); ({ TitleSet } = await import('../src/view/title.js')); room = C.classOf(); const boxOf = await boxer(); all = room.things.map((t) => [called(t), boxOf(t), t]);
 }, 60000);
 // The title without a page: only what decides where the camera is, and who has been chosen.
-const title = (aspect, low = false) => Object.assign(Object.create(TitleSet.prototype), { stage: { camera: { aspect }, calm: false }, low, on: true, heroes: ROLES.map(() => ({ out: 0, from: 0, at: -9 })), picked: -1, seat: null, now: 0 });
+const title = (aspect, low = false) => Object.assign(Object.create(TitleSet.prototype), { stage: { camera: { aspect }, calm: false }, low, on: true, heroes: ROLES.map(() => ({ o: null })), seat: null });
 const eyeOf = ({ x, y, z, yaw, tilt, far }) => new THREE.Vector3(x + Math.sin(yaw) * Math.cos(tilt) * far, y + Math.sin(tilt) * far, z + Math.cos(yaw) * Math.cos(tilt) * far);
 
 describe('the clay class', () => {
@@ -18,8 +18,8 @@ describe('the clay class', () => {
     ROLES.forEach((role, n) => { const s = C.seatOf(n), h = room.things.filter((t) => t.hero === n); expect(h.length, role.model).toBe(1); expect([h[0].creature, h[0].x, h[0].y, h[0].z]).toEqual([role.model, s.x, s.y, s.z]); expect(C.RACK.cast.map((i) => C.RACK.boards[i])).toContain(s.y); if (n && C.seatOf(n - 1).row === s.row) expect(s.x).toBeGreaterThan(C.seatOf(n - 1).x); });
     expect(new Set(ROLES.map((_, n) => { const s = C.seatOf(n); return `${s.x} ${s.y}`; })).size).toBe(ROLES.length);
   });
-  it('keeps every hero on its board, between those above and below, also when they come to the edge', () => {
-    const { boards, z, d, w } = C.RACK; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.indexOf(t.y) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z + 0.6, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
+  it('keeps every hero on its board, between those above and below', () => {
+    const { boards, z, d, w } = C.RACK; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.indexOf(t.y) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
   });
   it('has a model for all of it', () => { for (const t of room.things) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
   it('has room for all of it', () => {
@@ -37,7 +37,11 @@ describe('the clay class', () => {
     for (const from of spots) for (const to of spots) { if (from === to) continue; const t = title(aspect, low); t.go(from, true); t.go(to); for (let i = 0; i < 60 && t.trip; i++) { t.step(0.04); look(eyeOf(t.at), `${from} to ${to}`); } expect(t.trip).toBe(null); }
     expect([...bad]).toEqual([]);
   });
-  it('has the one who is chosen come forward, and the one before go back', () => { const t = title(1.6), out = () => t.heroes.map((h, n) => (h.out ? n : -1)).filter((n) => n >= 0); t.pick(11, true); expect(out()).toEqual([11]); t.pick(3); expect(out()).toEqual([3]); expect(t.heroes[11].from).toBe(1); t.pick(3); expect(out()).toEqual([3]); });
+  it('has nothing on its shelves that moves by itself, whoever is chosen: only an arm does', () => {
+    const t = title(1.6), root = new THREE.Group(), stand = (x) => { const o = new THREE.Group(); o.position.set(x, 1, 2); o.scale.setScalar(1.3); const eye = new THREE.Group(); eye.userData.pupil = true; o.add(eye); root.add(o); return o; }, look = (l) => JSON.stringify(l.map((o) => { o.updateMatrixWorld(true); return [o.matrixWorld.elements, o.children[0].matrixWorld.elements]; }));
+    Object.assign(t, { root, hands: new Map(), since: null, put: () => {} }); t.heroes.forEach((h, n) => Object.assign(h, { o: stand(n), x: n, y: 1, z: 2, size: 1.3 })); const all = t.heroes.map((h) => h.o), was = look(all); let arms = 0;
+    for (const n of [null, 3, 11]) { t.seat = n; t.since = null; for (let i = 0; i < 12 * 40; i++) { t.pose(i / 12); if ([...t.hands.values()].some((g) => g.visible)) arms++; if (i % 5 === 0) expect(look(all)).toBe(was); } } expect(arms).toBeGreaterThan(20);
+  });
 });
 
 describe('those who take the class', () => {

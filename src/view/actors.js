@@ -253,6 +253,8 @@ export class Actors {
   put(a, x, y) { a.from.set(x, y); a.to.set(x, y); a.seen.set(x, y); a.acts = a.acts.filter((k) => k.kind !== 'move'); a.stands = a.next = a.furrow = null; }
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
   // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
+  // Takes somebody off the map, just as they stand there, for a hand to carry away (view/ending.js). Nobody is left behind.
+  lift(key) { const a = this.all.get(key); if (!a) return null; this.all.delete(key); a.group.removeFromParent(); return a; }
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
