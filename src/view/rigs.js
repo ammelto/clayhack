@@ -1,6 +1,9 @@
 // The two places to watch from. `third` hangs over a diorama; `first` looks out of the hero's eyes.
 // `place(stage)` puts the camera where it belongs, and says how far there is to see.
+// From above one can go round the hero, too: `s.angle` is how far, from below them on the map, and `s.slope` how steeply one looks down then.
+
 const EIGHTH = Math.PI / 4, EYE = 0.66, BACK = 0.2;
+export const OFF = 13.19;      // how far off the camera is as a rule
 export const facingOf = (yaw) => ((Math.round(yaw / EIGHTH) % 8) + 8) % 8;      // clockwise from up the map, as in ui/controls/schemes.js
 
 export const RIGS = {
@@ -9,8 +12,8 @@ export const RIGS = {
     place(s) {
       // A tall, narrow window has to stand further back to see the same width.
       const c = s.camera, back = s.back = s.zoom * Math.max(1, s.wide / c.aspect);
-      c.position.set(s.at.x, 10.2 * back, s.at.z + 8.6 * back); c.lookAt(s.at.x, 0.2, s.at.z);
-      s.reach = 5.4 * back * c.aspect * (1 + s.room / Math.max(1, s.renderer.domElement.clientWidth)) + 3;      // how many squares can be seen to either side
+      const down = s.slope, off = Math.cos(down) * OFF * back, sx = Math.sin(s.angle), sz = Math.cos(s.angle); c.position.set(s.at.x + sx * off, 0.2 + Math.sin(down) * OFF * back, s.at.z + sz * off); c.lookAt(s.at.x, 0.2, s.at.z);
+      s.reach = 5.4 * back * c.aspect * (1 + s.room / Math.max(1, s.renderer.domElement.clientWidth)) * Math.abs(sz) + 13 * back * Math.abs(sx) + 3;      // how many squares can be seen to either side, on the map
       s.scene.fog.near = 13 * back + 3; s.scene.fog.far = 13 * back + 15;
     },
   },

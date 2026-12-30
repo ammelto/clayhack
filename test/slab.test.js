@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { COLS, ROWS } from '../src/protocol.js';
 import { KINDS } from '../src/game/atlas.js';
 import { propNamed } from '../src/models/registry.js';
+import { tiltAt } from '../src/view/zoom.js';
 import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, lowAt, rawAt } from '../src/view/dig.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 import { Slab } from '../src/view/slab.js';
@@ -34,8 +35,8 @@ describe('the slab', () => {
     const hall = level(['', '', '', '', '   ####   '], { sym: 'S_stone' }); expect(heightAt(4, 3.2, hall)).toBeGreaterThan(1.1); expect(heightAt(2.2, 4, hall)).toBeGreaterThan(1.1); expect(heightAt(6.8, 4, hall)).toBeGreaterThan(1.1); expect(heightAt(4, 4.8, hall)).toBeGreaterThan(0.35); expect(heightAt(4, 6, hall)).toBeGreaterThan(1.1);
   });
   it('hides next to nothing of a floor from the camera', () => {
-    // The camera looks down 10.2 for every 8.6 it looks along. From each floor, go that way until clear of the clay.
-    const up = 10.2 / 8.6; expect(CLIMB).toBeLessThan(up); every((x, y, c) => { if (c === ' ' || /[-|1-4]/.test(c)) return; for (const i of [-0.3, 0, 0.3]) for (let k = 0; k < 3; k += 0.05) { const z = y + 0.12 + k; expect(heightAt(x + i, z, known), `${c} ${x} ${y}`).toBeLessThan(Math.max(0.01, k * up + 0.05)); } }); expect(LIP / up).toBeLessThan(0.4);
+    // As steeply as the camera looks down as a rule (zoom.js). From each floor, go that way until clear of the clay.
+    const up = Math.tan(tiltAt(1)); expect(CLIMB).toBeLessThan(up); every((x, y, c) => { if (c === ' ' || /[-|1-4]/.test(c)) return; for (const i of [-0.3, 0, 0.3]) for (let k = 0; k < 3; k += 0.05) { const z = y + 0.12 + k; expect(heightAt(x + i, z, known), `${c} ${x} ${y}`).toBeLessThan(Math.max(0.01, k * up + 0.05)); } }); expect(LIP / up).toBeLessThan(0.4);
   });
   it('gives way around whoever is in the rock, and only there', () => { const at = level(MAP, { sym: 'S_stone' }), stood = (x, y) => (x === 9 && y === 8 ? { terrain: { sym: 'S_stone' }, stood: true } : at(x, y)); expect(cutOf(9, 8, at)).toBeNull(); expect(heightAt(9, 8, stood)).toBeLessThan(0.01); expect(heightAt(9, 8, stood)).toBeGreaterThan(-0.05); expect(heightAt(9, 3, stood)).toBe(heightAt(9, 3, at)); expect(heightAt(14, 9, stood)).toBe(TOP); });
   it('is only there from inside where rock has been seen, and high enough not to be looked over', () => {
@@ -64,7 +65,7 @@ describe('what the slab lies on', () => {
   it('has its tools', () => { for (const n of ['loop-tool', 'water-bowl']) expect(propNamed(`table-${n}`), n).toBeTruthy(); });
 });
 
-describe('the map in the corner', () => {
+describe('a small slab', () => {
   const squares = (map) => { const s = new Uint8Array(COLS * ROWS); map.forEach((l, y) => [...l].forEach((c, x) => { s[y * COLS + x] = KINDS.indexOf(c === ' ' ? 'none' : /[-|1-4]/.test(c) ? 'wall' : c === '#' ? 'hall' : c === '+' ? 'doorway' : c === '}' ? 'water' : 'floor'); })); return s; };
   const theme = themeFor('main', 'Dlvl:3'), g = tablet(squares(MAP), theme), p = g.attributes.position, near = (x, y, r = 0.02) => { const [a, b] = flat(x, y), out = []; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - a) < r && Math.abs(p.getZ(i) - b) < r) out.push(p.getY(i) * 10); return out; };
   it('is the same slab, whatever has been seen of the level', () => { for (const s of [new Uint8Array(COLS * ROWS), squares(MAP)]) { const t = tablet(s, theme); t.computeBoundingBox(); const { min, max } = t.boundingBox; for (const [a, b] of [[min.x, SIZE.x0], [max.x, SIZE.x1], [min.z, SIZE.z0], [max.z, SIZE.z1], [min.y, SIZE.y0]]) expect(a).toBeCloseTo(b, 2); } });

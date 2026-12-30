@@ -30,7 +30,7 @@ describe('feet', () => {
 describe('a step', () => {
   // Just enough of a set to walk on. The models are not there, so what they stand on is given to them.
   const set = (takes = () => true) => {
-    const memory = new Memory(), none = () => {}, stage = { scene: new THREE.Scene(), onPose: [], onView: [], torch: new THREE.Object3D(), look: none, first: false }, terrain = { memory, takes, under: () => null, height: () => 0, lift: () => 0, brush: none, meet: none, spring: none, ready: () => true };
+    const memory = new Memory(), none = () => {}, stage = { scene: new THREE.Scene(), onPose: [], onView: [], onDeep: [], angle: 0, torch: new THREE.Object3D(), look: none, first: false }, terrain = { memory, takes, under: () => null, height: () => 0, lift: () => 0, brush: none, meet: none, spring: none, ready: () => true };
     globalThis.navigator ??= {}; globalThis.Worker ??= class { postMessage() {} }; const actors = new Actors(stage, terrain); return { memory, actors, run: (from, to) => { for (let t = from; t <= to + 1e-9; t += 1 / 12) stage.onPose[0](t); } };
   };
   const who = (more) => ({ key: HERO, id: HERO, name: 'human', letter: '@', color: 7, size: 2, moves: 'feet', x: 3, y: 3, ...more }), soles = [-1, 1].map((side) => ({ x: side * 0.1, z: 0.05, w: 0.066, l: 0.115, kind: 'boot', side }));

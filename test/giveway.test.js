@@ -10,7 +10,7 @@ const floor = { sym: 'S_room', color: 7 }, ROCK = { kind: 'object', name: 'bould
 const cell = (x, y, what = null) => ({ t: 'cell', x, y, terrain: what ? null : floor, thing: what === ROCK ? ROCK : null, who: what && what !== ROCK ? what : null }), beat = { t: 'beat' };
 const push = (x, y, dx, dy) => [cell(x + 2 * dx, y + 2 * dy, ROCK), cell(x + dx, y + dy), cell(x, y), cell(x + dx, y + dy, HERO)];
 function scene(...things) {
-  const stage = { scene: new THREE.Scene(), onPose: [], onView: [], at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} };
+  const stage = { scene: new THREE.Scene(), onPose: [], onView: [], onDeep: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} };
   const terrain = new Terrain(stage), actors = new Actors(stage, terrain), director = new Director(), bare = []; let t = 0; for (let y = 1; y < 11; y++) for (let x = 1; x < 14; x++) bare.push(cell(x, y));
   const play = (events) => actors.play(director.take(events).steps), at = (id) => { const a = actors.all.get(id); return a?.group.visible ? [a.group.position.x, a.group.position.z] : null; };
   // The nearest anybody who can be seen comes to a boulder on its way, in so many poses.
