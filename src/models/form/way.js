@@ -13,10 +13,11 @@ import { TAU, abs, ball, cl, floor, hypot, join, limb, line, max, min, mix, roll
 
 export const WELL = -0.62, UP = 0.42, DOWN = -0.09;      // how deep the slab is dug under what goes down, and how high the middle steps of what goes up and down are, where the hero stands
 const DEEP = -0.56, HALL = 0.34;           // how far down a well is to be seen, and half as wide as a way through is
-const luck = (a, b = 0) => { const n = sin(a * 127.1 + b * 311.7) * 43758.5453; return n - floor(n); }, bowl = (t) => (abs(t) < 1 ? (1 - t * t) ** 2 : 0);
+export const luck = (a, b = 0) => { const n = sin(a * 127.1 + b * 311.7) * 43758.5453; return n - floor(n); };
+const bowl = (t) => (abs(t) < 1 ? (1 - t * t) ** 2 : 0);
 
 const parts = (c) => [16, 8, 0].map((b) => (c >> b) & 255), whole = (l) => l.reduce((n, v) => (n << 8) | cl(Math.round(v), 0, 255), 0);
-const blend = (a, b, t) => { const q = parts(b); return whole(parts(a).map((v, i) => mix(v, q[i], t))); }, dark = (c, k) => whole(parts(c).map((v) => v * k));
+export const blend = (a, b, t) => { const q = parts(b); return whole(parts(a).map((v, i) => mix(v, q[i], t))); }, dark = (c, k) => whole(parts(c).map((v) => v * k));
 
 // ---- the openings, as how far outside of them a place in the plane of the door is ----
 const flat = (h) => (x, y) => smax(abs(x) - HALL, y - h, 0.03);
@@ -110,7 +111,7 @@ WAYS.plain = WAYS.loaf;
 export const LOOKS = Object.keys(WAYS);
 
 // Trim is a little lighter than the wall it is in, so that the way through is seen in it. Steps are pale in every place.
-export function lookOf(form = 'loaf/8f82b0/d6b48c') { const [name, wall, ground] = form.split('/'), way = WAYS[name] || WAYS.loaf, c = parseInt(wall, 16), f = parseInt(ground, 16); return { ...way, trim: blend(c, 0xfff4e6, 0.24), step: blend(f, 0xfff0d8, 0.42) }; }
+export function lookOf(form = 'loaf/8f82b0/d6b48c') { const [name, wall, ground] = form.split('/'), way = WAYS[name] || WAYS.loaf, c = parseInt(wall, 16), f = parseInt(ground, 16); return { ...way, name: WAYS[name] ? name : 'loaf', wallColor: c, trim: blend(c, 0xfff4e6, 0.24), step: blend(f, 0xfff0d8, 0.42) }; }
 
 // ---- doors ----
 // The leaf is as wide and high as the opening, and hangs from its left side. In here it is looked at as if it were shut; `turn` opens it.
@@ -141,10 +142,12 @@ export function gap(P, look, { alone = false } = {}) {
 }
 
 // ---- stairs ----
-// The hole that is left in a floor for them. How far inside it a place is.
+// The holes that are left in a floor for what goes down into it. How far inside it a place is.
 const HOLES = { well: [0, -0.055, 0.42, 0.405], hatch: [0, -0.2, 0.31, 0.24] };
-export const HOLED = Object.keys(HOLES);
-export const holed = (f, name) => { const [cx, cz, w, d] = HOLES[name]; return (x, y, z) => smax(f(x, y, z), -max(abs(x - cx) - w, abs(z - cz) - d), 0.02); };
+// Those of traps (terrain/snares.js) are the round one of a pit, the square one under a trap door, and one where the floor fell in.
+const EDGES = { ...Object.fromEntries(Object.entries(HOLES).map(([k, [cx, cz, w, d]]) => [k, (x, z) => max(abs(x - cx) - w, abs(z - cz) - d)])), pit: (x, z) => hypot(x, z) - 0.375, trap: (x, z) => max(abs(x), abs(z)) - 0.35, gap: (x, z) => { const a = Math.atan2(x, z); return 0.85 * (hypot(x, z) - 0.345 - 0.035 * sin(a * 3 + 1) - 0.022 * sin(a * 7 + 0.5)); } };
+export const HOLED = Object.keys(EDGES), edgeOf = (name) => EDGES[name], PIT = -0.2, SHAFT = DEEP;      // PIT: how far down the bottom of a pit is, where one stands in it
+export const holed = (f, name) => { const e = EDGES[name]; return (x, y, z) => smax(f(x, y, z), -e(x, z), 0.02); };
 
 const newels = (P, z, y0) => { for (const s of [-1, 1]) { P.add(WOOD, [s * 0.43 - 0.07, y0, z - 0.07, s * 0.43 + 0.07, y0 + 0.36, z + 0.07], (x, y, q) => smax(hypot(x - s * 0.43, q - z) - 0.042 - 0.012 * bowl((y - y0 - 0.06) / 0.06), y - y0 - 0.34, 0.02), { detail: 40 }); P.add(GOLD, [s * 0.43 - 0.09, y0 + 0.28, z - 0.09, s * 0.43 + 0.09, y0 + 0.48, z + 0.09], ball(s * 0.43, y0 + 0.38, z, 0.068), { detail: 40, shine: 0.6 }); } };
 // What runs along the sides: at x, as high as rise(z) and what the place puts on it, from z0 to z1.
