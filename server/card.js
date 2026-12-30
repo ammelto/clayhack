@@ -1,19 +1,18 @@
-// The card a shared run has in a chat: a photograph of the hall of trophies with the hero of that run in it, how far they got and
-// what ended it, and the dungeon they dug through. It is laid together from pictures of the real clay (server/art, made by
-// scripts/card-art.mjs), as no server has a way to draw the clay itself. art(name) gives one of those files.
-import { deepest, reached } from '../src/game/facts.js';
+// The card a shared run has in a chat: a photograph of the treasure room that game won, with its hero in the middle, what they slew in the rows, and who they were and what became of them on the
+// front. No server has a way to draw the clay itself, so it is laid together from pictures of it (server/art, made by scripts/card-art.mjs), which are all taken from one place. Where a game won
+// several rooms, each part of the picture is from the room that is there, and a seam goes over where they meet. art(name) gives one of those files.
+import { deepest } from '../src/game/facts.js';
 import { ROLES } from '../src/game/roles.js';
-import { SKY } from '../src/game/tower.js';
-import { themeFor } from '../src/view/themes.js';
-import { blank, jpeg, lay, readPng } from './picture.js';
+import { HARD, segments } from '../src/view/sculpture/room/worth.js';
+import { blank, jpeg, lay, readJpeg, readPng } from './picture.js';
 
 export const WIDE = 1200, HIGH = 630;
-const INK = 0x4a2f3a, RED = 0xc8452c, BLUE = 0x3f6fb8, BROWN = 0x8a5a3a, EARTH = 0xa9714a, SHADE = 0x1a0f1c;
-const SLAB = { x: 348, y: 88, w: 538, h: 394 }, STAND = { x: 150, y: 476, w: 288, h: 345 }, BLOCK = { x: 1077, y: 508, w: 226, h: 420 };      // where the words, the hero and the dungeon go. STAND and BLOCK: the middle of the foot
-const STYLE = { 'The Gnomish Mines': 'mines', Sokoban: 'sokoban', 'Fort Ludios': 'ludios', Gehennom: 'gehennom', "Vlad's Tower": 'gehennom' };
+const SHADE = 0x1a0f1c, DARK = 0x3f2318, PALE = 0xf6e6c4;
 
-const kept = new Map(), picture = (art, name) => { if (!kept.has(name)) kept.set(name, Promise.resolve(art(`${name}.png`)).then(readPng).catch((e) => { kept.delete(name); throw e; })); return kept.get(name); };
-const mix = (a, b, t) => [16, 8, 0].reduce((v, s) => v | (Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s), 0);
+// Pictures take a while to read and a lot of room once they are, so the last few that were asked for are kept.
+const kept = new Map(), once = (name, make) => { let p = kept.get(name); kept.delete(name); if (!p) p = Promise.resolve(make()).catch((e) => { kept.delete(name); throw e; }); kept.set(name, p); if (kept.size > 24) kept.delete(kept.keys().next().value); return p; };
+const picture = (art, name) => once(name, async () => (/jpg$/.test(name) ? readJpeg : readPng)(await art(name))), list = (art, name) => once(name, async () => JSON.parse(new TextDecoder().decode(await art(name))));
+const number = (hex) => parseInt(hex.slice(1), 16), cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
 // ---- words, in letters of clay ----
 // The letters there are none of lose their accents, or are left out.
@@ -22,38 +21,48 @@ const plain = (s, at) => [...s.normalize('NFD').replace(/[^\x00-\x7f]/g, (c) => 
 const SPACE = 0.36, GAP = 0.03;      // to a capital's height
 function widthOf(s, { at, cap }) { let w = 0; for (const c of s) w += c === ' ' ? SPACE : at[c][2] / cap + GAP; return w - GAP; }
 // align: 0 from the left, 0.5 in the middle. y is the line the letters stand on, size how high a capital is.
-function write(to, type, s, x, y, size, tint, align = 0) {
+function write(to, type, s, x, y, size, tint, align = 0, solid = 1) {
   const { sheet, high, base, cap, at } = type, k = size / cap; let from = x - widthOf(s, type) * size * align;
-  for (const c of s) { if (c === ' ') { from += SPACE * size; continue; } const [sx, line, w] = at[c]; lay(to, sheet, from, y - (high - base) * k, w * k, high * k, { from: [sx, line * high, w, high], tint }); from += w * k + GAP * size; }
+  for (const c of s) { if (c === ' ') { from += SPACE * size; continue; } const [sx, line, w] = at[c]; lay(to, sheet, from, y - (high - base) * k, w * k, high * k, { from: [sx, line * high, w, high], tint, solid }); from += w * k + GAP * size; }
 }
 function fold(s, type, most) { const out = []; let line = ''; for (const w of s.split(' ')) { const next = line ? `${line} ${w}` : w; if (line && widthOf(next, type) > most) { out.push(line); line = w; } else line = next; } if (line) out.push(line); return out; }
 // The biggest this can be written in so many lines.
 function fit(s, type, wide, size, lines = 1) { for (let k = size; ; k -= 2) { const rows = fold(s, type, wide / k); if ((rows.length <= lines && rows.every((r) => widthOf(r, type) * k <= wide)) || k <= 16) return { size: k, rows: rows.slice(0, lines) }; } }
 
-// ---- what stands beside them ----
-const MODELS = new Map(ROLES.map((r) => [r.model, r.model.replace(' ', '-')])), CALLED = { Priestess: 'cleric', Priest: 'cleric', Cavewoman: 'cave-dweller', Caveman: 'cave-dweller' };
+// ---- the room ----
+// What the kiln made of the hero. A card from before there was a treasure room only knows how the game ended.
+const fateOf = (f) => f.fate ?? (f.how === 'died' ? ((f.level || 1) < 5 ? 'burst' : 'cracked') : f.how === 'quit' ? '' : 'glazed');
+// The picture of the room, and where things go in it: at (rooms.json). tint: the clay of a statue in each part of it. part: which part a statue stands in.
+async function room(f, art) {
+  const { at, clay } = await list(art, 'rooms.json'), rooms = (f.rooms || []).filter((r, i, all) => HARD.includes(r.type) && all.findIndex((q) => q.type === r.type) === i).map((r) => ({ type: r.type, k: cl(Math.round(r.k) || 0, 0, 2) })), n = rooms.length, to = blank(WIDE, HIGH), whole = async (name, where) => { to.data.set((await picture(art, `${name}.jpg`)).data); return { to, at: at[where], tint: clay[name].statue, part: ([, , , i]) => i }; };
+  if (n === HARD.length) { const vows = (f.vows || []).map((v) => v[0]).join(''), r = await whole(`room-rainbow${vows && `-${vows}`}`, 'rainbow'); return { ...r, all: true, flowers: (f.vows || []).includes('pacifist') }; }
+  if (!n) return fateOf(f) === 'burst' && !f.grade ? whole('room-burst', 'burst') : whole(...Array(2).fill(['rough', 'good', 'best'][cl(f.grade || 0, 0, 2)]).map((s, i) => (i ? s : `room-${s}`)));
+  const names = segments(rooms).list.map((r) => `room-${r.type}-${r.k}`); if (n === 1) return whole(names[0], 'won');
+  // One dot at a time: see scripts/card-art.js for what the colours of a join mean.
+  const best = n === 2 ? 1 : Math.ceil((n - 1) / 2), [join, hoard, ...own] = await Promise.all([picture(art, `join-${n}.png`), picture(art, `hoard-${n}.png`), ...names.map((name) => picture(art, `${name}.jpg`))]), from = (i) => own[i > 6 ? best : Math.min(i, n - 1)].data;
+  for (let o = 0; o < to.data.length; o += 4) { const c = join.data[o] >> 2, a = from(c >> 3), b = from(c & 7), mix = join.data[o + 1] / 255, light = join.data[o + 2] / 127; for (let k = 0; k < 3; k++) to.data[o + k] = (a[o + k] * (1 - mix) + b[o + k] * mix) * light; to.data[o + 3] = 255; }
+  lay(to, hoard, 0, 0, WIDE, HIGH); const part = ([x, y]) => { const i = join.data[(cl(Math.round(y) - 3, 0, HIGH - 1) * WIDE + cl(Math.round(x), 0, WIDE - 1)) * 4] >> 5; return i > 6 ? best : Math.min(i, n - 1); }; return { to, at: at.won, tint: names.map((name) => clay[name].statue[0]), part };
+}
+// What they slew, the first of each kind, each cast in the clay of the room it stands in. The farthest go in first.
+async function fallen({ to, at, tint, part, flowers }, f, art) {
+  if (flowers || !f.slain?.length) return; const [sheet, { cell, row, foot, high, named }] = await Promise.all([picture(art, 'statues.png'), list(art, 'statues.json')]);
+  f.slain.map((name) => named[name]).filter((n) => n !== undefined).slice(0, at.spots.length).map((n, i) => [n, at.spots[i]]).sort(([, a], [, b]) => a[1] - b[1]).forEach(([n, spot]) => { const k = spot[2] / high, x = spot[0] - (cell * k) / 2, y = spot[1] - foot * k, how = { from: [(n % row) * cell, Math.floor(n / row) * cell, cell, cell] }; lay(to, sheet, x + 2, y + 1.5, cell * k, cell * k, { ...how, tint: SHADE, solid: 0.3, flat: true }); lay(to, sheet, x, y, cell * k, cell * k, { ...how, tint: number(tint[part(spot)] || tint[0]) }); });
+}
 // Somebody who died as a newt has the shape of whoever they were before.
-const heroOf = (f) => { const own = MODELS.get(f.who) || CALLED[f.title] || ROLES.find((r) => r.role === f.title)?.model; return own ? `${own}${f.how === 'died' || f.how === 'quit' ? '-flat' : ''}` : 'grave'; };
-function stand(to, p, { x, y, w, h }) { const k = Math.min(w / p.w, h / p.h, 1), a = p.w * k, b = p.h * k; lay(to, p, x - a / 2 + 9, y - b + 5, a, b, { tint: SHADE, solid: 0.3, flat: true }); lay(to, p, x - a / 2, y - b, a, b); }
-
-// The dungeon as a block with its levels dug in it, as it is in the hall: every part of it in a column of its own.
-async function dungeon(to, f, art) {
-  if (!f.wings.length) return; const [layer, hollow, grass, flag] = await Promise.all(['layer', 'hollow', 'grass', 'flag'].map((n) => picture(art, n))), cols = f.wings.map((w) => w.col), left = Math.min(0, ...cols), many = Math.max(0, ...cols) - left + 1, top = Math.min(...f.wings.map((w) => w.from)), foot = Math.max(...f.wings.map((w) => w.to)), rows = foot - top + 1;
-  const wide = Math.min(170, BLOCK.w / many), high = Math.min(54, BLOCK.h / (rows + 0.6)), x0 = BLOCK.x - (wide * many) / 2, y0 = BLOCK.y - high * rows, sky = f.wings.find((w) => w.name === SKY), ground = Math.min(...f.wings.filter((w) => w !== sky).map((w) => w.from), foot + 1);
-  const theme = (w, row) => themeFor(STYLE[w.name] || 'main', w.name === 'The Quest' ? 'Home 1' : w.name === SKY ? 'Astral Plane' : `Dlvl:${row}`).wall, at = (col, row) => f.wings.find((w) => w.col === col && row >= w.from && row <= w.to), main = f.wings.find((w) => !w.col && w !== sky) || f.wings[0];
-  for (let row = foot; row >= top; row--) for (let c = 0; c < many; c++) { const w = at(c + left, row), y = y0 + (row - top) * high, x = x0 + c * wide; if (!w && row < ground) continue; lay(to, layer, x - 1, y - 1, wide + 2, high + 3, { tint: mix(theme(w || main, row), EARTH, w ? 0.25 : 0.55) }); if (w) lay(to, hollow, x + wide * 0.13, y + high * 0.24, wide * 0.74, high * 0.56); }
-  if (ground <= foot) lay(to, grass, x0 - wide * many * 0.025, y0 + (ground - top) * high - Math.min(17, high * 0.55) + 3, wide * many * 1.05, Math.min(20, high * 0.7 + 5));
-  const here = f.wings.find((w) => w.here !== null); if (here) { const tall = Math.max(54, Math.min(84, high * 1.5)), x = x0 + (here.col - left + 0.32) * wide, y = y0 + (here.here - top + 0.8) * high; lay(to, flag, x, y - tall, (flag.w * tall) / flag.h, tall); }
+const MODELS = new Set(ROLES.map((r) => r.model)), CALLED = { Priestess: 'cleric', Priest: 'cleric', Cavewoman: 'cave dweller', Caveman: 'cave dweller' }, modelOf = (f) => (MODELS.has(f.who) ? f.who : CALLED[f.title] || ROLES.find((r) => r.role === f.title)?.model);
+async function hero({ to, at, all }, f, art) {
+  const fate = fateOf(f), model = modelOf(f), [x, y, high] = at.hero; if (!fate) return; const name = model ? `hero-${model.replace(' ', '-')}-${all && (f.vows || []).includes('nudist') ? 'bare' : fate}` : 'grave', p = await picture(art, `${name}.png`), [u, v, size] = model ? (await list(art, 'heroes.json'))[name] : [p.w / 2, p.h - 6, p.h], k = high / size;
+  lay(to, p, x - u * k + 4, y - v * k + 2, p.w * k, p.h * k, { tint: SHADE, solid: 0.35, flat: true }); lay(to, p, x - u * k, y - v * k, p.w * k, p.h * k);
 }
 
 // facts: from game/facts.js.
 export async function card(f, art) {
-  const to = blank(WIDE, HIGH), [hall, sheet, type, cup, hero] = await Promise.all([picture(art, 'hall'), picture(art, 'letters'), Promise.resolve(art('letters.json')).then((b) => JSON.parse(new TextDecoder().decode(b))), picture(art, 'cup'), picture(art, heroOf(f))]); to.data.set(hall.data); Object.assign(type, { sheet });
-  stand(to, hero, STAND); await dungeon(to, f, art);
-  const said = (s) => plain(s, type.at), far = deepest(f), mid = SLAB.x + SLAB.w / 2, rows = [], add = (s, size, tint, { lines = 1, after = 0.42 } = {}) => { const text = s && said(s); if (!text) return; const { size: k, rows: r } = fit(text, type, SLAB.w, size, lines); r.forEach((t, i) => rows.push({ t, size: k, tint, after: i < r.length - 1 ? k * 0.42 : size * after })); };
-  add(said(f.name) ? f.name : f.title || 'Somebody', 78, RED, { after: 0.36 }); add(f.title && said(f.name) ? `the ${f.title}` : '', 42, BROWN, { after: 0.85 }); add(f.end, 42, INK, { lines: 3, after: 0.85 }); add(f.how === 'ascended' || !reached(f) ? '' : far === null ? reached(f) : `Dungeon level ${far}`, 54, BLUE, { after: 0.6 });
-  add([f.points !== null && `${f.points.toLocaleString('en')} points`, f.turns !== null && `${f.turns.toLocaleString('en')} turns`].filter(Boolean).join(', '), 32, INK, { after: 0.7 });
-  const cups = Math.min(f.cups || 0, 9), shelf = cups ? 62 : 0, full = () => rows.reduce((h, r, i) => h + r.size + (i < rows.length - 1 || cups ? r.after : 0), 0) + shelf, k = Math.min(1, SLAB.h / full()); let y = SLAB.y + (SLAB.h - full() * k) / 2;
-  for (const r of rows) { y += r.size * k; write(to, type, r.t, mid, y, r.size * k, r.tint, 0.5); y += r.after * k; } for (let i = 0; i < cups; i++) { const h = 62 * k, w = (cup.w * h) / cup.h, step = Math.min(w + 7, (SLAB.w - w) / Math.max(1, cups - 1)); lay(to, cup, mid + (i - (cups - 1) / 2) * step - w / 2, y, w, h); }
+  const scene = await room(f, art), { to, at } = scene, [type, cup] = await Promise.all([Promise.all([list(art, 'letters.json'), picture(art, 'letters.png')]).then(([t, sheet]) => ({ ...t, sheet })), picture(art, 'cup.png')]);
+  await fallen(scene, f, art); for (const [x, y, h] of at.cups.slice(0, f.cups || 0)) { const w = (cup.w * h) / cup.h; lay(to, cup, x - w / 2, y - h, w, h); } await hero(scene, f, art);
+  // The words are cut in the front of the lowest step, dark on light clay and light on dark.
+  const [x, y, w, h] = at.board, said = (s) => plain(s || '', type.at), who = said(f.name) || f.title || 'Somebody', far = deepest(f), end = said(f.end), rows = []; let light = 0, many = 0; for (let j = Math.round(y); j < y + h; j += 3) for (let i = Math.round(x); i < x + w; i += 7) { const o = (j * WIDE + i) * 4; light += 0.3 * to.data[o] + 0.6 * to.data[o + 1] + 0.1 * to.data[o + 2]; many++; }
+  const ink = light / many < 105 ? PALE : DARK, edge = ink === PALE ? DARK : PALE, add = (s, size) => { if (!s) return; const { size: k, rows: r } = fit(s, type, w * (scene.all && (f.vows || []).includes('illiterate') ? 0.56 : 0.94), size); rows.push({ s: r[0], size: k }); };
+  add(f.title && said(f.name) ? `${who} the ${f.title}` : who, h * 0.4); add(far === null || f.how === 'ascended' ? end : `${end}${end ? ', ' : ''}${end ? 'dungeon level' : 'Dungeon level'} ${far}`, h * 0.25);
+  const gap = h * 0.13, tall = rows.reduce((s, r) => s + r.size, 0) + gap * (rows.length - 1); let base = y + (h - tall) / 2; for (const r of rows) { base += r.size; write(to, type, r.s, x + w / 2 + 1.2, base + 1.4, r.size, edge, 0.5, 0.45); write(to, type, r.s, x + w / 2, base, r.size, ink, 0.5); base += gap; }
   return jpeg(to);
 }

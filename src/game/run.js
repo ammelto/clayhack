@@ -95,7 +95,7 @@ export async function open(code, engine = undefined) {
 
 // maps: whether the maps are wanted. What the card says (game/facts.js) needs only the words.
 export function unpack(code, { maps = true } = {}) {
-  if (typeof code === 'string' && code[0] === NEXT && code.length <= 8000 && !maps) { const { seed, left: names, ...run } = speak(words2(code.slice(1))); return { ...run, atlas: new Atlas({ seed, levels: [] }), left: names }; }
+  if (typeof code === 'string' && code[0] === NEXT && code.length <= 8000 && !maps) { const { text, seed } = words2(code.slice(1)), { seed: _, left: names, ...run } = speak(text); return { ...run, atlas: new Atlas({ seed, levels: [] }), left: names }; }
   if (typeof code !== 'string' || code[0] !== WAY || code.length > 8000) throw new Error('This is no run'); const z = new Squeeze(phrases.text, fromLetters(code.slice(1))), { seed, left: names, ...run } = speak(z.text()), levels = [];
   while (maps && z.number(0, 1)) { levels.push(readMap(z)); if (levels.length > 128) throw new Error('This is no run'); } return { ...run, atlas: new Atlas({ seed, levels }), left: names };
 }

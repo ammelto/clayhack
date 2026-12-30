@@ -49,7 +49,7 @@ describe('a real game in a link', () => {
     expect(runs.some((r) => marksOf(r) > 0)).toBe(true);
     for (const run of runs) {
       const { code, left } = await seal(run, MOST, engine), back = await open(code, engine), c = compare(run, back); expect(code[0]).toBe('2'); expect(left).toEqual([]); expect(code.length).toBeLessThan(MOST); expect(c).toEqual({ odd: [], glaze: true, edge: true, land: true, spots: true, firsts: true, floor: true, yellow: true });
-      const page = unpack(code, { maps: false }); expect(page.m).toEqual(back.m); expect(page.who).toEqual(back.who); expect(facts(page)).toEqual(facts(back));      // all that a server needs
+      const page = unpack(code, { maps: false }); expect(page.m).toEqual(back.m); expect(page.who).toEqual(back.who); expect(page.atlas.seed).toBe(run.atlas.seed); expect(facts(page)).toEqual(facts(back));      // all that a server needs, and the number, for the room must look the same on the card
     }
   }, 60000);
   it('is packed the old way if it was begun before levels could be built again, or if the engine fails', async () => {

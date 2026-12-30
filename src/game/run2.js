@@ -280,7 +280,8 @@ export async function pack2(atlas, words, spare, bytes, options) {
   return null;
 }
 const start = (letters) => { const pen = new Pen(fromLetters(letters)), rules = pen.flat(0, 64); return { pen, rules, ...tell(pen) }; };
-export const words2 = (letters) => start(letters).text;
+// All that can be read without the engine: the words, and the number of the game, which its treasure room gets its looks from.
+export const words2 = (letters) => { const { pen, text } = start(letters); pen.g = {}; pen.reader = null; return { text, seed: head(pen).begun.number }; };
 export async function open2(letters, options) {
   const { pen, rules, text, dead } = start(letters), afresh = () => { pen.g = {}; pen.reader = null; }; if (!rules || rules > (options?.newest ?? RULES)) throw new Error(BROKEN); afresh(); const { begun, levels } = head(pen), check = pen.flat(0, 65536), some = levels.filter((l) => l.facts);
   const builder = new Builder(begun, { ...options, rules }); let made; try { made = await builder.build(some.map((l) => l.facts)); } finally { builder.close(); } if (sum(made) !== check) throw new Error('This dungeon cannot be built any more');

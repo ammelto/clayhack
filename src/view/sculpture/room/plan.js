@@ -6,22 +6,17 @@
 //   the ledge is, and how deep the vault goes. rows: [{ rad, y }] the seats, from the top. spots: [[x, y, z, row, how far round]] a place for each of the slain.
 import { BACK as Z0, FRONT as Z1, HALF as X } from '../measures.js';
 import { cl, fr, n3, sm } from '../relief.js';
+import { HARD, gradeOf, richOf, segments } from './worth.js';
+
+export { HARD, segments };
 
 const { PI, abs, atan2, cos, floor, hypot, max, min, round, sign, sin, sqrt, tan } = Math, log = (v) => Math.log10(max(1, v));
 export const SEAT = 0.31, ROSE = 0.085, dice = (seed) => { let s = (abs(floor(seed)) % 2147483000) + 11; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let i = 0; i < 5; i++) r(); return r; };
-// How hard each is to earn. The hardest stands at the back in the middle, and the rest go out from it to both sides.
-export const HARD = ['puzzle', 'mine', 'grotto', 'heroes', 'forge', 'vampire', 'library', 'heaven'];
 export const sortOf = (vows) => { const has = (k) => vows.includes(k), [peace, plant, bare, mute] = ['pacifist', 'vegetarian', 'nudist', 'illiterate'].map(has); return { peace, plant, bare, mute, garden: peace && plant, wild: bare && mute, all: peace && plant && bare && mute, any: vows.length > 0 }; };
-// The rooms run round the wall from the right (0) to the left (1), with a seam between one and the next.
-export function segments(rooms) {
-  const by = [...rooms].sort((p, q) => HARD.indexOf(q.type) - HARD.indexOf(p.type)), n = by.length; if (n === 1) return { list: by, ends: [0, 1] }; if (n === 2) return { list: [by[1], by[0]], ends: [0, 0.5, 1] };
-  const right = [], left = []; by.slice(1).forEach((q, i) => (i % 2 ? right : left).push(q)); const mid = n < 5 ? 0.36 : 0.24, side = (1 - mid) / 2, ends = [0]; right.forEach(() => ends.push(ends.at(-1) + side / right.length)); ends.push(ends.at(-1) + mid); left.forEach(() => ends.push(ends.at(-1) + side / left.length)); ends[n] = 1; return { list: [...right.reverse(), by[0], ...left], ends };
-}
-
-// won: what game/earned.js gives. levels: how many the hero saw.
-export function planOf(won, levels = 1) {
-  const count = (list) => list?.length || 0, finds = won.finds.reduce((s, f) => s + f.many, 0), rooms = won.rooms.map(({ type, k }) => ({ type, k })), NR = rooms.length, rainbow = NR >= HARD.length, vows = rainbow ? [...won.vowed] : [], kept = sortOf(vows);
-  const q = cl(0.34 * sqrt(count(won.slain) / 80) + 0.2 * (log(won.gold) / 4.8) + 0.16 * sqrt(count(won.cups) / 22) + 0.1 * (count(won.items) / 14) + 0.08 * (count(won.rosettes) / 7) + 0.07 * sqrt(won.gems / 45) + 0.05 * min(1, finds / 4)), rich = max(cl((q - 0.2) / 0.75), (NR - 1) / 7), high = 1 + round(rich * 2), grade = rich < 0.3 ? 0 : rich < 0.72 ? 1 : 2, mix = (p, r) => p + (r - p) * rich;
+// won: what game/earned.js gives. levels: how many the hero saw. as: how fine it is to be, whatever was won (scripts/card-art.js).
+export function planOf(won, levels = 1, as = null) {
+  const count = (list) => list?.length || 0, rooms = won.rooms.map(({ type, k }) => ({ type, k })), NR = rooms.length, rainbow = NR >= HARD.length, vows = rainbow ? [...won.vowed] : [], kept = sortOf(vows);
+  const rich = as ?? richOf(won), high = 1 + round(rich * 2), grade = gradeOf(rich), mix = (p, r) => p + (r - p) * rich;
   const n = min(8, max(min(levels, 4), Math.ceil(levels / 5))), H = 1.5 * high, o = 0.045 * (n + high - 1), zA = Z1 + 0.13 + 0.035 * n, A = mix(1.5, 3.95), Zf = zA + A, W = X + 0.6 + o, steps = 1 + round(rich * 3), WORD = mix(0.2, 0.32) + 0.15, foot = 0.05 * n, base = 0.13 * steps + 0.02 + WORD + foot, F = base + 0.05;
   const thick = min(0.2 * H + 0.1, 0.16 + 0.042 * n), a = X - 0.06 - 0.05 * n, hs = 0.27 * H, Hc = H - thick, d = zA - Z0 - 0.14, out = 0.18 * steps + 0.04;
   const burst = won.end === 'burst', stands = won.how === 'died' ? won.end : won.posed ? 'glazed' : null, big = won.how === 'died' ? [0.95, 1.15, 1.3][grade] : mix(0.85, 1.5), rings = burst ? 1 : 1 + min(5, floor(won.xl / 5)), R0 = burst ? 0.62 : big * 0.45 + 0.14 + rings * 0.05;

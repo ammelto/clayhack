@@ -1,4 +1,4 @@
-// Pictures without a browser: reads PNG files, lays them over one another, and writes a JPEG. It needs nothing but what every place
+// Pictures without a browser: reads PNG and JPEG files, lays them over one another, and writes a JPEG. It needs nothing but what every place
 // that runs JavaScript has, so the cards can be made wherever the site is hosted. JPEG because a card has to be small: some
 // chats show no picture over a few hundred kilobytes, and clay has too much grain in it for a small PNG.
 
@@ -13,6 +13,32 @@ export async function readPng(file) {
     for (let i = 0; i < row; i++) { const l = i < n ? 0 : line[i - n], u = up[i], c = i < n ? 0 : up[i - n]; let g = 0; if (kind === 1) g = l; else if (kind === 2) g = u; else if (kind === 3) g = (l + u) >> 1; else if (kind === 4) { const p = l + u - c, a = Math.abs(p - l), d = Math.abs(p - u), e = Math.abs(p - c); g = a <= d && a <= e ? l : d <= e ? u : c; } line[i] = line[i] + g; }
     for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; for (let k = 0; k < 3; k++) out.data[o + k] = line[x * n + k]; out.data[o + 3] = n === 4 ? line[x * n + 3] : 255; } up = line;
   }
+  return out;
+}
+
+// ---- reading a JPEG, the plain kind that browsers write: whole rows one after the other, with colour as coarse as it likes ----
+export function readJpeg(file) {
+  const b = file instanceof Uint8Array ? file : new Uint8Array(file), wrong = () => { throw new Error('Not a JPEG that can be read'); }; if (b[0] !== 0xff || b[1] !== 0xd8) wrong(); const tables = [], trees = {}; let w, h, parts, i = 2;
+  const word = (o) => (b[o] << 8) | b[o + 1];
+  for (;;) {
+    if (b[i] !== 0xff) wrong(); const mark = b[i + 1], size = word(i + 2), end = i + 2 + size; let o = i + 4;
+    if (mark === 0xdb) while (o < end) { const id = b[o++]; if (id >> 4) wrong(); const t = (tables[id] = new Float64Array(64)); for (let k = 0; k < 64; k++) t[ZIG[k]] = b[o++]; }
+    else if (mark === 0xc4) while (o < end) { const id = b[o++], sizes = b.subarray(o, o + 16); o += 16; const first = new Int32Array(17), last = new Int32Array(17).fill(-1), from = new Int32Array(17); let code = 0, k = 0; for (let n = 1; n <= 16; n++) { first[n] = code; from[n] = k; code += sizes[n - 1]; k += sizes[n - 1]; if (sizes[n - 1]) last[n] = code - 1; code <<= 1; } trees[id] = { first, last, from, list: b.subarray(o, o + k) }; o += k; }
+    else if (mark === 0xc0 || mark === 0xc1) { h = word(o + 1); w = word(o + 3); parts = Array.from({ length: b[o + 5] }, (_, k) => { const q = o + 6 + k * 3; return { id: b[q], across: b[q + 1] >> 4, down: b[q + 1] & 15, table: b[q + 2], last: 0 }; }); if (parts.length !== 3) wrong(); }
+    else if (mark === 0xda) { for (let k = 0; k < b[o]; k++) { const p = parts.find((q) => q.id === b[o + 1 + k * 2]), t = b[o + 2 + k * 2]; p.dc = trees[t >> 4]; p.ac = trees[16 | (t & 15)]; } i = end; break; }
+    else if ((mark > 0xc1 && mark < 0xd0) || mark === 0xdd) wrong(); i = end;
+  }
+  let bits = 0, left = 0; const bit = () => { if (!left) { bits = b[i++]; if (bits === 0xff) { if (b[i] === 0) i++; else { i--; bits = 0; } } left = 8; } return (bits >> --left) & 1; };
+  const next = ({ first, last, from, list }) => { let code = 0; for (let n = 1; n <= 16; n++) { code = (code << 1) | bit(); if (code <= last[n]) return list[from[n] + code - first[n]]; } return wrong(); }, number = (n) => { let v = 0; for (let k = 0; k < n; k++) v = (v << 1) | bit(); return n && v < 1 << (n - 1) ? v - (1 << n) + 1 : v; };
+  const A = Math.max(...parts.map((p) => p.across)), D = Math.max(...parts.map((p) => p.down)), wide = Math.ceil(w / (8 * A)), high = Math.ceil(h / (8 * D)), block = new Float64Array(64), half = new Float64Array(64); for (const p of parts) { p.w = wide * p.across * 8; p.dots = new Float32Array(p.w * high * p.down * 8); }
+  for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) for (const p of parts) for (let v = 0; v < p.down; v++) for (let u = 0; u < p.across; u++) {
+    const t = tables[p.table]; block.fill(0); p.last += number(next(p.dc)); block[0] = p.last * t[0]; let top = 0; for (let k = 1; k < 64; k++) { const s = next(p.ac), n = s & 15; k += s >> 4; if (!n) { if (s >> 4 === 15) continue; break; } const z = ZIG[k]; block[z] = number(n) * t[z]; top = Math.max(top, z >> 3); }
+    for (let r = 0; r <= top; r++) for (let c = 0; c < 8; c++) { let s = 0; for (let k = 0; k < 8; k++) { const q = block[r * 8 + k]; if (q) s += q * WAVE[k][c]; } half[r * 8 + c] = s; }
+    const o = (y * p.down + v) * 8 * p.w + (x * p.across + u) * 8; for (let c = 0; c < 8; c++) for (let r = 0; r < 8; r++) { let s = 0; for (let k = 0; k <= top; k++) s += half[k * 8 + c] * WAVE[k][r]; p.dots[o + r * p.w + c] = s; }
+  }
+  // Coarse colour is spread evenly between the middles of its dots.
+  const out = blank(w, h), [Y, B, R] = parts, at = (p, x, y) => { const u = Math.max(0, ((x + 0.5) * p.across) / A - 0.5), v = Math.max(0, ((y + 0.5) * p.down) / D - 0.5), u0 = Math.floor(u), v0 = Math.floor(v), u1 = Math.min(p.w - 1, u0 + 1), v1 = Math.min(p.dots.length / p.w - 1, v0 + 1), f = u - u0, g = v - v0, d = p.dots; return (d[v0 * p.w + u0] * (1 - f) + d[v0 * p.w + u1] * f) * (1 - g) + (d[v1 * p.w + u0] * (1 - f) + d[v1 * p.w + u1] * f) * g; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, l = Y.dots[y * Y.w + x] + 128, cb = at(B, x, y), cr = at(R, x, y); out.data[o] = l + 1.402 * cr; out.data[o + 1] = l - 0.344136 * cb - 0.714136 * cr; out.data[o + 2] = l + 1.772 * cb; out.data[o + 3] = 255; }
   return out;
 }
 
