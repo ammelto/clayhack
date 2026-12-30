@@ -29,7 +29,7 @@ export class Ending extends View {
     this.close(); Object.assign(this, { game, me: hero, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
     all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (hero && how !== 'quit' && how !== 'going') this.out(); else this.start(false); });
   }
-  close() { this.run = null; this.playing = false; this.leave(); this.act = this.posed = null; if (!this.on) this.stage.lend(null); super.close(); }
+  close() { this.run = null; this.playing = this.stage.awake = false; this.leave(); this.act = this.posed = null; if (!this.on) this.stage.lend(null); super.close(); }
   // Any key: straight to the end of it.
   skip() { if (!this.playing) return; this.hurry = true; if (this.taking) { this.leave(); this.start(true); } }
   hear(name, loud, now, at) { const k = `${name}${at}`; if (now >= at && !this.heard.has(k)) { this.heard.add(k); if (now < at + 0.5 && !this.hurry) this.sound(name, loud); } }
@@ -37,7 +37,7 @@ export class Ending extends View {
 
   // ---- out of the dungeon, on the stage of the game ----
   out() {
-    const { me, spotAt: at, stood } = this, b = new THREE.Box3().setFromObject(me), g = (this.taking = new THREE.Group()); this.high = Math.max(0.2, b.max.y); this.born = null; g.position.set(at.x + (stood.x || 0), 0, at.z + (stood.z || 0)); this.body = new THREE.Group(); this.body.rotation.y = stood.turn || 0; this.body.add(me); g.add(this.body); this.grip = this.hand('pinch', 1, g, 0.8); this.stage.scene.add(g); this.stage.dirty = true;
+    this.stage.awake = true; const { me, spotAt: at, stood } = this, b = new THREE.Box3().setFromObject(me), g = (this.taking = new THREE.Group()); this.high = Math.max(0.2, b.max.y); this.born = null; g.position.set(at.x + (stood.x || 0), 0, at.z + (stood.z || 0)); this.body = new THREE.Group(); this.body.rotation.y = stood.turn || 0; this.body.add(me); g.add(this.body); this.grip = this.hand('pinch', 1, g, 0.8); this.stage.scene.add(g); this.stage.dirty = true;
   }
   take() {
     this.born ??= this.stage.time; const t = this.stage.time - this.born, come = ease(part(t, 0, 0.7)), up = part(t, 0.95, 0.85) ** 2, y = this.stood.y || 0, nip = part(t, 0.7, 0.12); this.grip.visible = true; this.grip.position.y = y + this.high * 0.97 + (1 - come) * 7 + up * 9; this.body.position.y = y + up * 9; this.body.scale.set(1 - 0.06 * nip, 1 + 0.08 * nip * (1 + 2 * up), 1 - 0.06 * nip); this.body.rotation.z = 0.1 * Math.sin(t * 9) * part(t, 0.95, 0.3) * (1 - up);
