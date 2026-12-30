@@ -12,7 +12,7 @@
     "start": "node server/serve.js",
     "test": "vitest run",
     "engine": "./engine-build.sh",
-    "release": "node scripts/check-release.mjs && vite build"
+    "release": "node scripts/check-release.mjs && vite build && node scripts/compress.mjs"
   },
   "dependencies": {
     "claymation": "1.5.0",

@@ -1,0 +1,10 @@
+.git
+.claude
+.DS_Store
+node_modules
+dist
+engine
+test
+docs
+clayhack.patch
+clay-render-test.jpg
