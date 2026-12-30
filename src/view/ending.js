@@ -1,7 +1,7 @@
 // The end of a game. The hands are the sculptor's. One takes the hero out of the dungeon and puts them in the kiln, and the kiln shows what they were made of: a beginner bursts, whoever had some
 // experience cracks, and whoever got out alive comes out glazed. By then the sculptor has long made all of the dungeon that was seen into one piece (sculpture/trophy.js), and it stands there finished,
 // lit by the lamps, as it is evening by now, or night for whoever got far (game/clock.js). The hand drops the hero, or what is left of them, into its treasure room. Whoever gave up has no statue, so that goes without the kiln and the hand.
-// The engine is done by now, so nothing waits for this. Any key puts an end to the acting, and then one can walk round (sculpture/view.js).
+// The engine is done by now, so nothing waits for this. Holding any key down puts an end to the acting (ui/trophy.js), and then one can walk round (sculpture/view.js).
 import * as THREE from 'three';
 import { earned } from '../game/earned.js';
 import * as shelf from '../models/shelf.js';
@@ -29,7 +29,7 @@ export class Ending extends View {
     all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (hero && how !== 'quit' && how !== 'going') this.out(); else this.start(false); });
   }
   close() { this.run = null; this.playing = false; this.leave(); this.act = this.posed = null; if (!this.on) this.stage.lend(null); super.close(); }
-  // Any key: straight to the end of it.
+  // Straight to the end of it, from wherever it is.
   skip() { if (!this.playing) return; this.hurry = true; if (this.taking) { this.leave(); this.start(true); } }
   hear(name, loud, now, at) { const k = `${name}${at}`; if (now >= at && !this.heard.has(k)) { this.heard.add(k); if (now < at + 0.5 && !this.hurry) this.sound(name, loud); } }
   hand(name, side, into, size = 1) { const g = new THREE.Group(), o = this.models[name].clone(); o.scale.x *= side; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); g.add(o); g.scale.setScalar(size); g.visible = false; into.add(g); return g; }

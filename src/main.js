@@ -257,10 +257,11 @@ function view() {
 }
 dialogs.facing = () => stage.facing;
 // The gamepad. What it can press is whatever is on top: a card, a screen outside the game, or a dialog.
+let skipping = null;      // the ring that fills while something is held, to skip the end (ui/hold.js)
 const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? dialogs.open?.keeps?.dock || $('dialog') : [...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length));
 const gamepad = new Gamepad({
   mode() {
-    if (document.querySelector('dialog[open]')) return 'dialog'; if (document.body.dataset.screen !== 'play') return top() ? 'dialog' : null;
+    if (document.querySelector('dialog[open]')) return 'dialog'; if (document.body.dataset.screen === 'over' && finale?.playing) return 'skip'; if (document.body.dataset.screen !== 'play') return top() ? 'dialog' : null;
     const ask = session?.ask; if (!ask) return gamepad.held; return ask.kind === 'command' && !dialogs.open ? 'play' : asksWay(ask) ? 'way' : ask.kind === 'position' ? 'spot' : 'dialog';
   },
   ready: () => !!session?.ask || document.body.dataset.screen !== 'play', act, first: () => stage.first, pair: keyboard.pair, wheel: new Wheel($('game')), point: (s) => actors.point(s),
@@ -269,7 +270,7 @@ const gamepad = new Gamepad({
   move: (way) => { const t = top(); if (t) move(t, way); },
   press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },
   cancel() { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (document.body.dataset.screen === 'play') press('\x1b'); else top()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); },
-  used: () => { document.body.dataset.pad = true; },
+  used: () => { document.body.dataset.pad = true; }, hold: (on) => { if (on) skipping?.press('pad'); else skipping?.release('pad'); },
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
@@ -282,7 +283,7 @@ $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
-if (finale) tour(finale);
+if (finale) skipping = tour(finale);
 $('share').onclick = () => { if (ended) share(ended); };
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
