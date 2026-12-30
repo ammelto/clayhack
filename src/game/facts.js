@@ -14,6 +14,9 @@ import { earned } from './earned.js';
 import { dungeonOf } from './whole.js';
 import phrases from '../data/phrases.json' with { type: 'json' };
 
+// A hero grows with their rank. On a card they are too small for each of the nine to tell, so there are pictures of three: of what level, and which is for whom, one for every three ranks.
+export const GROWN = [3, 14, 26], grownOf = (level) => ((level || 1) < 10 ? 0 : level < 22 ? 1 : 2);
+
 const upper = (s) => s && s[0].toUpperCase() + s.slice(1), number = (s) => (s === undefined ? null : +s.replace(/,/g, ''));
 const PLACES = 44, NOWHERE = { levels: new Map(), get: () => null }, AWAY = { ascended: 'ascended to demigodhood', escaped: 'got out alive', quit: 'gave up' };
 export function facts({ m, who, atlas }) {

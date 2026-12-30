@@ -22,13 +22,12 @@ export function worldOf({ squares, items, world }) {
 // Half a level has what stands on that half of the world of the whole.
 const kept = new Map(), mine = (job) => { let w = kept.get(job.id); if (!w || w.of !== job.squares) { w = { of: job.squares, ...worldOf(job.half ? { ...job, squares: job.whole } : job) }; kept.set(job.id, w); if (kept.size > 24) kept.delete(kept.keys().next().value); } return w; };
 
-// Whether something that goes out so far, in units of the sculpture, has room at u, v: clear of the lanes, the stairs, the posts and the walls that are there now.
+// Whether something that goes out so far, in units of the sculpture, has room at u, v: clear of the lanes, the posts and the walls that are there now.
 function roomOn(job) {
-  const rock = job.open ? null : rockOf(job), { stairs: st, way } = job, A = st && [px(st.from[0]), pz(st.from[1])], B = st && [px(st.to[0]), pz(st.to[1])], leg = ([x, z], u, v, r) => Math.abs(u - x) < 0.13 + r && v > Math.min(z, rock.run(x)) - 0.13 - r && v < Math.max(z, rock.run(x)) + 0.13 + r;
+  const plain = job.open || job.yard, rock = plain ? null : rockOf(job);
   return (u, v, r) => {
-    if (onLane(job.lanes, u, v) < 0.075 + r) return false; if (job.open) return !job.back || (Math.abs(u) + r < HALF - 0.17 && v - r > BACK + 0.18);
-    if (Math.abs(u) + r > job.wide - 0.12 || v + r > FRONT - 0.05 || v - r * 0.7 < rock.wall(u) + 0.1) return false; if (job.posts?.some((h) => Math.hypot(h.x - u, h.z - v) < r + Math.min(0.22, h.free + 0.04))) return false;
-    return !st || !((u > way[0] - r && u < way[1] + r && Math.abs(v - rock.run(u)) < 0.16 + r) || leg(A, u, v, r) || leg(B, u, v, r));
+    if (onLane(job.lanes, u, v) < 0.075 + r) return false; if (job.yard) return Math.abs(u) + r < job.wide - 0.1 && v - r > BACK + 0.08 && v + r < FRONT - 0.05; if (job.open) return !job.back || (Math.abs(u) + r < HALF - 0.17 && v - r > BACK + 0.18);
+    if (Math.abs(u) + r > job.wide - 0.12 || v + r > FRONT - 0.05 || v - r * 0.7 < rock.wall(u) + 0.1) return false; if (job.posts?.some((h) => Math.hypot(h.x - u, h.z - v) < r + Math.min(0.22, h.free + 0.04))) return false; return true;
   };
 }
 // The world of a floor, less what is in the way of the sculpture there, and how high the clay is anywhere on it.
@@ -51,7 +50,7 @@ export function thingsOf(job) {
     for (const [shape, , , r, h, up, color, dim] of plain) if (r * SQUARE > LEAST) lump(clay, shape, X, y - 0.01 + up * SQUARE, Z, r * SQUARE, h * SQUARE, leaves !== null ? C.set(leaves).multiplyScalar(0.85) : (color === null ? C.copy(pale) : C.set(color)).lerp(D.copy(base), dim));
   };
   const both = (kept, ...rest) => each(pieces(kept, rest[0], rest[1]), garnish(kept), ...rest.slice(2));
-  if (job.what) for (const { plot, step, x, y, z, theme, rock, leaves } of job.what === 'crag' ? toppedBy(job) : wildsOf(job)) { const base = new Color().setRGB(...rock, SRGBColorSpace), pale = base.clone().lerp(WHITE, 0.25); both(plot ? { plots: [plot], steps: [] } : { plots: [], steps: [step] }, theme, theme.seed, x, y, z, 0, base, pale, leaves); }
+  if (job.what) for (const { plot, step, x, y, z, theme, rock, leaves } of job.what === 'body' ? toppedBy(job) : wildsOf(job)) { const base = new Color().setRGB(...rock, SRGBColorSpace), pale = base.clone().lerp(WHITE, 0.25); both(plot ? { plots: [plot], steps: [] } : { plots: [], steps: [step] }, theme, theme.seed, x, y, z, 0, base, pale, leaves); }
   else { const { homes, rest } = settled(job), { base, pale } = tones(job.theme), put = ({ u, v, y }, kept) => { const [X, Z, turn] = bend(job.k || 0, u, v); both(kept, job.world, job.world.game, X, y, Z, turn + (job.half?.turned ? Math.PI : 0), base, pale); }; for (const p of homes) put(p, { plots: [p.t], steps: [] }); for (const p of rest) put(p, { plots: [], steps: [p.t] }); }
   return { things: { names, of: Uint8Array.from(of), at: Float32Array.from(at), tint: Float32Array.from(tint) }, town: clay.done() };
 }

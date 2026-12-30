@@ -2,13 +2,13 @@
 //   - what the clay remembers (memory.js): dents, and other clay rubbed in. They are drawn from above into two pictures of the whole level,
 //     and a floor tile looks up its own part of them, bends its surface that far and is coloured by it. So a dent is in the tile, not on it.
 //   - how wet or dry it is, near water and lava: dark and shiny, or pale and cracked.
-//   - the marks of the tool each part of the dungeon was made with (`tool` in themes.js), on its walls: along their sides and over their tops.
+//   - the hand of the sculptor (`tool` in models/props/hands.js): along the foot of each wall, where it was joined to the slab and the join was worked in.
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { GROUND, KINDS, damp } from './memory.js';
 
 const FINE = 40, ROUGH = 32;      // points to a square, of the dents and of the colours
-export const TOOLS = ['none', 'thumb', 'brush', 'comb', 'pick', 'wire', 'claw'];
+export const TOOLS = ['none', 'pinch', 'brush', 'fork', 'rib', 'smooth'];
 const wet = new Float32Array(COLS * ROWS * 2), floats = (data, w, h, format) => { const t = new THREE.DataTexture(data, w, h, format, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 const nothing = floats(new Uint16Array(4), 1, 1, THREE.RGBAFormat);
 // All of it for one level. While the hero is on the stairs there are two to be seen (Ground in terrain.js), and each has its own.
@@ -119,18 +119,15 @@ float cracked(vec2 p){
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = c + vec2(float(i), float(j)); float d = length(g + 0.15 + 0.7 * vec2(clayHash(vec3(g, 3.0)), clayHash(vec3(g, 7.0))) - p); if (d < a) { b = a; a = d; } else b = min(b, d); }
   return 1.0 - smoothstep(0.02, 0.11, b - a);
 }
-// What a tool left on the side of a wall: u along it, v up it.
+// How the foot of a wall was worked into the slab: u along it, v up it. Thumbs side by side, a brush drawn along it, a fork pressed in all the way, the edge of a rib, or only a finger.
 float bowlAt(float r){ return r < 1.0 ? (1.0 - r * r) * (1.0 - r * r) : 0.0; }
-float tooled(float u, float v, float top){
-  if (uTool < 0.5) return 0.0;
-  if (uTool < 1.5) { vec2 p = vec2(u * 3.1, v * 2.9), c = floor(p); float h = 0.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = c + vec2(float(i), float(j)), d = p - g - 0.3 - 0.4 * vec2(clayHash(vec3(g, 1.0)), clayHash(vec3(g, 2.0))); h = min(h, -bowlAt(length(d * vec2(1.25, 1.0)) / 0.62) * step(0.35, clayHash(vec3(g, 5.0)))); } return h * 0.034; }
-  if (uTool < 2.5) return 0.010 * clayNoise(vec3(u * 34.0 + 2.0 * clayNoise(vec3(u * 2.0, v * 1.5, 3.0)), v * 1.6, top)) * smoothstep(-0.5, 0.3, clayNoise(vec3(u * 1.7, v * 2.0, 5.0)));
-  if (uTool < 3.5) { float k = v * 1.4, row = floor(k * 2.0), way = clayHash(vec3(row, floor(u * 0.8 + row * 0.4), 2.0)) - 0.5; return 0.010 * (0.5 + 0.5 * cos((v + u * way * 0.35) * 118.0)) * -smoothstep(-0.25, 0.25, clayNoise(vec3(u * 1.3, k * 2.2, 8.0))); }
-  if (uTool < 4.5) { vec2 p = vec2(u * 4.4 + v * 1.8, v * 4.0 - u * 1.4), c = floor(p), f = p - c - 0.5; f += 0.25 * (vec2(clayHash(vec3(c, 1.0)), clayHash(vec3(c, 4.0))) - 0.5); return -0.030 * step(0.4, clayHash(vec3(c, 6.0))) * smoothstep(0.16, 0.0, abs(f.x) + 0.10 * f.y) * smoothstep(0.42, 0.15, abs(f.y)); }
-  if (uTool < 5.5) return -0.012 * exp(-pow((v - 0.36) / 0.012, 2.0)) + 0.0016 * sin(v * 70.0 + 3.0 * clayNoise(vec3(u * 0.7, v, 2.0)));      // cut with a wire: one seam, and the faint ripple of the cut
-  float cell = floor(u * 1.1), at = (cell + 0.25 + 0.5 * clayHash(vec3(cell, 1.0, 2.0))) / 1.1, x = (u - at) - 0.28 * (v - 0.4) * (clayHash(vec3(cell, 5.0, 2.0)) > 0.5 ? 1.0 : -1.0), g = 0.0;
-  for (int i = -1; i <= 2; i++) g = max(g, smoothstep(0.02, 0.0, abs(x - 0.062 * (float(i) - 0.5))) * smoothstep(0.02, 0.2, v + 0.04 * float(i)) * smoothstep(0.72, 0.5, v - 0.05 * float(i)));
-  return -0.034 * g * step(0.35, clayHash(vec3(cell, 9.0, 1.0)));
+float tooled(float u, float v){
+  if (uTool < 0.5 || v > 0.3) return 0.0; float n = floor(u / 0.2);
+  if (uTool < 1.5) return -0.032 * bowlAt(length(vec2((u / 0.2 - n - 0.5) * 0.2 / 0.105, (v - 0.1 - 0.02 * clayHash(vec3(n, 1.0, 2.0))) / 0.1)));
+  if (uTool < 2.5) return 0.006 * sin(v * 62.0 + 1.4 * clayNoise(vec3(u * 1.6, 2.0, 3.0))) * smoothstep(0.26, 0.1, v + 0.05 * clayNoise(vec3(u * 3.0, 1.0, 5.0)));
+  if (uTool < 3.5) { float k = floor(u / 0.125), h = 0.16 + 0.04 * clayHash(vec3(k, 4.0, 1.0)); return -0.02 * bowlAt((u / 0.125 - k - 0.5) / 0.4) * smoothstep(h, h - 0.1, v); }
+  if (uTool < 4.5) return -0.02 * bowlAt((v - 0.09) / 0.085) + 0.008 * bowlAt((v - 0.2) / 0.03);
+  return -0.016 * bowlAt((v - 0.1) / 0.13);
 }
 `;
 const LOOK = {
@@ -138,7 +135,7 @@ const LOOK = {
 { vec2 uv = onMap(vMap), dampness = texture2D(uDamp, uv).rg; vec2 dents = dentAt(uv); float up = smoothstep(0.35, 0.8, vFace.y), dent = uneven(dents) * up; vec4 stain = texture2D(uStains, uv) * up;
   diffuseColor.rgb = diffuseColor.rgb * (1.0 - stain.a) + stain.rgb; dents *= up * 9.0; diffuseColor.rgb *= max(0.52, 1.0 + clamp(dents.r, -0.34, 0.12) + clamp(dents.g, -0.34, 0.12)); workedH = dent; WEATHER }`,
   wall: /* glsl */`
-{ vec2 dampness = texture2D(uDamp, onMap(vMap)).rg; vec3 n = abs(vFace); float side = smoothstep(0.75, 0.45, n.y), h = tooled(n.x > n.z ? vMap.z + 40.0 : vMap.x, vMap.y, 0.0) * side; if (n.y > 0.7) h += tooled(vMap.x + 20.0, fract(vMap.z + 0.5) * 0.72, 1.0) * 0.8 * smoothstep(0.75, 0.95, n.y);
+{ vec2 dampness = texture2D(uDamp, onMap(vMap)).rg; vec3 n = abs(vFace); float side = smoothstep(0.6, 0.3, n.y) * smoothstep(0.75, 0.95, max(n.x, n.z)), h = tooled(n.x > n.z ? vMap.z + 40.0 : vMap.x + 10.0, vMap.y) * side;
   diffuseColor.rgb *= 1.0 + clamp(h * 9.0, -0.28, 0.1); workedH = h; WEATHER }`,
 };
 const WEATHER = /* glsl */`
@@ -152,7 +149,7 @@ export function work(material, sort = 'plain') {
   if (material.userData.marked) return; material.userData.marked = true; const compile = material.onBeforeCompile, key = material.customProgramCacheKey, look = LOOK[sort];
   material.onBeforeCompile = (s, r) => {
     compile(s, r); const put = (part, a, b) => { if (!s[part].includes(a)) throw new Error(`worked: no ${a}`); s[part] = s[part].replace(a, b); };
-    put('vertexShader', 'vClayPos = position;', `vClayPos = position;\n#ifdef USE_INSTANCING\nvClayPos += instanceMatrix[3].xyz * 1.7;\n${look ? 'vMap = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(instanceMatrix) * normal);\n' : ''}#endif`);
+    put('vertexShader', 'vClayPos = position;', `vClayPos = position;\n#ifdef USE_INSTANCING\n${sort === 'wall' ? 'vClayPos = (instanceMatrix * vec4(position, 1.0)).xyz;' : 'vClayPos += instanceMatrix[3].xyz * 1.7;'}\n${look ? 'vMap = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(instanceMatrix) * normal);\n' : ''}#endif`);
     if (!look) return; Object.assign(s.uniforms, worked);
     put('vertexShader', 'void main() {', `${SHARED}\nvoid main() {\nvMap = position; vFace = normal;`);
     // The sides of a tile give less the further down they are. Any steeper than this, and a deep dent would fold them over themselves and leave holes.

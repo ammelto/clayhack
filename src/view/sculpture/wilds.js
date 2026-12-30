@@ -1,11 +1,12 @@
 // What there is on the ground between the levels: the same small world as on the slabs (diorama.js), at the same size. Close by a slab grows what grows on it, so that nobody can tell where one ends.
 // Farther out it is the country's own, or what the tale that is told there left of it (scenes.js): woods and meadows, graves or crystals, and hamlets along the roads, where people of
 // the nearest level live. It all comes from the game's own number and where the levels are, so a link has it too. Plain numbers only.
-import { Color } from 'three';
 import { BITS, LOTS, WILD, WORLDS } from '../diorama.js';
 import { ground } from './land.js';
 import { hs, n3, sm } from './relief.js';
-import { cragAt } from './rest.js';
+import { bodyOf } from './bodies/index.js';
+import { freeOf } from './bodies/tools.js';
+import { topOf } from './halls/raise.js';
 import { groundAt, growsAt } from './scenes.js';
 import { SQUARE } from './measures.js';
 
@@ -36,12 +37,14 @@ export function wildsOf({ box: [x0, z0, x1, z1], land }) {
   });
   return out;
 }
-// On the rock over a tower grows what grows on the floor under it.
+// On a mountain and on the hill of a graveyard grows what grows round about, wherever it is not too steep and nobody walks.
 export function toppedBy(job) {
-  const { theme, wide, seed } = job, list = WILD[theme.kind], high = cragAt(job), { D, mid } = high(0, 0), out = []; if (!list || job.sky) return out; const w = new Color(theme.wall).convertLinearToSRGB(), rock = [w.r, w.g, w.b];
-  for (let j = -Math.floor(D / STEP); j <= D / STEP; j++) for (let i = -Math.floor(wide / STEP); i <= wide / STEP; i++) {
-    const h = (n) => hs(i + 200, j + 50, seed + n), x = (i + 0.8 * (h(1) - 0.5)) * STEP, z = (j + 0.8 * (h(2) - 0.5)) * STEP; if (h(3) > 0.55 + 0.8 * n3(x * 0.9, z * 1.1, seed, 14)) continue; let m = pick(list, h(4)); if (/crag|knoll|tent/.test(m) && h(5) > 0.35) m = 'boulders'; const k = 0.75 + 0.5 * h(6), r = BITS[m][1] * k * SQUARE, at = high(x, z); if (at.e < 0.45 || out.some((o) => Math.hypot(o.x - x, o.z - mid - z) < (o.r + r) * 0.7)) continue;
-    const y = Math.min(at.y, high(x + r * 0.6, z).y, high(x - r * 0.6, z).y, high(x, z + r * 0.6).y, high(x, z - r * 0.6).y); out.push({ step: [0, 0, h(7) * 6.28, m, k], x, y: y - 0.008, z: mid + z, r, theme: { kind: theme.kind, seed }, rock, leaves: null });
+  const all = bodyOf(job), green = all.filter((p) => p.grows), out = [], free = job.place ? freeOf(job) : [], kinds = Object.entries(job.grow), sum = kinds.reduce((a, q) => a + q[1], 0), rock = [16, 8, 0].map((k) => ((job.rock >> k) & 255) / 255); if (!green.length) return out;
+  const [x0, z0, x1, z1] = green.reduce((b, { box: q }) => [Math.min(b[0], q[0]), Math.min(b[1], q[2]), Math.max(b[2], q[3]), Math.max(b[3], q[5])], [9, 9, -9, -9]), high = green.reduce((a, { box: q }) => Math.max(a, q[4]), 0) + 0.1, step = STEP * 1.25;
+  for (let j = Math.floor(z0 / step); j <= z1 / step; j++) for (let i = Math.floor(x0 / step); i <= x1 / step; i++) {
+    const h = (n) => hs(i + 200, j + 50, job.seed + n), x = (i + 0.8 * (h(1) - 0.5)) * step, z = (j + 0.8 * (h(2) - 0.5)) * step; if (h(3) > 0.42 + 0.8 * n3(x * 0.9, z * 1.1, job.seed, 14)) continue; const y = topOf(all, x, z, high + 3); if (y === null || y < 0.25 || !green.some((p) => p.f(x, y, z) < 0.03)) continue;
+    let t = h(4) * sum, word = kinds[0][0]; for (const [name, w] of kinds) { t -= w; if (t <= 0) { word = name; break; } } if (word === 'tree') word = job.leaves === null ? 'bare' : job.crown === 'pine' ? 'pine' : 'tree'; let m = pick(KIN[word] || ['boulders'], h(5)); if (m === 'crag') m = 'boulders'; const k = 0.8 + 0.55 * h(6), r = BITS[m][1] * k * SQUARE, at = [[r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => topOf(all, x + a, z + b, high + 3) ?? -9), low = Math.min(y, ...at);
+    if (Math.max(y, ...at) - low > (LEAFY.has(m) ? 1.5 : 1) * r + 0.06 || free.some((f) => f(x, y + 0.25, z) < r + 0.05) || out.some((o) => Math.hypot(o.x - x, o.z - z) < (o.r + r) * 0.7)) continue; out.push({ step: [0, 0, h(7) * 6.28, m, k], x, y: job.up + low - 0.01, z, r, theme: { kind: VILLAGE, seed: job.seed }, rock, leaves: LEAFY.has(m) && job.leaves ? pick(job.leaves, h(8)) : null });
   } return out;
 }
 // The nearest place on a road: how far off it is, and where.

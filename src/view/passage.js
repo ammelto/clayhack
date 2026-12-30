@@ -94,5 +94,7 @@ export class Passage {
     const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
     s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.zoom = 1; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
   }
+  // The dungeon is imagined, and the class is not: the light of the one goes as the camera draws back, and that of the other comes with the next level (dream.js).
+  get dream() { return this.on ? 1 - Math.min(1, this.far * 1.6) : 1; }
   fade() { const p = this.stage.still(); p.className = 'fading'; p.setAttribute('aria-hidden', 'true'); this.stage.renderer.domElement.after(p); setTimeout(() => p.remove(), 260); }
 }

@@ -4,14 +4,14 @@
 //     export default { name: 'jackal', make: (K, spec) => anObject3D };
 //
 // It faces +z, stands on y = 0, and fits one square (about 1 wide, up to 1.2 tall). name can be a list.
-// K has THREE, the claymation kit's sd, op, piece, eye and critter, and `forward`, which turns a critter to face +z.
+// Creatures are built with src/models/form (figure.js), on one of the bodies in src/models/bodies. For the rest K has THREE and the claymation kit's sd, op, piece and eye.
 // Objects can match one item (`name`) or a whole class (`cls`). Terrain matches NetHack's symbol names (`sym`).
 // An object that lies on the ground is `flat`, and `yaw` is how far it was turned: the sack shows those from above.
 import * as THREE from 'three';
 import * as kit from 'claymation/kit';
 import { textShape } from 'claymation/text';
 import { letterMonster, letterShape } from './letters.js';
-import { loosenEar } from './bodies/ear.js';
+import { rankOf } from './late.js';
 import { laid, pale } from './bodies/laid.js';
 import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
@@ -33,13 +33,6 @@ export const terrainFor = (sym) => terrainSyms.get(sym) || (/trap|pit|hole|mine|
 const K = {
   THREE, kit, sd: kit.sd, op: kit.op, piece: kit.piece, eye: kit.eye, bead: kit.bead, clay: kit.clay,
   letter: (ch, size, r) => letterShape(K, ch, size, r),
-  // The kit's animals, with a bigger head and googly eyes so they belong with everyone else.
-  critter: ({ headSize = 1.45, eyeSize = 0.043, white, ...o }) => {
-    const c = kit.critter({ detail: 44, ...o });
-    for (const m of [...c.head.children]) if (m.position.x === 0.085) c.head.remove(m);
-    for (const s of [-1, 1]) { const e = kit.eye(eyeSize, { pupilSize: 0.62, ...(white && { white }) }); e.position.set(0.082, 0.05, s * 0.056); e.rotation.y = Math.PI / 2 - s * 0.35; c.head.add(e); }
-    c.head.scale.setScalar(headSize); c.head.position.y += 0.05; c.head.name = 'head'; loosenEar(c.head, o.ears); return c;
-  },
   forward: (o, scale = 1) => { const g = new THREE.Group(); o.rotation.y = -Math.PI / 2; o.scale.setScalar(scale); g.add(o); return g; },
 };
 
@@ -52,6 +45,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 // What a model depends on. Two things with the same key look the same, so they share one sculpt.
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
 //   { kind: 'creature', ..., wears: { helmet: object, ... } }         the hero, in what is really worn (game/pack.js has the slots)
+//   { kind: 'creature', ..., level }                                  the hero, at that level of experience: those with `grows` have a shape for each rank title
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
@@ -61,7 +55,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
 export function modelKey(s) {
   switch (s.kind) {
-    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
+    case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.level && creatureNames.get(creatureKey(s))?.grows ? `^${rankOf(s.level)}` : ''}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': case 'scenery': return `${s.kind}:${s.name}`;

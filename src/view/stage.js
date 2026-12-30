@@ -4,6 +4,7 @@ import './softness.js';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { clayLens } from 'claymation/post';
 import { onTable } from './daylight.js';
+import { Dream } from './dream.js';
 import { EIGHTH, RIGS, facingOf } from './rigs.js';
 import { Heat } from './heat.js';
 
@@ -24,7 +25,7 @@ export class Stage {
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.zoom = 1; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.rig = RIGS.third; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.onView = [];
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
-    this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1);
+    this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.awake = false;      // awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), settle = () => { this.calm = calm.matches; this.heat.strength = this.calm ? 0.25 : 1; this.mood(this.flags || []); }; calm.addEventListener('change', settle); settle();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
@@ -39,7 +40,7 @@ export class Stage {
   }
   // Lends the whole picture to somebody with a scene of their own: { scene, camera, lens, exposure, step(dt), pose(time), place(), resized(wide, high) } (sculpture/view.js). The dungeon stands still until it is
   // given back, with null.
-  lend(guest) { this.guest = guest; const [first] = this.lens.composer.passes; first.scene = guest?.scene || this.scene; first.camera = guest?.camera || this.camera; this.heat.enabled = !guest; this.lens.set(guest?.lens || this.rig.lens); this.renderer.toneMappingExposure = guest?.exposure ?? EXPOSURE; this.resize(); }
+  lend(guest) { this.guest = guest; const [first] = this.lens.composer.passes; first.scene = guest?.scene || this.scene; first.camera = guest?.camera || this.camera; this.heat.enabled = !guest; if (guest) this.dream.toward(0, 0, true); this.lens.set(guest?.lens || this.rig.lens); this.renderer.toneMappingExposure = guest?.exposure ?? EXPOSURE; this.resize(); }
   // Nothing is drawn while nothing in there changes.
   host(dt) {
     const g = this.guest, frame = Math.floor(this.time * FPS); if (g.step(dt)) this.dirty = true; if (this.guest !== g) return; if (frame !== this.frame) { this.frame = frame; if (g.pose(frame / FPS)) this.dirty = true; } if (this.guest !== g || !this.dirty) return;
@@ -48,10 +49,13 @@ export class Stage {
   // How the world looks to the hero just now: 'blind', 'hallucinating', 'underwater', or as it is.
   mood(flags) {
     this.flags = flags; const has = (f) => flags.includes(f); this.dizzy = has('hallucinating'); this.dark = has('blind') ? 0.34 : has('underwater') ? 0.75 : 1; this.wet = has('underwater'); this.heat.sway = this.calm ? 0 : this.wet ? 0.0035 : this.dizzy ? 0.005 : 0;
-    const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : this.night ?? NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night);
-    const { key, fill, rim } = this.set, l = this.sun = onTable(this.hour); key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : l.sun); key.intensity = l.bright * this.dark * (this.day ? 1.35 : 1);
-    fill.color.set(l.sky); fill.groundColor.set(l.ground); fill.intensity = l.soft; rim.color.set(l.edge); rim.intensity = l.rim; if (!this.shot) key.position.set(...l.from).multiplyScalar(SET / 4);      // whoever has the camera has the lamp this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
+    const night = this.wet ? 0x123a4c : has('blind') ? 0x0b0910 : this.night ?? NIGHT; this.scene.background.set(night); this.scene.fog.color.set(night); this.dream.air({ night, wet: this.wet, blind: has('blind'), dizzy: this.dizzy, day: this.day, first: this.first });
+    const { key, fill, rim } = this.set, l = this.sun = onTable(this.hour); key.color.set(this.wet ? 0x9fdcf0 : this.day ? 0xffffff : l.sun); this.bright = l.bright * this.dark * (this.day ? 1.35 : 1);
+    fill.color.set(l.sky); fill.groundColor.set(l.ground); rim.color.set(l.edge); this.dim(); if (!this.shot) key.position.set(...l.from).multiplyScalar(SET / 4);      // whoever has the camera has the lamp
+    this.torch.color.set(this.wet ? 0xa6e6ff : this.day ? 0xf4f6ff : 0xffcf9c); this.dirty = true;
   }
+  // In the imagination the lamps are other ones too: the sun is lower, the hero's own light is stronger, and the light from behind draws the edges (dream.js).
+  dim() { const { key, fill, rim } = this.set, k = this.dream.amount * (this.day ? 0.4 : 1), l = this.sun; key.intensity = this.bright * (1 - 0.2 * k); fill.intensity = l.soft * (1 - 0.18 * k); rim.intensity = l.rim * (1 + 0.6 * k); }
   // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
   tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.
@@ -62,7 +66,7 @@ export class Stage {
   get first() { return this.rig === RIGS.first; }
   // See through the hero's eyes, or from above.
   see(first) {
-    if (first === this.first) return; const c = this.camera, r = this.rig = first ? RIGS.first : RIGS.third; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.heat.solid = first; this.dirty = true; for (const f of this.onView) f(first);
+    if (first === this.first) return; const c = this.camera, r = this.rig = first ? RIGS.first : RIGS.third; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.heat.solid = first; this.mood(this.flags || []); this.dirty = true; for (const f of this.onView) f(first);
   }
   // A blow struck by the hero: in first person the view goes with it, as it lands.
   jab(wait) { if (this.first && !this.calm) this.jabIn = wait; }
@@ -86,13 +90,15 @@ export class Stage {
       this.frame = frame; boil(this.shot?.dry ? 0 : frame);      // clay that nobody is working on, and that is not alive, keeps its fingerprints
       // `stale`: the clay changed all at once (terrain.js), so what was posed before it is posed again. No picture is ever half one level and half the next.
       for (let n = 0; n < 2; n++) { this.stale = false; for (const f of this.onPose) f(frame / FPS, frame); if (!this.stale) break; }
-      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1);
+      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + (this.first ? 0 : 0.3) * this.dream.amount);      // with a wall right before one's eyes it would be too much
       this.light(frame); this.shot?.light?.(frame);
       if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }
       const mid = this.shot?.mid || this.at; this.set.root.position.set(Math.round(mid.x), 0, Math.round(mid.z));
       this.renderer.shadowMap.needsUpdate = true;
     }
     const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
+    // Playing is imagining. Whoever has the camera is in the real world, unless they say how much of a dream it is (passage.js).
+    const { shot } = this, much = this.guest ? 0 : shot ? (shot.dream ?? 0) : this.awake ? 0 : 1; if (this.dream.toward(much, dt, this.calm || !!this.guest || shot?.dream !== undefined)) { this.dirty = true; if (!shot || shot.dream !== undefined) this.dim(); }
     if (!pose && !moving && !sliding && !stirring && !this.dirty) return;       // nothing new to see: let the laptop rest
     this.dirty = false;
     this.rig.place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;

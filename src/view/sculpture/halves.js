@@ -1,6 +1,6 @@
-// A level in a tower is cut in two, as a potter cuts a slab that is too wide to stand on edge: laid whole one over the other, the levels would look like trays in a rack. The half with the way in
-// lies on top and the one with the way out under it, so that whoever comes down goes on down, and one of them is turned round, so that the cut edge of both is on the side where the turret is.
-// Or they stand on both sides of the turret, as two wings (builds.js). Every hallway and room that was cut through has a door there, with the stairs of the turret between the two. Plain numbers only.
+// A level in a castle, a mountain or a city (builds.js) is cut in two, as a potter cuts a slab that is too wide for where it is to go: whole they would lie in there like trays in a rack. The half
+// with the way in lies higher than the one with the way out, so that whoever comes down goes on down, and either can be turned round, so that its cut edge is on the side where the stairs of the
+// place are. Every hallway and room that was cut through has a door there. Plain numbers only.
 //
 //   Half { side, from, many, turned, cut, ends, doors }   side: -1 the left part of the map, 1 the right. from, many: which columns of the map it has. turned: whether it lies the other way round.
 //          cut: on which side its cut edge is now, -1 left, 1 right.
@@ -37,10 +37,10 @@ export function crossings(squares, c) {
 }
 // A door is almost six squares wide: what comes out nearer to another than that goes along the wall to the same one.
 const near = (rows) => rows.reduce((all, y) => (all.length && y - all.at(-1) < 6 ? all : [...all, y]), []);
-// Both halves of a map, the one with the way in first. to: on which side their cut edges are to be, -1 left, 1 right, or 0 for each where it is.
-export function halve(squares, to = 0, want = COLS / 2) {
-  const c = cutAt(squares, want), rows = crossings(squares, c), make = (side) => { const h = { side, from: side < 0 ? 0 : c, many: side < 0 ? c : COLS - c, turned: side === to, cut: to || -side, ends: [] }, lie = (y) => (h.turned ? ROWS - 1 - y : y); h.ends = rows.map(lie); h.doors = near(rows).map(lie); return h; }, all = [make(-1), make(1)], has = (h, i) => i !== null && within(h, column(i)), up = holeOf(squares, UP), dn = holeOf(squares, DOWN);
-  if (has(all[1], up) || (up === null && has(all[0], dn))) all.reverse(); return all;
+// Both halves of a map, the one with the way in first. on: on which side their cut edges are to be, -1 left, 1 right, or 0 for each where it is; or [the first, the second].
+export function halve(squares, on = 0, want = COLS / 2) {
+  const c = cutAt(squares, want), rows = crossings(squares, c), make = (side, k) => { const to = Array.isArray(on) ? on[k] : on, h = { side, from: side < 0 ? 0 : c, many: side < 0 ? c : COLS - c, turned: side === to, cut: to || -side, ends: [] }, lie = (y) => (h.turned ? ROWS - 1 - y : y); h.ends = rows.map(lie); h.doors = near(rows).map(lie); return h; }, up = holeOf(squares, UP), dn = holeOf(squares, DOWN), left = (i) => column(i) < c, turn = up !== null ? !left(up) : dn !== null && left(dn);
+  return (turn ? [1, -1] : [-1, 1]).map(make);
 }
 // The map of a half. What was cut through goes on over the edge, to its door.
 export function mapOf(squares, h) {

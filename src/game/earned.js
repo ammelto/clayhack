@@ -1,14 +1,17 @@
 // What a finished game won: the room its treasure stands in (view/sculpture/room), how the hero stands there, and what each treasure has to tell. It reads what NetHack
 // says at the end. All of that is on one treasure or another, each line once: what nothing else claims is in the last box of all (`odds`). No three.js here.
 //
-// Earned { how, end, posed, name, fate, seed, rooms, vowed, gold, gems, points, turns, xl, hp, power, ac, six, cups, rosettes, slain, gone, items, finds, clays, hero, weapon, shield, treasures }
+// Earned { how, role, end, posed, name, fate, seed, rooms, vowed, gold, gems, points, turns, xl, hp, power, ac, six, cups, rosettes, slain, gone, items, finds, clays, hero, weapon, shield, treasures }
 //   how      'died', 'escaped', 'ascended', 'quit' or 'going' for a game that is not over
 //   end      what the kiln did to a hero who died: 'burst' for a beginner, 'cracked' for one who had some experience. posed: they got out, and stand there glazed
-//   rooms    [{ type, k }] the kinds of room won in this game, and which of its three looks each has
+//   role     the class they were, by its model's name, or null
+//   prizes   for each of the cups, which of the great deeds it is for, or null
+//   rooms    [{ type, k }] the great deeds of this game, by what each was once built as (room/worth.js)
 //   vowed    the vows that change the room: 'pacifist', 'vegetarian', 'nudist', 'illiterate'
 //   treasures Map of key -> { key, title, lines: [{ text, head? }] }
 //            hero health power hourglass gold gems shield plate words scores score seats odds, and with a number after them: urn cup rosette statue gone item chest clay find
 import { KINDS } from './atlas.js';
+import { ROLES } from './roles.js';
 import { SKY, nameOf } from './tower.js';
 import { ending, grave, sections, strength, tell, together } from './closing.js';
 import { dungeonOf } from './whole.js';
@@ -20,23 +23,28 @@ const KEPT = /^You (were|went|never|did not|attempted no|followed a)\b/, LEVEL =
 const FIRST = ['amulet', 'weapon', 'armor', 'ring', 'wand', 'tool', 'spellbook', 'potion', 'scroll', 'gem', 'food'], hash = (...a) => { let h = 2166136261; for (const c of a.join('/')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 13)) >>> 0; };
 const many = (text) => +(/^\s*(\d+) /.exec(text)?.[1] || 1), num = (s) => +String(s).replace(/,/g, '');
 
+// Which class it was, by its model's name: NetHack says goodbye to `Clay the Samurai`, and tells of `a level 9 female human Samurai`. Whoever is a newt at the end is still what they were.
+const CALLED = ROLES.flatMap(({ role, model }) => [role, { Caveman: 'Cavewoman', Priest: 'Priestess' }[role]].filter(Boolean).map((name) => [new RegExp(`( the ${name}\\.\\.\\.|, an? .*\\b${name}\\.)$`), model]));
+const calling = (lines) => { for (const l of lines) for (const [re, model] of CALLED) if (re.test(l.trim())) return model; return null; };
+
 // m: what the engine gave when the game was over (or the list of levels, for one that goes on). who: the hero as last seen. scores: the list on this computer, for this screen only.
 export function earned({ m, atlas, who = null, scores = [] }) {
   const { text = [], pages = [], events = [] } = m, last = [ending({ text: [text].flat(), pages })].flat().filter((l) => l !== undefined), all = new Map(), heads = new Map();
   const put = (key, title, line, head = null) => { if (!line.trim()) return; if (!all.has(key)) all.set(key, { key, title, lines: [] }); const t = all.get(key); if (head && heads.get(key) !== head) t.lines.push({ text: head, head: true }); heads.set(key, head); t.lines.push({ text: line.trim() }); };
-  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
+  const out = { how: 'going', end: null, posed: false, name: '', fate: '', seed: atlas.seed, rooms: [], vowed: [], gold: 0, gems: 0, points: 0, turns: 0, xl: 1, hp: 0, power: 0, ac: 10, six: [], cups: [], prizes: [], rosettes: [], slain: [], gone: [], items: [], finds: [], clays: [], hero: who && { kind: 'creature', name: who.name, letter: who.letter || '@', color: who.color ?? 15, level: who.level || 1, ...(who.wears && { wears: who.wears }) }, weapon: null, shield: null, treasures: all };
 
   // ---- how it ended ----
   if (last.some((l) => l.trim())) {
     const { words, after } = grave(last), mark = after.map((l) => LEVEL.exec(l)).find(Boolean), told = after.join(' '), did = mark?.[3]; out.how = { quit: 'quit', escaped: 'escaped', ascended: 'ascended' }[did] || 'died';
-    if (mark) { out.xl = +mark[1]; out.hp = Math.max(0, +mark[2]); } out.points = num(/ with (-?[\d,]+) points?/.exec(told)?.[1] || 0); out.gold = num(/([\d,]+) pieces? of gold/.exec(told)?.[1] || 0); out.turns = num(/after ([\d,]+) moves?/.exec(told)?.[1] || 0);
+    if (mark) { out.xl = +mark[1]; out.hp = Math.max(0, +mark[2]); if (out.hero) out.hero.level = out.xl; } out.points = num(/ with (-?[\d,]+) points?/.exec(told)?.[1] || 0); out.gold = num(/([\d,]+) pieces? of gold/.exec(told)?.[1] || 0); out.turns = num(/after ([\d,]+) moves?/.exec(told)?.[1] || 0);
     out.name = words[0] || /^\S+ (.+?)(?: the .+)?\.\.\.$/.exec(after[0] || '')?.[1] || ''; out.fate = { quit: 'gave it up', escaped: 'got out alive', ascended: 'ascended' }[out.how] || words.slice(1).filter((w) => !/^-?\d+ Au$|^\d{4}$/.test(w)).join(' ') || 'died';
     for (const w of words) put('plate', 'How it ended', w); for (const l of after) put('plate', 'How it ended', l);
   }
+  out.role = calling([...last, ...pages.filter((p) => /attributes:$/.test(p.lines?.find((l) => l.trim()) || '')).flatMap((p) => p.lines)]) || (ROLES.some((r) => r.model === who?.name) ? who.name : null);
   out.end = out.how === 'died' ? (out.xl < SEASONED ? 'burst' : 'cracked') : null; out.posed = out.how === 'escaped' || out.how === 'ascended';
 
   // ---- its pages ----
-  const same = (p) => p.lines && p.lines.join('\n') === last.join('\n'), bag = [], cup = (l) => { put(`cup ${out.cups.length}`, 'Achievement', l); out.cups.push(l); }, rosette = (l) => { put(`rosette ${out.rosettes.length}`, 'A vow kept', l); out.rosettes.push(l); };
+  const same = (p) => p.lines && p.lines.join('\n') === last.join('\n'), bag = [], cup = (l) => { put(`cup ${out.cups.length}`, 'Achievement', l); out.cups.push(l); out.prizes.push(WON.find(([, re]) => re.test(l))?.[0] || null); }, rosette = (l) => { put(`rosette ${out.rosettes.length}`, 'A vow kept', l); out.rosettes.push(l); };
   for (const p of pages) {
     if (p.items) {
       const things = p.items.filter((i) => !i.heading && i.text.trim()); if (p.items.some((i) => i.level !== undefined)) continue;      // the levels have their own (below)

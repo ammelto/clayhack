@@ -61,7 +61,7 @@ const $ = (id) => document.getElementById(id), show = (screen) => { document.bod
 let stage, terrain, actors, titleSet, finale, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
-const hero = () => director.state.hero && { ...director.state.hero, wears: director.state.gear?.worn };
+const hero = () => director.state.hero && { ...director.state.hero, level: +director.state.status.level || 1, wears: director.state.gear?.worn };
 const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px) => stage?.aside(px), menus: () => settings.get('controls') === 'clayhack' });
 const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), refuses: (item, now) => loot.refuses(item, now), about: aboutThing, menus: bag.menus }), loot = new Loot({ can: () => box.warm() });
 // What lies at the hero's feet, on a copy of the tile. Not for a hero who cannot see it, or is somewhere else than on the map.
@@ -191,7 +191,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m) {
   reading.close();
-  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color })).clone();
+  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level })).clone();
   await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; inWords(earned({ ...ended, scores }).treasures); const gone = actors.lift(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
   finale.play({ ...ended, scores }, { hero: me, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
@@ -313,6 +313,6 @@ window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { r
 if (stage) {
   // Sculpt what every game needs while the title is up.
   for (const [name, letter, color] of [['valkyrie', '@', 15], ['kitten', 'f', 15]]) shelf.get({ kind: 'creature', name, letter, color });
-  shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); for (const sym of ['S_room', 'S_vwall', 'S_corr']) for (let variant = 0; variant < 3; variant++) shelf.get({ kind: 'terrain', sym, color: 7, variant });
+  shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); for (const [sym, ...forms] of [['S_room', 'flag'], ['S_vwall', 'loaf/s/head', 'loaf/s/foot'], ['S_corr', undefined]]) for (const form of forms) for (let variant = 0; variant < 3; variant++) shelf.get({ kind: 'terrain', sym, color: 7, variant, form });
   title();
 }

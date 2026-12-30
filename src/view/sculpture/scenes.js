@@ -32,16 +32,23 @@ export function regionsOf(sites, game) {
     const list = TALES[kind], first = Math.floor(hs(game % 9973, kind.length, 71) * 3), best = [0, 1, 2].map((k) => list[(first + k) % 3]).reduce((a, b) => ((told.get(b.mark) || 0) < (told.get(a.mark) || 0) ? b : a)); told.set(best.mark, (told.get(best.mark) || 0) + 1); out.push({ kind, id: n++, tale: best, sites: [i], from: [{ ...box, reach: 0.9 }], mark: null });
   }); return out;
 }
+// The land that goes with the building of the treasure (halls/). It spreads out from it over the fields and the tales, an eighth of all of it for every great deed. room: as layout.js has it. boxes: where
+// the levels are. It is a region like the others, but it comes before them.
+export const offOf = (o, x, z) => { const c = Math.cos(o.turn || 0), s = Math.sin(o.turn || 0), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.w), Math.max(0, Math.abs(dx * s + dz * c) - o.d)) - o.reach; };
+export function claimOf({ land, deeds, wide, front, back }, boxes) {
+  const from = { x: 0, z: (front + back) / 2, turn: 0, w: wide * 0.8, d: (front - back) * 0.4, reach: 0 }, far = [], e = 5, [x0, x1, z0, z1] = [Math.min(-wide, ...boxes.map((b) => b.x - b.w)) - e, Math.max(wide, ...boxes.map((b) => b.x + b.w)) + e, Math.min(back, ...boxes.map((b) => b.z - b.d)) - e, Math.max(front, ...boxes.map((b) => b.z + b.d)) + e];
+  for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) far.push(offOf(from, x0 + ((x1 - x0) * i) / 39, z0 + ((z1 - z0) * j) / 39)); far.sort((a, b) => a - b); from.reach = deeds >= 8 ? far.at(-1) + 9 : far[Math.floor((far.length * deeds) / 8)]; return { kind: 'hall', id: 40, claim: true, tale: { mark: null, crack: null, ...land }, from: [from], sites: [], mark: null };
+}
 // How much of each tale there is in the ground at a place: [[tale, 0 to 1]]. What is left is the country. It creeps out in fingers.
 export function talesAt(regions, x, z) {
-  const out = []; let all = 0; for (const r of regions) {
-    if (!r.tale.rock) continue; let off = 99; for (const o of r.from) { const c = Math.cos(o.turn || 0), s = Math.sin(o.turn || 0), dx = x - o.x, dz = z - o.z; off = Math.min(off, Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.w), Math.max(0, Math.abs(dx * s + dz * c) - o.d)) - o.reach); } if (off > 6) continue;
-    const finger = 1 - Math.min(1, 2.6 * Math.abs(n3(x * 0.42, z * 0.42, r.id + 3, 7))), k = sm(2.4, -0.6, off + 1.1 * n3(x * 0.5, z * 0.5, 2, r.id + 5) - 2.6 * finger * sm(5.5, 1, off)); if (k > 0.01) { out.push([r.tale, k]); all += k; }
-  } if (all > 1) for (const o of out) o[1] /= all; return out;
+  const out = []; let all = 0, left = 1; for (const r of regions) {
+    if (!r.tale.rock) continue; const off = Math.min(...r.from.map((o) => offOf(o, x, z))); if (off > 6) continue;
+    const finger = 1 - Math.min(1, 2.6 * Math.abs(n3(x * 0.42, z * 0.42, r.id + 3, 7))), k = sm(2.4, -0.6, off + 1.1 * n3(x * 0.5, z * 0.5, 2, r.id + 5) - 2.6 * finger * sm(5.5, 1, off)); if (r.claim) { if (k > 0.01) out.push([r.tale, k]); left = 1 - k; } else if (k * left > 0.01) { out.push([r.tale, k * left]); all += k * left; }
+  } if (all > left) for (const o of out) if (!regions[0]?.claim || o[0] !== regions[0].tale) o[1] *= left / all; return out;
 }
 // What the ground is there: { rock, top: [r, g, b] from 0 to 1 as they are written in colours, cover, crack, dead: how much of it is cracked }
 export function groundAt(land, x, z) { const list = talesAt(land.regions, x, z), rest = 1 - list.reduce((a, q) => a + q[1], 0), all = [[land.country, Math.max(0, rest)], ...list], sum = (f) => all.reduce((a, [t, k]) => a + f(t) * k, 0), hue = (key) => [0, 1, 2].map((i) => sum((t) => parts(t[key])[i]) / 255), split = list.filter(([t]) => t.crack).sort((a, b) => b[1] - a[1])[0]; return { rock: hue('rock'), top: hue('top'), cover: sum((t) => t.cover), crack: split ? split[0].crack : null, dead: split ? split[1] : 0 }; }
 // The tale, or the country, that decides what grows at a place. pick: 0 to 1
-export function growsAt(land, x, z, pick) { let t = pick; for (const [q, k] of talesAt(land.regions, x, z)) { t -= k; if (t <= 0) return q; } for (const r of land.regions) if (!r.tale.rock && r.tale.grow && r.from.some((o) => Math.hypot(x - o.x, z - o.z) < Math.max(o.w, o.d) + 3)) return r.tale; return land.country; }
+export function growsAt(land, x, z, pick) { let t = pick; for (const [q, k] of talesAt(land.regions, x, z)) { t -= k; if (t <= 0) return q; } for (const r of land.regions) if (!r.claim && !r.tale.rock && r.tale.grow && r.from.some((o) => Math.hypot(x - o.x, z - o.z) < Math.max(o.w, o.d) + 3)) return r.tale; return land.country; }
 // The colours of a level as it is part of that land: its walls are made of the clay they were dug in.
 export const dyed = (theme, tale, country) => ({ ...theme, wall: mix(theme.wall, tale?.rock || country.rock, 0.5) });

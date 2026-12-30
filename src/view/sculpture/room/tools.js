@@ -1,4 +1,4 @@
-// What the furnisher of the treasure room works with (furnish.js, vows.js): clays by colour, lumps, things turned on a wheel, models stood on their feet. Each thing goes to the treasure that is
+// What the furnisher of the treasure room works with (furnish.js, vows.js): clays by colour, which are glazed only where they were liquid or alive, lumps, things turned on a wheel, models stood on their feet. Each thing goes to the treasure that is
 // being made (`now`), so that it can be lifted by itself; what belongs to none is part of the room. At the end everything of one clay is joined into one lump, or there would be thousands.
 import * as T from 'three';
 import * as kit from 'claymation/kit';
@@ -7,7 +7,7 @@ import { GOLD } from './types.js';
 
 const P = new T.Vector3(), M = new T.Matrix4(), N = new T.Matrix3();
 export class Bench {
-  constructor(root, models) { Object.assign(this, { root, models, now: null, groups: new Map(), clays: new Map(), taken: [], casts: new Map(), own: new Set() }); this.gold = this.glaze(GOLD); this.gold.metalness = 0.25; }
+  constructor(root, models) { Object.assign(this, { root, models, now: null, groups: new Map(), clays: new Map(), taken: [], casts: new Map(), own: new Set() }); this.gold = this.plain(GOLD, 0.45); }
   get g() { let g = this.groups.get(this.now); if (!g) { g = new T.Group(); g.name = this.now || 'room'; g.userData.key = this.now; this.groups.set(this.now, g); this.root.add(g); } return g; }
   clay(key, make) { let m = this.clays.get(key); if (!m) this.clays.set(key, (m = make())); return m; }
   plain(color, shine = 0.35) { const c = new T.Color(color).getHex(); return this.clay(`plain ${c} ${shine}`, () => kit.clay(c, { scale: 5, prints: 0.6, shine, boil: 0 })); }
@@ -15,6 +15,7 @@ export class Bench {
   // Clay that shines by itself: a flame, a crystal.
   lit(color, glow, much) { return this.clay(`lit ${color} ${glow} ${much}`, () => { const m = kit.clay(color, { scale: 5, prints: 0.6, shine: 0.35, boil: 0 }); m.emissive.set(glow); m.emissiveIntensity = much; return m; }); }
   add(geo, m, x = 0, y = 0, z = 0, into = this.g) { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; into.add(o); return o; }
+  block(w, h, d, r = 0.02) { return lump(-w / 2, w / 2, -h / 2, h / 2, -d / 2, d / 2, r, { step: 0.06 }); }
   box(x0, x1, y0, y1, z0, z1, m, r = 0.03) { return this.add(lump(x0, x1, y0, y1, z0, z1, Math.min(r, (x1 - x0) / 3, (y1 - y0) / 3, (z1 - z0) / 3), { step: 0.06 }), m); }
   spin(line, m, x = 0, y = 0, z = 0, n = 48, into = this.g) { return this.add(new T.LatheGeometry(line.map(([a, b]) => new T.Vector2(Math.max(0, a), b)), n), m, x, y, z, into); }
   coil(pts, r, m, into = this.g, n = 40) { return this.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), n, r, 8), m, 0, 0, 0, into); }
@@ -28,8 +29,6 @@ export class Bench {
     let c = this.casts.get(name); if (!c) { const o = this.models[name].clone(); o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); const list = []; o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const geo = joined(list, false); geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(0, -b.min.y, 0); this.own.add(geo); c = { geo, high: b.max.y - b.min.y, wide: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) }; this.casts.set(name, c); }
     const o = this.add(c.geo, m, x, y, z); o.scale.setScalar(Math.min(high / Math.max(0.01, c.high), (high * 1.35) / Math.max(0.01, c.wide))); o.rotation.y = turn; return o;
   }
-  // The same clay, glazed. tint: what colour the glaze has.
-  shiny(o, tint = null) { o.traverse((q) => { if (!q.isMesh || !q.material?.color || q.userData.pupil) return; const was = q.material; q.material = this.clay(`shiny ${was.uuid} ${tint}`, () => { const m = was.clone(); m.onBeforeCompile = was.onBeforeCompile; m.customProgramCacheKey = was.customProgramCacheKey; m.roughness = 0.24; m.clearcoat = 1; m.clearcoatRoughness = 0.08; if (tint) m.color.multiply(new T.Color(tint)); return m; }); }); return o; }
 
   // Where nothing stands yet: the nearest place to the one that is wanted, or null. ok(x, z): whether it is a place at all.
   free(x, z, r) { return this.taken.every((t) => Math.hypot(t[0] - x, t[1] - z) > t[2] + r - 0.02); }

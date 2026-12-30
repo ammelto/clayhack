@@ -18,7 +18,7 @@ export function classOf() {
   const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }), W = 17.5, z1 = 42, [low, , , letters, top] = RACK.boards;
   // The rack. The heroes come first, since they are what is looked at.
   put({ make: 'rack', x: 0, z: RACK.z, w: RACK.w, d: RACK.d, high: RACK.high, boards: RACK.boards }, 'back'); const on = (o, y) => put({ z: RACK.z, y, ...o }, 'back');
-  ROLES.forEach((role, n) => { const s = seatOf(n); on({ creature: role.model, x: s.x, z: s.z, turn: -s.x * 0.03, size: BIG, hero: n }, s.y); });
+  ROLES.forEach((role, n) => { const s = seatOf(n); on({ creature: role.model, level: 1, x: s.x, z: s.z, turn: -s.x * 0.03, size: BIG, hero: n }, s.y); });
   on({ creature: 'kitten', x: 0, turn: 0.45, size: 1.4 }, RACK.boards[RACK.cast[1]]);
   [['gnome', -6.3, 0.3, 1.5], ['cockatrice', -4.4, 0.45, 1.4], ['newt', 4.3, -0.5, 1.5], ['little dog', 6.3, -0.4, 1.4]].forEach(([creature, x, turn, size]) => on({ creature, x, turn, size }, low)); [['cylinder', -2.3, 0.8], ['bricks', 0.2, 1], ['cylinder', 2.5, 0.7]].forEach(([name, x, size]) => on({ name: `class-${name}`, x, size }, low));
   [['red dragon', -6.4, 0.35, 1.2, 1], ['grid bug', -4.5, 0.3, 1.2], ['floating eye', 2.7, -0.2, 1.15], ['minotaur', 4.5, -0.15, 1.15, 1], ['mumak', 6.5, -0.4, 1.15, 1]].forEach(([creature, x, turn, size, raw]) => on({ creature, x, turn, size, raw: !!raw }, top));
