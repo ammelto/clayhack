@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { clay, noise3 } from 'claymation/kit';
 import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
-import { BOTTOM, CLIMB, EDGE, INSIDE, LOW_LIP, SEAM, SOUTH, TOP, besideFloor, cutOf, rawAt } from './dig.js';
+import { BOTTOM, CLIMB, EDGE, LOW_LIP, SEAM, SOUTH, TOP, besideFloor, cutOf, rawAt } from './dig.js';
 import { GROUND } from './diorama.js';
 import { otherOf } from './heaps.js';
 import { opening } from './stir.js';
@@ -195,14 +195,13 @@ export class Slab {
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
   // Something about the map has changed.
   touch() { this.touched = true; }
-  // Another level, or another place to look from: what is known of it is there at once, but for what terrain.js has still to show.
+  // Another level: what is known of it is there at once, but for what terrain.js has still to show.
   reset() { this.open.fill(0); this.raw.fill(0); this.sites.image.data.fill(0); this.where.image.data.fill(0); this.sites.needsUpdate = this.where.needsUpdate = true; this.u.uHeap.value.set(0, 0, 0, 0); this.fresh = this.touched = true; this.anew(); }
-  get inside() { return this.terrain.tall; }
   // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
   get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
   color(theme) {
-    const grain = GRAINS[theme.kind] || 0; if (this.u.uGrain.value !== grain) { this.u.uGrain.value = grain; this.anew(); } this.u.uOther.value = otherOf(theme.kind); const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(this.inside ? pale : cream);      // a cut fills the view from inside, and is not to look like skin
-    if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme; this.wornInside = this.inside;
+    const grain = GRAINS[theme.kind] || 0; if (this.u.uGrain.value !== grain) { this.u.uGrain.value = grain; this.anew(); } this.u.uOther.value = otherOf(theme.kind); const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(cream);
+    if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme;
   }
   make() {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
@@ -235,16 +234,16 @@ export class Slab {
   // Twelve times a second, after the squares have moved.
   pose() {
     const { terrain: T } = this, { stage, theme } = T; if (this.touched) this.recut(); this.settle(); const on = this.on; this.cloudy(T.known.size > 0 && theme.clouds !== undefined && !stage.wet && !this.asleep); if (this.root.visible !== (on || !!this.sky?.visible)) { this.root.visible = !this.root.visible; stage.dirty = true; } if (!stage.renderer) return;
-    if (on && !this.shape) { this.make(); this.anew(); } if (!this.shape) return; if (this.worn !== theme || this.wornInside !== this.inside) this.color(theme);
-    this.fine.visible = this.plain.visible = on; this.side.visible = on && !this.inside; if (!this.bare) { const t = this.table; if (t.parent !== this.root) this.root.add(t); t.visible = this.side.visible && theme.clouds === undefined; } if (!on) return; if (this.dirty) this.draw(); this.list();
+    if (on && !this.shape) { this.make(); this.anew(); } if (!this.shape) return; if (this.worn !== theme) this.color(theme);
+    this.fine.visible = this.plain.visible = this.side.visible = on; if (!this.bare) { const t = this.table; if (t.parent !== this.root) this.root.add(t); t.visible = this.side.visible && theme.clouds === undefined; } if (!on) return; if (this.dirty) this.draw(); this.list();
   }
   // What every square is to become.
   recut() {
-    this.touched = false; const T = this.terrain, d = this.cells.image.data, inside = this.inside, most = inside ? INSIDE : TOP; if (this.u.uMost.value !== most) { this.u.uMost.value = most; this.u.uBank.value = inside ? 0 : BANK; this.anew(); }
+    this.touched = false; const T = this.terrain, d = this.cells.image.data;
     this.asleep = false; for (const c of T.known.values()) if (c.thing?.part !== undefined) this.asleep = true; const at = T.cell;
     for (let y = 0, i = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++, i++) {
-      const c = cutOf(x, y, at, inside); this.to[i] = c ? 1 : 0; this.rawTo[i] = !c && !inside && rawAt(x, y, at) ? 1 : 0; if (!c) continue;
-      const o = i * 4, lip = c.lip ?? (!c.floor && !inside && besideFloor(x, y, at) ? LOW_LIP : 9), floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] % 2 !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] += floor - d[o + 3] % 2; this.spoil(x, y); }
+      const c = cutOf(x, y, at); this.to[i] = c ? 1 : 0; this.rawTo[i] = !c && rawAt(x, y, at) ? 1 : 0; if (!c) continue;
+      const o = i * 4, lip = c.lip ?? (!c.floor && besideFloor(x, y, at) ? LOW_LIP : 9), floor = c.floor ? 1 : 0; if (d[o + 1] !== Math.fround(c.deep) || d[o + 2] !== Math.fround(lip) || d[o + 3] % 2 !== floor) { d[o + 1] = c.deep; d[o + 2] = lip; d[o + 3] += floor - d[o + 3] % 2; this.spoil(x, y); }
     }
   }
   // Clay does not jump: it sinks open, or closes, a pose at a time. Squares that have just been found open as terrain.js brings them up,

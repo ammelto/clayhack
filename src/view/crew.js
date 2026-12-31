@@ -21,6 +21,7 @@ import { isCenter } from './centers.js';
 import { asOf, holdings, stepOf } from './claim.js';
 import { TOP, heightAt } from './dig.js';
 import { BITS, GROUND, LOTS, clear, emptyWorld, found, growing, isSmall, liftAt, lieOf, modelsOf, nearer, placeFor, planOf, seatOf, sizeOf, stepClear, styleOf, survey, wide, workOf } from './diorama.js';
+import { OFF } from './rigs.js';
 import { RULE } from './unseen.js';
 import { all, told } from './garnish.js';
 import { Grip, PUSHES, STICKS, flattened, made, makes, outOf, pinched, pinches, pushed, stuck, wayOf } from './grip.js';
@@ -70,7 +71,7 @@ export class Crew {
   // Nothing is known of the level yet. seen: what of it has been taken in, looked: how many squares that was with the clay, lost: buildings that need another place, late: when to work out what is ripe, more: that being done, since: what was found while it is, ripe, share and plan: how that came out the last time. walked: where the hero has been, opened: when each square that was just found opens, and bare: the land as if they had not walked there. wave: what comes with the room that was just found ({ until, sq: its squares, small, large and home: how many of each there still are }), credit: how many small things come with the passage, next: when the next of all the rest may come up, and laid: the paths that are being laid, and since when.
   begin() { this.heading = null; this.was = null; this.merges.clear(); this.touched = true; this.asked = null; this.seen = new Map(); this.floors = this.looked = 0; this.at_ = -1; this.lost = []; this.late = null; this.more = null; this.ripe = null; this.plan_ = ''; this.land = null; this.lie = null; this.uneven = this.fast = true; this.claimed = undefined; this.walked = new Set(); this.opened = new Map(); this.bare = null; this.wave = null; this.credit = 0; this.next = { small: 0, large: 0, heap: 0 }; this.laid = new Map(); }
   get world() { return this.book() || this.spare; }
-  get on() { const { slab, tall } = this.terrain; return slab.on && !tall; }
+  get on() { return this.terrain.slab.on; }
   get shown() { return [...this.works.values(), ...this.things.values()]; }
   touch() { this.touched = true; }
   // The square the hero is on.
@@ -300,8 +301,10 @@ export class Crew {
   ground(o) { const { theme } = this.terrain; if (this.skinned !== theme) { this.skinned = theme; this.skin = tones(theme).base.clone().multiplyScalar(SKIN).getHex(); } const m = o.go?.merge && [...this.merges.values()].find((q) => q.parts.includes(o)), to = m && !m.road.lie && [...this.things.values()].find((q) => q.road === m.road), model = to && shelf.get(specOf(to.parts[0].model)); if (!model) return this.skin; const c = new THREE.Color(colorOf(model)); if (defOf(to.parts[0].model).tint && sceneryNamed(to.parts[0].model)) c.multiply(C.set(this.clay(to, 0))); return c.getHex(); }
   // The clay of the level, fresher than the slab, and never quite the same from one lump to the next.
   clay(o, n) { const t = this.terrain.theme; if (this.wears !== t) { this.wears = t; const { pale, cream } = tones(t); this.fresh = pale.clone().lerp(cream, 0.14); } return this.fresh.clone().multiplyScalar(1.02 + 0.12 * (o.step ? hash(Math.round(o.x * 9), Math.round(o.z * 9), 7) : hash(o.kept.id, n, 7))).getHex(); }
-  // Somebody the hero can only sense may be inside the clay a piece stands on. They come first: it is pressed flat while they are there.
+  // From right behind the hero what stands between them and the camera would hide them: whether something so big at x, z does. null when it is not that near.
+  before() { const { close, angle, goal, back } = this.stage; if (!(close > 0.5)) return null; const a = Math.sin(angle), b = Math.cos(angle), far = OFF * back; return (x, z, r) => { const dx = x - goal.x, dz = z - goal.z, on = dx * a + dz * b; return on > -0.4 * r && on < far + r && Math.abs(dx * b - dz * a) < r + 0.5 + 0.2 * Math.max(0, on); }; }
+  // Somebody the hero can only sense may be inside the clay a piece stands on. They come first: it is pressed flat while they are there, and so is what hides the hero from a camera behind them.
   duck() {
-    const all = this.others(); for (const o of this.shown) { if (!o.put || o.go || (!all.length && !o.flat) || (o.step && !o.to[3])) continue; const to = all.some((c) => { const d = Math.hypot(c.x - o.x, c.y - o.z); return o.step ? d < 1.5 : d < o.r + 0.6 || (c.y < o.z && o.z - c.y < o.r + 1.3 && Math.abs(c.x - o.x) < o.r + 0.3); }) ? 1 : 0; if (o.flat === to) continue; o.flat += Math.max(-0.34, Math.min(0.34, to - o.flat)); if (Math.abs(o.flat - to) < 0.03) o.flat = to; this.draw(o); }
+    const all = this.others(), before = this.before(); for (const o of this.shown) { if (!o.put || o.go || (!all.length && !before && !o.flat) || (o.step && !o.to[3])) continue; const to = all.some((c) => { const d = Math.hypot(c.x - o.x, c.y - o.z); return o.step ? d < 1.5 : d < o.r + 0.6 || (c.y < o.z && o.z - c.y < o.r + 1.3 && Math.abs(c.x - o.x) < o.r + 0.3); }) || before?.(o.x, o.z, o.step ? Math.max(0.3, o.r) : o.r) ? 1 : 0; if (o.flat === to) continue; o.flat += Math.max(-0.34, Math.min(0.34, to - o.flat)); if (Math.abs(o.flat - to) < 0.03) o.flat = to; this.draw(o); }
   }
 }

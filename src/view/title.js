@@ -61,7 +61,7 @@ export class TitleSet {
   open() { if (this.on) return; this.on = true; this.since = null; this.furnish(); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack === TALL ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);
-    s.camera.fov = degrees(LENS); s.camera.updateProjectionMatrix(); Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.lens.set(s.rig.lens); s.zoom = 1; s.aside(0); s.mood(s.flags || []); s.stale = true;
+    Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.zoom = 1; s.nears(); s.fit(); s.aside(0); s.mood(s.flags || []); s.stale = true;
   }
   // Where the camera looks (x, y, z), from which side (yaw), how steeply (tilt) how far off, and through how wide a lens: for the rack, or for the hero of seat n.
   view(n) {

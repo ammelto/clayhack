@@ -3,7 +3,7 @@
 // next. On a big one the whole form is beside the shelf, and there is only that.
 import { ROLES, alignsFor, anyone, gendersFor, roleOf, settle } from '../game/roles.js';
 import { settings } from '../settings.js';
-import { CONTROLS, chip, picker } from './picker.js';
+import { chip, picker } from './picker.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const nameOf = (r) => (r.role === 'Caveman' ? 'Cave dweller' : r.role);
@@ -28,19 +28,14 @@ export class Chooser {
     this.roles = el('div', 'roles'); this.roles.setAttribute('role', 'group'); this.roles.setAttribute('aria-label', 'Role'); this.about = el('p', 'about'); this.more = el('div', 'more');
     for (const r of ROLES) { const b = chip(nameOf(r), () => this.set({ role: r.role })); b.dataset.role = r.role; this.roles.append(b); }
     const pet = picker('Pet', [['', 'Any'], ['cat', 'Cat'], ['dog', 'Dog'], ['none', 'None']], (v) => { this.pet = v; }); this.pet = '';
-    const NOTE = { explore: 'In practice you may refuse to die. It does not count for the high scores.', tutorial: 'Two short levels that teach NetHack\'s own keys, so they start with the classic controls. Leave whenever you like.' };
-    const mode = picker('Game', [['', 'Real'], ['tutorial', 'Tutorial first'], ['explore', 'Practice']], (v) => {
-      if (v === 'tutorial' && this.mode !== v) { this.wanted = this.controls; this.steer('classic'); } else if (v !== 'tutorial' && this.wanted) { this.steer(this.wanted); this.wanted = null; }
-      this.mode = v; this.note.textContent = NOTE[v] || '';
-    }); this.note = el('p', 'about');
-    this.hands = picker('Controls', CONTROLS, (v) => { this.controls = v; this.wanted = null; });
+    const mode = picker('Game', [['', 'Real'], ['tutorial', 'Tutorial first'], ['explore', 'Practice']], (v) => { this.mode = v; this.tell(); }); this.note = el('p', 'about');
     const go = el('button', 'btn main', 'Into the dungeon'), dice = el('button', 'btn', 'Surprise me'), back = el('button', 'btn', 'Back'), foot = el('div', 'foot'); go.type = dice.type = back.type = 'button';
-    go.onclick = () => { const name = this.name.value.replace(/[^A-Za-z ']/g, '').trim() || 'Clay'; settings.set('name', name); settings.set('hero', this.who); settings.set('controls', this.controls); onPlay({ ...this.who, name, pettype: this.pet || undefined, tutorial: this.mode === 'tutorial', playmode: this.mode === 'explore' ? 'explore' : undefined }); };
+    go.onclick = () => { const name = this.name.value.replace(/[^A-Za-z ']/g, '').trim() || 'Clay'; settings.set('name', name); settings.set('hero', this.who); onPlay({ ...this.who, name, pettype: this.pet || undefined, tutorial: this.mode === 'tutorial', lessons: this.mode === 'tutorial' && this.ours ? 'clayhack' : undefined, playmode: this.mode === 'explore' ? 'explore' : undefined }); };
     dice.onclick = () => { this.root.dataset.step = 'hero'; this.set(anyone()); }; back.onclick = () => this.back(); foot.append(go, dice, back); this.go = go; this.leave = onBack; dice.classList.add('dice'); back.classList.add('back');
     const opts = this.opts = el('button', 'btn opts', 'More'); opts.type = 'button'; opts.onclick = () => this.unfold(this.root.dataset.more !== 'true'); foot.append(opts);
     const turn = el('div', 'turn'), step = (by, text, label) => { const b = el('button', 'btn', text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => this.next(by); return b; }; this.title = el('h2'); this.title.setAttribute('aria-live', 'polite'); turn.append(step(-1, '‹', 'The one before'), this.title, step(1, '›', 'The next one'));
-    pet.classList.add('first'); mode.classList.add('later'); this.note.classList.add('later'); this.hands.classList.add('later', 'keys'); named.classList.add('later');
-    this.root.append(el('h1', '', 'Who are you?'), turn, this.roles, this.about, this.more, pet, mode, this.note, this.hands, named, foot);
+    pet.classList.add('first'); mode.classList.add('later'); this.note.classList.add('later'); named.classList.add('later');
+    this.root.append(el('h1', '', 'Who are you?'), turn, this.roles, this.about, this.more, pet, mode, this.note, named, foot);
     this.root.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); if (e.key === 'Enter' && e.target === this.name) go.click(); });
   }
   set(change) {
@@ -60,7 +55,9 @@ export class Chooser {
   shut() { if (this.root.dataset.step === 'hero') this.cast(); else this.leave(); }
   // What few ever change is out of the way on a small screen.
   unfold(on) { this.root.dataset.more = on; this.opts.textContent = on ? 'Done' : 'More'; this.root.scrollTop = 0; }
-  steer(v) { this.controls = v; this.hands.mark(v); }
+  // Which tutorial it is goes by the controls, which are chosen in the settings: ours, or NetHack's own for the classic ones.
+  get ours() { return settings.get('controls') !== 'classic'; }
+  tell() { this.note.textContent = { explore: 'In practice you may refuse to die. It does not count for the high scores.', tutorial: this.ours ? 'Two short levels that show you how to play. Leave whenever you like.' : 'NetHack\'s own two levels, which teach its keys. Leave whenever you like.' }[this.mode] || ''; }
   // n: whom to begin with, if somebody has been picked already.
-  open(n = null) { this.unfold(false); this.root.dataset.step = 'hero'; if (n !== null) this.pick(n); else if (this.small()) { this.root.dataset.step = 'cast'; this.set({}); this.cast(); } else this.set({}); this.wanted = null; this.steer(this.mode === 'tutorial' ? 'classic' : settings.get('controls')); this.go.focus({ preventScroll: true }); }
+  open(n = null) { this.unfold(false); this.root.dataset.step = 'hero'; if (n !== null) this.pick(n); else if (this.small()) { this.root.dataset.step = 'cast'; this.set({}); this.cast(); } else this.set({}); this.tell(); this.go.focus({ preventScroll: true }); }
 }

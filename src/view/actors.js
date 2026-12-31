@@ -102,9 +102,9 @@ class Actor {
   // Standing on something: everyone makes room for it.
   share(here) { this.aside = ease(this.aside, here ? 1 : 0, 0.34); if (here) this.room = here.to; }
   // And after a moment the hero turns to it and looks it over. Returns the pose, or null.
-  regard(now, here, first, calm) {
+  regard(now, here, calm) {
     const sig = here && `${here.thing.kind}:${here.thing.name}:${here.thing.color}`;
-    if (this.acts.length || sig !== this.lies || first) { this.lies = sig; this.rested = now; } const way = now - this.rested >= WAIT ? wayFor(here?.thing, this.gear?.flags.includes('blind')) : null;
+    if (this.acts.length || sig !== this.lies) { this.lies = sig; this.rested = now; } const way = now - this.rested >= WAIT ? wayFor(here?.thing, this.gear?.flags.includes('blind')) : null;
     if (way && way !== this.way) { this.way = way; this.since = now; } if (way) this.facing = Math.atan2(here.to.x, here.to.z);
     this.interest = ease(this.interest, way ? 1 : 0, way ? 0.2 : 0.34); if (!this.interest) this.way = null; if (!this.way) return null;
     const { weapon, shield } = this.gear?.worn || {}, w = this.interest; return partly(inspect(this.way, now - this.since, { free: weapon && !shield ? 'left' : 'right', up: this.aloft || !!this.who.steed, calm, head: !!this.joints?.head }), w * w * (3 - 2 * w));
@@ -134,7 +134,6 @@ export class Actors {
     this.stage = stage; this.terrain = terrain; if (terrain.crew) terrain.crew.hero = () => this.all.get(HERO)?.to; if (terrain.crew) terrain.crew.others = () => [...this.all.values()].map((a) => a.to).filter((at) => terrain.clay(at.x, at.y) > 0); this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
-    stage.onView.push((first) => { if (!first && !this.aiming) this.marker.visible = false; this.marker.scale.set(...(first ? [0.8, 0.35, 0.8] : [1, 1, 1])); this.marker.material.opacity = first ? 0.5 : 1; this.marker.material.transparent = first; });
     this.kin = () => null;      // the race, gender and alignment of the hero, as they are now (kinOf in game/roles.js)
     this.gear = null; this.level = 1; this.hidden = null; this.pockets = new Set(); this.bits = new Set(); for (const b of BITS) shelf.get(bit(b)); this.missiles = new Missiles(this); this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
   }
@@ -182,14 +181,13 @@ export class Actors {
           m.finish(this.terrain); this.rush(m, c.far); m.face(c.to.x - c.from.x, c.to.y - c.from.y);
           if (c.far) this.put(m, c.to.x, c.to.y); else { // Carry on from where it is seen, unless it has fallen behind: then from the last square, not through walls.
             if (m.seen.distanceTo(m.to) < 0.7) m.from.copy(m.seen); else m.from.copy(m.to); m.to.set(c.to.x, c.to.y); m.acts = m.acts.filter((x) => x.kind !== 'move'); m.act('move'); m.lead = -m.lead; m.next = m.plan(this.terrain.under(c.to.x, c.to.y), m.lead); need('move'); if (c.key === HERO) this.terrain.memory.tick(); if (!m.aloft) this.terrain.brush(c.to.x, c.to.y); this.meet(c.who); if (!m.aloft) this.terrain.spring(c.to.x, c.to.y, hurry ? 0 : LAST.move); }
-          if (c.key === HERO) this.follow(m, c.far && m.from.distanceTo(m.to) > 14); break;
+          if (c.key === HERO) { this.follow(m, c.far && m.from.distanceTo(m.to) > 14); if (!c.far) this.stage.trail(c.to.x - c.from.x, c.to.y - c.from.y); } break;
         }
         case 'attack': {
           this.terrain.crew?.hold();
           const t = this.all.get(c.target); if (a && t) { a.face(t.to.x - a.to.x, t.to.y - a.to.y); if (c.hit && !t.aloft && gaitOf(t.who)) this.terrain.memory.blow(t.to.x, t.to.y, t.to.x - a.to.x, t.to.y - a.to.y, t.who); }
           if (hurry && c.hit && t) { const hit = this.strike(a, t, t.to.x - (a || t).to.x, t.to.y - (a || t).to.y); hit.solve(); t.wound(hit); }
           if (!hurry) {
-            if (c.key === HERO) this.stage.jab(LAST.attack * HIT);
             const dx = t && a ? t.to.x - a.to.x : a ? Math.sin(a.facing) : 0, dy = t && a ? t.to.y - a.to.y : a ? Math.cos(a.facing) : 1, far = Math.max(Math.abs(dx), Math.abs(dy)) > 1.5, land = LAST.attack * HIT;
             const hit = c.hit && t ? this.strike(a, t, dx, dy, far) : null; if (a) { const style = hit?.style || a.style(far); a.act('attack', { dx, dy, style, side: a.side, hit }); if (TRAIL[style]) this.bit(TRAIL[style], a, dx, dy, a.side, land - 0.05); }
             t?.act(c.hit ? 'flinch' : 'dodge', { delay: land, dx, dy, hit }); if (t && c.hit) this.bit('pow', t, -dx, -dy, 1, land, hit); need('attack');
@@ -250,20 +248,19 @@ export class Actors {
   // Walking off: nobody bends down any more, and what is still out goes straight home. `drop`: they are somewhere else altogether.
   rush(a, drop) { for (const p of this.pockets) if (p.who === a) { if (drop) this.empty(p); else p.rushed ??= this.now; } a.acts = a.acts.filter((k) => k.kind !== 'pocket'); }
   empty(p) { for (const it of p.items) { this.scene.remove(it.o); heal(it.o); } this.pockets.delete(p); }
-  // Where a hand and a pocket are, now that the body is in its pose. From inside, in front of the eyes and then below what they see; `size` is for how near that is.
+  // Where a hand and a pocket are, now that the body is in its pose.
   reachOf(a, free) {
-    if (this.stage.first && a.who.key === HERO) { const c = this.stage.camera, on = (x, y, z) => c.localToWorld(new THREE.Vector3(x, y, z)), s = free === 'right' ? 1 : -1; c.updateMatrixWorld(); return { hand: on(0.09 * s, -0.17, -0.5), pocket: on(0.16 * s, -0.5, -0.4), size: 0.4 }; }
     a.group.updateWorldMatrix(true, true); const side = free === 'right' ? 1 : -1, h = a.joints?.[free] && a.me?.getObjectByName(side > 0 ? 'weapon' : 'shield'), size = a.who.steed ? 1 : a.size ?? 1, body = (x, y, z) => a.body.localToWorld(new THREE.Vector3(x * size, y * size + (a.who.steed ? a.me?.position.y || 0 : 0), z * size));
-    const hand = h ? h.getWorldPosition(new THREE.Vector3()) : body(0, 0.4, 0.3); hand.y += 0.03; return { hand, pocket: body(side * 0.15, 0.24, 0.05), size: 1 };
+    const hand = h ? h.getWorldPosition(new THREE.Vector3()) : body(0, 0.4, 0.3); hand.y += 0.03; return { hand, pocket: body(side * 0.15, 0.24, 0.05) };
   }
   posePockets(now) {
     for (const p of this.pockets) {
-      const { who: a, act, items } = p, t = act.start === null ? -1 : now - act.start, { hand, pocket: home, size } = this.reachOf(a, p.free); p.by = Math.min(1, p.by + 0.35); let out = 0;
+      const { who: a, act, items } = p, t = act.start === null ? -1 : now - act.start, { hand, pocket: home } = this.reachOf(a, p.free); p.by = Math.min(1, p.by + 0.35); let out = 0;
       items.forEach((it, i) => {
         if (it.home) return; const w = p.rushed == null ? null : (now - p.rushed) / RUSH, k = w === null ? trip(t, i, items.length) : w < 1 ? { held: true } : null;
         if (!k) { it.home = true; this.scene.remove(it.o); heal(it.o); this.onCue({ do: 'pocketed' }); return; } out++; if (k.held && !it.held) { it.held = true; if (w === null && i === items.length - 1) this.onCue({ do: 'plucked' }); }
         if (w !== null) { it.from ??= { at: it.o.position.clone(), size: it.o.scale.x }; it.o.position.lerpVectors(it.from.at, home, w); it.o.scale.setScalar(it.from.size * (1 - 0.7 * w)); return; }
-        const s = it.size * k.size * (1 + ((it.fit ?? 1) * size - 1) * Math.max(k.off, k.home)); this.lay(p, it); it.o.position.lerp(hand, k.off).lerp(home, k.home); it.o.position.y += k.hop; it.o.scale.set(s / Math.sqrt(k.tall), s * k.tall, s / Math.sqrt(k.tall));
+        const s = it.size * k.size * (1 + ((it.fit ?? 1) - 1) * Math.max(k.off, k.home)); this.lay(p, it); it.o.position.lerp(hand, k.off).lerp(home, k.home); it.o.position.y += k.hop; it.o.scale.set(s / Math.sqrt(k.tall), s * k.tall, s / Math.sqrt(k.tall));
       });
       this.stage.dirty = true; if (!out) this.pockets.delete(p);
     }
@@ -277,10 +274,11 @@ export class Actors {
   lift(key) { const a = this.all.get(key); if (!a) return null; a.formed(); this.all.delete(key); a.group.removeFromParent(); return a; }
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
-  // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
-  // A gamepad's stick may point elsewhere, and then the ring shows from above too.
-  point(step) { this.pointed = step; if (step === null && !this.stage.first && !this.aiming) this.marker.visible = false; this.stage.dirty = true; }
-  ahead(a) { const [dx, dy] = DELTA[((this.pointed ?? 0) + (this.stage.facing ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  // The ring on the square beside the hero where a step, a kick or a throw would go: a gamepad's stick, or a thumb, points there. step: 0 to 7, clockwise from straight on, or null. up: which way straight on is on the map, or it goes by the picture.
+  point(step, up = null) { this.pointed = step === null ? null : { step, up }; if (step === null) { this.stage.kept = null; if (!this.aiming) this.marker.visible = false; } this.stage.dirty = true; }
+  ahead(a) { const { step, up } = this.pointed, [dx, dy] = DELTA[(step + (up ?? this.stage.hold(step) ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  // How high whoever stands on a square is, or 0, for a click on them.
+  tall(x, y) { let most = 0; for (const a of this.all.values()) if (a.to.x === x && a.to.y === y && !this.hidden?.has(a.who.key)) most = Math.max(most, 0.95 * Math.min(1.35, SIZE[a.who.size] ?? 1) + (a.who.steed ? 0.35 : 0) + (a.aloft ? 0.32 : 0)); return most; }
 
   // While a boulder rolls, whoever would meet it on their way waits until it is past, and whoever it rolled over comes back up behind it.
   giveWay(now) {
@@ -315,16 +313,16 @@ export class Actors {
         return false;
       });
       if (a.gone) { this.terrain.release(a.to.x, a.to.y, a); a.away(); this.leaving.delete(a); continue; }
-      a.seen.set(x, z); const hero = a.who.key === HERO, under = this.terrain.under(a.to.x, a.to.y), here = under || a.acts.find((k) => k.kind === 'pocket')?.p || null, look = hero && a.regard(now, under, this.stage.first, this.stage.calm); a.share(here);
+      a.seen.set(x, z); const hero = a.who.key === HERO, under = this.terrain.under(a.to.x, a.to.y), here = under || a.acts.find((k) => k.kind === 'pocket')?.p || null, look = hero && a.regard(now, under, this.stage.calm); a.share(here);
       if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
       if (a.aloft) y += (0.32 + 0.05 * Math.sin(now * 2.4)) * (1 - (a.down || 0));
       const still = a.fallen ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
-      // Whoever comes that close to the hero is on the way into their head: they turn to where they will be looking, so that one gets in from behind.
-      const first = this.stage.first; a.group.visible = !(this.stage.inside && hero) && !unseen && !this.hidden?.has(a.who.key);
-      a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : hero && this.stage.deep > 0.12 ? Math.PI - this.stage.yaw : !a.flat ? a.facing : first ? Math.atan2(this.stage.at.x - x, this.stage.at.z - z) : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
+      if (hero && this.stage.following && !this.stage.wake.length) a.facing = Math.PI + this.stage.angleGoal;      // whoever has not gone anywhere yet looks the way the camera does behind them
+      a.group.visible = !unseen && !this.hidden?.has(a.who.key);
+      a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
       this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
-      if (hero) { this.stage.torch.position.set(x, first ? 1.15 : 2.1, first ? z : z + 0.9); this.stage.floorGoal = on(a.to) + (a.aloft ? 0.32 : 0); if (first || this.pointed != null) this.ahead(a); }
+      if (hero) { this.stage.torch.position.set(x, 2.1, z + 0.9); if (this.pointed) this.ahead(a); }
     }
     this.posePockets(now); this.missiles.pose(now);
   }

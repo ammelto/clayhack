@@ -1,4 +1,4 @@
-// Films the dial (view/zoom.js): one turn of the wheel after the other, from inside the hero's head to the rack, and back.
+// Films the dial (view/zoom.js): one turn of the wheel after the other, from right behind the hero to the rack, and back.
 //   const m = await import('/test/browser-moves.js'); const { pictures, log } = await m.film({ to: 'rack' }); document.body.append(m.sheet(pictures))
 // Time is moved by hand, so it does not matter how fast the page really draws. Each picture is put together from what lies on top of what, as the browser would.
 const g = () => window.clayhack, nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -6,7 +6,7 @@ export function now(wide = 480) {
   const { stage, map } = g(), own = stage.renderer.domElement, w = own.clientWidth, h = own.clientHeight, out = document.createElement('canvas'); out.width = wide; out.height = Math.round((wide * h) / w); const c = out.getContext('2d');
   if (!stage.covered) c.drawImage(stage.still(), 0, 0, out.width, out.height); const v = map.view; if (v?.game) { v.renderer.render(v.scene, v.camera); c.globalAlpha = +(v.canvas.style.opacity || 1); c.drawImage(v.canvas, 0, 0, out.width, out.height); } return out;
 }
-export const state = () => { const { stage: s, map: m } = g(); return { z: +s.dial.z.toFixed(2), goal: +s.dial.goal.toFixed(2), deep: +s.deep.toFixed(2), first: s.first, map: +(m.view?.game ? m.view.there : 0).toFixed(2), over: m.over, box: !!m.box, leaving: m.leaving, dream: +s.dream.amount.toFixed(2), tilt: Math.round((Math.asin(-s.camera.getWorldDirection(s.camera.position.clone()).y) * 180) / Math.PI) }; };
+export const state = () => { const { stage: s, map: m } = g(); return { z: +s.dial.z.toFixed(2), goal: +s.dial.goal.toFixed(2), close: +s.close.toFixed(2), following: s.following, map: +(m.view?.game ? m.view.there : 0).toFixed(2), over: m.over, box: !!m.box, leaving: m.leaving, dream: +s.dream.amount.toFixed(2), tilt: Math.round((Math.asin(-s.camera.getWorldDirection(s.camera.position.clone()).y) * 180) / Math.PI) }; };
 // way: 1 is out. The wheel turns `notch` pixels every `every` seconds, for as long as until(state) is false, and then it is watched for `after` seconds. A picture is kept every `keep` seconds.
 export async function film({ way = 1, notch = 60, every = 0.05, until = () => false, most = 6, after = 1, keep = 0.12, wide = 480, at = null, live = false } = {}) {
   const { stage, map } = g(), was = stage.hidden, pictures = [], log = [], slow = []; stage.hidden = () => true; const real = performance.now.bind(performance); let t = real(), end = null, turned = 0, kept = -1, worst = 0; performance.now = () => t;

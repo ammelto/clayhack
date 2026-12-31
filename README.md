@@ -20,7 +20,8 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 
 ## What is here
 
-- Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
+- Every role, race, gender and alignment NetHack allows, plus its practice (explore) mode.
+- A tutorial of our own, two short levels that show how ClayHack is played, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
 - A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
@@ -33,7 +34,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Two control schemes: pick one for a new game, or press Esc at any time. Zoom to go from a view from above to the hero's own eyes.
+- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right behind the hero, where the camera goes along with them.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -45,6 +46,8 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
+
+Everybody starts with the ClayHack controls. `Controls` in Settings changes them to Classic, which is NetHack's keys and nothing else.
 
 | | ClayHack | Classic |
 |---|---|---|
@@ -67,7 +70,7 @@ On a phone or a tablet the dungeon is the control pad:
 | When NetHack asks which way | push, and let go when the ring is on the right square. Or tap |
 
 The big button at the right changes with where the hero stands: `Pick up`, `Eat`, `Open`, `Go down`, and `Search` when there is nothing (hold it for ten turns). The dots at the left hold everything else, and a tap on the hero's health shows
-all of their card and the messages so far. On the map one finger moves about on the slab, or turns the Slab Rack. A pinch stays in the view it began in, however long it is; pinch again at the end of it to go on, out to the rack or back into the game. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
+all of their card and the messages so far. On the map one finger moves about on the slab, or turns the Slab Rack. A pinch stays in the view it began in, however long it is; pinch again at the end of it to go on, out to the rack or back into the game. Whoever misses the arrow buttons can switch them on in Settings.
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
@@ -83,16 +86,15 @@ chest. Walking on leaves it all there. `,` brings it back, with NetHack's letter
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
 
-In first person the mouse looks around, ← and → turn, and steps and directions count from where the hero looks. The game captures
-the mouse by itself, as soon as the browser allows it (on a click or a key press), and lets it go for menus. Every button says which
-key does the same, and under the middle of the screen is what can be done with what the hero looks at and what is at their feet.
-`;` looks at what is in the middle. Choosing any other spot on the map is done from above.
+As close as it goes, the camera follows right behind the hero's head, and comes round as they turn. Everything else is as it is from above: the same keys, clicks, taps and cards. Up is always where the camera looks, and a key that is
+held keeps its way while the camera comes round, so holding `D` goes along a wall to the right and not round in a circle. A step or two back does not turn the camera; a third does. Drag to look round, and it is behind the hero again
+when they go on. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms, and pressing it
-goes in behind the hero's eyes or out again.
+goes right behind the hero or up again.
 
-The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes in behind the hero's eyes, and out again the other way; at the far end a little more opens the map.
+The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right behind the hero, and up again the other way; at the far end a little more opens the map.
 
 ## How it fits together
 
@@ -103,6 +105,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 
 - `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
 - `src/engine/host.js` is the only file that touches the engine's memory.
+- `src/game/tutorial.js` holds the two levels of our tutorial, as maps, signs and NetHack's own level scripts. `src/engine/pages.js` puts them in the place of NetHack's in the engine's files as a game starts, so the engine is the same for both. `test/lessons.test.js` plays them from the first sign to the portal.
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
 - `src/models/bodies/kin.js` is what a race, a gender and an alignment do to a hero: the race makes the outline, the gender the hair, and the alignment a strip of cloth at the belt, in the colour NetHack gives the altars of that god. `kinOf()` in
   `src/game/roles.js` says what they are now. `gallery.html?show=kin` has everybody, and `&hero=`, `&race=`, `&level=` and `&wear=` choose from them. On the title's shelf and on the picture of a shared link a hero is only their role.
@@ -228,19 +231,18 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `fingers.js` tells a tap from a push from a pinch, and `thumb.js` walks; `src/game/footing.js` bends a push along walls and says when a walk has to stop. `test/browser-thumb.js` plays fingers in a browser. `src/ui/drawer.js` pulls away whatever comes up: `main.js` has the one list of what is a drawer, and what closing each of them means, so anything new that comes up belongs in it (`test/browser-drawer.js` pulls at them). `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
-- `src/view/zoom.js` is one dial, from inside the hero's head, through the game, to the slab on the table and the whole of it. How steeply the camera looks down (36° nearest, 44° as a rule, 66° furthest in the game, 70° on the
+- `src/view/zoom.js` is one dial, from right behind the hero's head, through the game, to the slab on the table and the whole of it. How steeply the camera looks down (40° right behind the hero, 36° nearest from above, 44° as a rule, 66° furthest in the game, 70° on the
   map), how much of the map lies over the game and how much is left of the light of the imagination (`dream.js`) go by where the dial stands and by nothing else, so all of it is one motion, there and back. Where the game ends, at
   either end, the dial resists a little: a nudge gives way and comes back, and two or three turns of the wheel go through.
-- None of these ways is a cut. `src/view/dive.js` takes the camera into the hero's head and out, and the walls and the roof come up on the way. The map has the camera of the game until all of it is there. The game never waits for the
+- None of these ways is a cut. `src/view/rigs.js` puts the camera where it belongs, from high above the diorama to right behind the hero, and how wide the lens is and where the dark begins go by the same dial. The map has the camera of the game until all of it is there. The game never waits for the
   camera: a key only makes it hurry, and with reduced motion it is there at once. `test/browser-moves.js` films it, frame by frame.
 - Dragging goes round the hero (`swing` in `stage.js`), with a finger, the mouse or the right stick. Up on the keys is always away from the camera, to the nearest of the eight ways. What stands between the camera and a floor sinks as
   one comes round to it, walls and clay alike (`nearOf` in `dig.js`). The small clay camera among the buttons puts the camera back, and is faint while it is where it belongs.
 - The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), beside the flag a sculptor puts by a piece that is not done: WIP. The rooms keep what is in them, there and in the
   sculpture: `src/view/tiles.js` lays their floors with the same tiles, patterns and turns as in the game, and `src/view/interior.js` puts up the same decor, doors and furniture, only where the hero has seen it.
-- `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
-  roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
-- `src/ui/prompts.js` says what can be done with what is ahead or underfoot in first person, from what the player can already see, and
-  `src/ui/hot.js` writes keys on buttons. Which key it is comes from `hotkey` in `schemes.js`, and a test presses every one.
+- Behind the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. `trail` in `stage.js` keeps it behind them, `hold` keeps the way of a key that is held, and `thumb.js` does the same for a thumb.
+  What stands on the slab between the camera and the hero is pressed flat (`before` in `crew.js`). `test/orbit.test.js` checks that the clay never hides the hero, from any side. `test/browser-follow.js` walks about like that in a browser.
+- `src/ui/prompts.js` says what can be done with what is underfoot, for the button under a thumb, from what the player can already see. `hotkey` in `schemes.js` says which key does a thing, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
 - `src/view/themes.js` gives each part of the dungeon its look (walls, floors, props, the colour of its clay) and says
   where decor goes. Decor is only a picture: it is worked out from what the player can already see, never from the engine,
