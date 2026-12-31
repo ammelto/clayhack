@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.9 (2026-12-31)
+
+- **Questions:** The heart is no longer partly covered while the game asks you something.
+
 ## 1.3.8 (2026-12-31)
 
 - **Death:** When the hero dies, they slump over and the dream blows away from them, until only still clay is left on the table. Then you are asked whether to keep playing.
