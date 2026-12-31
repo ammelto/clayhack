@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ROLES } from '../src/game/roles.js';
 import { build, propNamed } from '../src/models/registry.js';
-import { CAST, CLASS, DAY, LIMBS, MUG, STILL, along, arrivals, figure, narrowOf, steam } from '../src/view/arrivals.js';
+import { CAST, CLASS, DAY, LIMBS, MUG, SPEED, STILL, along, arrivals, figure, narrowOf, steam } from '../src/view/arrivals.js';
 import { boxer, called, together } from './placed.js';
 
 let C, TitleSet, all, room, racks;
@@ -66,7 +66,7 @@ describe('those who take the class', () => {
     expect(Math.max(...arrivals(STILL, narrowOf(4 / 3)).map((s) => s.x))).toBeLessThan(10.6);
   });
   it('come and go from out of the picture, and never jump', () => {
-    for (const narrow of [0, 1]) DAY.forEach((trip, n) => { const list = []; for (let t = 0, s; (s = along(trip, t, narrow)); t += 1 / 24) list.push(s); expect(Math.abs(list[0].x), n).toBeGreaterThan(23); expect(Math.abs(list.at(-1).x), n).toBeGreaterThan(23); for (let i = 1; i < list.length; i++) { expect(Math.abs(list[i].x - list[i - 1].x), n).toBeLessThan(0.38 * CLASS[trip.who].tall * CAST / 24 + 1e-6); expect(list[i].gone).toBeGreaterThanOrEqual(list[i - 1].gone - 1e-9); } });
+    for (const narrow of [0, 1]) DAY.forEach((trip, n) => { const list = []; for (let t = 0, s; (s = along(trip, t, narrow)); t += 1 / 24) list.push(s); expect(Math.abs(list[0].x), n).toBeGreaterThan(23); expect(Math.abs(list.at(-1).x), n).toBeGreaterThan(23); for (let i = 1; i < list.length; i++) { expect(Math.abs(list[i].x - list[i - 1].x), n).toBeLessThan(SPEED * CLASS[trip.who].tall * CAST / 24 + 1e-6); expect(list[i].gone).toBeGreaterThanOrEqual(list[i - 1].gone - 1e-9); } });
   });
   it('get ready for the day: each of them stops for something of their own, and none of it is at a figure', () => { const acts = new Set(); day((s) => { if (s.act) acts.add(s.act); }); expect([...acts].sort()).toEqual(['greet', 'heave', 'look', 'sip', 'tie']); });
   it('are put together like people: nothing gets longer or shorter, and no foot goes through the floor', () => {
@@ -82,7 +82,7 @@ describe('those who take the class', () => {
     const last = new Map(); let seen = 0; day((s, t) => {
       if (CLASS[s.who].has !== 'mug') return; seen++; const f = figure(s), now = steam(f, t), before = last.get(s.trip); last.set(s.trip, { t, f, now });
       now.forEach((row, n) => {
-        const [x, y] = row[0], end = row.at(-1), turn = f.tip - f.lean, dx = x - f.held[0], dy = y - f.held[1]; expect(Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)), t).toBeLessThan(MUG.r * 0.7); expect(dy * Math.cos(turn) - dx * Math.sin(turn), t).toBeLessThan(MUG.up);
+        const [x, y] = row[0], end = row.at(-1), { turn } = f, dx = x - f.held[0], dy = y - f.held[1]; expect(Math.abs(dx * Math.cos(turn) + dy * Math.sin(turn)), t).toBeLessThan(MUG.r * 0.7); expect(dy * Math.cos(turn) - dx * Math.sin(turn), t).toBeLessThan(MUG.up);
         expect(end[1] - y, t).toBeGreaterThan(0.1); expect(end[2]).toBe(0); row.forEach((p, i) => { if (i) { expect(p[1]).toBeGreaterThan(row[i - 1][1]); expect(p[2]).toBeLessThan(row[i - 1][2]); } if (before && t - before.t < 0.1) for (const k of [0, 1]) expect(Math.abs(p[k] - f.held[k] - before.now[n][i][k] + before.f.held[k]), t).toBeLessThan(0.02); });
       });
     }); expect(seen).toBeGreaterThan(100);

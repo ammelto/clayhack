@@ -58,7 +58,7 @@ export class TowerMap {
   }
   // Once it is in the page, and has a size.
   begin() {
-    const g = this.game, v = this.view, { here } = this.plan.floors[this.first]; this.over = false; this.lay(); v.build(this.plan, this.atlas, this.first, { quick: this.quick, game: here ? g : null }); if (here) this.study(true); else { this.choose(this.first); this.zoom(this.quick ? this.usual() : v.whole(MOST)); }
+    const g = this.game, v = this.view, { here } = this.plan.floors[this.first]; this.over = false; this.lay(); v.build(this.plan, this.atlas, this.first, { quick: this.quick, game: here ? g : null }); if (here) this.study(true); else { v.study(false, true); this.choose(this.first); this.zoom(this.quick ? this.usual() : v.whole(MOST)); }
     // From here on there is one dial for both. If somebody is turning it, it goes on as they do.
     if (g) { v.share(g); if (here) { if (g.calm) g.dial.set(v.most); else if (g.dial.still(performance.now())) g.dial.to(v.most); } this.fade(v.there); } this.topped = this.held = 0; this.box.focus({ preventScroll: true });
   }
@@ -73,9 +73,9 @@ export class TowerMap {
     if (this.box) { this.box.classList.toggle('through', !all); this.box.style.setProperty('--ui', Math.max(0, (there - 0.6) / 0.4)); }
   }
   // Look down on the slab of this level.
-  study(now = false) { this.over = true; this.choose(this.plan.floors.findIndex((f) => f.here)); this.lay(); this.view.study(true, now); this.view.zoom(this.view.slabSpan); if (now) this.view.span = 0; }
+  study(now = false) { this.view.keep(); this.over = true; this.choose(this.plan.floors.findIndex((f) => f.here)); this.lay(); this.view.study(true, now); this.view.zoom(this.view.slabSpan); if (now) this.view.span = 0; }
   // Look at the tower that it belongs to.
-  tower() { this.over = false; this.choose(this.chosen); this.lay(); this.view.study(false); this.zoom(this.view.whole(MOST)); this.choose(this.chosen); }
+  tower() { this.view.keep(); this.over = false; this.choose(this.chosen); this.lay(); this.view.study(false); this.zoom(this.view.whole(MOST)); this.choose(this.chosen); }
   // The window has another size.
   refit() { const part = this.view.spanGoal / this.view.slabSpan; this.lay(); this.view.zoom(this.over ? this.view.slabSpan * part : this.view.spanGoal); }
   // The game goes on at once. The camera is still on its way down, and the last there is to be seen of the map goes with it.
@@ -92,6 +92,7 @@ export class TowerMap {
   // Over the slab the card is below it, as a slab is wide and not deep.
   lay() {
     const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over);
+    this.view.covered = this.over && this.card.offsetWidth > w - 40 ? this.card.offsetHeight : 0;      // nothing of the picture is to be seen there
     if (this.over) this.view.fit(w, h, w / 2, (h - this.card.offsetHeight - 10) / 2); else this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3);
   }
   // On a small screen the card can be put away, all but its name, and the map has the room. It is still the map: a tap on the name, or a pull, brings the card back.
