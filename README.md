@@ -376,7 +376,8 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 3. `npm run engine -- --clean` (needs Emscripten: `brew install emscripten`). This also regenerates the names in
    `src/data/tables.json`.
 4. `npm test`. It checks the callbacks, that fight events match NetHack's messages, saving, and model names. Update the
-   version in `test/engine.test.js`. Old saves will not load in a new version; that is NetHack's rule.
+   version in `test/engine.test.js`. It also carries on with a game kept by an earlier build (`test/old-game.json`). If that
+   fails, the update would strand every game in progress, so find a way to read the old ones before it goes out.
 
 ## What we change in NetHack
 

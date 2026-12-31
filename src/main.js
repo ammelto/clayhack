@@ -189,7 +189,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
-    onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail('The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
   session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });

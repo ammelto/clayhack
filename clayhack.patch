@@ -544,18 +544,18 @@
  #ifdef _M_UNIX
      init_sco_cons();
  #endif
-@@ -238,6 +242,11 @@
-         (void) signal(SIGINT, SIG_IGN);
+@@ -239,6 +243,11 @@
  #endif
      }
-+
+ 
 +#ifdef __EMSCRIPTEN__
 +    /* ClayHack: name level files after the hero, so a game can be recovered */
 +    gl.locknum = 0;
 +#endif
- 
++
      dlb_init(); /* must be before newgame() */
  
+     /*
 @@ -247,6 +256,9 @@
       */
      vision_init();
@@ -566,11 +566,22 @@
      init_sound_disp_gamewindows();
  
      /*
-@@ -740,6 +752,16 @@
+@@ -299,6 +311,11 @@
+                 }
+             }
+         }
++#ifdef __EMSCRIPTEN__
++        /* ClayHack: as in unixmain.c. While this is set nothing is written to
++           the level files, so a game could only ever be recovered once. */
++        program_state.in_self_recover = FALSE;
++#endif
+     }
  
+     if (!resuming) {
+@@ -741,12 +758,27 @@
      return buf;
  }
-+
+ 
 +#ifdef __EMSCRIPTEN__
 +/* ClayHack: the clock alone gives every game begun in the same second the
 +   same dungeon.  Ask the browser for real randomness; a test may set
@@ -580,10 +591,10 @@
 +    return globalThis.crypto.getRandomValues(new Int32Array(1))[0];
 +});
 +#endif
- 
++
  unsigned long
  sys_random_seed(void)
-@@ -747,6 +769,11 @@
+ {
      unsigned long seed = 0L;
      unsigned long pid = (unsigned long) getpid();
      boolean no_seed = TRUE;
@@ -595,7 +606,7 @@
  #ifdef DEV_RANDOM
      FILE *fptr;
  
-@@ -1027,6 +1054,10 @@
+@@ -1027,6 +1059,10 @@
      SET_CONSTANT("STATUS_FIELD", BL_LEVELDESC)
      SET_CONSTANT("STATUS_FIELD", BL_EXP)
      SET_CONSTANT("STATUS_FIELD", BL_CONDITION)
@@ -606,7 +617,7 @@
      SET_CONSTANT("STATUS_FIELD", MAXBLSTATS)
  
      // text attributes
-@@ -1279,6 +1310,11 @@
+@@ -1279,6 +1315,11 @@
  
      /* instance flags */
      CREATE_GLOBAL(iflags.window_inited, "b");

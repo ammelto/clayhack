@@ -311,6 +311,11 @@ nhmain(int argc, char *argv[])
                 }
             }
         }
+#ifdef __EMSCRIPTEN__
+        /* ClayHack: as in unixmain.c. While this is set nothing is written to
+           the level files, so a game could only ever be recovered once. */
+        program_state.in_self_recover = FALSE;
+#endif
     }
 
     if (!resuming) {
