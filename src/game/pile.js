@@ -6,7 +6,7 @@
 //   step(ask, news)   null: not about a pile. { answer, said }: say this, and put what was on the page among the messages.
 //                     { hold }: show `now`, until take(), open() or leave() says what to answer
 // `now` is { title, items, asked }. asked: the player wanted the list. If not, it came up as they walked, and must not be in the way of walking on.
-const PAGE = /^(Other things|Things) that are here:$/, LIST = /^Pick up what\?$/, NOTHING = { picks: null };
+const PAGE = /^(Other things|Things) that are here:$/, LIST = /^Pick up what\?$/, HEAP = /^There are (several|many) (more )?objects here\.$/, NOTHING = { picks: null };
 const HOLDS = /^(sack|oilskin sack|bag of \w+|large box|chest|ice box)$/, MOST = 40;
 const things = (ask) => ask.items.filter((i) => i.pick);
 
@@ -20,12 +20,13 @@ export const holds = (item) => item.thing?.kind === 'object' && HOLDS.test(item.
 export class Pile {
   // can(): whether it can be shown just now.
   constructor({ can = () => true } = {}) { this.can = can; this.stop(); }
-  stop() { this.now = null; this.wanted = this.asked = false; this.job = null; }
+  stop() { this.now = null; this.had = 0; this.wanted = this.asked = false; this.job = null; }
   get on() { return !!(this.now || this.wanted || this.job); }
 
-  // idle: the player has not typed ahead, so nobody is waiting to go on.
-  step(ask, { hp = 0, idle = true } = {}) {
-    this.now = null; const page = pageOf(ask);
+  // idle: the player has not typed ahead, so nobody is waiting to go on. messages: what NetHack has said since the last time. Of a heap of five or more it only says that it is there, with no page.
+  step(ask, { hp = 0, idle = true, messages = [] } = {}) {
+    this.now = null; const page = pageOf(ask), had = this.had; if (ask.kind === 'command') this.had = hp;
+    if (ask.kind === 'command' && !this.job && !this.wanted && idle && hp >= had && messages.some((t) => HEAP.test(t)) && this.can()) { this.wanted = this.asked = true; this.hp = hp; return { answer: { key: '#' } }; }
     if (page && this.can()) {
       // NetHack picks up a lone thing without asking, and does not count the chain on the hero's leg. So there must be two others.
       // Whoever types ahead wants to go on: for them the messages are enough.

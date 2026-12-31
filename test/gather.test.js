@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLACE, counterCols, counterShape } from '../src/game/bill.js';
-import { LOOKS, tabletShape } from '../src/game/reading.js';
+import { LOOKS, RIM, opened, tabletShape } from '../src/game/reading.js';
 import { Gather } from '../src/ui/gather.js';
 import { layout } from '../src/view/reading.js';
 import { wideOf } from '../src/view/strokes.js';
@@ -25,6 +25,7 @@ describe('the counter and what words are carved into', () => {
     const long = Array.from({ length: 14 }, (_, i) => `    Line ${i} of a long story about the Amulet of Yendor, and more.`);
     for (const on of Object.keys(LOOKS)) for (const words of [['x'], ['Elbereth'], ['They say that a dog knows more than it lets on.'], long]) for (const wide of [250, 355, 640]) {
       const l = layout({ on, words }, wide), size = tabletShape(on, l.cols, l.rows); expect(l.text.join('').length, on).toBeGreaterThan(0); expect(size.w * 150, `${on} ${wide}`).toBeLessThanOrEqual(Math.max(wide, 0) + 40);
+      const o = opened(on, l.cols, l.rows, 430 / 150); expect(o.rows).toBeLessThanOrEqual(l.rows); expect(o.h + RIM * 2, `${on} is no higher than the window`).toBeLessThanOrEqual(Math.max(430 / 150, 0)); expect(o.at.y + o.at.h).toBeLessThan(o.h + RIM * 2 - RIM); if (o.rows === l.rows) expect(o.at.above + l.words.h + o.at.below, 'nothing to scroll').toBeLessThanOrEqual(o.at.h + 1e-6);
       expect(l.text.length * l.size * 1.3).toBeLessThanOrEqual(l.words.h); for (const t of l.text) expect(wideOf(t) * 0.7 * l.size, t).toBeLessThanOrEqual(l.words.w + 0.01); expect(l.text.join(' ').replace(/\s+/g, ' ')).toBe(words.map((w) => w.trim()).join(' '));
     }
   });

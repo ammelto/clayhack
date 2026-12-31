@@ -1,16 +1,17 @@
-// Everything NetHack asks that is not a step on the map: menus, questions, typed answers, pages of text.
+// Everything NetHack asks that is not a step on the map: menus and pages of text here, and whatever is short on the tablet (ui/bench/questions.js).
 // Each function shows one ask and calls answer() once. Keys go to `key(k)` of whatever is open.
+import { HOLE_AT, Strings } from './string.js';
 import { paint } from './paint.js';
-import { touch } from '../settings.js';
 import { isChoice } from '../game/spells.js';
-import { RING, stepKey } from './controls/schemes.js';
+import { Board, canBoard } from './board.js';
+import { Clipboard, canClip } from './clipboard.js';
 
 // The commands most games need, first in the list. Everything else follows.
-const COMMON = 'pray loot chat open close kick force sit offer engrave enhance ride turn monster untrap dip rub tip wipe invoke jump travel terrain overview attributes conduct chronicle vanquished known optionsfull saveoptions help'.split(' ');
+export const COMMON = 'pray loot chat open close kick force sit offer engrave enhance ride turn monster untrap dip rub tip wipe invoke jump travel terrain overview attributes conduct chronicle vanquished known optionsfull saveoptions help'.split(' ');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export class Dialogs {
-  constructor(root, answer, bag = null, map = null, book = null, belt = null) { this.book = book; this.belt = belt; this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; this.facing = () => null; }
+  constructor(root, answer, bag = null, map = null, book = null, belt = null) { this.book = book; this.belt = belt; this.root = root; this.send = answer; this.open = null; this.bag = bag; this.map = map; this.last = null; this.again = null; this.hand = null; }
   close() { this.ours = null; this.open?.gone?.(); if (this.bag?.box) this.bag.close(); if (this.map?.box) this.map.close(); this.open = null; this.root.replaceChildren(); this.root.className = ''; }
   answer(a) { const to = this.ours || this.send; this.close(); to(a); }
 
@@ -26,16 +27,17 @@ export class Dialogs {
     if (this.counter?.takes(ask)) return this.bill(ask);
     const page = this.reading?.page(ask, () => this.answer({})); if (page) { this.root.className = 'open'; this.root.append(page.box); this.open = page.open; page.box.querySelector('.roll').focus({ preventScroll: true }); return true; }
     const wanted = this.bag?.wanted; if (wanted) { this.bag.wanted = null; if (ask.kind === 'menu' && /^Do what with/.test(ask.title)) return this.act(ask, wanted); }
-    const make = { menu: this.menu, text: this.text, line: this.line, extended: this.extended, key: this.question, pause: this.pause, position: this.position }[ask.kind];
+    const own = this.tablet?.show(ask, (a) => this.answer(a)); if (own) { this.open = own; return true; }
+    const make = { menu: this.menu, text: this.text }[ask.kind];
     if (!make) return false;
-    const box = el('section', `card ${ask.kind}`); this.root.className = 'open'; this.root.append(box);
-    this.open = make.call(this, ask, box) || {}; if (near && ask.kind === 'menu') this.beside(box, near); return true;
+    const tag = near && ask.kind === 'menu', read = !tag && ask.kind === 'menu' && ask.how === 'none' && !ask.items.some((i) => i.thing) && canClip(), made = read || (!tag && (ask.kind === 'menu' ? canBoard() : canClip())), box = el('section', `${made ? 'made' : 'card'} ${ask.kind}`); this.root.className = 'open'; this.root.append(box);
+    this.open = (read ? this.text : make).call(this, ask, box, undefined, made) || {}; if (tag) this.beside(box, near); return true;
   }
   // Next to the square it is about, but always all of it in the window.
   beside(box, { x, y }) {
     box.classList.add('near'); const w = box.offsetWidth, h = box.offsetHeight, right = x + 34 + w < innerWidth - 8;
     box.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, right ? x + 34 : x - 34 - w))}px`; box.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, y - 40))}px`;
-    this.open.click = () => this.answer({ picks: null });
+    this.open.click = () => this.answer({ picks: null }); new Strings(box).draw([[x, y, box.offsetLeft + HOLE_AT, box.offsetTop + HOLE_AT]]);
   }
   // The hero's things, as a sack. If a question led here ("What do you want to wield?"), that is its title.
   sack(ask, before) {
@@ -90,97 +92,56 @@ export class Dialogs {
     const it = keys?.map((k) => ask.items.find((i) => i.key === k)).find(Boolean);
     if (it) { this.again = 'drag'; this.hand = hand; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
     this.bag.swap = null; const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
-    const back = (a) => { if (!a.picks) this.again = 'back'; };
-    this.open = this.menu(ask, box, back); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.style.setProperty('--sack', `${this.bag.view.cx}px`); box.setAttribute('aria-label', item.text); return true;
+    const back = (a) => { if (!a.picks) this.again = 'back'; }, at = this.bag.spot;
+    this.open = this.menu(ask, box, back); if (at) this.beside(box, at); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.setAttribute('aria-label', item.text); return true;
   }
   key(k) { return this.open?.key?.(k) ?? false; }
   // `key` is the one that does the same, for the label on it.
   button(label, onClick, cls = 'btn') { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return b; }
 
-  menu(ask, box, before = () => {}) {
+  // made: it is a board with strips of clay on it (board.js), and not a tag.
+  menu(ask, box, before = () => {}, made = false) {
     const say = (a) => { before(a); this.answer(a); }, can = ask.how !== 'none', many = ask.how === 'any', long = ask.items.length > 18;
     const picked = new Map(ask.items.filter((i) => i.selected).map((i) => [i.index, -1])), rows = new Map(); let count = '';
-    box.append(el('h2', '', ask.title || (!can ? 'Have a look' : many ? 'Pick any' : 'Pick one')));
+    const title = ask.title || (!can ? 'Have a look' : many ? 'Pick any' : 'Pick one'); box.append(el('h2', made ? 'sr' : '', title)); let board = null;
     const find = el('input', 'find'), list = el('div', 'list'), tally = el('p', 'tally'); tally.hidden = true; box.append(find, list, tally); find.hidden = !long; find.placeholder = 'Find'; find.setAttribute('aria-label', 'Find in this list');
-    const seen = (it) => !rows.get(it.index)?.hidden, counting = (c) => { count = c; tally.hidden = !c; tally.textContent = `How many: ${c}`; };
+    const seen = (it) => !rows.get(it.index)?.hidden, counting = (c) => { count = c; tally.hidden = !c; tally.textContent = `How many: ${c}`; board?.say(c ? `How many? ${c}` : title); };
     const done = () => say({ picks: [...picked].map(([index, n]) => ({ index, count: n })) });
     const choose = (it, on) => {
       const n = count ? +count : -1; counting('');
       if (!many) { picked.clear(); picked.set(it.index, n); return done(); }
       if (on === false || (on === undefined && picked.has(it.index) && n < 0) || n === 0) picked.delete(it.index); else picked.set(it.index, n);
-      const row = rows.get(it.index), now = picked.has(it.index); row.classList.toggle('on', now); row.setAttribute('aria-pressed', now); row.querySelector('i')?.remove(); if (picked.get(it.index) > 0) row.append(el('i', '', `${picked.get(it.index)} of them`));
+      const row = rows.get(it.index), now = picked.has(it.index); row.classList.toggle('on', now); row.setAttribute('aria-pressed', now); row.querySelector('i')?.remove(); if (picked.get(it.index) > 0) row.append(el('i', '', `${picked.get(it.index)} of them`)); board?.tell();
     };
     for (const it of ask.items) {
       if (!it.pick || !can) { const p = el('p', it.heading ? 'heading' : 'plain', (it.key ? `${it.key} - ` : '') + it.text); paint(p, it.look); if (it.text.trim()) { rows.set(it.index, p); list.append(p); } continue; }
       const row = this.button('', () => choose(it), `row${picked.has(it.index) ? ' on' : ''}`); row.append(el('kbd', '', it.key || '\u00b7')); if (it.thing) { const img = el('img'); img.alt = ''; row.append(this.picture ? this.picture(img, it.thing) : img); } row.append(paint(el('span', '', it.text), it.look)); if (many) row.setAttribute('aria-pressed', picked.has(it.index)); rows.set(it.index, row); list.append(row);
     }
-    find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const it of ask.items) { const r = rows.get(it.index); if (r) r.hidden = !!q && (it.heading || !it.text.toLowerCase().includes(q)); } };
+    find.oninput = () => { const q = find.value.trim().toLowerCase(); for (const it of ask.items) { const r = rows.get(it.index); if (r) r.hidden = !!q && (it.heading || !it.text.toLowerCase().includes(q)); } if (board) { list.scrollTop = 0; board.tell(); } };
     find.onkeydown = (e) => { if (e.key !== 'Enter') return; const hits = ask.items.filter((i) => i.pick && seen(i)); if (!can || !find.value) return done(); if (hits[0]) choose(hits[0]); find.value = ''; find.oninput(); find.blur(); };
     const foot = el('div', 'foot'), each = (on) => { for (const i of ask.items) if (i.pick && !i.alone && seen(i)) choose(i, on === undefined ? !picked.has(i.index) : on); };
-    if (many) foot.append(this.button('Done', done, 'btn main'), this.button('All', () => each(true)), this.button('None', () => each(false)));
-    foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }))); box.append(foot);
+    if (made) {
+      const bit = (say, go, main) => { const b = this.button(say, go, `bit${main ? ' main' : ''}`); b.dataset.say = say; return b; }, bits = many ? [bit('None', () => each(false)), bit('All', () => each(true)), bit('Done', done, true)] : [], shut = this.button('', () => say({ picks: null }), 'shut'); shut.setAttribute('aria-label', can ? 'Never mind' : 'Put it away');
+      board = new Board({ box, title, list, foot: bits, find, shut, rows: ask.items.filter((i) => rows.has(i.index)).map((i) => ({ e: rows.get(i.index), text: i.text, key: i.pick && can ? i.key || '\u00b7' : '', thing: can && i.pick ? i.thing : null, look: i.look, heading: i.heading, plain: !i.pick || !can, on: () => picked.has(i.index), count: () => (picked.get(i.index) > 0 ? `${picked.get(i.index)} of them` : '') })) }); box.append(foot, shut); foot.append(...bits); board.lay();
+    } else if (many) foot.append(this.button('Done', done, 'btn main'), this.button('All', () => each(true)), this.button('None', () => each(false)));
+    if (!made) { foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }))); box.append(foot); }
     // NetHack's own menu keys: . , all   - \ none   @ ~ the other ones   : find   < > pages   and an item's kind, such as " for amulets.
-    const open = { key: (k) => {
+    const open = { gone: () => board?.gone(), click: made ? () => say({ picks: null }) : undefined, key: (k) => {
       if (document.activeElement === find) { if (k === '\x1b') { find.value = ''; find.oninput(); find.blur(); } return true; }
       const it = can && ask.items.find((i) => i.pick && i.key === k), kin = many ? ask.items.filter((i) => i.pick && i.group === k) : can ? ask.items.filter((i) => i.pick && i.group === k).slice(0, 1) : [];
       if (it) choose(it); else if (/\d/.test(k) && can && (count || k !== '0' || !kin.length)) counting(count + k); else if (kin.length) for (const i of kin) choose(i);
       else if (k === '\x1b') count ? counting('') : say({ picks: null }); else if (k === '\r' || k === ' ') many ? done() : say({ picks: null });
-      else if (many && /[.,]/.test(k)) each(true); else if (many && /[-\\]/.test(k)) each(false); else if (many && /[@~]/.test(k)) each(); else if (k === ':') { find.hidden = false; setTimeout(() => find.focus()); }
+      else if (many && /[.,]/.test(k)) each(true); else if (many && /[-\\]/.test(k)) each(false); else if (many && /[@~]/.test(k)) each(); else if (k === ':') { find.hidden = false; board?.lay(); setTimeout(() => find.focus()); }
       else if (k === '^') list.scrollTop = 0; else if (k === '|') list.scrollTop = list.scrollHeight; else if (/[<>jk]/.test(k)) list.scrollBy(0, { '<': -1, '>': 1, j: 0.15, k: -0.15 }[k] * list.clientHeight);
       return true;
     } };
     Object.defineProperty(open, 'typing', { get: () => document.activeElement === find }); return open;
   }
-  text(ask, box) {
-    const pre = el('pre', '', ask.lines.join('\n').replace(/^\n+|\s+$/g, '')); pre.tabIndex = 0; const ok = () => this.answer({});
-    if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main'));
-    return { key: (k) => { if (k === 'j' || k === 'k') pre.scrollBy(0, k === 'j' ? 60 : -60); else if (/^[\r\x1b ]$/.test(k)) ok(); return true; } };
-  }
-  line(ask, box) {
-    const form = el('form'), label = el('label', '', ask.query), input = el('input'); input.maxLength = 120; input.autocomplete = 'off'; input.id = 'answer'; label.htmlFor = 'answer';
-    form.append(label, input); const foot = el('div', 'foot'); const ok = this.button('OK', null, 'btn main'); ok.type = 'submit'; foot.append(ok, this.button('Never mind', () => this.answer({ text: null }))); form.append(foot);
-    form.onsubmit = (e) => { e.preventDefault(); this.answer({ text: input.value }); }; box.append(form); setTimeout(() => input.focus());
-    return { typing: true, key: (k) => { if (k === '\x1b') this.answer({ text: null }); return true; } };
-  }
-  extended(ask, box) {
-    const input = el('input'), list = el('div', 'list'); input.placeholder = 'Type to find a command'; input.setAttribute('aria-label', 'Find a command'); box.append(el('h2', '', 'Do what?'), input, list); let shown = [];
-    const row = (c) => { const r = this.button('', () => this.answer({ name: c.name }), 'row'); r.append(el('b', '', c.name), el('span', '', c.about)); return r; };
-    const fill = () => { const q = input.value.trim().toLowerCase(); if (!q) { const top = COMMON.map((n) => ask.commands.find((c) => c.name === n)).filter(Boolean); shown = []; list.replaceChildren(el('p', 'heading', 'Often useful'), ...top.map(row), el('p', 'heading', 'Everything'), ...ask.commands.filter((c) => /^[a-z]/.test(c.name)).map(row)); return; } shown = ask.commands.filter((c) => c.name.startsWith(q)).concat(ask.commands.filter((c) => q && !c.name.startsWith(q) && (c.name + c.about).toLowerCase().includes(q)));
-      list.replaceChildren(...shown.slice(0, 60).map(row)); };
-    input.oninput = fill; fill(); input.onkeydown = (e) => { if (e.key === 'Enter' && shown[0]) this.answer({ name: shown[0].name }); };
-    const foot = el('div', 'foot'); foot.append(this.button('Never mind', () => this.answer({ name: null }))); box.append(foot); setTimeout(() => input.focus());
-    return { typing: true, key: (k) => { if (k === '\x1b') this.answer({ name: null }); return true; } };
-  }
-  question(ask, box) {
-    box.classList.add('small'); const q = ask.query || 'Press a key to go on'; box.append(el('h2', '', q.replace(/\s*\[[^\]]*\]\s*$/, '')));
-    const foot = el('div', 'foot'), say = (k) => (k === '#' && /y/.test(ask.choices || '') ? howMany() : this.answer({ key: k })), WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' };
-    // Only some of a stack: ask for the number here, and send it along with the '#'.
-    const howMany = (first = '') => {
-      const form = el('form'), input = el('input'); input.type = 'number'; input.min = 0; input.inputMode = 'numeric'; input.value = first; input.setAttribute('aria-label', 'How many?'); const ok = this.button('That many', null, 'btn main'); ok.type = 'submit';
-      const row = el('div', 'foot'); row.append(ok, this.button('Never mind', () => this.answer({ key: 'q' }))); form.append(input, row); foot.replaceWith(form); setTimeout(() => input.focus());
-      form.onsubmit = (e) => { e.preventDefault(); this.answer(+input.value > 0 ? { key: '#', count: Math.floor(+input.value) } : { key: 'n' }); };
-      this.open.typing = true; this.open.key = (k) => { if (k === '\x1b') this.answer({ key: 'q' }); return true; };
-    };
-    if (/direction/i.test(q) && touch.matches) {      // the dungeon itself is the pad (controls/thumb.js)
-      box.classList.replace('small', 'hint'); box.classList.add('aim'); box.firstChild.remove(); box.append(el('p', '', `${q.replace(/\s*\[[^\]]*\]\s*$/, '')} Push and let go, or tap.`)); for (const [k, a] of [['.', 'Here'], ['<', 'Above'], ['>', 'Below'], ['\x1b', 'Never mind']]) box.append(this.button(a, () => say(k), 'btn'));
-      return { through: true, click: () => {}, key: (k) => { say(k); return true; } };
-    }
-    if (/direction/i.test(q)) {
-      const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k === '.' ? k : stepKey(RING.indexOf(k), false, this.facing()))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); pad.append(b); }
-      box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k)));
-    } else if (ask.choices) for (const c of ask.choices.replace(/[^\x21-\x7e]/g, '')) { const b = this.button(/^[ynaq#]$/.test(c) && /y/.test(ask.choices) ? WORD[c] : c, () => say(c), `btn${c === ask.initial ? ' main' : ''}`); foot.append(b); }
-    else {      // "What do you want to wield? [a-d or ?*]": offer those letters
-      const m = /\[(.*?)( or .*)?\]\s*$/.exec(q), keys = []; if (m) { const s = m[1].replace(/\s/g, ''); for (let i = 0; i < s.length; i++) if (s[i + 1] === '-' && s[i + 2]) { for (let c = s.charCodeAt(i); c <= s.charCodeAt(i + 2); c++) keys.push(String.fromCharCode(c)); i += 2; } else keys.push(s[i]); if (/\?/.test(m[2] || '')) { keys.push('?'); } }
-      for (const c of keys) foot.append(this.button(c === '?' ? 'Show me' : c === '*' ? 'Everything' : c === '-' ? 'Nothing' : c, () => say(c)));
-    }
-    if (!/n/.test(ask.choices || '')) foot.append(this.button('Never mind', () => say('\x1b'))); box.append(foot);
-    return { key: (k) => { if (k === '\r' && ask.initial) say(ask.initial); else if (/^\d$/.test(k) && /#/.test(ask.choices || '')) howMany(k); else if (!ask.choices || ask.choices.includes(k) || k === '\x1b') say(k); return true; } };
-  }
-  pause(ask, box) { box.classList.add('hint'); box.append(this.button(touch.matches ? 'Tap to carry on' : 'Click or press a key to carry on', () => this.answer({}), 'plain')); return { through: true, click: () => this.answer({}), key: () => { this.answer({}); return true; } }; }
-  // Aiming. The buttons are NetHack's own keys for jumping from one interesting thing to the next.
-  position(ask, box) {
-    box.classList.add('hint', 'aim'); box.append(el('p', '', touch.matches ? 'Tap a spot, or push the marker there' : 'Choose a spot: click it, or move with the arrows and press Enter')); const go = (k) => this.answer({ key: k }); box.append(this.button('Here', () => go('.'), 'btn main'));
-    for (const [k, label] of [['m', 'Creature'], ['o', 'Thing'], ['d', 'Door'], ['<', 'Way up'], ['>', 'Way down'], ['@', 'Me']]) { const b = this.button(label, () => go(k)); b.title = `Next: ${label.toLowerCase()} (${k})`; box.append(b); }
-    box.append(this.button('Never mind', () => this.answer({ key: '\x1b' }))); return { through: true, click: (at) => this.answer(at), key: (k) => { this.answer({ key: k === '\r' ? '.' : k }); return true; } };
+  // A menu of which nothing can be picked is a page as well.
+  text(ask, box, _, made) {
+    const all = ask.lines || ask.items.map((i) => i.text), pre = el('pre', '', ask.lines ? all.join('\n').replace(/^\n+|\s+$/g, '') : null); if (!ask.lines) for (const i of ask.items) pre.append(paint(el(i.heading ? 'b' : 'span', '', i.text), i.look), '\n'); pre.tabIndex = 0; const ok = () => this.answer(ask.lines ? {} : { picks: null });
+    let clip = null; if (made) { const page = el('div', 'page'), shut = this.button('', ok, 'shut'), long = Math.max(20, ...all.map((l) => l.length)); shut.setAttribute('aria-label', 'Carry on'); if (ask.title) page.append(el('h2', '', ask.title)); page.append(pre); box.append(page, shut); clip = new Clipboard({ box, page, shut, wide: Math.max(420, Math.min(900, long * 9.2 + 110)), high: Math.min(860, all.length * 22 + (ask.title ? 50 : 0) + 130) }); clip.start(); }
+    else { if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main')); } const roll = made ? box.querySelector('.page') : pre;
+    return { gone: () => clip?.gone(), click: made ? ok : undefined, key: (k) => { if (k === 'j' || k === 'k') roll.scrollBy(0, k === 'j' ? 60 : -60); else if (/^[\r\x1b ]$/.test(k)) ok(); return true; } };
   }
 }

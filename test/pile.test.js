@@ -4,10 +4,10 @@ import { play } from './player.mjs';
 
 // Plays through the real engine with things on the floor. `before` are answers to give first; `acts` are done one at a time to the spread pile.
 async function lie(before, acts, { seed = 7, choices, can, idle = true, after = 2 } = {}) {
-  const pile = new Pile({ can }), seen = [], said = [], shown = []; let turn = 0, left = after;
+  const pile = new Pile({ can }), seen = [], said = [], shown = []; let turn = 0, left = after, messages = [];
   const log = await play((ask, m) => {
-    for (const e of m.events) { if (e.t === 'message') said.push(e.text); if (e.t === 'status' && e.field === 'time') turn = +e.value; }
-    const s = pile.step(ask, { hp: 99, idle }); if (s?.answer) { said.push(...(s.said || [])); return s.answer; }
+    for (const e of m.events) { if (e.t === 'message') { said.push(e.text); messages.push(e.text); } if (e.t === 'status' && e.field === 'time') turn = +e.value; }
+    const s = pile.step(ask, { hp: 99, idle, messages }); messages = []; if (s?.answer) { said.push(...(s.said || [])); return s.answer; }
     if (s?.hold) { const now = pile.now; seen.push({ turn, asked: now.asked, names: now.items.map((i) => i.text) }); const act = acts.shift(); return act ? act(pile, now) : pile.leave(); }
     if (ask.kind === 'command' && !before.length && left-- <= 0) return null;
     const b = before[0], a = typeof b === 'function' ? b(ask) : b; if (a) { before.shift(); return a; }
@@ -35,6 +35,10 @@ describe('a pile on the floor', () => {
   });
   it('is spread out when the player asks to pick things up', async () => {
     const { seen } = await lie([...drop('a', 'b'), { key: ',' }], []); expect(seen.map((s) => s.asked)).toEqual([true]);
+  });
+  // NetHack only says "There are several objects here." then, with no page of them.
+  it('comes up as well with five things and more', async () => {
+    const { seen, shown } = await lie([...wish('3 apples'), ...wish('2 pears'), ...wish('whistle'), ...drop('a', 'b', 'e', 'f', 'g'), ...away], [every, null], { after: 3 }); expect(shown.filter((a) => a.kind !== 'command')).toEqual([]); expect(seen.length).toBe(1); expect(seen[0].names.length).toBe(5);
   });
   it('is not in the way of somebody who types ahead: they are only told', async () => {
     const { seen, said, shown } = await lie([...drop('a', 'b'), ...away], [], { idle: false }); expect(seen).toEqual([]); expect(shown.filter((a) => a.kind !== 'command')).toEqual([]); expect(has(said, /^Things that are here: .*dagger.*, .*spear/)).toBe(true);

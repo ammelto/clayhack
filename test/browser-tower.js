@@ -19,13 +19,13 @@ export async function climb(stops = [], { open = true, seen = true } = {}) {
   if (open) { g().openMap(); for (let i = 0; i < 200 && !g().map.box; i++) await nap(20); await nap(1800); }
   const v = g().map.view; return { missed, levels: g().atlas.levels.size, floors: g().map.plan?.floors.length, tris: v.renderer.info.render.triangles, calls: v.renderer.info.render.calls };
 }
-// Walks to the stairs down with the tower's own buttons, and takes them, until the way to another part of the dungeon is known.
+// Walks to the stairs down from the map, and takes them, until the way to another part of the dungeon is known.
 export async function branch(tries = 12) {
   const m = g().map, log = [], quiet = async () => { let q = 0; for (let i = 0; i < 100 && q < 3; i++) { await nap(60); m.skip(); q = g().session.ask?.kind === 'command' && !m.box ? q + 1 : 0; } return q >= 3; };
   const look = async () => { if (!m.box) { if (!(await quiet())) return false; g().openMap(); for (let i = 0; i < 100 && !m.box; i++) await nap(40); } return !!m.box; }; let n = 0;
   for (let k = 0; k < tries; k++) {
     if (!(await look())) return { log, stuck: g().session.ask }; if (m.plan.joins.length) break; const all = m.stairs().filter((x) => x.way === 'down'), s = all[n % all.length]; if (!s) break;
-    [...m.card.querySelectorAll('button')].find((b) => b.textContent === s.text).click(); if (!(await quiet())) return { log, stuck: g().session.ask }; const c = g().state.cursor; log.push(`${s.text}: ${c.x === s.x && c.y === s.y ? 'there' : 'stopped'}`); if (c.x !== s.x || c.y !== s.y) continue;
+    m.go(s); if (!(await quiet())) return { log, stuck: g().session.ask }; const c = g().state.cursor; log.push(`${s.kind} at ${s.x}: ${c.x === s.x && c.y === s.y ? 'there' : 'stopped'}`); if (c.x !== s.x || c.y !== s.y) continue;
     g().press('>'); await quiet(); await look(); if (m.plan.joins.length) break; m.cancel(); await quiet(); g().press('<'); await quiet(); n++;
   }
   return { log, joins: m.plan.joins };

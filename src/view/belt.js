@@ -18,7 +18,7 @@ const SHOWS = [[/arrow|^ya$/, 1.95, 2.85, -0.35], [/bolt/, 1.8, 2, -0.1], [/dart
 const showing = (name) => SHOWS.find(([re]) => re.test(name)) || OTHER, isStone = (t) => /^(gem|rock)$/.test(t.cls);
 
 // One thing, standing up with its middle at 0, no taller or wider than it is told. Things of the game lie flat with the point away from us: see SackView.wear().
-async function hang(thing, tall, wide, hilt, dull) {
+export async function hang(thing, tall, wide, hilt, dull) {
   const shot = own.has(`shot-${thing.name}`), m = await shelf.want(shot ? { kind: 'prop', name: `shot-${thing.name}` } : thing), in_ = m.clone(), o = new THREE.Group(), hold = new THREE.Group(), { flat, yaw = 0 } = m.userData;
   if (!shot) { in_.rotation.y = flat && yaw ? Math.PI - yaw : 0; o.rotation.x = flat ? Math.PI / 2 : 0.4; } o.add(in_); const turn = new THREE.Group(); turn.add(o); if (hilt) turn.rotation.z = Math.PI;
   tint(in_, dull ? DULL : thing.tint); turn.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(turn, true), size = b.getSize(new THREE.Vector3()), s = Math.min(tall / size.y, wide / size.x);

@@ -1,5 +1,6 @@
 // Puts the pieces together: engine session -> state and director -> view and UI, and answers back again.
 import './style.css';
+import { sheets } from './ui/clay.js';
 import { Vector2 } from 'three';
 import { HERO } from './protocol.js';
 import { Atlas, kindOf } from './game/atlas.js';
@@ -13,6 +14,8 @@ import { earned } from './game/earned.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
 import { Loot } from './game/loot.js';
+import { among, settle } from './game/extras.js';
+import { Wiring } from './game/wiring.js';
 import { Pile } from './game/pile.js';
 import { kinOf, roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
@@ -35,6 +38,9 @@ import { PilePanel } from './ui/pile.js';
 import { Pouch } from './ui/pouch.js';
 import { Reading } from './ui/reading.js';
 import { SpellBook } from './ui/spellbook.js';
+import { Clipboard, canClip } from './ui/clipboard.js';
+import { HOLE_AT, Strings } from './ui/string.js';
+import { longAt } from './view/hand.js';
 import { SettingsCard } from './ui/settings-card.js';
 import { inWords, tour } from './ui/trophy.js';
 import { digitsOn, useDigits, walk } from './ui/input.js';
@@ -63,6 +69,7 @@ import { TitleSet } from './view/title.js';
 
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
 let stage, terrain, actors, titleSet, finale, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
+sheets().catch(console.warn);      // first of all, as the title is written on it
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
 const kin = () => kinOf(director.state, atlas.begun || (playing?.role && playing)), hero = () => director.state.hero && { ...director.state.hero, level: +director.state.status.level || 1, kin: kin(), wears: director.state.gear?.worn };
@@ -70,7 +77,7 @@ const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px)
 const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), refuses: (item, now) => loot.refuses(item, now), about: aboutThing, menus: bag.menus }), loot = new Loot({ can: () => box.warm() });
 // What lies at the hero's feet, on a copy of the tile. Not for a hero who cannot see it, or is somewhere else than on the map.
 const pile = new Pile({ can: () => !!heap?.warm() && !settings.get('text') && !!director.state.hero && !director.state.here?.hidden && !director.state.gear?.flags.includes('blind') });
-const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(false), hud: touch.matches ? innerHeight - 8 : $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
+const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(), hud: touch.matches ? innerHeight - 8 : $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
 const map = new TowerMap({ hero, walk: (x, y) => { going = { x, y }; } });
 // The spell book. What the player does while NetHack asks for a spell, other than picking one, happens `later`: as soon as that menu is out of the way.
 let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (tight()) reading.close(); if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
@@ -80,26 +87,25 @@ const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: (
 const pouch = new Pouch({ belt, view: () => (box.warm() ? box.view : null), room: beltRoom, tossed: () => panel.view?.cheer('else') });
 // Where the book may go: at the right, between the top of the window and the buttons. A list of what the hero carries that is always open is in the way
 // there. Then the book goes beside it, or, where that would hide the hero in the middle of the window, at the left, between the messages and the hero's card.
-function clear(pads = true) {      // pads: whether the walking pad is in the way too
-  const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('tools'), pack = box('pack'), pad = pads && box('pad'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
+function clear() {
+  const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('kit') || box('tools'), pack = box('pack'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
   // On a touch screen the hero's card is a strip at the top, and at the bottom are only the corners.
-  if (touch.matches) return { top: Math.max($('hud').classList.contains('open') ? 0 : box('hud')?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 8, right: Math.max(8, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (box('corner')?.top ?? innerHeight) + 10 };
+  if (touch.matches) return { top: Math.max($('hud').classList.contains('open') ? 0 : box('hud')?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 8, right: Math.max(8, small ? 0 : beside(pack)), bottom: innerHeight - (box('kit')?.top ?? innerHeight) + 10 };
   if (pack && !small && innerWidth / 2 - beside(pack) < 350) return { left: 14, top: 176, bottom: innerHeight - (box('hud')?.top ?? innerHeight) + 12 };
-  return { top: (small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
+  return { top: (small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
 }
 // The belt goes there too, but it is wide, and must not hide the hero in the middle. With the book open it goes to the other side, unless there is no
 // room for both: then the one opened last is there. On a phone it is one
-// row that slides, below the hero, or above when the walking pad is there. Held
-// sideways, the pad takes the right side and the belt goes to the left, where its strap ends short of the hero.
+// row that slides, below the hero.
 const tight = () => innerWidth <= 1000 || !$('pack').hidden;
 function beltRoom() {
-  const r = clear(), half = innerWidth / 2, low = touch.matches ? r.bottom : innerHeight - $('hud').getBoundingClientRect().top + 12, pad = !$('pad').hidden && $('pad').getBoundingClientRect().width > 0;
-  if (innerWidth <= 700) return { left: 8, top: pad ? 60 : innerHeight / 2 + 34, bottom: pad ? innerHeight / 2 + 56 : r.bottom, width: innerWidth - 8, slides: true };
-  if (innerHeight <= 500) return pad || spells.open || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
+  const r = clear(), half = innerWidth / 2, low = touch.matches ? r.bottom : innerHeight - $('hud').getBoundingClientRect().top + 12;
+  if (innerWidth <= 700) return { left: 8, top: innerHeight / 2 + 34, bottom: r.bottom, width: innerWidth - 8, slides: true };
+  if (innerHeight <= 500) return spells.open || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
   if (spells.open || r.left != null) return { left: 14, top: 176, bottom: low, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
-{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'corner', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
-const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
+{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'kit', 'corner', 'pack', 'hud', 'spells']) round.observe($(id)); }
+const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(settle(a, extras))), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
   if (side === 'sack') { dialogs.near = near; box.go({ menu: item }); return; } const ask = loot.inside(item), n = +box.count;
@@ -167,6 +173,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     turn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
+      if (wires.game === session) { const said = (e) => e.t === 'message'; actors.play(director.take(m.events.filter((e) => !said(e))).steps); hud.status(); textMap.draw(director.state, null); wires.hear(m.ask, m.events.filter(said).map((e) => e.text)); return; }      // somebody is at the options, in the box on the kiln
       const { steps, messages: all } = director.take(m.events); if (walked && m.ask.kind === 'command') { const why = stops(walked, director.state); walked = null; if (why) thumb.halt(why); }
       const messages = atlas.carvings.looking ? all.filter((t) => t !== 'You see no objects here.') : all;      // nobody asked about objects
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
@@ -176,18 +183,20 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       const read = readingsIn(messages); for (const sq of atlas.carvings.note(director.state, read)) terrain?.recut(sq); if (read.length && !waiting.length && !settings.get('text')) reading.heard(read);
       if (m.ask.kind === 'command') { if (map.warm() && director.state.here) map.note(atlas.get(director.state.here.level)); stage.tell(hourOf(atlas)); check(false); }
       if (climb(m.ask) || onward(m.ask)) return;
-      const p = pile.step(m.ask, { hp: +director.state.status.hp, idle: !half && !waiting.length && !later && !dialogs.again && !map.noting && !atlas.carvings.looking }); if (p?.said) { hud.say(p.said); director.state.messages.push(...p.said); } if (p?.answer) { session.answer(p.answer); return; }
+      const p = pile.step(m.ask, { hp: +director.state.status.hp, messages, idle: !half && !waiting.length && !later && !dialogs.again && !map.noting && !atlas.carvings.looking }); if (p?.said) { hud.say(p.said); director.state.messages.push(...p.said); } if (p?.answer) { session.answer(p.answer); return; }
       const e = atlas.carvings.step(m.ask, director.state, { idle: !half && !waiting.length && !later && !pile.on && !dialogs.again && !map.noting }); if (e) { session.answer(e.answer); return; }
       const b = belt.step(m.ask, director.state.shots); if (b) { session.answer(b.answer); return; }
       const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !belt.job && !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
       const l = loot.step(m.ask, { hp: +director.state.status.hp, messages }); if (l?.answer) { session.answer(l.answer); return; }
-      if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || m.ask); if (loot.on && !l?.hold && box.el) $('dialog').prepend(box.behind()); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
+      const own = window.clayBench?.asked(m.ask); if (own) { session.answer(own.answer); return; }
+      if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || among(m.ask, extras)); if (loot.on && !l?.hold && box.el) { $('dialog').prepend(box.behind()); $('dialog').classList.add('open'); } view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through || (dialogs.open?.tablet && !document.body.dataset.pad)) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
       else if (waiting.length) press(waiting.shift());
       else if (m.ask.kind === 'command' && map.noting) { map.noting = false; openMap(); }      // back to the floor the note is on
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
+    onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = { ...keep, ...kept }); },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
     async onOver(m) {
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
@@ -196,7 +205,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
-    onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
   const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
@@ -212,7 +221,7 @@ async function farewell(m) {
 }
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -239,7 +248,7 @@ function at(sq, right) {
   half = false; dialogs.near = menu ? stage.pointOf(x, y) : null; session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
 }
 const keyboard = new Keyboard({
-  now: () => (document.body.dataset.screen !== 'play' || card.open ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
+  now: () => (document.body.dataset.screen !== 'play' || card.open || (wires.game && wires.game === session) ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
   act, arrow: (k, e) => dialogs.open?.arrow?.(k, e),
 });
 // The wheel, two fingers or the stick. Pushed past the near end it goes along right behind the hero, past the far end up to the map, and from there back again (view/zoom.js).
@@ -288,10 +297,9 @@ function view() {
   const { screen } = document.body.dataset, ends = screen === 'play' || screen === 'over'; if (!stage || !session) { stage?.follow(false, !ends); return; } const playing = screen === 'play', on = settings.get('view') === 'follow' && playing && session.ask?.kind !== 'position';
   const now = !ends || !!trip || map.away; if (now && map.leaving) map.finish(); stage.follow(on, now);
 }
-dialogs.facing = () => stage.facing;
 // The gamepad. What it can press is whatever is on top: a card, a screen outside the game, or a dialog.
 let skipping = null;      // the ring that fills while something is held, to skip the end (ui/hold.js)
-const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? dialogs.open?.keeps?.dock || $('dialog') : [...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length));
+const top = () => document.querySelector('dialog[open]') || (document.body.dataset.screen === 'play' ? dialogs.open?.keeps?.dock || dialogs.open?.dock || $('dialog') : ((e) => e?.closest('#choosing') || e)([...document.querySelectorAll('.screen')].find((e) => e.getClientRects().length)));
 const gamepad = new Gamepad({
   mode() {
     if (document.querySelector('dialog[open]')) return 'dialog'; if (document.body.dataset.screen === 'over' && finale?.playing) return 'skip'; if (document.body.dataset.screen !== 'play') return top() ? 'dialog' : null;
@@ -306,18 +314,21 @@ const gamepad = new Gamepad({
   used: () => { document.body.dataset.pad = true; }, hold: (on) => { if (on) skipping?.press('pad'); else skipping?.release('pad'); },
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
-for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.hold(RING.indexOf(b.dataset.key))) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
 $('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (session && inTutorial()) leaveTutorial(); else if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('mapButton').onclick = openMap;
 // The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
 $('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
 let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('cameraButton').dataset.astray = strayed = stage.astray; }); if (stage) picture($('cameraButton').firstChild, { kind: 'prop', name: 'camera' });
 // Whoever has a game going is asked once whether it may be lost: at New game, or, for whoever only touched somebody on the shelf to see who that is, not before they really go into the dungeon with them.
-let then = null; const ask = (go) => { if (!saved) { go(); return; } then = go; $('sure').showModal(); }; $('play').onclick = () => ask(() => choose());
+let then = null, warning = null; const ask = (go) => { if (!saved) { go(); return; } then = go; const about = document.activeElement?.closest?.('.btn'), tag = $('sure').querySelector('.hangtag'), from = about?.getBoundingClientRect(); $('sure').showModal(); warning ||= new Strings(tag); if (!from?.width) { warning.draw([]); return; }
+  // It is tied to what was pressed, above it, or wherever there is room for it.
+  const w = tag.offsetWidth, h = tag.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, from.left + from.width * 0.6)), y = Math.max(8, from.top - h - 34); Object.assign(tag.style, { left: `${x}px`, top: `${y}px`, translate: 'none' }); warning.draw([[from.left + from.width / 2, from.top + 9, x + HOLE_AT, y + HOLE_AT]]); }; $('play').onclick = () => ask(() => choose());
 $('titleScreen').onclick = (e) => { if (e.target !== $('titleScreen') || !small()) return; const n = titleSet.who(e.clientX, e.clientY); if (n !== null) choose(n, true); };
-$('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
+$('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
 $('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, lessons: settings.get('controls') === 'classic' ? undefined : 'clayhack' }) : begin(saved.options || {}, saved));
-$('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
+let signup = null;      // the clipboard with the best games on it
+$('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // The game does not wait for the camera, and the camera hurries when somebody plays on.
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stage?.dial.moving && !map.box) stage.dial.hurry = true; }, { capture: true });
@@ -330,22 +341,36 @@ addEventListener('visibilitychange', () => { if (document.hidden) check(true); }
 // Who to be, then in.
 // SMALL: a phone, also one that is unfolded, or a window as small as that. Upright, what there is to choose is at the bottom, and on its side it is at the right. style.css has the same words.
 const SMALL = matchMedia('(max-width: 899px), (max-height: 600px)'), small = () => SMALL.matches;
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () => { storage.clearGame(); begin(o); }; if (looking) ask(go); else go(); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); }, onCast: () => { frame(); titleSet.cast(); }, small });
-const shown = () => document.body.dataset.screen, cast = new Cast($('cast'), { spot: (n) => (titleSet.trip || titleSet.seat !== 'cast' ? null : titleSet.spot(n)), pick: (n) => chooser.pick(n), swipe: (by, x, y) => { if (titleSet.seat === 'cast') return; if (by) chooser.next(by); else { const n = titleSet.who(x, y); if (n !== null && n !== titleSet.seat) chooser.pick(n); } } });
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () => { storage.clearGame(); begin(o); }; if (looking) ask(go); else go(); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); }, onCast: () => { frame(); titleSet.cast(); }, onPet: (v) => cast.mark(v), small });
+const shown = () => document.body.dataset.screen, cast = new Cast($('cast'), { spot: (n) => (titleSet.trip || titleSet.seat !== 'cast' ? null : titleSet.spot(n)), pick: (n) => chooser.pick(n), swipe: (by, x, y) => { if (titleSet.seat === 'cast') return; if (by) chooser.next(by); else { const n = titleSet.who(x, y); if (n !== null && n !== titleSet.seat) chooser.pick(n); } }, pet: (v) => chooser.want(v) });
 // Keep the rack, and whoever stands close by, clear of the buttons and of the form: beside them or above them, also when a phone is turned.
 function frame() {
-  const on = shown(); if (on !== 'title' && on !== 'hero') return; const e = on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen'), box = { left: e.offsetLeft, top: e.offsetTop }, side = small() ? innerWidth > innerHeight : on === 'hero', px = side ? Math.round(innerWidth - box.left) : 0;
+  const on = shown(); if ((on !== 'title' && on !== 'hero') || card.open) return; const e = on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen'), box = { left: e.offsetLeft, top: e.offsetTop }, side = small() ? innerWidth > innerHeight : on === 'hero' && e.dataset.step !== 'cast', px = side ? Math.round(innerWidth - box.left) : 0;
   Object.assign(titleSet, { small: small(), beside: px / innerWidth, under: side ? 0 : Math.max(0, Math.min(0.8, (innerHeight - box.top) / innerHeight)) }); stage.aside(px);
 }
-titleSet.placed = () => { if (shown() === 'hero') requestAnimationFrame(() => cast.lay()); };
-new ResizeObserver(() => frame()).observe($('heroScreen')); addEventListener('resize', () => { frame(); if (shown() === 'hero' && !small() && titleSet.seat === 'cast') { chooser.root.dataset.step = 'hero'; chooser.set({}); } });
+titleSet.placed = () => { hang(); if (titleSet.seat === 'kiln') { if (!titleSet.trip) card.box.there(); } else if (shown() === 'hero') { requestAnimationFrame(() => cast.lay()); } };
+for (const b of document.querySelectorAll('#titleScreen .btn')) for (const [t, on] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]]) b.addEventListener(t, () => titleSet.near(on ? [...document.querySelectorAll('#titleScreen .btn')].filter((e) => !e.hidden).indexOf(b) : -1));
+document.fonts?.ready.then(() => { if (titleSet?.on) stage.dirty = true; });
+// What there is to choose on the title is on cards, like the others on the rack: the first hangs from the last board with heroes on it, and the rest from the one below. On a phone on its side they lie at the right. The page
+// says where they are without that, so that the camera can keep clear of them (frame).
+function hang() {
+  const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip;
+  const side = small() && innerWidth > innerHeight, first = $('resume').hidden ? $('play') : $('resume'), choices = page.querySelector('.choices'), all = [...choices.querySelectorAll('.btn')].filter((b) => !b.hidden); choices.dataset.rest = all.length - 1;
+  for (const b of all) { b.classList.toggle('first', b === first); const row = b === first || (!small() && b === $('play')) ? 0 : 1, to = side || !titleSet.now ? '' : `0px ${Math.round(Math.min(titleSet.edge(row), innerHeight - b.offsetHeight - 6) - b.offsetTop)}px`; if (b.style.translate !== to) b.style.translate = to; }
+  // They are real cards in the room, and the buttons of the page lie unseen on top. Beside the rack, on a phone on its side, there is nothing to hang them on.
+  const real = !side && !!titleSet.now; page.dataset.real = real; titleSet.now && titleSet.cards(!real ? [] : all.map((b) => {
+    const css = getComputedStyle(b), small = b.querySelector('small'), words = small ? [b.querySelector('span'), small].filter((e) => e.textContent) : [b], [, down = 0] = b.style.translate.split(' ').map(parseFloat), H = b.offsetHeight;
+    return { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + H / 2 + down, w: b.offsetWidth - 6, h: H - 6, tilt: (-parseFloat(css.rotate) * Math.PI) / 180 || 0, paper: b.classList.contains('settings') ? '#a9d8ea' : '#f7f1e0', lines: words.map((e, i) => { const size = parseFloat(getComputedStyle(e).fontSize), text = e === small ? e.textContent : e.textContent.toUpperCase(); return { text, size, bold: e !== small, long: Math.min(longAt(text, size), b.offsetWidth - 34), y: words.length < 2 ? 0 : i ? H * 0.22 : -H * 0.14 }; }) };
+  }));
+}
+new ResizeObserver(() => frame()).observe($('heroScreen')); addEventListener('resize', () => frame());
 // Whatever comes up for fingers can be pulled away again. For most of it that is what Escape does; a number that was begun, or something being typed, goes first then, so it may take two.
 const leave = () => { document.activeElement?.blur?.(); const o = dialogs.open; if (!o) return; dialogs.key('\x1b'); if (dialogs.open === o) dialogs.key('\x1b'); };
 new Drawers([
   { on: 'dialog.card', shut: (d) => d.close() },
   { on: '#heroScreen', way: () => (!small() ? null : innerWidth > innerHeight ? 'right' : 'down'), shut: () => chooser.shut(), again: true },
   { on: '.towerbox.folded .floorcard', way: () => 'up', stays: true, shut: () => map.fold(false) }, { on: '.towerbox:not(.beside) .floorcard', shut: () => map.fold(true), again: true },
-  { on: '#dialog > .card:not(.near, .hint)', shut: leave }, { on: '#dialog > .bag:not(.back)', but: '.thing:not(.pouch .thing, .counter .thing)', shut: leave }, { on: '#dialog > .box', but: '.thing', shut: leave },
+  { on: '#dialog > :is(.made, .card:not(.near))', shut: leave }, { on: '#dialog > .bag:not(.back)', but: '.thing:not(.pouch .thing, .counter .thing)', shut: leave }, { on: '#dialog > .box', but: '.thing', shut: leave },
   { on: '#dialog > .pile', parts: (e) => [e, ...document.querySelectorAll('.pileview')], shut: () => { leave(); heap?.end(); } },
   { on: '#spells', shut: () => book.close() }, { on: '#belt', shut: () => panel.close() }, { on: '#tools', way: () => (trayed() ? 'down' : null), parts: () => [...$('tools').children].filter((b) => b.id !== 'cameraButton'), shut: () => tray(false) },
   { on: '#hud.open', way: () => (touch.matches ? 'up' : null), shut: (e) => e.classList.remove('open') },
@@ -355,15 +380,26 @@ const pane = globalThis.visualViewport, stand = () => { const all = innerHeight,
 for (const t of ['resize', 'scroll']) pane?.addEventListener(t, stand);
 let looking = false; function choose(n = null, look = false) { looking = look; finale.close(); show('hero'); chooser.open(n); }
 function scores() {
-  const list = readScores(keep['/record']), t = $('scoreList'); show('scores');
+  const list = readScores(keep['/record']), t = $('scoreList'); show('scores'); if (canClip()) { signup ||= new Clipboard({ box: $('signup'), page: $('signup').querySelector('.page'), shut: $('signup').querySelector('.shut'), wide: 640, high: 760, pencil: true }); signup.high = Math.min(760, 260 + Math.min(20, list.length) * (innerWidth < 560 ? 94 : 54)); signup.start(); } $('signup').querySelector('.shut').focus({ preventScroll: true });
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));
 }
 // Settings that belong to this browser.
-$('letters').onchange = (e) => { settings.set('text', e.target.checked); letters(); };
-const letters = () => { const on = !!settings.get('text'); $('letters').checked = on; textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
+const extras = [{ name: 'textmap', about: 'the map in letters', get on() { return !!settings.get('text'); }, flip() { settings.set('text', !settings.get('text')); letters(); } }];      // ours, among NetHack's options (extras.js)
+const letters = () => { const on = !!settings.get('text'); textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
 $('showStairs').checked = settings.get('stairs'); $('showStairs').onchange = (e) => settings.set('stairs', e.target.checked);
-const card = new SettingsCard({ onClose: () => { view(); if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
+// The settings are on the kiln, in the class. From the rack the camera goes over there; from a dungeon one is simply there, and back again afterwards.
+// NetHack's own options, inside that box (ui/wiring.js). Only a game can say what they are and change them: the one that is being played, or, on the title, one that is begun for it, which nobody sees and which is not kept. What was changed is for the next games too.
+const wires = new Wiring(); wires.game = null;
+function rewire() {
+  if (session) { if (session.ask?.kind !== 'command' || dialogs.open || half) return 'Answer the question in the game first. Then come back here.'; const s = wires.game = session; wires.open((a) => s.answer(a), extras); return ''; }
+  const rc = keep['/.nethackrc'], s = wires.game = new Session({ onTurn(m) { if (wires.on) wires.hear(m.ask, m.events.filter((e) => e.t === 'message').map((e) => e.text)); else if (m.ask.kind === 'command') wires.open((a) => s.answer(a), extras); else s.answer({ menu: { picks: null }, line: { text: null }, extended: { name: null }, text: {}, pause: {} }[m.ask.kind] || { key: '\x1b' }); }, onOver() { wires.drop(); }, onCrash(m) { console.warn(m.error); wires.drop(); card.box.inside.fill([{ plain: 'The options would not open. Try again in a moment.' }], 'More options'); }, onKept(kept) { if (kept['/.nethackrc']) storage.saveKeep(keep = { ...keep, '/.nethackrc': kept['/.nethackrc'] }); s.stop(); } });
+  s.start({ options: { legacy: false }, choices: CHOICES, files: rc ? { '/.nethackrc': rc } : {} }); return '';
+}
+async function unwired(over) { const s = wires.game, kept = await over; if (!s || wires.game !== s) return; wires.game = null; if (kept) s.keep(); else if (s !== session) s.stop(); }
+let cut = false; const card = new SettingsCard({ wiring: { wires, enter: rewire, left: unwired }, go() { if (!stage) return; if (!titleSet.on) cut = true; titleSet.kiln(); stage.aside(0); }, back() { if (!stage || !titleSet.on || titleSet.seat !== 'kiln') return; if (cut) titleSet.hide(); else { titleSet.show(); frame(); } cut = false; }, onClose: () => { view(); if (document.body.dataset.screen === 'play') $('view').focus({ preventScroll: true }); } });
 settings.onChange((k) => { if (k === 'view') view(); });
+card.box.inside.note = () => (!session && saved ? 'These are for new games. To change the one you have going, open this while you play it.' : '');
+if (stage) card.box.on(titleSet.face);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
 window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };

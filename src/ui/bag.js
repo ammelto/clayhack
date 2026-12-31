@@ -9,6 +9,10 @@ import { SackView } from '../view/sack.js';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const place = (e, r) => { for (const k of ['left', 'top', 'width', 'height']) e.style[k] = `${r[k]}px`; return e; };
 const SMALL = 700, WIDE = 900;
+// The bow that a sack is tied with: pull it, and the sack is closed. v: the picture of the sack. over(on): somebody points at it.
+export function bow(v, pull, over = () => {}) {
+  const u = v.unit, b = place(el('button', 'bow'), { left: v.cx - 1.05 * u, top: v.top - 1.35 * u, width: 2.1 * u, height: 1.5 * u }); b.type = 'button'; b.setAttribute('aria-label', 'Close it'); b.onclick = pull; b.onpointerenter = b.onfocus = () => over(true); b.onpointerleave = b.onblur = () => over(false); return b;
+}
 
 export class Bag {
   // hero() is who to draw; health() is how they are; aside(px) asks the dungeon to make room on the right.
@@ -38,7 +42,7 @@ export class Bag {
     for (const l of p.loose) this.thing(l.item, 'sack', v.rect('grid', l), l);
     const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })); this.label = el('p', 'label'); const row = el('div', 'bagrow');
     for (const o of p.others) { const b = this.button(o.text.replace(/^\((.*)\)$/, '$1'), () => this.pick(o)); row.append(b); }
-    row.append(this.button(!this.title ? 'Close' : 'Never mind', () => this.cancel())); foot.append(this.label, row); this.ui.append(foot); this.say();
+    if (this.title) row.append(this.button('Never mind', () => this.cancel())); foot.append(this.label, ...(row.firstChild ? [row] : [])); this.ui.append(foot, bow(v, () => this.cancel(), (on) => { if (on) { this.label.textContent = 'Pull the bow to close it'; paint(this.label, null); } else this.say(); })); this.say();
   }
   button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }
   say(item) {
@@ -93,7 +97,7 @@ export class Bag {
     Object.assign(this, { ask, answer, title: '', count: '' }); this.pick(next.item, next.keys, next.hand); this.swap = swap; return true;
   }
   pick(item, keys = null, hand = null) {
-    this.swap = null; this.wanted = this.title ? null : { keys, item, hand }; this.hp = this.health(); this.picked = item.key; if (keys) this.view.cheer();
+    this.swap = null; this.wanted = this.title ? null : { keys, item, hand }; this.hp = this.health(); this.picked = item.key; const r = this.buttons?.get(item.key)?.getBoundingClientRect(); this.spot = r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; if (keys) this.view.cheer();
     this.answer({ picks: [{ index: item.index, count: this.count ? +this.count : -1 }] });
   }
   cancel() { this.answer({ picks: null }); }

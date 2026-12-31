@@ -26,27 +26,27 @@
       <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Your belt: what you can fire and throw (f fires what is readied)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
       <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" title="The dungeon so far (Ctrl+O)">Map</button><button id="cameraButton" title="Put the camera back where it was" aria-label="Put the camera back where it was"><img alt=""></button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Settings (Esc)">Settings</button><button id="save" title="Save and stop">Save</button>
     </nav>
+    <nav id="kit" aria-label="Actions" hidden></nav>
     <div id="corner"><button data-key="i" aria-label="Bag"><img alt=""></button><button id="trayButton" aria-label="Everything else" aria-expanded="false"><i></i><i></i><i></i></button></div>
     <div id="quick" role="group" aria-label="Here"></div><p id="coach" hidden>Push anywhere to walk. Tap to go there.<br>Two fingers move the camera.</p><div id="thumb" aria-hidden="true" hidden><i></i></div>
-    <div id="pad" role="group" aria-label="Walk"><button data-key="y" aria-label="Up left">↖</button><button data-key="k" aria-label="Up">↑</button><button data-key="u" aria-label="Up right">↗</button><button data-key="h" aria-label="Left">←</button><button data-key="s" aria-label="Wait and search">•</button><button data-key="l" aria-label="Right">→</button><button data-key="b" aria-label="Down left">↙</button><button data-key="j" aria-label="Down">↓</button><button data-key="n" aria-label="Down right">↘</button></div>
     <div id="dialog"></div>
   </main>
   <section class="screen" id="titleScreen"><h1 class="sr">ClayHack</h1>
-    <div class="choices"><div class="starts"><button class="btn main" id="resume" aria-describedby="savedAbout" hidden>Carry on</button><button class="btn main" id="play">Play</button></div><small id="savedAbout"></small><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
+    <div class="choices"><div class="starts"><button class="btn main" id="resume" hidden><span>Carry on</span> <small id="savedAbout"></small></button><button class="btn main" id="play">Play</button></div><div class="pair"><button class="btn" id="scores" hidden>High scores</button><button class="btn settings">Settings</button></div></div>
     <p id="titleNote" role="status"></p></section>
-  <div id="cast" role="group" aria-label="Who are you?"></div><section class="screen" id="heroScreen"></section>
-  <section class="screen" id="scoresScreen"><h1>High scores</h1><ol id="scoreList"></ol><button class="btn main home">Back</button></section>
+  <div id="choosing"><div id="cast" role="group" aria-label="Who are you?"></div><section class="screen" id="heroScreen"></section></div>
+  <section class="screen" id="scoresScreen"><div id="signup"><div class="page"><h1>High scores</h1><ol id="scoreList"></ol></div><button class="shut home" aria-label="Back to the title"></button></div></section>
   <section class="screen" id="loadingScreen"><p>Kneading the dungeon&hellip;</p></section>
   <section class="screen" id="overScreen" tabindex="-1" aria-label="The dungeon in clay, and its treasure"><div class="sr" id="trophyText"></div><p class="sr" id="stopWords" role="status"></p><p id="shareNote" role="status"></p><button class="btn" id="shareOther" hidden></button><p id="skip"><span>Hold to skip</span></p><div class="starts"><button class="btn main" id="share" title="A link to this dungeon, for others to look round">Share</button><button class="btn" id="again">Play again</button><button class="btn home">Title</button></div></section>
-  <section class="screen" id="troubleScreen"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></section>
-  <dialog id="settings" class="card" aria-labelledby="settingsTitle"><h2 id="settingsTitle">Settings</h2>
-    <div class="scroll"><div id="choices"></div>
-      <label class="field"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label class="field"><span>Arrow buttons</span><input type="checkbox" id="arrows"></label><label class="field"><span>Text map</span><input type="checkbox" id="letters"></label><label class="field"><span>Show the stairs taken</span><input type="checkbox" id="showStairs"></label>
-      <dl id="keyList" aria-label="Keys"></dl>
-      <p>NetHack's own options are in the game: press O, or use More, then optionsfull. To keep them for later games, use saveoptions. The text map uses NetHack's symset option.</p></div>
-    <div class="foot"><button class="btn main close" type="button">Done</button><button class="btn" id="saveStop" type="button">Save and stop</button><a class="btn" id="about" href="about.html">About</a></div></dialog>
+  <section class="screen" id="troubleScreen"><div class="cracked"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></div></section>
+  <dialog id="settings" aria-label="Settings"><div class="kilnbox"><div id="choices"></div>
+    <label id="soundRow"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label><span>Stairs animation</span><input type="checkbox" id="showStairs"></label>
+    <button id="moreOptions" type="button">More options</button>
+    <button id="saveStop" type="button">Save and stop</button><a id="about" href="about.html">About</a><button id="howTo" type="button" aria-expanded="false" aria-controls="howPaper">How to play</button><button class="close" type="button" aria-label="Put the box away"></button></div>
+    <section id="howPaper" class="paper" tabindex="0" aria-label="How to play" hidden><h2>How to play</h2><dl id="keyList" aria-label="Keys"></dl>
+      <p>NetHack's own options are inside this box: turn the latch. In the game they are also under O. The map in letters is among them.</p></section></dialog>
   <dialog id="linkCard" class="card" aria-labelledby="linkTitle"><h2 id="linkTitle">Copy this link</h2><input id="link" readonly aria-label="The link"><form method="dialog" class="foot"><button class="btn main">Done</button></form></dialog>
-  <dialog id="sure" class="card" aria-labelledby="sureTitle"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><form method="dialog" class="foot"><button class="btn main" value="yes">Start again</button><button class="btn" value="no">Keep it</button></form></dialog>
-  <script type="module" src="./src/main.js"></script>
+  <dialog id="sure" aria-labelledby="sureTitle"><form method="dialog" class="hangtag"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><div class="foot"><button class="btn" value="no">Keep it</button><button class="btn" value="yes">Start again</button></div></form></dialog>
+  <script type="module" src="./src/main.js"></script><script type="module" src="./src/ui/bench/index.js"></script>
 </body>
 </html>

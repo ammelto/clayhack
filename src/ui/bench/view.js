@@ -1,0 +1,78 @@
+// Draws the bench in clay (places.js), on a see-through canvas of its own: one sculpture, lit by one lamp, everything on it casting its shadow on the rest. It is made as the belt is
+// (view/belt.js): it only draws, index.js hears the clicks, and nothing is drawn while nothing moves.
+import * as THREE from 'three';
+import { claySet, setupRenderer } from 'claymation/kit';
+import * as shelf from '../../models/shelf.js';
+import { plaque, wipe } from '../../view/plaque.js';
+import { placeOf, STAGES } from '../../models/props/bench.js';
+import { FPS } from '../../view/stage.js';
+import { wideOf } from '../../view/strokes.js';
+import { CUT, Etching, HEAL, HURRY } from './etch.js';
+
+const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, calm = matchMedia('(prefers-reduced-motion: reduce)');
+const cut = (text, w, size, o = {}) => plaque([{ text, head: true }], w, size * 1.7, { size, align: 'center', middle: true, bold: true, fine: 240, ...o });
+
+export class BenchView {
+  constructor() {
+    this.canvas = document.createElement('canvas'); this.canvas.className = 'benchview'; this.canvas.setAttribute('aria-hidden', 'true'); const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true }); r.setClearColor(0, 0);
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(FOV, 1, 1, 300); const set = this.set = claySet(this.scene, { light: LIGHT, size: 14, shadowSize: 13 }); set.backdrop.visible = false; setupRenderer(r, set);
+    this.root = new THREE.Group(); this.still = new THREE.Group(); this.things = new THREE.Group(); this.words = new THREE.Group(); this.ails = new THREE.Group(); this.stats = {}; this.counts = []; this.root.add(this.still, this.things, this.words, this.ails); this.scene.add(this.root); this.items = new Map(); this.time = 0; this.frame = -1; this.until = 0; this.began = -9; this.dropped = -9; this.said = '';
+  }
+  put(group, spec, dress) { const now = this.laid, add = (m) => { if (this.laid !== now) return; const c = m.clone(); dress?.(c); group.add(c); this.wake(); }, m = shelf.get(spec, add); if (m) add(m); }
+  // p: from places.js. unit: how many pixels a square is. fresh: it has just been opened.
+  lay(p, unit, fresh) {
+    this.laid = {}; this.p = p; this.unit = unit; const W = p.w + ROOM * 2, H = p.h + ROOM * 2, w = Math.round(W * unit), h = Math.round(H * unit); Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px`, left: `${-ROOM * unit}px`, top: `${-ROOM * unit}px` }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
+    const x = p.w / 2 - p.left, y = p.top - p.h / 2, d = H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)), c = this.camera; c.aspect = w / h; c.position.set(x, y, d); c.lookAt(x, y, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const { key } = this.set, reach = Math.max(p.w, p.h) * 0.62 + 1; key.position.set(x - 14, y + 18, 24); key.target.position.set(x, y, 0); key.target.updateMatrixWorld(); Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 80 }); key.shadow.camera.updateProjectionMatrix();
+    for (const g of [this.still, this.things]) { wipe(g); g.clear(); } this.items = new Map(); this.hover = this.press = null; this.etch?.dispose(); this.etch = p.lip ? new Etching(p.lip) : null; if (this.etch) this.root.add(this.etch.mesh); for (const c of this.counts) c.dispose(); this.counts = []; if (fresh && !calm.matches) this.began = this.time;
+    for (const s of p.still) { const g = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.s || 1); this.still.add(g); this.put(g, { kind: 'prop', name: s.prop, cols: s.cols }); }
+    for (const s of [...p.parts, { id: 'camera', prop: 'carried-compass', ...p.compass }]) {
+      const g = new THREE.Group(), in_ = new THREE.Group(), e = { ...s, g, in: in_, at: -9 }; g.position.set(s.x, s.y, s.z); g.add(in_); this.things.add(g); this.items.set(s.id, e);
+      if (s.meter) { e.count = new Etching(s.count); this.counts.push(e.count); e.body = new THREE.Group(); in_.add(e.body, e.count.mesh); this.fill(e, true); } else this.put(in_, { kind: 'prop', name: s.prop, cols: s.cols });
+    }
+    this.astray(this.off); { const { sign: s } = p, g = this.slip = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.s); this.still.add(g); this.put(g, { kind: 'prop', name: 'kit-slip', cols: s.w / s.s }); }
+    this.ail(this.ill || []); const said = this.said; this.said = null; this.say(said || ''); this.stir(1.4);
+  }
+  // How much is left of the heart or the star, and the number that is cut into it: { stage, text }. What is lost is bitten out, and what comes back closes up; the number heals over and is cut anew.
+  tellOf(id, stat) { const was = this.stats[id]; if (was && was.stage === stat.stage && was.text === stat.text) return; this.stats[id] = stat; const e = this.items.get(id); if (!e) return; if (was) { e.at = this.time; e.hurt = +stat.text < +was.text; } this.fill(e, !was); this.stir(CUT + HEAL); }
+  fill(e, now) {
+    const s = this.stats[e.id]; if (!s) return; const key = `${s.stage}:${s.stage < STAGES ? s.text.length : 0}`;
+    if (e.text !== s.text || e.stage !== key) { const { x, y, k, shaky } = placeOf(e.id, s.stage / STAGES, s.text.length || 1, e.mini), at = `${y}:${k}`; if (e.spot !== at) e.count.lose(); e.spot = at; if (!s.text) e.count.leave(this.time); else if (e.text !== s.text || !e.count.marks.length) e.count.write(s.text, x, now ? this.time - 1 : this.time + HURRY * 0.6, { up: y + 0.15, big: k, shaky }); e.text = s.text; }
+    if (e.stage === key) return; e.stage = key; if (!s.stage) { e.body.clear(); this.wake(); return; }
+    const add = (m) => { if (e.stage !== key || this.items.get(e.id) !== e) return; e.body.clear(); e.body.add(m.clone()); this.wake(); }, m = shelf.get({ kind: 'prop', name: e.meter, cols: s.stage, ...(s.stage < STAGES && { rows: Math.min(3, s.text.length), ...(e.mini && { by: 'mini' }) }) }, add); if (m) add(m);
+  }
+  // Once, as when it is hurt.
+  beat(id) { const e = this.items.get(id); if (e) { e.at = this.time; e.hurt = true; this.stir(0.4); } }
+  // What ails the hero: [{ text, bad }], each on a slip of its own, that stands on the bench for as long as it lasts.
+  ail(list) {
+    this.ill = list; wipe(this.ails); this.ails.clear(); const { slips } = this.p; let x = slips.x, y = slips.y;
+    for (const { text, bad } of list) { const { big } = slips, size = 0.42 * big, w = wideOf(text) * size * 0.7 + 0.34 * big; if (x + w > slips.x + slips.w && x > slips.x) { x = slips.x; y += 0.78 * big; } const o = plaque([{ text, head: true }], w, size * 1.75, { size, align: 'center', middle: true, bold: true, fine: 240, paper: bad ? '#d1503c' : '#f0dcb4', ink: bad ? '#3a0f0a' : '#3f1f14', ...(bad && { rim: '#ffb9a4' }) }); o.position.set(x + w / 2, y, 0.32); this.ails.add(o); x += w + 0.14 * big; }
+    this.stir(0.2);
+  }
+  // The camera has been turned, so there is something to put right.
+  astray(on) { this.off = on; const e = this.items.get('camera'); if (e) { e.g.visible = !!on; this.wake(); } }
+  // What is cut into the slip. It is only there when there is something to say.
+  say(text) {
+    if (text === this.said) return; const { sign: s } = this.p, was = this.said; this.said = text; wipe(this.words); this.words.clear(); if (text) { const w = s.w - 0.3, o = cut(text, w, Math.min(s.size, w / (wideOf(text) * 0.7 + 0.2))); o.position.set(s.x, s.y, s.z + 0.2); this.words.add(o); }
+    if (!was !== !text) this.dropped = calm.matches ? -9 : this.time; this.stir(0.5);
+  }
+  // name: what to cut into the clay under it, where there is clay for that.
+  point(id, name) { if (id === this.hover) return; this.hover = id; const e = this.items.get(id); if (e) e.at = this.time; if (this.etch) { if (e && !e.rolls && name) this.etch.write(name, e.x, this.time); else this.etch.leave(this.time); } this.stir(this.etch ? CUT + HEAL : 0.4); }
+  push(id) { this.press = id; this.stir(0.12); }
+  stir(s) { this.until = Math.max(this.until, this.time + s); this.wake(); }
+  wake() { this.dirty = true; if (this.on || !this.showing) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; this.time += Math.min(0.1, (now - this.last) / 1000); this.last = now; this.tick(); if (this.showing && (this.dirty || this.time < this.until)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
+  start() { this.showing = true; this.wake(); } stop() { this.showing = this.on = false; }
+  tick() {
+    const frame = Math.floor(this.time * FPS), last = this.time >= this.until; if (frame === this.frame && !this.dirty && !last) return; this.frame = frame; this.dirty = false; const t = last ? this.time : frame / FPS, age = t - this.began;
+    for (const [id, e] of this.items) {
+      const on = this.hover === id, since = t - e.at, down = this.press === id; let x = e.x, y = e.y, z = e.z, s = e.s, r = e.turn || 0, wide = 1, tall = 1;
+      if (id === 'camera') e.g.visible = !!this.off;
+      if (e.rolls) { if (on) z += 0.1; } else if (e.meter) { if (!calm.matches && since < 0.34) [wide, tall] = (e.hurt ? [[1.09, 0.86], [0.95, 1.04], [1.03, 0.97]] : [[0.97, 1.05], [1.04, 0.98], [1, 1]])[Math.floor(since * FPS)] || [1, 1]; if (on) z += 0.08; }
+      else { const a = age - 0.03 * e.x; s *= a < 0 ? 0.001 : a < 0.09 ? 0.7 : a < 0.17 ? 1.08 : 1; if (on) { z += 0.25; y += 0.22 * e.s; if (!calm.matches && since < 0.3) r += [0.08, -0.05, 0.02][Math.floor(since * FPS)] ?? 0; } if (down) { z -= 0.2; y -= 0.08; wide = 1.05; tall = 0.94; } }
+      e.g.position.set(x, y, z); e.g.rotation.z = r; e.in.scale.set(s * wide, s * tall, s);
+    }
+    const q = t - this.dropped, there = this.said ? q > 0.08 : q < 0.08; this.slip.visible = this.words.visible = there; if (this.etch) this.etch.draw(t, calm.matches);
+    for (const c of this.counts) c.draw(t, calm.matches);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
