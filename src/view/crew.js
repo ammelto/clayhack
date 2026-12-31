@@ -17,13 +17,17 @@
 // Clay that is left over between what was found comes first when it is in the picture: it is ribbed, given a texture and filled with small things at once, so that the player sees it done while they are
 // there (trimTask in diorama.js). It keeps out of the way for that as for anything else.
 //
+// When the hero does a great deed, the class they belong to takes over a part of every level (claim.js), and what stands there becomes theirs. Out of sight that is so at once. What is in the picture is squeezed down, and what it is
+// from now on comes up out of the same clay, the buildings before what lies by the way, the nearest first and no more than two at a time, never right beside the hero and never in a fight. What is kept with the game does not know of it: it says what the place was meant to be.
+//
 // All of it is for show. It makes no sound, takes no turn and answers no key. What has been built is kept with the game (atlas.js), and is there at once when the hero comes back.
 import * as THREE from 'three';
 import { COLS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
+import { asOf, holdings, stepOf } from './claim.js';
 import { TOP, heightAt } from './dig.js';
-import { bareOf, centreOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isTrim, isWild, liftAt, lieOf, middleOf, modelsOf, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, styleOf, survey, trimsLeft, wide, wildRoom, workOf } from './diorama.js';
+import { LOTS, bareOf, centreOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isTrim, isWild, liftAt, lieOf, middleOf, modelsOf, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, styleOf, survey, trimsLeft, wide, wildRoom, workOf } from './diorama.js';
 import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
 import { Grip, raised } from './grip.js';
@@ -31,7 +35,7 @@ import { tones } from './tablet.js';
 import { hash } from './themes.js';
 
 const FIRST = 5, REST = 9, STILL = 6, HOLD = 6, SETTLED = 40, BREATH = 0.3, AGAIN = 0.35;      // seconds: how long it is before anything is made on a new level, how long it rests between two pieces of work, how long nothing may have been found near a new place, how long it waits after a blow, and how long nothing may have been found at all before the towns count as done and wild land comes right up to them, how long it is between two pieces of work at least when there is clay to trim in the picture, and how soon it looks again if there was no room for it
-const NEAR = 2.4, GRIPS = 9, STEP = 0.34, SETTLE = 0.62, RUB = 0.14, GROOM = 1.7, SWELL = 0.055, BESIDE = 1.1, PRESSED = 0.6, SMOOTHED = 1.1;      // how far from the hero it keeps, in how many places it can go on when several must move at once, how long a step of a path takes to come up, how long a crag or a tree does, how long a step takes to rub out, how long it takes to work the ground of a stretch, how far that moves at each pose, how near the hero clay is trimmed, and how long it takes until a building is pressed back into the clay, and until nothing is left to see of it
+const NEAR = 2.4, GRIPS = 9, STEP = 0.34, SETTLE = 0.62, RUB = 0.14, GROOM = 1.7, SWELL = 0.055, BESIDE = 1.1, PRESSED = 0.6, SMOOTHED = 1.1, REBORN = 1.3, DOWN = 0.2, UP = 0.42;      // how far from the hero it keeps, in how many places it can go on when several must move at once, how long a step of a path takes to come up, how long a crag or a tree does, how long a step takes to rub out, how long it takes to work the ground of a stretch, how far that moves at each pose, how near the hero clay is trimmed, and how long it takes until a building is pressed back into the clay, until nothing is left to see of it, and until what a building has turned into has come up, and how long it takes a thing by the way to go down, and what it turns into to come up
 const TELL = 9, SHOWN = 2, ROOM = 12, PAUSE = 5;      // after how many poses the map is told of what is new, in how many places of the picture it may go on at once, how much floor found at one go is a room, and for how long nothing begins there then
 const PATCH = 5, ACROSS = 17, DEEP = 5, patch = (x, z) => Math.max(0, Math.min(DEEP - 1, Math.floor((z + 2) / PATCH))) * ACROSS + Math.max(0, Math.min(ACROSS - 1, Math.floor((x + 2) / PATCH)));      // the squares in which it is kept when something was last found
 const V = new THREE.Vector3();
@@ -65,6 +69,8 @@ export class Crew {
     this.budget = 0; this.idle = false; this.retry = 0; this.land = null; this.counts = new Uint16Array(ACROSS * DEEP); this.stirred = new Float32Array(ACROSS * DEEP).fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = 0; this.loose = 0; this.beat = 0; this.floors = null; this.low = new Map(); this.high = new Float32Array(GROUND.w * GROUND.h); this.worn = new Float32Array(GROUND.w * GROUND.h); this.lie = null; this.uneven = true;
     this.book = () => null;      // the world on this level, kept with the game. main.js says
     this.game = () => 0;      // the game's own number
+    this.claim = () => null;      // what the hero has made their own: { who, deeds } (claim.js)
+    this.guise = new WeakMap(); this.claimed = undefined; this.due = new Set();      // what each thing by the way is shown as, for which claim all that stands here was made, and what still has to turn into something else
     this.onChange = null;      // told when there is something else to see on the map: main.js says
     this.others = () => [];      // where creatures stand: actors.js says
   }
@@ -73,14 +79,14 @@ export class Crew {
   // There was a blow: nobody wants to look at anything else now.
   hold(s = HOLD) { this.halt = this.wait = Math.max(this.wait, this.now + s); }
   // Another level, or another way of looking at this one.
-  reset() { for (const w of this.works.values()) this.strip(w); for (const r of this.roads.values()) this.lift(r); this.works.clear(); this.roads.clear(); for (const j of [...this.jobs]) this.leave(j); this.touched = true; this.asked = null; this.floors = null; this.counts.fill(0); this.stirred.fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = -99; this.low.clear(); this.high.fill(0); this.worn.fill(0); this.lie = null; this.uneven = this.fast = true; this.seenOf = null; this.terrain.slab.ground(this.high, this.worn); for (const p of this.grips) p.rest = 0; this.wait = this.now + FIRST; }
+  reset() { for (const w of this.works.values()) this.strip(w); for (const r of this.roads.values()) this.lift(r); this.works.clear(); this.roads.clear(); for (const j of [...this.jobs]) this.leave(j); this.touched = true; this.asked = null; this.floors = null; this.counts.fill(0); this.stirred.fill(-99); this.spare = emptyWorld(); this.bare = 0; this.news = -99; this.low.clear(); this.high.fill(0); this.worn.fill(0); this.lie = null; this.uneven = this.fast = true; this.seenOf = null; this.plain(); this.terrain.slab.ground(this.high, this.worn); for (const p of this.grips) p.rest = 0; this.wait = this.now + FIRST; }
   // Nothing is still on its way: whatever is being made is left, and all that has been built stands where it belongs. The level may be about to be carried off (Terrain.leave).
   hurry() {
-    if (!this.on) return; for (const j of [...this.jobs]) this.leave(j); for (const w of [...this.works.values()]) this.drop(w); for (const r of this.roads.values()) this.lift(r); this.roads.clear(); this.low.clear(); this.plan(); if (!this.budget) return;
+    if (!this.on) return; for (const j of [...this.jobs]) this.leave(j); for (const w of [...this.works.values()]) this.drop(w); for (const r of this.roads.values()) this.lift(r); this.roads.clear(); this.low.clear(); this.plain(); this.plan(); if (!this.budget) return;
     for (const w of this.works.values()) if (!w.lost) this.fill(w); for (const r of this.roads.values()) if (!r.lost) this.fillRoad(r); this.uneven = this.fast = true; this.grade();
   }
   // What stands on this slab stays on it, and goes where it goes. The next one is another piece of work.
-  forget() { for (const j of [...this.jobs]) this.leave(j); this.works.clear(); this.roads.clear(); this.low.clear(); }
+  forget() { for (const j of [...this.jobs]) this.leave(j); this.works.clear(); this.roads.clear(); this.low.clear(); this.plain(); }
   get on() { const { slab, tall } = this.terrain; return slab.on && !tall; }
 
   // Twelve times a second.
@@ -93,20 +99,24 @@ export class Crew {
   }
   // What stands on this level at this moment, and not what is still to come up. Of another one: all that it has.
   standing(world) {
-    if (!world || world !== this.world || !this.budget) return all(world); const plots = [], steps = []; for (const w of this.works.values()) if (w.put.has(0) && w.job?.kind !== 'press' && w.sunk === undefined) plots.push({ id: w.id, name: w.name, x: w.x, z: w.z, turn: w.turn, n: w.put.size - 1 });
-    for (const r of this.roads.values()) if (!r.sink) for (const [i, how] of r.put) if (!how.form) steps.push(r.steps[i]); return told(plots, steps);
+    if (!world || world !== this.world || !this.budget) return all(world); const plots = [], steps = []; for (const w of this.works.values()) if (w.put.has(0) && w.job?.kind !== 'press' && w.sunk === undefined) plots.push({ id: w.id, name: w.name, x: w.x, z: w.z, turn: w.turn, n: w.put.size - 1, as: w.as });
+    for (const r of this.roads.values()) if (!r.sink) for (const [i, how] of r.put) if (!how.form) steps.push(this.look(r.steps[i])); return { ...told(plots, steps), now: true };
   }
   // Takes in what is known by now: how much more may be built, and what stands where it may not stay.
   plan() {
     this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!isTrim(j.w) && !this.out(spotOf(j.w))) this.withdraw(j); } this.floors = known.floors;
-    if (T.known.size) this.asked ||= [...modelsOf(theme, styleOf(theme, game))];
+    if (T.known.size) this.asked ||= [...holdings(this.claim()), ...modelsOf(theme, styleOf(theme, game))];
     for (const list of [known.floors, known.walls]) for (const [x, y] of list) counts[patch(x, y)]++; const news = !this.counts.some((n) => n); counts.forEach((n, k) => { if (n !== this.counts[k] && !news) this.stirred[k] = this.news = this.now; }); this.counts = counts;
-    for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && workOf(k, theme, game); if (w) this.add(w); else world.plots.delete(id); }
+    for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && this.work(k); if (w) this.add(w); else world.plots.delete(id); }
     for (const [id, r] of [...world.roads]) if (!this.roads.has(id)) this.roads.set(id, { ...r, put: new Map() });
     for (const w of this.works.values()) if (!clear(w.x, w.z, w.r, w.tall, known)) w.lost = true;
     for (const r of [...this.roads.values()]) if (isWild(r) && !r.loose) { const bad = r.steps.flatMap((q, i) => (stepClear(r, q, known, T.cell) ? [] : [i])); if (bad.length) { if (r.job) r.lost = r.steps[bad[0]]; else this.apart([[r, bad]]); } }
     for (const r of this.roads.values()) { if (isWild(r)) continue; const cut = r.ends.find(([id, x, z]) => { const p = world.plots.get(id); return !p || Math.hypot(p.x - x, p.z - z) > 0.1; }), bad = r.steps.filter((q) => !stepClear(r, q, known)); if (bad.length || cut) r.lost = bad[0] || [cut[1], cut[2]]; }
   }
+  // A building in full, as it is by now, from what is kept of it: that of the class of the hero, where they have taken over. look: the same for a thing by the way, which stays what it is until it is turned.
+  work(kept) { const { theme } = this.terrain, game = this.game(); return workOf({ ...kept, as: asOf(kept, theme, game, this.claim()) }, theme, game); }
+  look(step) { if (!step[3]) return step; let s = this.guise.get(step); if (!s) this.guise.set(step, s = stepOf(step, this.terrain.theme, this.game(), this.claim())); return s; }
+  plain() { this.guise = new WeakMap(); this.claimed = undefined; this.due.clear(); }
   add(w) { const o = { ...w, t: setAt(Math.max(0, w.n)), flat: 0, home: w.x, squash: 0, slot: this.slot(), put: new Map() }; this.works.set(w.id, o); return o; }
   // Takes these things out of the wild land: they are a piece of work of their own then, to be rubbed out. [[road, [which steps]]]. then: what is waiting for the room.
   apart(list, then = null, spot = null) {
@@ -161,6 +171,7 @@ export class Crew {
   give() {
     const { calm } = this.stage, { terrain: T, world } = this;
     for (const w of [...this.works.values()]) { if (w.job) continue; if (w.sunk !== undefined) continue; if (w.lost) { if (this.mending && w.put.size) { w.lost = false; w.sunk = 0; } else this.move(w); } else if (!w.put.size) this.fill(w); } for (const r of [...this.roads.values()]) { if (r.job) continue; if (r.lost) this.unmake(r); else if (!r.loose && r.put.size < r.steps.length) this.fillRoad(r); }
+    this.change();
     if ((this.idle && this.now < this.retry) || (!calm && (this.now < this.halt))) return; const early = !calm && this.now < this.wait;
     for (let i = calm ? 20 : 1; i--;) {
       // One place at a time is enough as a rule, with a rest in between, but there are more when a great deal has been found. What is hardly worth beginning waits until there is more of it.
@@ -168,22 +179,45 @@ export class Crew {
       const { goal } = this.stage, away = (x, z) => Math.hypot(x - goal.x, z - goal.z), known = [...this.works.values()].filter((w) => w.job || w.lost || !w.put.size);
       const task = nextTask(world, this.land ||= survey(T.cell), T.theme, this.game(), { paid: this.budget, busy: new Set(known.map((w) => w.id)), avoid, settled: calm || this.settled, like: (x, z) => (calm ? 0 : (this.seen({ x, z }) ? 3 : 0) - Math.min(4, away(x, z) / 12)), only, quiet: (x, z) => calm || this.land.shut(x, z) || this.quiet(x, z), may: (x, z, r, two = false, trim = false) => calm || (away(x, z) > (trim ? BESIDE : NEAR) + r && (!shown || this.out({ x, z }))) }); if (!task) { this.idle = true; this.retry = this.now + (trim ? AGAIN : only ? 0 : 3); return; } this.stale = true;
       if (task.kind !== 'grow' && !(task.road && isWild(task.road) && task.road.a !== 'rails')) {
-        const list = this.hindrance(spotsOf(task)); if (!list) return; if (list.length) { if (task.kind === 'plot' && !this.ready(workOf(task.plot, T.theme, this.game()))) return; const { plot } = task, spot = plot && { ...plot, r: workOf(plot, T.theme, this.game()).r }; this.unmake(this.apart(list, plot && (() => this.begin(plot)), spot)); if (calm) continue; return; }
+        const list = this.hindrance(spotsOf(task)); if (!list) return; if (list.length) { if (task.kind === 'plot' && !this.ready(this.work(task.plot))) return; const { plot } = task, spot = plot && { ...plot, r: workOf(plot, T.theme, this.game()).r }; this.unmake(this.apart(list, plot && (() => this.begin(plot)), spot)); if (calm) continue; return; }
       }
       if (task.kind === 'road') { const r = { ...task.road, put: new Map() }; if (!this.paved(r)) return;
         world.next = r.id + 1; if (task.yard) world.plots.get(task.yard).yard = true; if (!r.steps.length && !r.at && !r.cut) continue; world.roads.set(r.id, task.road); this.roads.set(r.id, r); if (r.at || r.cut) this.uneven = true; if (calm) { this.fillRoad(r); continue; }
         this.start('lay', r, { t: r.at || r.cut ? -groomOf(r) : 0 }); continue; }
-      let w = this.works.get(task.id); if (task.kind === 'plot') { const probe = workOf(task.plot, T.theme, this.game()); if (!this.ready(probe)) return; this.begin(task.plot); continue; }
+      let w = this.works.get(task.id); if (task.kind === 'plot') { const probe = this.work(task.plot); if (!this.ready(probe)) return; this.begin(task.plot); continue; }
       if (!this.ready(w)) return; const until = w.parts.length; if (calm) { w.n = until; w.t = setAt(until); this.save(w); this.fill(w); } else this.start('build', w, { until });
     }
   }
+  // What stands here turns into what it is by now, if the hero has made more of the level their own.
+  change() {
+    const claim = this.claim(), key = claim ? `${claim.who} ${claim.deeds}` : ''; if (key !== this.claimed) { const first = this.claimed === undefined; this.claimed = key; if (!first && claim) { this.asked = [...holdings(claim), ...(this.asked || [])]; for (const o of [...this.works.values(), ...this.roads.values()]) this.due.add(o); } }
+    if (!this.due.size) return; const { calm, goal } = this.stage, away = (x, z) => Math.hypot(x - goal.x, z - goal.z), seen = [];
+    for (const o of [...this.due]) {
+      if (o.steps ? this.roads.get(o.id) !== o || o.loose : this.works.get(o.id) !== o) { this.due.delete(o); continue; } if (o.job || o.lost || o.sink || o.sunk !== undefined) continue;
+      if (!o.steps) { const to = this.work(o); if (!o.put.size) continue; if (`${to.as}` === `${o.as ?? null}`) { this.due.delete(o); continue; } if (!this.ready(to)) continue; if (calm || this.out(o)) { this.strip(o); this.become(o); this.fill(o); this.due.delete(o); } else seen.push([away(o.x, o.z) - o.r, o]); continue; }
+      const list = o.steps.flatMap((s, i) => { if (!o.put.has(i) || !s[3]) return []; const to = stepOf(s, this.terrain.theme, this.game(), claim); return `${to}` === `${this.look(s)}` ? [] : [[i, to]]; }); if (!list.length) { if (o.put.size === o.steps.length) this.due.delete(o); continue; } if (!list.every(([, to]) => shelf.get(specOf(to[3])))) continue;
+      const near = []; for (const [i, to] of list) { const at = { x: to[0], z: to[1] }; if (calm || this.out(at)) { this.unstep(o, i); this.guise.set(o.steps[i], to); this.step(o, i); } else if (away(at.x, at.z) > NEAR + wide(o.steps[i])) near.push([away(at.x, at.z), i, to]); } if (near.length) { near.sort((a, b) => a[0] - b[0]); seen.push([near[0][0], o, near.map(([, i, to]) => [i, to])]); }
+    }
+    if (this.now < this.halt) return; seen.sort((a, b) => !!a[2] - !!b[2] || a[0] - b[0]); for (const [d, o, list] of seen) { if (!this.free.length || this.jobs.filter((j) => !this.out(spotOf(j.w))).length >= SHOWN) return; if (list) this.start('swap', o, { t: 0, list }); else if (d > NEAR) this.start('turn', o, { t: 0 }); }
+  }
+  // From here on a place is what it is by now. Nothing of it is to be seen at this moment.
+  become(w) { const { as, base, big, parts, n } = this.work({ ...w, n: LOTS[w.name].parts.length }); Object.assign(w, { as, base, big, parts, n, foot: null, clay: 0, squash: 0, t: setAt(n) }); this.save(w); }
+  turn(j, dt) {
+    const { w } = j; j.t += dt; if (j.t < PRESSED && !w.lost) { w.squash = 0.93 * ease(j.t / PRESSED); this.place(w); return; } if (!j.new) { j.new = true; this.strip(w); this.become(w); this.mark(w, 3); }
+    const p = (j.t - PRESSED) / REBORN; if (p < 1 && !w.lost) { this.set(w, 0, raised(p)); return; } this.leave(j); this.fill(w);
+  }
+  // The same for what lies by the way, one thing after another.
+  swap(j, dt) {
+    const { w: r, list } = j; j.t += dt; const [i, to] = list[0], s = r.steps[i]; if (!j.new && j.t < DOWN && !r.lost) { this.step(r, i, { thin: 0.9 * (j.t / DOWN) }); return; } if (!j.new) { j.new = true; this.unstep(r, i); this.guise.set(s, to); }
+    const p = (j.t - DOWN) / UP; if (p < 1 && !r.lost) { this.step(r, i, { form: raised(p, 2) }); return; } this.step(r, i); list.shift(); j.t = 0; j.new = false; if (!list.length || r.lost || this.now < this.halt) this.leave(j);
+  }
   // Begins a building.
   begin(plot) {
-    const { world, terrain: T } = this, p = { ...plot, id: world.next }, w = workOf(p, T.theme, this.game()); if (!clear(p.x, p.z, w.r, w.tall, found(T.cell))) return; world.next++; world.plots.set(p.id, p); const o = this.add(w), until = o.parts.length; this.uneven = true;
+    const { world, terrain: T } = this, p = { ...plot, id: world.next }, w = this.work(p); if (!clear(p.x, p.z, w.r, w.tall, found(T.cell))) return; world.next++; world.plots.set(p.id, p); const o = this.add(w), until = o.parts.length; this.uneven = true;
     if (this.stage.calm || !this.free.length) { o.n = until; o.t = setAt(until); this.save(o); this.fill(o); } else { o.t = 0; this.start('build', o, { until }); }
   }
   // What is kept of a place.
-  save(w) { const k = this.world.plots.get(w.id); if (k) Object.assign(k, { x: w.x, z: w.z, n: w.n }); }
+  save(w) { const k = this.world.plots.get(w.id); if (k) Object.assign(k, { x: w.x, z: w.z, n: w.as && w.n >= 0 ? LOTS[w.name].parts.length : w.n }); }
   // All of a place that has been made already, at once.
   fill(w) { if (w.n < 0 || !this.ready(w)) return; for (let n = 0; n <= w.n; n++) this.set(w, n); w.t = setAt(w.n); this.mark(w, 3); }
 
@@ -210,18 +244,18 @@ export class Crew {
     if (w.put.size) this.strip(w); if (smooth < 1 && !this.out(w)) { this.terrain.slab.mark(w, w.clay, this.foot(w), smooth, true); return; } this.leave(j); this.moved(w, to, true);
   }
   // Nothing is left of it there. It comes up again where it belongs now, or it is gone.
-  moved(w, to, seen) { this.mark(w, 0); this.strip(w); w.squash = 0; w.lost = false; this.touch(); if (!to) { this.works.delete(w.id); return; } Object.assign(w, to); w.home = w.x; w.t = 0; if (seen && this.free.length) this.start('build', w, { until: w.n }); else this.fill(w); }
+  moved(w, to, seen) { this.mark(w, 0); this.strip(w); w.squash = 0; w.lost = false; this.touch(); if (!to) { this.works.delete(w.id); return; } Object.assign(w, to); const { as, base, big, parts, n } = this.work({ ...w, n: this.world.plots.get(w.id)?.n ?? w.n }); Object.assign(w, { as, base, big, parts, n, foot: null }); w.home = w.x; w.t = 0; if (seen && this.free.length) this.start('build', w, { until: w.n }); else this.fill(w); }
 
   // ---- Paths
-  paved(r) { return ['cobbles', ...new Set(r.steps.map((s) => s[3]).filter(Boolean))].every((n) => shelf.get(specOf(n))); }
+  paved(r) { return ['cobbles', ...new Set(r.steps.map((s) => this.look(s)[3]).filter(Boolean))].every((n) => shelf.get(specOf(n))); }
   // Shows step i of a road. thin: how far it has been rubbed away, down: how far it has sunk, form: how it is squeezed as it comes up.
   step(r, i, how = WHOLE) {
-    const [x, z, turn, model = 'cobbles', k = 1] = r.steps[i], m = shelf.get(specOf(model)); if (!m) return; r.put.set(i, how); const { thin = 0, down = 0, form = null } = how, def = defOf(model), own = r.steps[i][3], big = own ? sizeOf(model, k) : 1.05 + 0.14 * hash(i, r.id, 3), on = this.root.visible ? 1 : 1e-4;
+    const [x, z, turn, model = 'cobbles', k = 1] = this.look(r.steps[i]), m = shelf.get(specOf(model)); if (!m) return; r.put.set(i, how); const { thin = 0, down = 0, form = null } = how, def = defOf(model), own = r.steps[i][3], big = own ? sizeOf(model, k) : 1.05 + 0.14 * hash(i, r.id, 3), on = this.root.visible ? 1 : 1e-4;
     const crowd = this.terrain.crowd(model, x, m, def), key = `road${r.id}:${i}`, color = sceneryNamed(model) && def.tint ? this.clay({ id: Math.round(x * 9) }, Math.round(z * 9)) : null, piece = form && own && on === 1 && this.pieceOf(r, i, crowd, m, big, color), low = form && !piece ? form.tall : 1; if (!form && r.form?.n === i) this.ended(r);
     M.compose(P.set(x, this.sits(r, i) - down, z), Q.setFromEuler(E.set(0, turn, 0)), S.set(big * (1 + thin * 0.35), Math.max(1e-4, big * on * low * (1 - thin)), big * (1 + thin * 0.35))); if (piece) { crowd.take(key); piece.pose(form, M, color); } else crowd.put(key, M, color); this.stage.dirty = true;
   }
   pave(r) { for (const [i, how] of r.put) this.step(r, i, how); }
-  unstep(r, i) { if (r.form?.n === i) this.ended(r); const [x, , , model = 'cobbles'] = r.steps[i]; this.terrain.crowds.get(this.terrain.crowdKey(model, x))?.take(`road${r.id}:${i}`); r.put.delete(i); this.stage.dirty = true; }
+  unstep(r, i) { if (r.form?.n === i) this.ended(r); const [x, , , model = 'cobbles'] = this.look(r.steps[i]); this.terrain.crowds.get(this.terrain.crowdKey(model, x))?.take(`road${r.id}:${i}`); r.put.delete(i); this.stage.dirty = true; }
   lift(r) { for (const i of [...r.put.keys()]) this.unstep(r, i); }
   fillRoad(r) { if (this.paved(r)) for (let i = 0; i < r.steps.length; i++) if (!r.put.has(i)) this.step(r, i); }
   // First the ground: it comes up or goes down by itself (grade). Then the pebbles come up, one handful after another, and what stands in the yard.
@@ -231,7 +265,7 @@ export class Crew {
   }
   // How high the ground is, and where step i of a path sits on it.
   top(x, z) { return TOP + liftAt(this.high, x, z); }
-  sits(r, i) { const [x, z, , model, k] = r.steps[i]; return TOP + (model && model !== 'track' && model !== 'track-cart' ? seatOf(this.high, x, z, wide(r.steps[i])) : liftAt(this.high, x, z)); }
+  sits(r, i) { const [x, z, , model] = this.look(r.steps[i]); return TOP + (model && model !== 'track' && model !== 'track-cart' ? seatOf(this.high, x, z, wide(this.look(r.steps[i]))) : liftAt(this.high, x, z)); }
   // What has no clay under it any more goes down with it at once.
   sink(r, dt) { r.sink.t += dt; const p = r.sink.t / 0.4; for (const i of r.sink.list) if (r.put.has(i)) { if (p < 1) this.step(r, i, r.sink.flat ? { thin: 0.95 * p } : { thin: 0.5 * p, down: 1.3 * p * p }); else this.unstep(r, i); } if (p >= 1) { r.sink = null; if (r.loose && !r.put.size && !r.job) { this.roads.delete(r.id); r.then?.(); } } }
   // A path that cannot stay: it is rubbed out, beginning where it is in the way.

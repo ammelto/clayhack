@@ -23,6 +23,7 @@
 import { COLS, ROWS } from '../protocol.js';
 import { kindOf } from '../game/atlas.js';
 import { EDGE, TOP, blank, rawAt } from './dig.js';
+import { WILDS } from './holds.js';
 import { rise, slope } from './swell.js';
 import { hash } from './themes.js';
 import { snugOf, unseen } from './unseen.js';
@@ -64,7 +65,9 @@ export const LOTS = {
 // What stands about in yards and by the paths: [model, size, how far out, how tall].
 export const BITS = { mushrooms: [1.6, 0.35, 0.4], fence: [1.5, 0.62, 0.45], lamp: [1.8, 0.16, 0.9], ore: [0.9, 0.36, 0.4], pots: [1.1, 0.34, 0.6], jar: [1.2, 0.28, 0.7], urn: [1.7, 0.22, 0.55], barrels: [1, 0.35, 0.6], reeds: [1.6, 0.38, 0.8], toadstool: [1.5, 0.4, 0.7], graves: [1, 0.4, 0.3], coilpot: [1, 0.33, 0.55], mound: [0.8, 0.3, 0.6], crystals: [1.6, 0.36, 0.55], stalagmite: [1.6, 0.42, 0.7], blocks: [1.6, 0.36, 0.55], ball: [1.6, 0.25, 0.5], 'gold-heap': [0.8, 0.32, 0.25], spikes: [1.6, 0.42, 0.55], horns: [1, 0.32, 0.6], feather: [1.3, 0.3, 1], 'star-column': [0.9, 0.2, 1.1], tongue: [1.1, 0.36, 0.8],
   // and what is out in the wild
-  crag: [1.5, 1.15, 1.75], needles: [1.2, 0.75, 1.65], boulders: [1.2, 0.8, 0.65], scree: [1.1, 0.4, 0.18], knoll: [1.5, 1.35, 0.8], tree: [1.9, 0.75, 1.8], fir: [1.8, 0.6, 1.95], bush: [1.4, 0.45, 0.45], flowers: [1.3, 0.38, 0.3], tent: [1.7, 0.78, 1.75], 'fallen-column': [1.5, 1.05, 0.8], cloud: [1.6, 1.15, 0.85], puff: [1.5, 0.52, 0.5], lava: [1.2, 1.05, 0.18], cave: [1.7, 1.45, 1.8], track: [1.5, 0.42, 0.12], 'track-cart': [1.5, 0.5, 0.72] };
+  crag: [1.5, 1.15, 1.75], needles: [1.2, 0.75, 1.65], boulders: [1.2, 0.8, 0.65], scree: [1.1, 0.4, 0.18], knoll: [1.5, 1.35, 0.8], tree: [1.9, 0.75, 1.8], fir: [1.8, 0.6, 1.95], bush: [1.4, 0.45, 0.45], flowers: [1.3, 0.38, 0.3], tent: [1.7, 0.78, 1.75], 'fallen-column': [1.5, 1.05, 0.8], cloud: [1.6, 1.15, 0.85], puff: [1.5, 0.52, 0.5], lava: [1.2, 1.05, 0.18], cave: [1.7, 1.45, 1.8], track: [1.5, 0.42, 0.12], 'track-cart': [1.5, 0.5, 0.72],
+  // and what is only where a class has taken over
+  ...WILDS };
 export const sizeOf = (model, k = 1) => (BITS[model]?.[0] ?? 1) * k;
 // How far out a step of a path goes, or a thing: [x, z, turn, which thing, how much bigger or smaller than most].
 export const wide = ([, , , m, k = 1]) => (m ? BITS[m][1] * k : 0.25);
@@ -96,8 +99,9 @@ const SNUG = 6;      // how much sooner wild land comes up where it is shut in a
 const partsOf = (w, kind, style) => (w.base === PILLAR ? [{ model: `pillar-${kind}-${style}-1`, big: w.big, y: LIFT * w.big, x: 0, z: 0, turn: 0 }] : w.parts.map(([model, big, y, x = 0, z = 0, turn = 0]) => ({ model, big, y, x, z, turn }))), baseOf = (w, kind, style) => (w.base === PILLAR ? `pillar-${kind}-${style}-0` : w.base);
 // All that might be asked for, what is wanted first at the front, so that it can be checked, and made before it is wanted.
 export function modelsOf(theme, style) { const world = WORLDS[theme.kind], out = new Set(); if (!world) return []; const add = (n) => { out.add(baseOf(LOTS[n], theme.kind, style)); for (const p of partsOf(LOTS[n], theme.kind, style)) out.add(p.model); }; world.homes.slice(0, 2).forEach(add); out.add('cobbles'); for (const b of world.bits) out.add(b); for (const b of new Set(WILD[theme.kind])) out.add(b); if (RAILS.has(theme.kind)) for (const b of ['cave', 'track', 'track-cart']) out.add(b); [...world.homes, ...world.more, ...world.great, world.wonder].forEach(add); return [...out]; }
+// as: [model, how large], where it is one of the class of the hero instead (claim.js): that is all in one part.
 // A building in full, from what is kept of it: { id, name, x, z, turn, n, yard }. n: how many parts are on, and -1 until the base is down. yard: whether its path and what stands round it have been seen to.
-export const workOf = (kept, theme, game = 0) => { const w = LOTS[kept.name], style = styleOf(theme, game); return w ? { ...kept, r: w.r, tall: w.tall, big: w.big, base: baseOf(w, theme.kind, style), parts: partsOf(w, theme.kind, style) } : null; };
+export const workOf = (kept, theme, game = 0) => { const w = LOTS[kept.name], style = styleOf(theme, game); return w && kept.as ? { ...kept, n: Math.min(kept.n, 0), r: w.r, tall: w.tall, big: kept.as[1], base: kept.as[0], parts: [] } : w ? { ...kept, r: w.r, tall: w.tall, big: w.big, base: baseOf(w, theme.kind, style), parts: partsOf(w, theme.kind, style) } : null; };
 
 // What of the level there is to keep clear of, from the squares as the player knows them: at(x, y) is as terrain.js keeps it. What counts as a wall is what a link says is one (game/atlas.js), so that both
 // ends build the same.
@@ -200,9 +204,12 @@ export function towns({ plots, roads }) { const of = new Map(), root = (id) => {
 // what was found of a level can build it again (sculpture/world.js does, from a link). A place is settled when there is room, and nobody has settled too close by who belongs there sooner. While it is not
 // known yet whether one of those will have room, whoever would be in its way waits.
 const LANE = 0.62, APART = 7, STRIDE = 2, sites = new Map();      // LANE: how much clay there is between two buildings, so that a path fits. APART: how far off the next building of a sort is, if it is not a home. STRIDE: how many spots of the grid there are to a place
+const saltOf = (theme, game) => theme.seed + (game % 997) * 0.37, heartsOf = (s) => { const hearts = Array.from({ length: 5 }, (_, i) => ({ x: (i + 0.5 + 0.7 * (hash(i, 101, s) - 0.5)) * 16, z: 2.5 + hash(i, 102, s) * 16, big: 0.75 + 0.6 * hash(i, 103, s) })), city = hearts[Math.floor(hash(6, 104, s) * hearts.length)]; city.big = 1.4; return { hearts, city }; };
+// The middle of what is going to be the city.
+export const cityOf = (theme, game = 0) => heartsOf(saltOf(theme, game)).city;
 export function sitesOf(theme, game = 0) {
-  const s = theme.seed + (game % 997) * 0.37, key = `${theme.kind} ${s}`, own = WORLDS[theme.kind]; let all = sites.get(key); if (all) return all; if (sites.size > 120) sites.clear(); all = [];
-  const hearts = Array.from({ length: 5 }, (_, i) => ({ x: (i + 0.5 + 0.7 * (hash(i, 101, s) - 0.5)) * 16, z: 2.5 + hash(i, 102, s) * 16, big: 0.75 + 0.6 * hash(i, 103, s) })), city = hearts[Math.floor(hash(6, 104, s) * hearts.length)]; city.big = 1.4;
+  const s = saltOf(theme, game), key = `${theme.kind} ${s}`, own = WORLDS[theme.kind]; let all = sites.get(key); if (all) return all; if (sites.size > 120) sites.clear(); all = [];
+  const { hearts, city } = heartsOf(s);
   for (let b = 1; b < GZ; b += STRIDE) for (let a = 1; a < GX; a += STRIDE) {
     const k = b * GX + a, x = +(xOf(k) + (hash(k, 51, s) - 0.5) * 0.8).toFixed(3), z = +(zOf(k) + (hash(k, 52, s) - 0.5) * 0.8).toFixed(3), d = Math.min(...hearts.map((h) => Math.hypot(h.x - x, (h.z - z) * 1.2) / h.big)) * (0.55 + 0.8 * hash(k, 53, s)), far = hash(k, 54, s) < 0.035, sort = hash(k, 55, s), which = (list) => list[Math.floor(hash(k, 56, s) * list.length)];
     const name = sort > 0.83 ? which(own.great) : sort > 0.6 ? which(own.more) : which(own.homes), need = (far ? 25 + 320 * hash(k, 57, s) : 0.8 * d ** 3.3) + (own.homes.includes(name) ? 0 : own.great.includes(name) ? 45 : 14);

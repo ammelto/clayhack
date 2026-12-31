@@ -3,10 +3,12 @@ import { GAMES, dungeon } from './dungeon.js';
 import { View } from '../src/view/sculpture/view.js';
 import { nap } from './browser-ending.js';
 
+// What NetHack says of a hero of this class who did so many of the great deeds: s.open({ main: 12, mines: 4, sokoban: 4, seed: 11 }, { hero: ['Tourist', 8] })
+const DEEDS = ['completed Sokoban', 'completed the Gnomish Mines', 'defeated Medusa', 'handled the Bell of Opening', 'entered Gehennom', 'had the Candelabrum of Invocation', 'had the Book of the Dead', 'ascended'], told = (role, deeds) => [{ title: '', lines: ["Wiz's attributes:", '', 'Background:', ` You were a Beginner, a level 14 female human ${role}.`, ` You were level 14 with a maximum of 126 hit points when you left.`] }, { title: '', lines: ['Achievements:', '', ...DEEDS.slice(0, deeds).map((d) => ` You ${d}.`)] }];
 let view = null;
 // which: one of GAMES, or what dungeon() takes. What came of it, and how long it took, is in window.res.
 export async function open(which = 'middle', more = {}) {
-  window.res = null; try { view?.close(); } catch { /* it never opened */ } view = null; const st = window.clayhack.stage, g = dungeon(GAMES[which] || which); for (const e of document.body.querySelectorAll('button, .hud, #hud, #touch, #screens, section, footer')) e.style.visibility = 'hidden';
+  window.res = null; try { view?.close(); } catch { /* it never opened */ } view = null; const st = window.clayhack.stage, g = dungeon(GAMES[which] || which); if (more.hero) g.m.pages.unshift(...told(...more.hero)); for (const e of document.body.querySelectorAll('button, .hud, #hud, #touch, #screens, section, footer')) e.style.visibility = 'hidden';
   try { const v = (view = window.vv = new View(st)), t0 = performance.now(); await v.open({ m: g.m, atlas: g.atlas, ...more }); const first = Math.round(performance.now() - t0); v.begin(); const { cave } = v.trophy, towns = await towned(); window.res = { first, towns, pieces: cave.pieces.length, worlds: cave.pieces.filter((p) => p.world).length, things: cave.pieces.reduce((n, p) => n + (p.world ? p.world.tint.length / 3 : 0), 0) }; } catch (e) { window.res = String(e.stack || e); }
 }
 // Look at a level, by where it is among them. to: more for the camera, like { far, tilt, turn }.

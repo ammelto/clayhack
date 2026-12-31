@@ -2,6 +2,7 @@
 // number, the level's name and which of its squares were seen, which is all in a link already, so it takes no letters there. Whoever opens one sees the towns the player saw going up.
 // Where they stand on the floor as it lies here, on a hill or under the rock, is worked out in the same place as the floor is cut (cutter.js). Plain numbers only.
 import { Color, Euler, Matrix4, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { dressed } from '../claim.js';
 import { LOTS, emptyWorld, finish, wide } from '../diorama.js';
 import { garnish, pieces } from '../garnish.js';
 import { seen, tones } from '../tablet.js';
@@ -15,9 +16,9 @@ import { swellOf } from './storey.js';
 import { toppedBy, wildsOf } from './wilds.js';
 
 const WHITE = new Color(0xf2ece0), TIP = 0.1286;      // how high the skin of a slab is over its floors (tablet.js)
-// What was built on a level, all of it: { plots, steps }, as garnish.js has it. squares, items: as the atlas keeps them. world: { kind, seed, game }
+// What was built on a level, all of it: { plots, steps }, as garnish.js has it. squares, items: as the atlas keeps them. world: { kind, seed, game, claim }, where claim says what of it the class of the hero has made their own (claim.js)
 export function worldOf({ squares, items, world }) {
-  const known = seen(squares), at = (x, y) => known(x, y) || (items?.[y * COLS + x] ? { terrain: null, thing: true } : undefined), w = finish(emptyWorld(), at, world, world.game); return { plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) };
+  const known = seen(squares), at = (x, y) => known(x, y) || (items?.[y * COLS + x] ? { terrain: null, thing: true } : undefined), w = finish(emptyWorld(), at, world, world.game); return dressed({ plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) }, world, world.game, world.claim);
 }
 // Half a level has what stands on that half of the world of the whole.
 const kept = new Map(), mine = (job) => { let w = kept.get(job.id); if (!w || w.of !== job.squares) { w = { of: job.squares, ...worldOf(job.half ? { ...job, squares: job.whole } : job) }; kept.set(job.id, w); if (kept.size > 24) kept.delete(kept.keys().next().value); } return w; };
@@ -49,9 +50,9 @@ export function thingsOf(job) {
     for (const [name, , , way, [x, up, z, spin, big], h] of list) { const own2 = leaves === null ? name : `${name}~`; let n = names.indexOf(own2); if (n < 0) n = names.push(own2) - 1; of.push(n); if (leaves === null) C.copy(pale).multiplyScalar(1.02 + 0.12 * h); else C.set(leaves).multiplyScalar(0.92 + 0.2 * h); tint.push(C.r, C.g, C.b); M.compose(P.set(X, y, Z), Q.setFromEuler(E.set(0, way + turn, 0)), S.setScalar(SQUARE)).multiply(own.compose(P.set(x, up, z), Q.setFromEuler(E.set(0, spin, 0)), S.setScalar(big))); at.push(...M.elements); }
     for (const [shape, , , r, h, up, color, dim] of plain) if (r * SQUARE > LEAST) lump(clay, shape, X, y - 0.01 + up * SQUARE, Z, r * SQUARE, h * SQUARE, leaves !== null ? C.set(leaves).multiplyScalar(0.85) : (color === null ? C.copy(pale) : C.set(color)).lerp(D.copy(base), dim));
   };
-  const both = (kept, ...rest) => each(pieces(kept, rest[0], rest[1]), garnish(kept), ...rest.slice(2));
-  if (job.what) for (const { plot, step, x, y, z, theme, rock, leaves } of job.what === 'body' ? toppedBy(job) : wildsOf(job)) { const base = new Color().setRGB(...rock, SRGBColorSpace), pale = base.clone().lerp(WHITE, 0.25); both(plot ? { plots: [plot], steps: [] } : { plots: [], steps: [step] }, theme, theme.seed, x, y, z, 0, base, pale, leaves); }
-  else { const { homes, rest } = settled(job), { base, pale } = tones(job.theme), put = ({ u, v, y }, kept) => { const [X, Z, turn] = bend(job.k || 0, u, v); both(kept, job.world, job.world.game, X, y, Z, turn + (job.half?.turned ? Math.PI : 0), base, pale); }; for (const p of homes) put(p, { plots: [p.t], steps: [] }); for (const p of rest) put(p, { plots: [], steps: [p.t] }); }
+  const both = (kept, who, ...rest) => each(pieces(kept, rest[0], rest[1]), garnish(kept, who), ...rest.slice(2));
+  if (job.what) for (const { plot, step, x, y, z, theme, rock, leaves, who = null } of job.what === 'body' ? toppedBy(job) : wildsOf(job)) { const base = new Color().setRGB(...rock, SRGBColorSpace), pale = base.clone().lerp(WHITE, 0.25); both(plot ? { plots: [plot], steps: [] } : { plots: [], steps: [step] }, who, theme, theme.seed, x, y, z, 0, base, pale, leaves); }
+  else { const { homes, rest } = settled(job), { base, pale } = tones(job.theme), put = ({ u, v, y }, kept) => { const [X, Z, turn] = bend(job.k || 0, u, v); both(kept, job.world.claim?.who, job.world, job.world.game, X, y, Z, turn + (job.half?.turned ? Math.PI : 0), base, pale); }; for (const p of homes) put(p, { plots: [p.t], steps: [] }); for (const p of rest) put(p, { plots: [], steps: [p.t] }); }
   return { things: { names, of: Uint8Array.from(of), at: Float32Array.from(at), tint: Float32Array.from(tint) }, town: clay.done() };
 }
 const FACES = 5, ROWS = { drum: [[1, 0], [0.92, 1], [0, 1.02]], cone: [[1, 0], [0, 1]], ball: [[1, 0], [0.8, 0.62], [0, 1]] };

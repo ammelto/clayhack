@@ -4,4 +4,6 @@ const FEATS = [null, 'Took the Bell of Opening', 'Entered Gehennom', 'Took the C
   ...Array(8).fill('A new rank'), 'Learned the castle’s tune'];
 // Ranks are negative for women. Returns null when there is nothing to announce.
 export const feat = ({ id, moment, again }) => (id && !again ? FEATS[Math.abs(id)] || 'An achievement' : moment === 4 ? 'You grow stronger' : null);
+// The eight great ones: with each of them the class of the hero takes over more of the dungeon (view/claim.js), and their building in the finished sculpture grows (view/sculpture/halls).
+export const GREAT = new Set([1, 2, 3, 4, 9, 10, 11, 12]);
 export const count = FEATS.length;

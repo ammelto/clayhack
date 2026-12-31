@@ -13,6 +13,7 @@ import * as shelf from '../models/shelf.js';
 import { COLS, ROWS } from '../protocol.js';
 import { onTable } from './daylight.js';
 import { Journey } from './journey.js';
+import { dressed } from './claim.js';
 import { SHAPES, all, garnish, pieces } from './garnish.js';
 import { plaque } from './plaque.js';
 import { interior } from './interior.js';
@@ -94,9 +95,9 @@ class Slab {
   }
   // The world that has been built on it (garnish.js), as lumps of clay, or as what they stand for when it is looked at from close by. The clay of each is that of the slab, or near it.
   settle(level, theme, real) {
-    const list = level ? this.view.grown(level) : null, key = list && (list.plots.length || list.steps.length) ? `${level.level} ${list.mark} ${real} ${theme.wall}` : ''; if (key === this.key) return; this.key = key; this.empty(this.world); this.view.dirty = true; if (!key) return;
+    const claim = this.view.claim(), had = level ? this.view.grown(level) : null, key = had && (had.plots.length || had.steps.length) ? `${level.level} ${had.mark} ${real} ${theme.wall} ${claim?.deeds || 0}` : ''; if (key === this.key) return; const list = had?.now ? had : dressed(had, theme, this.view.seed(), claim); this.key = key; this.empty(this.world); this.view.dirty = true; if (!key) return;
     const { base, pale } = tones(theme), top = SIZE.y1 - 0.004;
-    if (!real) { const sets = new Map(SHAPES.map((s) => [s, []])); for (const [shape, x, z, r, h, up, color, dim] of garnish(list)) sets.get(shape).push([...flat(x, z), r * SQUARE, h * SQUARE, up * SQUARE, (color === null ? C.copy(pale) : C.set(color)).lerp(base, dim).clone()]);
+    if (!real) { const sets = new Map(SHAPES.map((s) => [s, []])); for (const [shape, x, z, r, h, up, color, dim] of garnish(list, claim?.who)) sets.get(shape).push([...flat(x, z), r * SQUARE, h * SQUARE, up * SQUARE, (color === null ? C.copy(pale) : C.set(color)).lerp(base, dim).clone()]);
       for (const [shape, spots] of sets) if (spots.length) { const m = new THREE.InstancedMesh(lump(shape), this.view.lumps, spots.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; spots.forEach(([x, z, , r, h, up, color], i) => { m.setMatrixAt(i, M.compose(P.set(x, top + up, z), Q.identity(), S.set(r, h, r))); m.setColorAt(i, color); }); this.world.add(m); } return; }
     const sets = new Map(); for (const p of pieces(list, theme, this.view.seed())) { if (!sets.has(p[0])) sets.set(p[0], []); sets.get(p[0]).push(p); }
     for (const [name, spots] of sets) { const own = sceneryNamed(name), add = (model) => { if (this.key !== key) return; this.world.add(standIn(model, spots, top, (own || decorNamed(name))?.tint && own ? pale : null)); this.view.dirty = true; this.view.wake(); }, m = shelf.get({ kind: own ? 'scenery' : 'decor', name }, add); if (m) add(m); }
@@ -128,7 +129,7 @@ export class TowerView {
     this.scene = new THREE.Scene(); if (picture) this.frameUp();
     const rough = picture ? 1 : 0.4;      // the lamps on the stage are low, and make more of every mark in the clay
     this.clay = clay(0xffffff, { vertexColors: true, scale: 7, prints: rough, detail: rough, shine: 0.4, boil: 0 }); this.cream = clay(CREAM, { scale: 3, prints: 0.8, shine: 0.3, boil: 0 }); this.lumps = clay(0xffffff, { scale: 9, prints: rough * 0.6, detail: rough * 0.6, shine: 0.3, boil: 0 });
-    this.grown = (level) => all(this.atlas?.built?.get(level.level)); this.seed = () => this.atlas?.seed ?? 0;      // what has been built on a level: of the one that is being played, main.js knows it better
+    this.grown = (level) => all(this.atlas?.built?.get(level.level)); this.seed = () => this.atlas?.seed ?? 0; this.claim = () => this.atlas?.claim ?? null;      // what has been built on a level: of the one that is being played, main.js knows it better
     this.tower = new THREE.Group(); this.holder = new THREE.Group(); this.tower.add(this.holder); this.scene.add(this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.journey = null; this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;      // slabs: kept from one time to the next, as most of them are as they were
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.w = this.h = 0; this.cx = this.cy = 0;

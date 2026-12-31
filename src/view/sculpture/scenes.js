@@ -35,9 +35,9 @@ export function regionsOf(sites, game) {
 // The land that goes with the building of the treasure (halls/). It spreads out from it over the fields and the tales, an eighth of all of it for every great deed. room: as layout.js has it. boxes: where
 // the levels are. It is a region like the others, but it comes before them.
 export const offOf = (o, x, z) => { const c = Math.cos(o.turn || 0), s = Math.sin(o.turn || 0), dx = x - o.x, dz = z - o.z; return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.w), Math.max(0, Math.abs(dx * s + dz * c) - o.d)) - o.reach; };
-export function claimOf({ land, deeds, wide, front, back }, boxes) {
+export function claimOf({ who, land, deeds, wide, front, back }, boxes) {
   const from = { x: 0, z: (front + back) / 2, turn: 0, w: wide * 0.8, d: (front - back) * 0.4, reach: 0 }, far = [], e = 5, [x0, x1, z0, z1] = [Math.min(-wide, ...boxes.map((b) => b.x - b.w)) - e, Math.max(wide, ...boxes.map((b) => b.x + b.w)) + e, Math.min(back, ...boxes.map((b) => b.z - b.d)) - e, Math.max(front, ...boxes.map((b) => b.z + b.d)) + e];
-  for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) far.push(offOf(from, x0 + ((x1 - x0) * i) / 39, z0 + ((z1 - z0) * j) / 39)); far.sort((a, b) => a - b); from.reach = deeds >= 8 ? far.at(-1) + 9 : far[Math.floor((far.length * deeds) / 8)]; return { kind: 'hall', id: 40, claim: true, tale: { mark: null, crack: null, ...land }, from: [from], sites: [], mark: null };
+  for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) far.push(offOf(from, x0 + ((x1 - x0) * i) / 39, z0 + ((z1 - z0) * j) / 39)); far.sort((a, b) => a - b); from.reach = deeds >= 8 ? far.at(-1) + 9 : far[Math.floor((far.length * deeds) / 8)]; return { kind: 'hall', id: 40, claim: true, who, tale: { mark: null, crack: null, ...land }, from: [from], sites: [], mark: null };
 }
 // How much of each tale there is in the ground at a place: [[tale, 0 to 1]]. What is left is the country. It creeps out in fingers.
 export function talesAt(regions, x, z) {

@@ -49,6 +49,8 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-carry', 'arm-fore', 'arm-upper', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
   : show === 'sculptors' ? Object.keys(SCULPTORS).map((by) => ({ kind: 'prop', name: q.get('hand') || 'hand-brush', by, label: by }))
+  // What a class builds where it has taken the dungeon over: ?show=holds&who=wizard
+  : show === 'holds' ? scenery.filter((d) => d.file === ({ 'cave dweller': 'caveman' }[q.get('who')] || q.get('who') || 'wizard')).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'lots' ? lotsOf((q.get('kind') || 'mines').split(','))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^class-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))

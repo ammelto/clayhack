@@ -1,0 +1,52 @@
+// The Valkyrie's shore. Their one thing is the dragon's head at the end of the ridge. Under it there is snow, and under the snow somebody is singing.
+import { IRON } from '../form/ornament.js';
+import { as1, at, ball, bit, disc, hoop, lathe, less, many, pair, point, put, rock, rod, round, slab, string } from '../form/bits.js';
+import { DARK, arch, door, footed, luck, pane, worn } from '../form/house.js';
+import { GOLD, LIT, SNOW, gable, own } from '../form/village.js';
+import { PI, TAU, abs, atan2, cos, floor, hypot, max, min, saw, sin, sm, smax } from '../form/shapes.js';
+
+const TIMBER = 0x7a5238, DEEP = 0x5a3c2c, ICE = 0x9db8c6, ROCK = 0x7f8790, SLATE = 0x5f6876, RED = 0xa8432f, RUNE = 0x6fb8d8;
+// A dragon that has grown out of the end of a beam. way: +1 looks to the front, -1 to the back; or to the sides, if across.
+const dragon = (x, y, z, way, k = 1, across = false) => { const p = (a, b, r) => (across ? [x + way * a * k, y + b * k, z, r * k] : [x, y + b * k, z + way * a * k, r * k]); const s = across ? [0, 0, 1] : [1, 0, 0], pull = (a, b, r, flat = 0.8) => point(p(...a, 0).slice(0, 3), p(...b, 0).slice(0, 3), r * k, { flat, side: s }); return [string([p(-0.06, -0.06, 0.042), p(0.03, 0.03, 0.042), p(0.02, 0.13, 0.038), p(0.05, 0.2, 0.04)], 11), ball(...p(0.07, 0.22, 0).slice(0, 3), 0.055 * k), pull([0.08, 0.235], [0.23, 0.215], 0.046), pull([0.08, 0.19], [0.18, 0.13], 0.034), pull([0.05, 0.24], [-0.07, 0.33], 0.034), pull([0.03, 0.17], [-0.08, 0.21], 0.032)]; };
+// Boards that stand side by side.
+const staves = (a, n = 0.075, deep = 0.012) => worn(a, (x, y, z) => { const u = abs(x) > abs(z) ? z : x, t = abs(saw(u / n) - 0.5) * 2; return deep * sm(0.72, 1, t); });
+// Snow that has lain down on a roof, thicker in the middle.
+const snow = (w, y, h, d, o = {}) => { const { z = 0, x = 0, flip = false, reach = 0.62 } = o, X = flip ? d : w, Z = flip ? w : d; return bit((a, b, c) => { const u = flip ? c - z : a - x, v = abs(flip ? a - x : c - z), top = y + h * (1 - v / d), edge = d * (reach + 0.12 * sin(u * 17 + 1) + 0.06 * sin(u * 31)); return (0.8 / hypot(1, h / d)) * smax(max(b - top - 0.045, top - 0.03 - b), max(v - edge, abs(u) - w * 0.94), 0.03); }, x - X, y - 0.02, z - Z, x + X, y + h + 0.05, z + Z); };
+export default [
+  // Dug in up to its roof against the wind.
+  own('north-longhouse', (P) => {
+    put(P, TIMBER, staves(slab(0, 0.15, 0, 0.42, 0.17, 0.25, 0.02)), { detail: 40, melt: 0.02 }); put(P, SLATE, gable(0.49, 0.27, 0.33, 0.36), { detail: 40, melt: 0.03 }); put(P, SNOW, [snow(0.49, 0.285, 0.33, 0.36), footed(ball(-0.36, 0, 0.3, 0.16, 0.07, 0.1)), footed(ball(0.38, 0, 0.28, 0.14, 0.09, 0.1))], { k: 0.02, detail: 40 });
+    put(P, DEEP, pair((s) => dragon(s * 0.48, 0.62, 0, s, 0.95, true)), { detail: 52 }); door(P, [0, 0, 0.25], 0.08, 0.12, { color: RED, frame: DEEP }); pane(P, [[0.25, 0.15, 0.25], [-0.25, 0.15, 0.25]], 0.042, { frame: DEEP });
+  }),
+  // Narrow and high, roof over roof, and tarred black against the sea.
+  own('north-stave', (P) => {
+    put(P, TIMBER, [staves(slab(0, 0.22, 0, 0.27, 0.24, 0.25, 0.016)), staves(slab(0, 0.6, 0, 0.17, 0.16, 0.18, 0.016))], { detail: 42, melt: 0.02 }); put(P, SLATE, [gable(0.32, 0.42, 0.2, 0.34, { flip: true, t: 0.03 }), gable(0.24, 0.71, 0.27, 0.23, { flip: true, t: 0.03 })], { detail: 42, melt: 0.02 }); put(P, SNOW, [snow(0.24, 0.72, 0.27, 0.23, { flip: true, reach: 0.5 })], { detail: 44 });
+    put(P, DEEP, [...dragon(0, 0.98, 0.24, 1, 0.9), ...dragon(0, 0.98, -0.24, -1, 0.9)], { detail: 52 }); door(P, [0, 0, 0.25], 0.08, 0.15, { color: RED, frame: DEEP }); pane(P, [[0, 0.62, 0.18]], 0.046, { frame: DEEP });
+  }),
+  // A stone with a name on it, and the snake that goes round the world.
+  own('north-rune', (P) => {
+    put(P, ROCK, footed(as1(0.03, bit((x, y, z) => 0.85 * smax(max(hypot(x, max(0, y - 0.42)) - 0.225 + 0.05 * y + 0.012 * sin(y * 11 + 1), abs(z) - 0.11 + 0.03 * y), -y - 0.02, 0.05), -0.24, -0.02, -0.13, 0.24, 0.66, 0.13), rock(-0.2, 0.05, 0.09, 0.12, 2), rock(0.2, 0.04, 0.08, 0.11, 7))), { detail: 44, melt: 0.03 }); const face = (list, r) => string(list.map(([x, y]) => [x, y, 0.112 - 0.03 * y, r]), list.length * 4); put(P, RUNE, [face([[-0.13, 0.14], [-0.15, 0.32], [-0.08, 0.5], [0.05, 0.54], [0.13, 0.42], [0.14, 0.22], [0.07, 0.13]], 0.022), ...[[0, 0.42], [-0.02, 0.31], [0.02, 0.21]].flatMap(([x, y], i) => [face([[x, y + 0.045], [x, y], [x, y - 0.045]], 0.0165), face(i % 2 ? [[x, y + 0.03], [x + 0.03, y + 0.01], [x + 0.055, y - 0.01]] : [[x, y + 0.01], [x + 0.03, y + 0.03], [x + 0.055, y + 0.05]], 0.0155)])], { k: 0.006, detail: 60, shine: 0.5 });
+    put(P, SNOW, [ball(0.0, 0.615, -0.005, 0.13, 0.045, 0.1), footed(ball(0, 0, 0.09, 0.3, 0.05, 0.17))], { detail: 44 });
+  }),
+  // A ship that has been pulled up for the winter, with all its shields out.
+  own('north-ship', (P) => {
+    const w = (x) => 0.165 * (1 - (abs(x) / 0.62) ** 2.4), low = (x) => 0.02 + 0.13 * (abs(x) / 0.62) ** 3; put(P, TIMBER, worn(bit((x, y, z) => { const b = max(0.001, w(cl(x))), h = 0.2 + 0.16 * (abs(x) / 0.62) ** 3, out = hypot(z / b, max(0, h - y) / max(0.06, h - low(x))) - 1, inn = hypot(z / max(0.01, b - 0.035), max(0, h - y) / max(0.03, h - low(x) - 0.045)) - 1; return 0.5 * smax(max(out * b, y - h), max(-inn * b, abs(x) - 0.61), 0.012); }, -0.62, 0, -0.17, 0.62, 0.38, 0.17), (x, y, z) => 0.008 * sm(0.75, 1, abs(saw(y / 0.06) - 0.5) * 2)), { detail: 40, melt: 0.01 });
+    put(P, DEEP, [...pair((s) => string([[s * 0.5, 0.1, 0, 0.036], [s * 0.6, 0.27, 0, 0.034], [s * 0.6, 0.42, 0, 0.032], [s * 0.63, 0.49, 0, 0.036], [s * 0.7, 0.46, 0, 0.018]], 14)), rod([-0.5, 0.04, 0], [0.5, 0.04, 0], 0.028), ...many(3, (i) => rod([-0.22 + i * 0.22, 0.17, -0.13], [-0.22 + i * 0.22, 0.17, 0.13], 0.022)), ...pair((s) => rod([s * 0.3, 0, 0.18], [s * 0.3, 0.1, 0.08], 0.026))], { k: 0.012, detail: 44 }); [RED, 0xe0a83a, 0x4a6a9a].forEach((color, q) => P.trim(color, many(6, (i) => (i % 3 === q ? pair((s) => at(disc(0, 0, 0, 0.066, 0.02, 0.014), [-0.35 + i * 0.14, 0.2, s * (w(-0.35 + i * 0.14) + 0.018)], { x: PI / 2 })) : [])))); P.trim(IRON, many(6, (i) => pair((s) => ball(-0.35 + i * 0.14, 0.2, s * (w(-0.35 + i * 0.14) + 0.04), 0.021)))); put(P, SNOW, [footed(ball(0.3, 0, -0.1, 0.3, 0.05, 0.15)), footed(ball(-0.3, 0, 0.1, 0.32, 0.045, 0.16))], { detail: 36 });
+  }),
+  // Three roofs, one out of the other, and a dragon on each.
+  own('north-hall', (P) => {
+    put(P, ROCK, footed(as1(0.03, ...round(12, (c, s, i) => rock(c * 0.45, 0.04, s * 0.4, 0.1, i)), slab(0, 0.03, 0, 0.45, 0.04, 0.4))), { detail: 32 }); put(P, TIMBER, [staves(slab(0, 0.22, 0, 0.36, 0.17, 0.32, 0.016)), staves(slab(0, 0.55, 0, 0.255, 0.15, 0.25, 0.016)), staves(slab(0, 0.84, 0, 0.155, 0.12, 0.17, 0.016))], { detail: 35, melt: 0.02 });
+    put(P, SLATE, [gable(0.42, 0.37, 0.24, 0.46, { flip: true, t: 0.035 }), gable(0.32, 0.67, 0.22, 0.335, { flip: true, t: 0.03 }), gable(0.23, 0.93, 0.25, 0.215, { flip: true, t: 0.03 })], { detail: 35, melt: 0.02 }); put(P, SNOW, [snow(0.23, 0.945, 0.25, 0.215, { flip: true, reach: 0.52 })], { detail: 38 }); put(P, DEEP, [[0.17, 0.23, 1.17], [0.55, 0.32, 0.87], [0.4, 0.41, 0.58]].flatMap(([, z, y], i) => [...dragon(0, y, z, 1, 0.95 - i * 0.05), ...dragon(0, y, -z, -1, 0.95 - i * 0.05)]), { detail: 46 });
+    door(P, [0, 0.03, 0.32], 0.095, 0.16, { color: RED, frame: DEEP }); pane(P, [[0, 0.56, 0.25], [0, 0.85, 0.17], [-0.23, 0.22, 0.32], [0.23, 0.22, 0.32]], 0.043, { frame: DEEP });
+  }),
+  // The hall on its crag of ice, and the bridge they come over who fell well. It has all its colours.
+  own('north-valhalla', (P) => {
+    const crag = as1(0.05, ...[[0, 0.14, -0.08, 0.5, 1, 3], [-0.24, 0.1, 0.12, 0.28, 1.1, 6], [0.05, 0.44, -0.12, 0.36, 0.9, 9], [0.33, 0.06, -0.08, 0.26, 1.2, 2]].map(([x, y, z, r, k, s]) => rock(x, y, z, r, s, k))); put(P, ICE, footed(crag), { detail: 30, shine: 0.6, melt: 0.03 }); put(P, SNOW, [disc(0.03, 0.725, -0.12, 0.34, 0.036, 0.03), footed(ball(-0.27, 0, 0.26, 0.24, 0.08, 0.16))], { detail: 34 });
+    put(P, TIMBER, [staves(slab(0.03, 0.86, -0.12, 0.27, 0.13, 0.19, 0.016)), staves(slab(0.03, 1.12, -0.12, 0.17, 0.1, 0.13, 0.016))], { detail: 38, melt: 0.02 }); put(P, GOLD, [gable(0.33, 0.96, 0.2, 0.28, { x: 0.03, z: -0.12, t: 0.03 }), gable(0.23, 1.2, 0.21, 0.19, { x: 0.03, z: -0.12, t: 0.03 })], { detail: 40, shine: 0.6, melt: 0.02 }); put(P, DEEP, [[0.33, 1.16], [0.23, 1.41]].flatMap(([w, y]) => pair((s) => dragon(0.03 + s * w, y, -0.12, s, 0.95, true))), { detail: 48 });
+    [0xc8463e, 0xe2b843, 0x6da653, 0x4582bf].forEach((color, i) => put(P, color, string(many(7, (j, t) => [[0.44 - 0.38 * t + (i - 1.5) * 0.05, 0.02 + 0.8 * sin(t * 1.52) - 0.02 * abs(i - 1.5), 0.5 - 0.42 * t ** 1.6, 0.032]]), 24), { detail: 46, melt: 0.01 })); door(P, [0.03, 0.74, 0.07], 0.07, 0.11, { color: RED, frame: DEEP, r: 0.026 }); pane(P, [[-0.14, 0.87, 0.07], [0.2, 0.87, 0.07], [0.03, 1.12, 0.01]], 0.038, { frame: DEEP });
+  }),
+  // A fir with all of last night's snow on it.
+  own('north-fir', (P) => { const skirt = (y, r, h, up = 0) => bit((x, u, z) => { const t = 2 * saw((atan2(x, z) / TAU) * 7 + y * 3) - 1, q = hypot(x, z), v = (u - y) / h; return 0.62 * smax(q - r * max(0, 1 - v) ** 1.1 + 0.04 * (1 - t * t) * (1 - v) - up, y - u + 0.14 * max(0, r * 0.6 - q) + up * 3, 0.02); }, -r - 0.03, y - 0.03, -r - 0.03, r + 0.03, y + h + 0.02, r + 0.03), all = [[0.15, 0.3, 0.38], [0.37, 0.24, 0.34], [0.58, 0.17, 0.33]]; put(P, 0x4f7060, all.map(([y, r, h]) => skirt(y, r, h)), { k: 0.01, detail: 40, own: true }); put(P, SNOW, [...all.slice(0, 2).map(([y, r, h], j) => round(5, (c, s) => at(ball(0, 0, 0, r * 0.3, 0.03, r * 0.24), [c * r * 0.76, y + h * 0.24, s * r * 0.76], { z: -c * 0.9, x: s * 0.9 }), j * 0.6)), lathe([[0.76, 0.095], [0.8, 0.085], [0.92, 0.02]], { k: 0.02 })], { k: 0.02, detail: 44 }); put(P, DEEP, footed(rod([0, -0.02, 0], [0, 0.2, 0], 0.06, 0.05)), { detail: 46 }); }),
+  own('north-ice', (P) => { put(P, ICE, [[-0.02, 0, 0.13, 0.62, 0.06, 0], [0.17, 0.04, 0.1, 0.4, 0.13, 0.05], [-0.18, 0.05, 0.095, 0.34, -0.12, 0.05], [0.04, 0.17, 0.07, 0.22, 0.02, 0.1]].map(([x, z, r, h, a, b]) => footed(point([x, -0.01, z], [x + a, h, z + b], r, { flat: 0.85 }), -0.02)), { k: 0.014, detail: 48, shine: 0.8 }); put(P, SNOW, footed(as1(0.03, ball(0, 0, 0.04, 0.3, 0.07, 0.22), ball(0.17, 0, 0.12, 0.13, 0.08, 0.1))), { detail: 44 }); }),
+];
+function cl(x) { return max(-0.615, min(0.615, x)); }
