@@ -221,7 +221,7 @@ async function farewell(m) {
 }
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '', first = false) { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(first ? { focusVisible: false } : {}); }      // first: the page has just been opened, and nobody has touched a key yet, so there is no ring round it
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -408,5 +408,5 @@ if (stage) {
   // Sculpt what every game needs while the title is up.
   for (const [name, letter, color] of [['valkyrie', '@', 15], ['kitten', 'f', 15]]) shelf.get({ kind: 'creature', name, letter, color });
   shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); for (const [sym, ...forms] of [['S_room', 'flag'], ['S_vwall', 'loaf/s/head', 'loaf/s/foot'], ['S_corr', undefined]]) for (const form of forms) for (let variant = 0; variant < 3; variant++) shelf.get({ kind: 'terrain', sym, color: 7, variant, form });
-  title();
+  title('', true);
 }
