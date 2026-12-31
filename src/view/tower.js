@@ -20,15 +20,16 @@ import { interior } from './interior.js';
 import { FRONT, STOREY, WING, airy, frame, placeOf, rackOf } from './rack.js';
 import { FPS } from './stage.js';
 import { Shop, deskAt } from './shop.js';
-import { table } from './table.js';
+import { stepOf, table } from './table.js';
 import { SIZE, SQUARE, figureOf, flat, standing, tablet, tones } from './tablet.js';
 import { themeFor } from './themes.js';
-import { OUT, SLAB, mapAt, part, soft } from './zoom.js';
+import { Thinker } from './thinker.js';
+import { ABOVE, OUT, SLAB, mapAt, part, soft } from './zoom.js';
 
 // The lamp is low and in front, so that it shines in between the slabs.
 const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9a8, 0.6, 1.08];
 export const NEAREST = 1.8;      // how little of a slab can fill the picture
-const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, ABOVE = 1.22, GAME = 30, LOW = 0.3, HIGH = 1.5, ROUND = 2 * Math.PI, ROOMY = 560, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // GAME: the lens of the game (rigs.js). TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. ABOVE: how far down it looks at the slab on the table, by itself, to begin with, and LOW and HIGH how far that can go
+const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, GAME = 30, LOW = 0.3, HIGH = 1.5, ROUND = 2 * Math.PI, ROOMY = 560, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // GAME: the lens of the game (rigs.js). TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. LOW and HIGH: how far down it can look at the slab on the table
 export const WORK = 4.9;      // how far in front of the tower the slab lies that is being worked on
 // Which model stands for each kind of place, drawn larger than life so that it can be found.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
@@ -134,6 +135,7 @@ export class TowerView {
     this.hero = new THREE.Group(); this.slabs = new Map(); this.journey = null; this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;      // slabs: kept from one time to the next, as most of them are as they were
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
     this.over = false; this.eye = new THREE.Vector3(); this.eased = new THREE.Vector3(); this.game = null; this.home = this.homing = 1; this.leaving = false; this.later = []; this.flag = wip(this.changed); this.shift = null;      // over: looking down on the slab on the table, at eye. lean: what the tilt is on its way to, as turn is for the yaw. shift: where the middle of the picture is on its way to cx, cy
+    this.thinker = picture ? new Thinker(this) : null;      // whoever sits at the table, while the map of this level is open
     this.table = null; if (shop) { this.shop = new Shop(this.changed); (picture ? this.scene : this.tower).add(this.shop.g); if (picture) this.scene.add(this.shop.fire); }
   }
   frameUp() {
@@ -190,7 +192,7 @@ export class TowerView {
   }
   // The table is the one in the game, seen from further off: whatever lies on it is just as far from the slab that is being worked on. The workshop is around it.
   setTable(game = null) {
-    this.table ||= table(this.changed); (this.renderer ? this.scene : this.tower).add(this.table); this.table.visible = true; this.table.scale.setScalar(SQUARE); const [x, z] = flat(0, 0); this.table.position.set(this.work.x + x, this.work.y, this.work.z + z);
+    this.table ||= table(this.changed); (this.renderer ? this.scene : this.tower).add(this.table); this.table.visible = true; this.table.scale.setScalar(SQUARE); const [x, z] = flat(0, 0); this.table.position.set(this.work.x + x, this.work.y, this.work.z + z); if (this.renderer) this.table.userData.lay(stepOf(this.now));      // how far the work has come: it is only ever looked at when the map is opened
     const hour = hourOf(this.atlas); this.light(hour); this.shop.along(this.work); this.when(game && this.shop.key, () => this.shop.fit(this.rack, this.work, hour)); this.shop.g.visible = true; this.shop.burn(0); if (this.renderer) { this.scene.background = this.night; this.scene.fog = this.fog; }
   }
   // Do it now, or once nothing moves.
@@ -287,7 +289,7 @@ export class TowerView {
   zoom(span) {
     if (this.game && this.over) { const u = this.unit; this.game.dial.to(Math.max(this.homing ? OUT : NEAREST / u, Math.min(this.most, span / u))); this.follow(); this.aim(); this.dirty = true; this.wake(); return; }
     this.spanGoal = this.over ? Math.max(NEAREST, Math.min(this.slabSpan, span)) : Math.max(5, Math.min(this.whole(), span)); this.aim(); this.dirty = true; this.wake(); }
-  close() { this.game = null; this.leaving = false; this.journey?.clear(); this.journey = null; this.open = this.over = false; this.shift = null; this.raze(); this.plan = null; this.span = 0; }
+  close() { this.thinker?.reset(); this.game = null; this.leaving = false; this.journey?.clear(); this.journey = null; this.open = this.over = false; this.shift = null; this.raze(); this.plan = null; this.span = 0; }
   // The slabs are made as they are needed, nearest first, and a few at a time. fine(i): how fine floor i is to be. Returns whether any are still to come.
   stock(fine = (i) => (this.over && this.isOut(i) ? 5 : this.spanGoal < 13 ? 3 : 2)) {
     const one = Math.max(this.span, this.spanGoal) / this.room[0], [r, u] = this.axes(), tall = one * Math.max(this.cy, this.h - this.cy) + STOREY + 1, wide = one * Math.max(this.cx, this.w - this.cx) + WING / 2, near = (p) => { const d = p.sub(this.at); return Math.abs(d.dot(u)) < tall && Math.abs(d.dot(r)) < wide; };
@@ -339,13 +341,14 @@ export class TowerView {
     key.position.copy(this.at).add(P); this.set.rim.position.copy(this.back).applyAxisAngle(UP, yaw); this.at = own; if (Math.abs(key.shadow.camera.right - wide) > 0.4) { Object.assign(key.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); key.shadow.camera.updateProjectionMatrix(); }
   }
   tick(dt) {
-    if (!this.w || !this.open) return false; const frame = Math.floor(this.time * FPS), pose = frame !== this.frame, still = calm.matches; this.frame = frame; const draw = () => { this.renderer.render(this.scene, this.camera); this.onDraw?.(); };
+    if (!this.w || !this.open) return false; const frame = Math.floor(this.time * FPS), pose = frame !== this.frame, still = calm.matches; this.frame = frame; const draw = () => { const lamp = this.clay.userData.clay.uClayLamp.value, was = lamp.clone(), much = this.thinker.soft, { right, far } = this.set.key.shadow.camera; if (much) lamp.set((much * far) / (2 * right), (much * 14) / (2 * right)); this.renderer.render(this.scene, this.camera); lamp.copy(was); this.onDraw?.(); };
     if (this.span === 0) { this.at.copy(this.goal); this.span = this.spanGoal; }
     const shared = this.over && this.game; if (shared) { dt = Math.min(dt, 0.05); this.rest(); const { dial } = shared, was = this.home; if (still) dial.set(dial.goal); if (dial.step(dt)) this.dirty = true; this.home = still ? this.homing : was + Math.max(-dt * 3, Math.min(dt * 3, this.homing - was)); if (this.home !== was || this.leaving) this.dirty = true; this.follow(); }
     if (this.later.length && !this.busy) { this.later.shift()(); this.dirty = true; }
     const k = still ? 1 : 1 - Math.exp(-dt * 8), turning = Math.abs(this.yaw - this.turn) + Math.abs(this.tilt - this.lean) > 0.002; if (turning) { this.yaw += (this.turn - this.yaw) * k; this.tilt += (this.lean - this.tilt) * k; this.aim(); }
     const shifting = !!this.shift; if (shifting) { const s = this.shift; s[0] += (this.cx - s[0]) * k; s[1] += (this.cy - s[1]) * k; if (Math.hypot(this.cx - s[0], this.cy - s[1]) < 0.5) this.shift = null; }
     const moving = turning || shifting || this.at.distanceTo(this.goal) > 0.004 || Math.abs(this.span - this.spanGoal) > 0.01; if (moving) { this.at.lerp(this.goal, k); this.span += (this.spanGoal - this.span) * k; }
+    if (this.game && this.thinker.tick(dt, still)) this.dirty = true;
     if (!moving && !this.dirty) return true; this.dirty = false; this.stock(); this.look(); draw(); return true;
   }
 }

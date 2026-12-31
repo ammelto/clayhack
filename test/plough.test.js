@@ -1,0 +1,15 @@
+// What stands in the way is pushed along before the hero and becomes a part of the clay again (src/view/plough.js).
+import { describe, expect, it } from 'vitest';
+import { FAR, FIRM, LEAVES, PRESSED, PUSHES, RUBS, aheadOf, heldAt, ploughed, poses, rolls, turnedBy } from '../src/view/plough.js';
+
+describe('a thing that stands in the way', () => {
+  const all = (far, pushes = 0) => Array.from({ length: poses(far) }, (_, n) => ploughed(n, far, pushes));
+  it('goes on and never back, is all of the way there before it is pressed in, and is nothing but clay at the end', () => { for (const far of [0.9, 2, 4.5]) { const l = all(far); let last = 0; for (const { way } of l) { expect(way).toBeGreaterThanOrEqual(last); last = way; } expect(l[0].way).toBe(0); expect(last).toBe(1); for (const { way, rub } of l) if (rub !== null) expect(way).toBe(1); const end = l.at(-1); expect(end.form.into).toBe(1); expect(end.form.tall).toBeLessThan(0.05); expect(end.rub).toBe(1); expect(ploughed(poses(far), far)).toBeNull(); } });
+  it('changes a little at a time: it never jumps, and never vanishes while there is something of it to see', () => { for (const far of [0.9, 2, 4.5]) { const l = all(far); for (let n = 1; n < l.length; n++) { expect((l[n].way - l[n - 1].way) * far).toBeLessThan(0.65); expect(Math.abs(l[n].form.tall - l[n - 1].form.tall)).toBeLessThan(0.3); expect(Math.abs(l[n].form.into - l[n - 1].form.into)).toBeLessThan(0.31); } expect(l.length).toBe(PRESSED + rolls(far) + RUBS); } });
+  it('turns as far as it rolls, and lies flat when it is pressed in, also when it was pushed on half way', () => { for (const from of [0, 1, 2.2, Math.PI, 5]) for (const far of [0.9, 2, 4]) { const by = from + turnedBy(1, far, 0.3, from); expect(Math.abs(Math.sin(by))).toBeLessThan(1e-6); expect(by).toBeGreaterThan(from); expect(Math.abs(by - from - far / 0.3)).toBeLessThan(Math.PI * 1.01); } expect(heldAt(0, 0.2, 0.4)).toBeCloseTo(0.2, 6); expect(heldAt(Math.PI / 2, 0.2, 0.4)).toBeCloseTo(0.4, 6); });
+  it('leaves some of its clay behind each time it is pushed on, until there is hardly anything left', () => { let last = 9; for (let n = 0; n <= PUSHES; n++) { const { form } = ploughed(PRESSED, 2, n); expect(form.tall).toBeLessThan(last); last = form.tall; } expect(last).toBeLessThan(LEAVES ** PUSHES * 1.1); expect(ploughed(PRESSED, 2, PUSHES).form.into).toBeGreaterThan(0.8); });
+  it('goes the way the hero is going, or as nearly that way as there is clay', () => {
+    const at = { x: 10, z: 10 }, open = () => 0; for (const [x, z] of [[1, 0], [0, -1], [-1, 0], [Math.SQRT1_2, Math.SQRT1_2]]) { const to = aheadOf(at, [x, z], open); expect(to.x - 10).toBeCloseTo(x * FIRM, 5); expect(to.z - 10).toBeCloseTo(z * FIRM, 5); }
+    const beside = aheadOf(at, [1, 0], (x, z) => (Math.abs(z - 10) < 0.8 ? Infinity : 0)); expect(beside.x).toBeGreaterThan(10); expect(Math.abs(beside.z - 10)).toBeGreaterThanOrEqual(0.8); expect(aheadOf(at, [1, 0], () => Infinity)).toBeNull(); expect(aheadOf(at, [1, 0], (x) => (x < 13 ? Infinity : 0)).far).toBeLessThanOrEqual(FAR);
+  });
+});

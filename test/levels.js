@@ -197,7 +197,9 @@ export function* explore({ hero, rows }, { cols, dark = (x, y) => false } = {}) 
   const show = (x, y) => { const s = get(x, y); if (!s || known.has(y * cols + x)) return; known.set(y * cols + x, { terrain: { sym: s }, thing: null }); if (open(x, y)) fresh++; };
   const look = () => {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) show(hx + i, hy + j); if (!/room|door/.test(get(hx, hy))) return;
-    for (let y = 0; y <= 20; y++) for (let x = 1; x < cols; x++) { if (get(x, y) === 'S_stone' || get(x, y) === 'S_corr' || dark(x, y)) continue; const n = Math.max(Math.abs(x - hx), Math.abs(y - hy)); let ok = true; for (let k = 1; k < n && ok; k++) ok = get(Math.round(hx + ((x - hx) * k) / n), Math.round(hy + ((y - hy) * k) / n)) === 'S_room'; if (ok) show(x, y); }
+    const lit = new Set(), door = get(hx, hy) === 'S_vodoor'; for (let y = 0; y <= 20; y++) for (let x = 1; x < cols; x++) { if (get(x, y) === 'S_stone' || get(x, y) === 'S_corr' || dark(x, y)) continue; const n = Math.max(Math.abs(x - hx), Math.abs(y - hy)); let ok = true; for (let k = 1; k < n && ok; k++) ok = get(Math.round(hx + ((x - hx) * k) / n), Math.round(hy + ((y - hy) * k) / n)) === 'S_room'; if (ok) { show(x, y); if (get(x, y) === 'S_room') lit.add(y * cols + x); } }
+    // Round a floor in the light its walls are seen as well, but from a door not the wall that is in.
+    for (const q of [...lit, ...(door ? [] : [hy * cols + hx])]) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = (q % cols) + i, y = Math.floor(q / cols) + j; if (/wall|door/.test(get(x, y) || '') && !dark(x, y) && !(door && (x === hx || y === hy))) show(x, y); }
   };
   if (!open(hx, hy)) throw new Error('the hero stands in rock'); look(); yield { known, at, x: hx, y: hy, fresh }; fresh = 0;
   for (let steps = 0; steps < 6000; steps++) {

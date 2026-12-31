@@ -2,11 +2,12 @@
 // (how steeply one looks down, how much of a dream it is, when the dungeon turns into a slab) goes by where the dial stands and by nothing else, so that it is one motion, there and back.
 //   HEAD right behind the hero's head, going along with them ... IN close by ... 1 as usual ... OUT furthest off in the game ... SLAB the map ... and on to the whole of the slab, and the rack (tower.js)
 // It rests anywhere but between HEAD and IN, and between OUT and SLAB: there it goes on by itself to where it was going, or back, if it was only nudged.
+export const ABOVE = 1.22;      // how far down one looks at the slab on the table, by itself
 export const HEAD = 0.33, IN = 0.6, OUT = 2.2, SLAB = 3.7, NUDGE = 0.25, REST = 160;      // REST: how long the wheel has to be still, in milliseconds, before it does
 // Out of the game, and back into it, it goes a little harder: whoever only wants to see a bit more, or less, does not end up somewhere else. STIFF: how much it has to be turned there until it gives way,
 // which is two or three notches of a wheel, and HOLD: for how long, in milliseconds, so that a flick does not run through. GIVE: how far it yields until then. FORGET: how long it remembers having been pushed.
 export const STIFF = 0.38, HOLD = 180, GIVE = 0.12, FORGET = 700; const MOST = 0.2, GATES = [[HEAD, 1], [IN, -1], [OUT, 1], [SLAB, -1]];      // MOST: what one turn counts for at the most
-const BEHIND = 40, LOW = 36, USUAL = 44, HIGH = 66, TOP = 70, RAD = Math.PI / 180, PACE = 9, START = 0.45, ln = Math.log;      // how steeply the camera looks down: right behind the hero, nearest from where it is as a rule, as usual, furthest off, and on the map (ABOVE in tower.js). PACE: how fast it goes, and START: how long it takes to get going when nobody turns it
+const BEHIND = 40, LOW = 36, USUAL = 44, HIGH = 66, TOP = 70, RAD = Math.PI / 180, PACE = 9, START = 0.45, ln = Math.log;      // how steeply the camera looks down: right behind the hero, nearest from where it is as a rule, as usual, furthest off, and on the map (but see ABOVE). PACE: how fast it goes, and START: how long it takes to get going when nobody turns it
 
 export const soft = (t) => t * t * (3 - 2 * t);
 // How far z has got from a to b, from 0 to 1. Every turn of the wheel is as much as the last.

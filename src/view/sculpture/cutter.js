@@ -3,13 +3,13 @@
 import { pack } from './dough.js';
 import { stamp } from './press.js';
 import { cut } from './rest.js';
-import { thingsOf } from './world.js';
+import { lain, thingsOf } from './world.js';
 
 const lump = (out, name, piece) => { if (piece.index.length) out[name] = pack(piece); };
 self.onmessage = ({ data: { key, job, q } }) => {
   try {
     if (q === 'stamps') { const bytes = job.keys.map((k) => stamp(k)); self.postMessage({ key, out: {}, things: bytes }, bytes.map((b) => b.buffer)); return; }
-    const out = {}; let things = null; if (q === 'town') { const all = thingsOf(job); ({ things } = all); lump(out, 'town', all.town); } else for (const [name, piece] of Object.entries(cut(job, q))) lump(out, name, piece);
+    const out = {}; let things = null; if (q === 'town') { const all = thingsOf(job); ({ things } = all); lump(out, 'town', all.town); } else for (const [name, piece] of Object.entries(cut(q ? lain(job) : job, q))) lump(out, name, piece);
     self.postMessage({ key, out, things }, [...Object.values(out).flatMap((p) => [p.position.buffer, p.normal.buffer, p.color.buffer, p.index.buffer, ...(p.work ? [p.work.buffer] : [])]), ...(things ? [things.at.buffer, things.tint.buffer] : [])]);
   } catch (e) { self.postMessage({ key, error: String(e?.stack || e) }); }
 };

@@ -131,7 +131,7 @@ class Actor {
 
 export class Actors {
   constructor(stage, terrain) {
-    this.stage = stage; this.terrain = terrain; if (terrain.crew) terrain.crew.others = () => [...this.all.values()].map((a) => a.to).filter((at) => terrain.clay(at.x, at.y) > 0); this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
+    this.stage = stage; this.terrain = terrain; if (terrain.crew) terrain.crew.hero = () => this.all.get(HERO)?.to; if (terrain.crew) terrain.crew.others = () => [...this.all.values()].map((a) => a.to).filter((at) => terrain.clay(at.x, at.y) > 0); this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
     this.kin = () => null;      // the race, gender and alignment of the hero, as they are now (kinOf in game/roles.js)

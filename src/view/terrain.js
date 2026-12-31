@@ -288,7 +288,7 @@ export class Terrain {
       }, m = shelf.get({ kind: 'decor', name: d.model }, made); if (m) made(m);
     });
   }
-  // Where the copies of one model near x are kept, and what that is called. For what the sculptors build (crew.js).
+  // Where the copies of one model near x are kept, and what that is called. For what is built on the clay (crew.js).
   crowdKey(name, x) { return `built ${name}|${strip(Math.round(x))}`; }
   crowd(name, x, model, def) { const key = this.crowdKey(name, x); if (!this.crowds.has(key)) { const c = new Crowd(this.ground, model, def); for (const [t] of c.parts) t.mesh.userData.rides = true; this.crowds.set(key, c); } return this.crowds.get(key); }
   clear(sq) {
