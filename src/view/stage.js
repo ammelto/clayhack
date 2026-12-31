@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import './softness.js';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
-import { clayLens } from 'claymation/post';
+import { clayLens } from './lens.js';
 import { onTable } from './daylight.js';
 import { Dream, LAMP } from './dream.js';
 import { Dial, HEAD, IN, NUDGE, OUT, SLAB, closeAt, dreamAt, part, tiltAt } from './zoom.js';
