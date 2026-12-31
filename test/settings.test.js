@@ -1,0 +1,10 @@
+// What the browser keeps of the settings, and what becomes of one that is no longer there.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const load = async (kept) => { vi.resetModules(); const box = new Map(kept === undefined ? [] : [['clayhack', typeof kept === 'string' ? kept : JSON.stringify(kept)]]); vi.stubGlobal('localStorage', { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }); return { ...(await import('../src/settings.js')), box }; };
+beforeEach(() => vi.resetModules()); afterEach(() => vi.unstubAllGlobals());
+describe('the camera in the settings', () => {
+  it('is behind the hero for whoever had it in first person, which there is no more', async () => { expect((await load({ view: 'first' })).settings.get('view')).toBe('follow'); });
+  it('stays what it was for everybody else, and is above them to begin with', async () => { expect((await load({ view: 'follow' })).settings.get('view')).toBe('follow'); for (const kept of [undefined, {}, { view: 'third' }, { view: 'odd' }, 'not json']) expect((await load(kept)).settings.get('view')).toBe('third'); });
+  it('is kept', async () => { const { settings, box } = await load(); settings.set('view', 'follow'); expect(JSON.parse(box.get('clayhack')).view).toBe('follow'); });
+});

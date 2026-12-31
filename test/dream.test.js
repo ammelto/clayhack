@@ -21,12 +21,12 @@ describe('the light of the imagination', () => {
     expect(nights.length).toBeGreaterThan(3); for (const n of [...nights, 0x000000]) { const c = duskOf(n), light = 0.3 * c.r + 0.5 * c.g + 0.2 * c.b, hsl = {}; expect(light).toBeCloseTo(0.5, 5); c.clone().multiplyScalar(0.5).getHSL(hsl); expect(hsl.s).toBeGreaterThan(0.1); }
   });
   it('tints by taking light away and never by adding any, so that the marks in light clay are not lost', () => {
-    const d = new Dream(), u = d.look.uniforms; expect(LAMP).toBeLessThanOrEqual(0.1); for (const how of [{}, { wet: true }, { day: true }, { blind: true }, { dizzy: true }, { first: true }]) { d.air(how); expect(Math.max(...u.uLamp.value.toArray())).toBeLessThanOrEqual(1); }
+    const d = new Dream(), u = d.look.uniforms; expect(LAMP).toBeLessThanOrEqual(0.1); for (const how of [{}, { wet: true }, { day: true }, { blind: true }, { dizzy: true }]) { d.air(how); expect(Math.max(...u.uLamp.value.toArray())).toBeLessThanOrEqual(1); }
     d.air({}); expect(u.uGlow.value).toBeLessThanOrEqual(0.3); expect(d.look.fragmentShader).toMatch(/c \*= clamp\(pow\([^;]*, 1\.0\);/);
   });
   it('minds how it is with the hero', () => {
-    const d = new Dream(), u = d.look.uniforms, now = (how) => { d.air(how); return { glow: u.uGlow.value, mist: u.uMist.value, pool: u.uPool.value, lamp: u.uLamp.value.clone() }; }, plain = now({});
-    expect(now({ blind: true }).glow).toBeLessThan(plain.glow); expect(now({ dizzy: true }).glow).toBeGreaterThan(plain.glow); expect(now({ first: true }).pool).toBeLessThan(plain.pool); expect(now({ first: true }).mist).toBeLessThan(plain.mist); expect(plain.lamp.r).toBeGreaterThan(plain.lamp.b); const wet = now({ wet: true }).lamp; expect(wet.b).toBeGreaterThan(wet.r);
+    const d = new Dream(), u = d.look.uniforms, now = (how) => { d.air(how); return { glow: u.uGlow.value, mist: u.uMist.value, lamp: u.uLamp.value.clone() }; }, plain = now({});
+    expect(now({ blind: true }).glow).toBeLessThan(plain.glow); expect(now({ dizzy: true }).glow).toBeGreaterThan(plain.glow); expect(plain.lamp.r).toBeGreaterThan(plain.lamp.b); const wet = now({ wet: true }).lamp; expect(wet.b).toBeGreaterThan(wet.r);
     for (const c of [u.uShade.value, u.uHaze.value]) expect(c).toBeInstanceOf(THREE.Color);
   });
 });

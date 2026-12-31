@@ -1,6 +1,7 @@
 // The few things that belong to this browser rather than to NetHack. NetHack's own options are under O.
-const KEY = 'clayhack', START = { volume: 0.6, arrows: false, walked: false, text: false, stairs: true, name: 'Clay', hero: null, controls: 'clayhack', view: 'third', lookSpeed: 1 };
+const KEY = 'clayhack', START = { volume: 0.6, arrows: false, walked: false, text: false, stairs: true, name: 'Clay', hero: null, controls: 'clayhack', view: 'third' };      // view: 'third', or 'follow' for right behind the hero
 let now; try { now = { ...START, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { now = { ...START }; }
+if (now.view !== 'follow') now.view = now.view === 'first' ? 'follow' : 'third';      // there used to be a first person
 const heard = [];
 export const settings = {
   get: (k) => now[k],

@@ -4,7 +4,7 @@ import { COLS, ROWS } from '../src/protocol.js';
 import { KINDS } from '../src/game/atlas.js';
 import { propNamed } from '../src/models/registry.js';
 import { tiltAt } from '../src/view/zoom.js';
-import { CLIMB, COURSE, EDGE, HALF, INSIDE, LIP, TOP, courseOf, cutOf, heightAt, lowAt, rawAt } from '../src/view/dig.js';
+import { CLIMB, COURSE, EDGE, HALF, LIP, TOP, courseOf, cutOf, heightAt, lowAt, rawAt } from '../src/view/dig.js';
 import { THEME_NAMES, themeFor } from '../src/view/themes.js';
 import { Slab } from '../src/view/slab.js';
 import { SIZE, flat, tablet } from '../src/view/tablet.js';
@@ -39,15 +39,12 @@ describe('the slab', () => {
     const up = Math.tan(tiltAt(1)); expect(CLIMB).toBeLessThan(up); every((x, y, c) => { if (c === ' ' || /[-|1-4]/.test(c)) return; for (const i of [-0.3, 0, 0.3]) for (let k = 0; k < 3; k += 0.05) { const z = y + 0.12 + k; expect(heightAt(x + i, z, known), `${c} ${x} ${y}`).toBeLessThan(Math.max(0.01, k * up + 0.05)); } }); expect(LIP / up).toBeLessThan(0.4);
   });
   it('gives way around whoever is in the rock, and only there', () => { const at = level(MAP, { sym: 'S_stone' }), stood = (x, y) => (x === 9 && y === 8 ? { terrain: { sym: 'S_stone' }, stood: true } : at(x, y)); expect(cutOf(9, 8, at)).toBeNull(); expect(heightAt(9, 8, stood)).toBeLessThan(0.01); expect(heightAt(9, 8, stood)).toBeGreaterThan(-0.05); expect(heightAt(9, 3, stood)).toBe(heightAt(9, 3, at)); expect(heightAt(14, 9, stood)).toBe(TOP); });
-  it('is only there from inside where rock has been seen, and high enough not to be looked over', () => {
-    const at = (x, y) => (y === 4 && x > 2 && x < 6 ? { terrain: { sym: 'S_corr' } } : Math.abs(y - 4) < 2 && x < 6 ? { terrain: { sym: 'S_stone' } } : undefined); expect(heightAt(4, 3, at, true)).toBeCloseTo(INSIDE); expect(heightAt(4, 5, at, true)).toBeCloseTo(INSIDE); expect(heightAt(7, 4, at, true)).toBeLessThan(0); expect(heightAt(6, 4, at, true)).toBeLessThan(0);
-  });
   it('reaches past every square of the map', () => { expect(EDGE.x0 + EDGE.round).toBeLessThan(-0.5); expect(EDGE.z0 + EDGE.bevel).toBeLessThan(-0.5); expect(EDGE.x1 - EDGE.round).toBeGreaterThan(COLS - 0.5); expect(EDGE.z1 - EDGE.round).toBeGreaterThan(ROWS - 0.5); });
 });
 
 describe('a new level', () => {
   it('shows nothing of the last one', () => {
-    const known = new Map([[5 * COLS + 5, { terrain: { sym: 'S_room' } }]]), t = { known, theme: themeFor('main', 'Dlvl:3'), stage: { calm: true }, tall: false, newly: new Map(), cell: (x, y) => known.get(y * COLS + x) }, s = new Slab(t); s.pose(); expect(s.open[5 * COLS + 5]).toBe(1); s.dirty = null; s.whole = false;
+    const known = new Map([[5 * COLS + 5, { terrain: { sym: 'S_room' } }]]), t = { known, theme: themeFor('main', 'Dlvl:3'), stage: { calm: true }, newly: new Map(), cell: (x, y) => known.get(y * COLS + x) }, s = new Slab(t); s.pose(); expect(s.open[5 * COLS + 5]).toBe(1); s.dirty = null; s.whole = false;
     known.clear(); s.reset(); s.pose(); expect(s.open.every((v) => v === 0)).toBe(true); expect(s.whole).toBe(true); expect(s.dirty).toEqual([0, 0, COLS - 1, ROWS - 1]); for (let i = 0; i < s.open.length; i++) if (s.cells.image.data[i * 4]) throw new Error(`${i}`);
   });
 });

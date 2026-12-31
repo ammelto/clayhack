@@ -1,18 +1,18 @@
-// The one dial from the hero's eyes to the slab on the table (view/zoom.js): what goes by it, where it rests, and that nobody leaves the game by accident.
+// The one dial from right behind the hero to the slab on the table (view/zoom.js): what goes by it, where it rests, and that nobody leaves the game by accident.
 import { describe, expect, it } from 'vitest';
-import { Dial, FORGET, HEAD, IN, OUT, SLAB, deepAt, dreamAt, mapAt, tiltAt } from '../src/view/zoom.js';
+import { Dial, FORGET, HEAD, IN, OUT, SLAB, closeAt, dreamAt, mapAt, tiltAt } from '../src/view/zoom.js';
 
 const deg = (z) => (tiltAt(z) * 180) / Math.PI, NOTCH = Math.exp(0.18), LO = HEAD, HI = 8;      // NOTCH: one notch of a mouse wheel
 const at = (z) => { const d = new Dial(); d.set(z); return d; };
 // Turns it n times, so many milliseconds apart.
 const turn = (d, f, n, every = 50) => { d.t ??= 1000; for (let i = 0; i < n; i++) d.by(f, (d.t += every), LO, HI); return d.goal; };
 describe('what goes by the dial', () => {
-  it('looks down 44 degrees as a rule, less from near by and more from further off, with no jump', () => { expect(deg(1)).toBeCloseTo(44); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); expect(deg(SLAB)).toBeCloseTo(70); });
-  it('goes one way only, and never jumps', () => { for (const [f, way, most] of [[deg, 1, 1], [deepAt, -1, 0.04], [mapAt, 1, 0.09], [dreamAt, -1, 0.05]]) for (let z = HEAD, was = f(z); z < 9; z *= 1.02) { const v = f(z); expect((v - was) * way).toBeGreaterThanOrEqual(-1e-9); expect(Math.abs(v - was)).toBeLessThan(most); was = v; } });
-  it('is all a dream in the game as usual, and none of it on the map', () => { expect(dreamAt(1)).toBe(1); expect(dreamAt(SLAB)).toBe(0); expect(mapAt(OUT)).toBe(0); expect(mapAt(SLAB)).toBe(1); expect(deepAt(HEAD)).toBe(1); expect(deepAt(IN)).toBe(0); });
+  it('looks down 44 degrees as a rule, less from near by and more from further off, with no jump, and a little more again right behind the hero, who would have the clay in front of their feet', () => { expect(deg(HEAD)).toBeCloseTo(40); expect(deg(1)).toBeCloseTo(44); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); expect(deg(SLAB)).toBeCloseTo(70); });
+  it('goes one way only, and never jumps', () => { for (const [f, way, most] of [[(z) => deg(Math.max(IN, z)), 1, 1], [(z) => deg(Math.min(IN, z)), -1, 1], [closeAt, -1, 0.04], [mapAt, 1, 0.09], [dreamAt, -1, 0.05]]) for (let z = HEAD, was = f(z); z < 9; z *= 1.02) { const v = f(z); expect((v - was) * way).toBeGreaterThanOrEqual(-1e-9); expect(Math.abs(v - was)).toBeLessThan(most); was = v; } });
+  it('is all a dream in the game as usual, and none of it on the map', () => { expect(dreamAt(1)).toBe(1); expect(dreamAt(SLAB)).toBe(0); expect(mapAt(OUT)).toBe(0); expect(mapAt(SLAB)).toBe(1); expect(closeAt(HEAD)).toBe(1); expect(closeAt(IN)).toBe(0); });
 });
 describe('turning it', () => {
-  const ways = [['into the head', IN, 1 / NOTCH], ['out to the map', OUT, NOTCH], ['out of the head', HEAD, NOTCH], ['from the map into the game', SLAB, 1 / NOTCH]];
+  const ways = [['in behind the hero', IN, 1 / NOTCH], ['out to the map', OUT, NOTCH], ['up from behind them', HEAD, NOTCH], ['from the map into the game', SLAB, 1 / NOTCH]];
   for (const [name, gate, f] of ways) {
     const way = Math.sign(Math.log(f)), beyond = (z) => way * Math.log(z / gate);
     it(`holds against one notch, ${name}`, () => { const d = at(gate); expect(beyond(turn(d, f, 1))).toBeGreaterThan(0); expect(beyond(d.goal)).toBeLessThan(0.121); });

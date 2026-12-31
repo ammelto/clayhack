@@ -8,8 +8,8 @@ export class Gamepad {
   // mode(): 'play', 'way' (a direction is wanted), 'spot' (a place on the map is), 'dialog', or null while nothing can be done.
   // 'skip' is for something that goes by itself, until a button has been held long enough: hold(on) says when one is pressed, and when none is any more.
   // ready(): NetHack is waiting. pair: the keyboard's Pair, so that two D-pad buttons make a diagonal too.
-  constructor({ mode, ready, act, menu, cancel, point, look, move, press, wheel, pair, first, used, hold = () => {}, pads = () => navigator.getGamepads?.() ?? [] }) {
-    Object.assign(this, { mode, ready, act, menu, cancel, point, look, move, press, wheel, pair, first, used, hold, pads }); this.was = []; this.next = 0; this.held = null; this.pushed = null; this.last = 0; this.aim = null;
+  constructor({ mode, ready, act, menu, cancel, point, look, move, press, wheel, pair, used, hold = () => {}, pads = () => navigator.getGamepads?.() ?? [] }) {
+    Object.assign(this, { mode, ready, act, menu, cancel, point, look, move, press, wheel, pair, used, hold, pads }); this.was = []; this.next = 0; this.held = null; this.pushed = null; this.last = 0; this.aim = null;
   }
   start() { let on = false; const loop = (t) => { if (![...this.pads()].some(Boolean)) { on = false; this.pair.clear(); this.hold(false); return; } this.poll(t); requestAnimationFrame(loop); }, go = () => { if (!on) { on = true; requestAnimationFrame(loop); } }; addEventListener('gamepadconnected', go); if ([...this.pads()].some(Boolean)) go(); }
 
@@ -28,9 +28,8 @@ export class Gamepad {
     } else if (mode === 'play' || mode === 'way') {
       if (step !== this.aim) this.point(this.aim = step);
       for (const [i, s] of PAD) { if (hit(i)) { if (mode === 'way') this.act({ do: 'walk', step: s }); else this.pair.down(s, run); } if (up(i)) this.pair.up(s); }
-      const to = step ?? (this.first() ? 0 : null);
-      if (hit(A)) { if (to !== null) { this.act({ do: 'walk', step: to, run }); later(true); } else if (mode === 'play') this.act({ do: 'here' }); } else if (down[A] && to !== null && mode === 'play' && again()) { this.act({ do: 'walk', step: to, run }); later(false); }
-      if (hit(B)) { if (mode === 'way') this.cancel(); else this.menu(to); }
+      if (hit(A)) { if (step !== null) { this.act({ do: 'walk', step, run }); later(true); } else if (mode === 'play') this.act({ do: 'here' }); } else if (down[A] && step !== null && mode === 'play' && again()) { this.act({ do: 'walk', step, run }); later(false); }
+      if (hit(B)) { if (mode === 'way') this.cancel(); else this.menu(step); }
       if (mode === 'play') { if (hit(X)) this.act({ do: 'key', key: 's' }); if (hit(Y)) this.act({ do: 'bag' }); if (hit(LB)) this.wheel.show(); if (hit(RS)) this.act({ do: 'view' }); }
     } else if (mode) {
       // A push of the stick or the D-pad goes one place; holding it goes on.

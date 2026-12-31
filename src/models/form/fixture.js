@@ -3,7 +3,7 @@
 //
 //   fountain, altar, throne, grave, tree (P, look, …)      look: from lookOf('loaf/8f82b0/d6b48c')
 //   sink(P)                                      the same everywhere: nobody knows how it got there
-//   bars(P, look, { along, tall }), bridge(P, { along, up })      along: whether it goes on away from whoever looks, and not from left to right
+//   bars(P, look, { along }), bridge(P, { along, up })      along: whether it goes on away from whoever looks, and not from left to right
 // How high one stands on each of them is in TOP in view/terrain.js.
 import * as THREE from 'three';
 import { GOLD, IRON, WOOD, box } from './ornament.js';
@@ -158,11 +158,11 @@ export function tree(P, look) {
 // ---- iron bars ----
 // They fill a gap in a wall, so they go the way it goes, and from one side of the square to the other to meet the next ones.
 const turnedBy = (P, along, make) => { if (!along) { make(P); return; } const o = new THREE.Group(); o.rotation.y = Math.PI / 2; P.hang(o); P.apart(o, () => make(P)); };
-export function bars(P, look, { along = false, tall = false } = {}) {
-  const H = tall ? 1.42 : 0.86, rails = tall ? [0.2, 0.75, 1.28] : [0.2, 0.66], iron = blend(IRON, 0x7a8cb0, 0.4);
+export function bars(P, look, { along = false } = {}) {
+  const H = 0.86, rails = [0.2, 0.66], iron = blend(IRON, 0x7a8cb0, 0.4);
   turnedBy(P, along, () => {
     P.add(look.trim, [-0.52, 0, -0.14, 0.52, 0.1, 0.14], (x, y, z) => box(0, 0.02, 0, 0.51, 0.05, 0.11, 0.03)(x, y, z), { detail: 32 });
-    P.add(iron, [-0.44, 0, -0.08, 0.44, H + 0.1, 0.08], (x, y, z) => { const q = (saw(x / 0.25 + 0.5) - 0.5) * 0.25, k = abs(x) - 0.44, r = hypot(q, z), tip = H - 0.02; return 0.85 * max(smax(r - 0.042 * (tall || y < tip - 0.12 ? 1 : 1 + 0.35 * bowl((y - tip + 0.06) / 0.06) - sm(tip - 0.06, tip + 0.08, y)), y - H - 0.05, 0.02), k); }, { detail: 42, shine: 0.4 });
+    P.add(iron, [-0.44, 0, -0.08, 0.44, H + 0.1, 0.08], (x, y, z) => { const q = (saw(x / 0.25 + 0.5) - 0.5) * 0.25, k = abs(x) - 0.44, r = hypot(q, z), tip = H - 0.02; return 0.85 * max(smax(r - 0.042 * (y < tip - 0.12 ? 1 : 1 + 0.35 * bowl((y - tip + 0.06) / 0.06) - sm(tip - 0.06, tip + 0.08, y)), y - H - 0.05, 0.02), k); }, { detail: 42, shine: 0.4 });
     P.add(dark(iron, 0.9), [-0.52, 0.1, -0.09, 0.52, H, 0.09], join(0.004, ...rails.map((h) => (x, y, z) => 0.9 * smax(max(abs(y - h) - 0.032, abs(z) - 0.034), abs(x) - 0.51, 0.018) - 0.012 * bowl((saw(x / 0.25 + 0.5) - 0.5) / 0.26))), { detail: 42, shine: 0.4 });
   });
 }

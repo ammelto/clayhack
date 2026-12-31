@@ -27,6 +27,7 @@ import * as shelf from '../models/shelf.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import { asOf, holdings, stepOf } from './claim.js';
 import { TOP, heightAt } from './dig.js';
+import { OFF } from './rigs.js';
 import { LOTS, bareOf, centreOf, clear, dueOn, emptyWorld, found, GROUND, handsFor, inTheWay, isTrim, isWild, liftAt, lieOf, middleOf, modelsOf, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, styleOf, survey, trimsLeft, wide, wildRoom, workOf } from './diorama.js';
 import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
@@ -87,7 +88,7 @@ export class Crew {
   }
   // What stands on this slab stays on it, and goes where it goes. The next one is another piece of work.
   forget() { for (const j of [...this.jobs]) this.leave(j); this.works.clear(); this.roads.clear(); this.low.clear(); this.plain(); }
-  get on() { const { slab, tall } = this.terrain; return slab.on && !tall; }
+  get on() { return this.terrain.slab.on; }
 
   // Twelve times a second.
   pose(t) {
@@ -291,10 +292,12 @@ export class Crew {
   unshow(w, n) { if (w.form?.n === n) this.ended(w); this.terrain.crowds.get(this.terrain.crowdKey(n ? w.parts[n - 1].model : w.base, w.home))?.take(`crew${w.id}:${n}`); this.stage.dirty = true; }
   strip(w) { for (const n of w.put.keys()) this.unshow(w, n); w.put.clear(); }
   drop(w) { this.strip(w); if (w.clay) this.terrain.slab.mark(w, 0); this.works.delete(w.id); }
-  // Somebody the hero can only sense may be inside the clay a piece stands on. They come first: it is pressed flat while they are there.
+  // From right behind the hero what stands between them and the camera would hide them: whether something so big at x, z does. null when it is not that near.
+  before() { const { close, angle, goal, back } = this.stage; if (!(close > 0.5)) return null; const a = Math.sin(angle), b = Math.cos(angle), far = OFF * back; return (x, z, r) => { const dx = x - goal.x, dz = z - goal.z, on = dx * a + dz * b; return on > -0.4 * r && on < far + r && Math.abs(dx * b - dz * a) < r + 0.5 + 0.2 * Math.max(0, on); }; }
+  // Somebody the hero can only sense may be inside the clay a piece stands on. They come first: it is pressed flat while they are there, and so is what hides the hero from a camera behind them.
   duck() {
-    const all = this.others(); for (const w of this.works.values()) if (w.put.size && w.job?.kind !== 'press') { const to = all.some((o) => Math.hypot(o.x - w.x, o.y - w.z) < w.r + 0.6 || (o.y < w.z && w.z - o.y < w.r + 1.3 && Math.abs(o.x - w.x) < w.r + 0.3)) ? 1 : 0; if (w.flat !== to) { w.flat += Math.max(-0.34, Math.min(0.34, to - w.flat)); if (Math.abs(w.flat - to) < 0.03) w.flat = to; this.place(w); } }
-    if (!all.length && !this.low.size) return; const low = new Map(); for (const o of all) for (const r of this.roads.values()) if (!r.job && !r.sink) r.steps.forEach((q, i) => { if (q[3] && r.put.has(i) && Math.hypot(o.x - q[0], o.y - q[1]) < 1.5) low.set(`${r.id}:${i}`, [r, i]); });
+    const all = this.others(), before = this.before(); for (const w of this.works.values()) if (w.put.size && w.job?.kind !== 'press') { const to = all.some((o) => Math.hypot(o.x - w.x, o.y - w.z) < w.r + 0.6 || (o.y < w.z && w.z - o.y < w.r + 1.3 && Math.abs(o.x - w.x) < w.r + 0.3)) || before?.(w.x, w.z, w.r) ? 1 : 0; if (w.flat !== to) { w.flat += Math.max(-0.34, Math.min(0.34, to - w.flat)); if (Math.abs(w.flat - to) < 0.03) w.flat = to; this.place(w); } }
+    if (!all.length && !this.low.size && !before) return; const low = new Map(); for (const r of this.roads.values()) if (!r.job && !r.sink) r.steps.forEach((q, i) => { if (q[3] && r.put.has(i) && (all.some((o) => Math.hypot(o.x - q[0], o.y - q[1]) < 1.5) || before?.(q[0], q[1], 0.3))) low.set(`${r.id}:${i}`, [r, i]); });
     for (const [k, [r, i]] of this.low) if (!low.has(k) && r.put.has(i) && !r.job && !r.sink && this.roads.get(r.id) === r) this.step(r, i); for (const [k, [r, i]] of low) if (!this.low.has(k) || !r.put.get(i).thin) this.step(r, i, { thin: 0.9 }); this.low = low;
   }
 }

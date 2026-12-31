@@ -35,8 +35,8 @@ describe('doors', () => {
     for (const name of LOOKS) { const top = (open) => { const list = pieces((P) => door(P, of(name), { open })), f = near(list), y = land(f, 0.15, 0); return list.find((p) => p.f(0.15, y, 0) < 0.01)?.color; }, frame = pieces((P) => door(P, of(name), { open: null })).map((p) => p.color); expect(frame, name).not.toContain(top(false)); expect(frame, name).toContain(top(true)); }
   });
   it('that are gone go the way the walls beside them do, once those have been seen, and nothing else tells', () => {
-    const at = (cells) => (x, y) => { const sym = cells[`${x},${y}`]; return sym ? { terrain: { sym } } : null; }, way = (cells, tall = false) => Terrain.prototype.across.call({ cell: at(cells), tall }, 5, 5);
-    expect(way({ '4,5': 'S_hwall' })).toBe('h'); expect(way({ '5,4': 'S_vwall', '5,6': 'S_vwall' })).toBe('v'); expect(way({ '6,5': 'S_hwall' }, true)).toBe('hi');
+    const at = (cells) => (x, y) => { const sym = cells[`${x},${y}`]; return sym ? { terrain: { sym } } : null; }, way = (cells) => Terrain.prototype.across.call({ cell: at(cells) }, 5, 5);
+    expect(way({ '4,5': 'S_hwall' })).toBe('h'); expect(way({ '5,4': 'S_vwall', '5,6': 'S_vwall' })).toBe('v'); expect(way({ '6,5': 'S_hwall' })).toBe('h');
     expect(way({})).toBe(''); expect(way({ '4,5': 'S_stone', '5,4': 'S_stone' })).toBe(''); expect(way({ '4,5': 'S_room', '6,5': 'S_corr' })).toBe('');
   });
 });

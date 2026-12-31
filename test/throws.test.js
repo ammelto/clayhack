@@ -52,7 +52,7 @@ describe('what is left of a bottle', () => {
 
 describe('on the set', () => {
   function scene(...things) {
-    const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), onPose: [], onView: [], onDeep: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} };
+    const stage = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), onPose: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, trail() {} };
     const terrain = new Terrain(stage), actors = new Actors(stage, terrain), director = new Director(), heard = []; let t = 0; actors.onCue = (c) => heard.push(c.do);
     const play = (events) => actors.play(director.take(events).steps), run = (n) => { while (n--) { t += 1 / 12; for (const f of stage.onPose) f(t); } }; play([...bare(), cell(3, 5, { who: HERO }), ...things]); run(8);
     const lies = (x, y = 5) => (terrain.squares.get(y * 80 + x)?.lying || []).length, marks = (kind) => terrain.memory.marks.filter((m) => m.kind === kind), size = () => { let n = 0; terrain.scene.traverse(() => n++); return n; }; return { stage, terrain, actors, play, run, lies, marks, heard, size };
