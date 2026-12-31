@@ -6,7 +6,7 @@ globalThis.Worker ??= class { postMessage() {} addEventListener() {} terminate()
 const { Stage } = await import('../src/view/stage.js'), { RIGS, OFF, facingOf } = await import('../src/view/rigs.js'), { Dial, IN, OUT } = await import('../src/view/zoom.js'), { SOUTH, TOP, heightAt, leftOf, lowAt, nearOf, sunkOf } = await import('../src/view/dig.js'), { decorFor, themeFor } = await import('../src/view/themes.js'), { read, stepKey } = await import('../src/ui/controls/schemes.js');
 
 function stage(over = {}) {
-  const at = new THREE.Vector3(4, 0, 7); return Object.assign(Object.create(Stage.prototype), { camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 180), scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, at, goal: at.clone(), wide: 1.05, room: 0, rig: RIGS.third, heading: false, deep: 0, yaw: 0, yawGoal: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, swung: false, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, ...over });
+  const at = new THREE.Vector3(4, 0, 7); return Object.assign(Object.create(Stage.prototype), { camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 180), scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, at, goal: at.clone(), room: 0, rig: RIGS.third, heading: false, deep: 0, yaw: 0, yawGoal: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, swung: false, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, ...over });
 }
 const there = (s) => { s.angle = s.angleGoal; s.tip = s.tipGoal; s.rig.place(s); return s.camera; }, Q = Math.PI / 2;
 // A room of 5 by 3 with a wall round it, in rock.

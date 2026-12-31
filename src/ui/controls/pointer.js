@@ -1,5 +1,5 @@
-// Mouse and touch on the dungeon. Click or tap to act, right-click or hold for the other thing, two fingers or the wheel to come closer.
-// Dragging goes round the hero. In first person the mouse is captured and turns the hero's head; without that, and with a finger, dragging does. Browsers only let
+// The mouse on the dungeon: click to act, right-click for the other thing, the wheel to come closer. What fingers do is in fingers.js.
+// Dragging goes round the hero. In first person the mouse is captured and turns the hero's head; without that, dragging does. Browsers only let
 // a page capture it on a click or a key press, so whatever the player does next is taken as leave to.
 const HOLD = 550, SLIP = 8, MOUSE = 0.0024, DRAG = 0.0052;
 
@@ -15,29 +15,27 @@ const allowed = () => navigator.userActivation?.isActive ?? true;      // the pl
 
 export class Pointer {
   // act(point, right) is told where; zoom(f) comes closer or steps back; look(dx, dy) turns the head, or goes round the hero; escaped() is called when the
-  // player presses Escape while the mouse is captured, which the browser keeps to itself.
-  constructor(view, { act, zoom, look, escaped }) {
+  // player presses Escape while the mouse is captured, which the browser keeps to itself. fingers: who hears of those (fingers.js).
+  constructor(view, { act, zoom, look, escaped, fingers }) {
     this.view = view; this.wanted = false; this.had = false; this.letting = false; this.asking = null; this.fails = 0; this.refuse(!view.requestPointerLock || matchMedia('(pointer: coarse)').matches);
-    const fingers = new Map(); let spread = 0, held = 0, ignore = false; const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    let from = null, ignore = false, finger = false;      // finger: the last thing that touched it was one, so the click that comes of it is not for the mouse
     const middle = () => { const b = view.getBoundingClientRect(); return { clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }; };
     view.addEventListener('pointerdown', (e) => {
-      if (this.locked) { if (e.button === 0 || e.button === 2) act(middle(), e.button === 2); return; }
-      const touch = e.pointerType === 'touch'; if (!fingers.size) ignore = false; if (!touch && e.button !== 0) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); clearTimeout(held);
-      if (fingers.size === 2) { spread = gap(); ignore = true; } else if (touch) held = setTimeout(() => { if (fingers.size === 1) { ignore = true; document.body.dataset.pressing = true; act(e, true); } }, HOLD);
+      finger = e.pointerType === 'touch'; if (finger) { fingers.down(e); return; } if (this.locked) { if (e.button === 0 || e.button === 2) act(middle(), e.button === 2); return; }
+      ignore = false; if (e.button === 0) from = { x: e.clientX, y: e.clientY };
     });
     view.addEventListener('pointermove', (e) => {
-      if (this.locked) return; const f = fingers.get(e.pointerId); if (!f) return; const dx = e.clientX - f.x, dy = e.clientY - f.y, far = Math.hypot(dx, dy) > SLIP; if (far) clearTimeout(held);
-      if (fingers.size < 2) { if ((far || f.looking) && !(ignore && !f.looking)) { if (!f.looking) { try { view.setPointerCapture(e.pointerId); } catch { /* it has been lifted */ } } f.looking = ignore = true; f.x = e.clientX; f.y = e.clientY; look(-dx * DRAG, dy * DRAG); } return; }
-      f.x = e.clientX; f.y = e.clientY; const now = gap(); if (spread) zoom(spread / now); spread = now;
+      if (e.pointerType === 'touch') { fingers.move(e); return; } if (this.locked || !from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (!ignore && Math.hypot(dx, dy) <= SLIP) return;
+      if (!ignore) { try { view.setPointerCapture(e.pointerId); } catch { /* it has been let go */ } } ignore = true; from.x = e.clientX; from.y = e.clientY; look(-dx * DRAG, dy * DRAG);
     });
-    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) view.addEventListener(t, (e) => { fingers.delete(e.pointerId); spread = 0; clearTimeout(held); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) view.addEventListener(t, (e) => { if (e.pointerType === 'touch') fingers.up(e, t !== 'pointerup'); else from = null; });
     // What a long touch opens may lie under the finger. Lifting it must not press anything there.
     for (const t of ['touchend', 'touchcancel']) document.addEventListener(t, () => setTimeout(() => { delete document.body.dataset.pressing; }, 80), { passive: true });
     view.addEventListener('click', async (e) => {
-      if (this.locked) return; if (ignore) { ignore = false; return; }
-      if (this.wanted && !this.refused && e.pointerType !== 'touch' && await this.lock()) return; act(e, false);
+      if (this.locked || finger) return; if (ignore) { ignore = false; return; }
+      if (this.wanted && !this.refused && await this.lock()) return; act(e, false);
     });
-    view.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType !== 'touch' && !this.locked) act(e, true); });
+    view.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!finger && !this.locked) act(e, true); });
     view.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.0018))); }, { passive: false });
     document.addEventListener('keydown', (e) => { if (e.isTrusted && !e.repeat && !/^(Escape|Meta|Control|Alt|Shift)$/.test(e.key)) this.take(); }, true);
     document.addEventListener('mousemove', (e) => { if (this.locked) look(e.movementX * MOUSE, -e.movementY * MOUSE); });

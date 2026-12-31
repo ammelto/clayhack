@@ -55,6 +55,19 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 | Space, Tab, Enter | wait and search, bag, what can be done here | as in NetHack |
 | NetHack's own `w` `a` `s` `d` | Alt and the letter | the letter |
 
+On a phone or a tablet the dungeon is the control pad:
+
+| | |
+|---|---|
+| Push with a thumb, anywhere | walk that way: one step for a flick, on and on while it is held. It slides along walls and into doorways, and stops when something hurts, turns up or comes close |
+| Tap | go there, fight, open. On the hero: use what is at their feet |
+| Touch and hold | what can be done there |
+| Pinch, twist, slide two fingers | closer or further, round the hero, more or less steeply |
+| When NetHack asks which way | push, and let go when the ring is on the right square. Or tap |
+
+The big button at the right changes with where the hero stands: `Pick up`, `Eat`, `Open`, `Go down`, and `Search` when there is nothing (hold it for ten turns). The dots at the left hold everything else, and a tap on the hero's health shows
+all of their card and the messages so far. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
+
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
 The Fire button puts your belt on the screen, and takes it away again. The quiver holds what is readied, and `f` still fires that at once. Click anything on the belt to
@@ -203,7 +216,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
   Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
-- `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `schemes.js` says what each key means and
+- `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `fingers.js` tells a tap from a push from a pinch, and `thumb.js` walks; `src/game/footing.js` bends a push along walls and says when a walk has to stop. `test/browser-thumb.js` plays fingers in a browser. `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
 - `src/view/zoom.js` is one dial, from inside the hero's head, through the game, to the slab on the table and the whole of it. How steeply the camera looks down (36° nearest, 44° as a rule, 66° furthest in the game, 70° on the
   map), how much of the map lies over the game and how much is left of the light of the imagination (`dream.js`) go by where the dial stands and by nothing else, so all of it is one motion, there and back. Where the game ends, at

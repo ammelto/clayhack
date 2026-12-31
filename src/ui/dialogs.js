@@ -1,7 +1,7 @@
 // Everything NetHack asks that is not a step on the map: menus, questions, typed answers, pages of text.
 // Each function shows one ask and calls answer() once. Keys go to `key(k)` of whatever is open.
 import { paint } from './paint.js';
-import { settings } from '../settings.js';
+import { settings, touch } from '../settings.js';
 import { isChoice } from '../game/spells.js';
 import { RING, stepKey, stepLabel } from './controls/schemes.js';
 import { cap, hot } from './hot.js';
@@ -162,6 +162,10 @@ export class Dialogs {
       form.onsubmit = (e) => { e.preventDefault(); this.answer(+input.value > 0 ? { key: '#', count: Math.floor(+input.value) } : { key: 'n' }); };
       this.open.typing = true; this.open.key = (k) => { if (k === '\x1b') this.answer({ key: 'q' }); return true; };
     };
+    if (/direction/i.test(q) && touch.matches) {      // the dungeon itself is the pad (controls/thumb.js)
+      box.classList.replace('small', 'hint'); box.classList.add('aim'); box.firstChild.remove(); box.append(el('p', '', `${q.replace(/\s*\[[^\]]*\]\s*$/, '')} Push and let go, or tap.`)); for (const [k, a] of [['.', 'Here'], ['<', 'Above'], ['>', 'Below'], ['\x1b', 'Never mind']]) box.append(this.button(a, () => say(k), 'btn'));
+      return { through: true, click: () => {}, key: (k) => { say(k); return true; } };
+    }
     if (/direction/i.test(q)) {
       const pad = el('div', 'pad'); for (const [k, a] of [['y', '↖'], ['k', '↑'], ['u', '↗'], ['h', '←'], ['.', '•'], ['l', '→'], ['b', '↙'], ['j', '↓'], ['n', '↘']]) { const b = this.button(a, () => say(k === '.' ? k : stepKey(RING.indexOf(k), false, this.facing()))); b.setAttribute('aria-label', { y: 'up left', k: 'up', u: 'up right', h: 'left', '.': 'here', l: 'right', b: 'down left', j: 'down', n: 'down right' }[k]); b.append(cap(k === '.' ? k : stepLabel(RING.indexOf(k), settings.get('controls')))); pad.append(b); }
       box.append(pad); for (const [k, a] of [['<', 'Above'], ['>', 'Below']]) foot.append(this.button(a, () => say(k), 'btn', k));
@@ -173,10 +177,10 @@ export class Dialogs {
     if (!/n/.test(ask.choices || '')) foot.append(this.button('Never mind', () => say('\x1b'), 'btn', '\x1b')); box.append(foot);
     return { key: (k) => { if (k === '\r' && ask.initial) say(ask.initial); else if (/^\d$/.test(k) && /#/.test(ask.choices || '')) howMany(k); else if (!ask.choices || ask.choices.includes(k) || k === '\x1b') say(k); return true; } };
   }
-  pause(ask, box) { box.classList.add('hint'); box.append(this.button('Click or press a key to carry on', () => this.answer({}), 'plain')); return { through: true, click: () => this.answer({}), key: () => { this.answer({}); return true; } }; }
+  pause(ask, box) { box.classList.add('hint'); box.append(this.button(touch.matches ? 'Tap to carry on' : 'Click or press a key to carry on', () => this.answer({}), 'plain')); return { through: true, click: () => this.answer({}), key: () => { this.answer({}); return true; } }; }
   // Aiming. The buttons are NetHack's own keys for jumping from one interesting thing to the next.
   position(ask, box) {
-    box.classList.add('hint', 'aim'); box.append(el('p', '', 'Choose a spot: click it, or move with the arrows and press Enter')); const go = (k) => this.answer({ key: k }); box.append(this.button('Here', () => go('.'), 'btn main', '\r'));
+    box.classList.add('hint', 'aim'); box.append(el('p', '', touch.matches ? 'Tap a spot, or push the marker there' : 'Choose a spot: click it, or move with the arrows and press Enter')); const go = (k) => this.answer({ key: k }); box.append(this.button('Here', () => go('.'), 'btn main', '\r'));
     for (const [k, label] of [['m', 'Creature'], ['o', 'Thing'], ['d', 'Door'], ['<', 'Way up'], ['>', 'Way down'], ['@', 'Me']]) { const b = this.button(label, () => go(k), 'btn', k, false); b.title = `Next: ${label.toLowerCase()} (${k})`; box.append(b); }
     box.append(this.button('Never mind', () => this.answer({ key: '\x1b' }), 'btn', '\x1b')); return { through: true, click: (at) => this.answer(at), key: (k) => { this.answer({ key: k === '\r' ? '.' : k }); return true; } };
   }

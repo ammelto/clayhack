@@ -8,7 +8,7 @@ const { dive } = await import('../src/view/dive.js'), { RIGS } = await import('.
 let now = 0; beforeEach(() => { now = 1000; vi.spyOn(performance, 'now').mockImplementation(() => now); }); afterEach(() => vi.restoreAllMocks());
 function stage(over = {}) {
   const s = Object.create(Stage.prototype), camera = new THREE.PerspectiveCamera(30, 1.6, 0.5, 180), at = new THREE.Vector3(4, 0, 7);
-  return Object.assign(s, { camera, scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, lead: null, covered: false, at, goal: at.clone(), wide: 1.05, room: 0, rig: RIGS.third, heading: false, deep: 0, yaw: 0.4, yawGoal: 0.4, pitch: -0.28, floor: 0, floorGoal: 0, lunge: 0, jabIn: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, swung: false, time: 0, onView: [], onDeep: [], heat: {}, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, mood() {}, air() {}, dirty: false, ...over });
+  return Object.assign(s, { camera, scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, lead: null, covered: false, at, goal: at.clone(), room: 0, rig: RIGS.third, heading: false, deep: 0, yaw: 0.4, yawGoal: 0.4, pitch: -0.28, floor: 0, floorGoal: 0, lunge: 0, jabIn: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, swung: false, time: 0, onView: [], onDeep: [], heat: {}, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, mood() {}, air() {}, dirty: false, ...over });
 }
 // So many seconds of the game's clock, without the drawing.
 const run = (s, seconds, each = () => {}) => { for (let i = 0; i < seconds * 60; i++) { now += 1000 / 60; if (!s.lead?.(1 / 60)) { s.settle(); s.dial.step(1 / 60); } s.sink(); each(); } };
