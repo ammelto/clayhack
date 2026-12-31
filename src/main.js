@@ -8,6 +8,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
+import { lessons } from './game/tutorial.js';
 import { earned } from './game/earned.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
@@ -74,9 +75,9 @@ const pile = new Pile({ can: () => !!heap?.warm() && !settings.get('text') && !!
 const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(false), hud: touch.matches ? innerHeight - 8 : $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
 const map = new TowerMap({ hero, walk: (x, y) => { going = { x, y }; } });
 // The spell book. What the player does while NetHack asks for a spell, other than picking one, happens `later`: as soon as that menu is out of the way.
-let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
+let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (tight()) reading.close(); if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
 // The belt, which works the same way.
-const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: () => director.state.shots, then: (f) => { later = f; }, room: beltRoom, opened: () => { if (spells.open && tight()) book.close(); }, send: (make) => { if (session?.ask?.kind === 'command') session.answer(make()); else if (!session?.ask) later = () => session.answer(make()); } });
+const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: () => director.state.shots, then: (f) => { later = f; }, room: beltRoom, opened: () => { if (tight()) reading.close(); if (spells.open && tight()) book.close(); }, send: (make) => { if (session?.ask?.kind === 'command') session.answer(make()); else if (!session?.ask) later = () => session.answer(make()); } });
 // Everything else there is to throw, in the pouch at the end of the belt. It opens where the belt is, and borrows the picture of an open box.
 const pouch = new Pouch({ belt, view: () => (box.warm() ? box.view : null), room: beltRoom, tossed: () => panel.view?.cheer('else') });
 // Where the book may go: at the right, between the top of the window and the buttons. A list of what the hero carries that is always open is in the way
@@ -130,8 +131,15 @@ function fail(text, e) { console.error(e); $('troubleText').textContent = text; 
 const CHOICES = { disclose: '+i +a +v +g +c +o', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
+// NetHack lays the hero's own things aside for the length of its tutorial, and no file of its has them: whoever went on from the middle of it would come out
+// without them. So a tutorial that was left starts over instead, with the same hero. Nothing is lost by it but a few steps.
+const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = false;
+async function leaveTutorial() { session.stop(); session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); await storage.saveGame(record({})); await title(); }
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
-function check(now) { if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command' || (!now && (++moves < 12 || performance.now() - checked < 8000))) return; moves = 0; checked = performance.now(); session.checkpoint(); }
+function check(now) {
+  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught && !inTutorial()) now = true; taught = inTutorial();      // out of the tutorial: from here on there is something to lose
+  if (!now && (++moves < 12 || performance.now() - checked < 8000)) return; moves = 0; checked = performance.now(); session.checkpoint();
+}
 
 // The whole dungeon: NetHack's #overview, asked for as a menu.
 function openMap() { if (dialogs.open?.keeps) { dialogs.open.keeps.leave(openMap); return; } if (session?.ask?.kind !== 'command' || dialogs.open) { if (!dialogs.open) hud.say(['Answer the question first, then look at the map.']); return; } press('m'); press('\x0f'); }
@@ -193,7 +201,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onCrash(m) { session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
-  session.start({ options: { legacy: true, ...options }, choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
+  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
 }
 
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
@@ -206,7 +214,7 @@ async function farewell(m) {
 }
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -263,7 +271,7 @@ const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.ki
 // Safari takes a finger that comes in from the side of the screen for one that wants to go back to the last page. On the dungeon, the map and the rack it does not.
 document.addEventListener('touchstart', (e) => { const { clientX: x } = e.changedTouches[0]; if (e.cancelable && (x < 28 || x > innerWidth - 28 || e.touches.length > 1) && !e.target.closest('button, input, a, .card, dialog') && e.target.closest('#view, .floors, #cast')) e.preventDefault(); }, { passive: false });
 // What is under the thumb follows where the hero stands.
-const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || session?.ask?.kind !== 'command' || !!dialogs.open; };
+const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || (playing?.lessons && inTutorial()) || session?.ask?.kind !== 'command' || !!dialogs.open; };
 if (stage) picture($('corner').querySelector('img'), { kind: 'object', name: 'sack', cls: 'tool', color: 3 });
 const looked = (dx, dy) => { const s = settings.get('lookSpeed'); if (stage.first) stage.gaze(dx * s, dy * s); else if (playable()) stage.swing(dx * s, dy * s); };
 const pointer = new Pointer($('view'), {
@@ -313,7 +321,7 @@ const gamepad = new Gamepad({
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } press(dialogs.open?.bag ? '\x1b' : b.closest('#pad') ? (RING.includes(b.dataset.key) ? stepKey(RING.indexOf(b.dataset.key), false, stage.facing) : walk(b.dataset.key)) : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
-$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (!session?.save()) hud.say(['Answer the question first, then save.']); };
+$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (session && inTutorial()) leaveTutorial(); else if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('mapButton').onclick = openMap;
 // The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
 $('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
@@ -322,7 +330,7 @@ let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('
 let then = null; const ask = (go) => { if (!saved) { go(); return; } then = go; $('sure').showModal(); }; $('play').onclick = () => ask(() => choose());
 $('titleScreen').onclick = (e) => { if (e.target !== $('titleScreen') || !small()) return; const n = titleSet.who(e.clientX, e.clientY); if (n !== null) choose(n, true); };
 $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
-$('resume').onclick = () => begin(saved.options || {}, saved);
+$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, lessons: settings.get('controls') === 'classic' ? undefined : 'clayhack' }) : begin(saved.options || {}, saved));
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // The game does not wait for the camera, and the camera hurries when somebody plays on.

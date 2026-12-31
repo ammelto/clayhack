@@ -10,6 +10,7 @@ import { TRAP } from '../game/state.js';
 import { customColor, letter } from './letters.js';
 import { COLS, ROWS, STATUS } from '../protocol.js';
 import * as glyphs from './glyphs.js';
+import { pageIn, withPages } from './pages.js';
 
 // Fixed for this game, and passed as NETHACKOPTIONS.
 const DEFAULTS = {
@@ -68,7 +69,8 @@ export class Host {
 
   // Settings kept from an earlier game win over the ones a new player starts with.
   // number: this game's own. The dungeon comes out of it, and nothing else does. seed: for tests, which want everything else to be the same again too.
-  async start({ options = {}, choices = {}, files = {}, seed, number = seed, said = [] } = {}) {
+  // pages: levels of our own, in place of NetHack's (pages.js).
+  async start({ options = {}, choices = {}, files = {}, pages = null, seed, number = seed, said = [] } = {}) {
     this.said = [...said];
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     const chance = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : () => globalThis.crypto.getRandomValues(new Int32Array(1))[0], fresh = !Object.keys(files).some((f) => f.startsWith('/save/') || LEVEL.test(f));
@@ -83,7 +85,7 @@ export class Host {
       }],
       onRuntimeInitialized: () => {
         // NetHack's own files are unpacked by now, and the game has not started.
-        M.FS.writeFile('/.nethackrc', RC(choices));
+        M.FS.writeFile('/.nethackrc', RC(choices)); if (pages) M.FS.writeFile('/nhdat', withPages(M.FS.readFile('/nhdat'), pages));
         this.wizard = options.playmode === 'debug'; if (this.wizard) M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
         try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
         for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
@@ -210,15 +212,9 @@ export class Host {
   shim_getmsghistory() { return ''; }
   shim_get_color_string() { return ''; }
   message(text) { if (text?.trim()) { this.said.push(text); if (this.said.length > 200) this.said.shift(); this.emit('message', { text }); this.lastWords = [...this.lastWords.slice(-7), text]; } }
-  // NetHack's help pages are packed into one file, nhdat: a line of totals (the second is how many pages), then a
-  // line for each page with its name and where it starts, then the pages themselves.
   shim_display_file(name, complain) {
-    const FS = this.M.FS, decode = (b) => new TextDecoder('latin1').decode(b); let text;
-    try { text = decode(FS.readFile('/' + name)); } catch {
-      const all = decode(FS.readFile('/nhdat')), top = all.split('\n', 1)[0], count = +top.trim().split(/\s+/)[1];
-      const pages = all.slice(top.length + 1).split('\n', count).map((l) => /^.(\S+)\s+(\d+)$/.exec(l)).filter(Boolean).map((m) => [m[1], +m[2]]), i = pages.findIndex((p) => p[0] === name);
-      if (i >= 0) text = all.slice(pages[i][1], pages[i + 1]?.[1]);
-    }
+    const FS = this.M.FS; let text;
+    try { text = new TextDecoder('latin1').decode(FS.readFile('/' + name)); } catch { text = pageIn(FS.readFile('/nhdat'), name); }
     if (!text) { if (complain) this.message(`There is no page called ${name}.`); return; }
     return this.ask('text', { lines: text.replace(/\t/g, '        ').split('\n') }).then(() => {});
   }
