@@ -164,10 +164,10 @@ export class Host {
   shotsAre() { this.shots = []; this.M._clay_shots?.(); const now = JSON.stringify(this.shots); if (now === (this.shotsWas ?? '[]')) return; this.shotsWas = now; this.emit('shots', { items: this.shots }); }
   // NetHack's perm_invent option: a list of the hero's things that stays open. null when it is off.
   packIs(items) { const now = JSON.stringify(items); if (now === (this.packWas ?? 'null')) return; this.packWas = now; this.emit('pack', { items }); }
-  // Files worth keeping whatever becomes of this game: high scores, bones and options.
+  // Files worth keeping whatever becomes of this game: high scores, bones, ghosts (clay_leave_ghost in bones.c) and options.
   keepsakes() {
     const FS = this.M.FS, files = {};
-    for (const f of FS.readdir('/')) if (/^(record|logfile|\.nethackrc|bon.+)$/.test(f)) try { let b = FS.readFile(`/${f}`); if (f === '.nethackrc') b = new TextEncoder().encode(new TextDecoder().decode(b).replace(ONCE, '')); if (b.length) files[`/${f}`] = b; } catch { /* not a file */ }
+    for (const f of FS.readdir('/')) if (/^(record|logfile|\.nethackrc|bon.+|ghost\d.+)$/.test(f)) try { let b = FS.readFile(`/${f}`); if (f === '.nethackrc') b = new TextEncoder().encode(new TextDecoder().decode(b).replace(ONCE, '')); if (b.length) files[`/${f}`] = b; } catch { /* not a file */ }
     return files;
   }
   // The game so far, in case the tab is closed. NetHack puts it together again itself, as after a crash.

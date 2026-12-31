@@ -204,8 +204,8 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       else if (m.ask.kind === 'command' && map.noting) { map.noting = false; openMap(); }      // back to the floor the note is on
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
-    onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = { ...keep, ...kept }); },
-    onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
+    onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = storage.carry(keep, kept)); },
+    onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = storage.carry(keep, m.keep)); },
     async onOver(m) {
       falls = null;
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
@@ -250,7 +250,7 @@ function act(a) {
   if (map.away) { map.skip(); return; }
   const o = dialogs.open; if (o?.walks) { if (o.own?.(a)) return; if (o.book && a.key === '\x1b') book.close(); else o.keeps.leave(() => act(a)); return; }
   switch (a.do) {
-    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.hold(a.step))); break; case 'go': press(walk(RING[a.way])); break; case 'bag': press('i'); break; case 'view': settings.set('view', stage.following ? 'third' : 'follow'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'go': press(walk(RING[a.way])); break; case 'bag': press('i'); break; case 'view': settings.set('view', stage.following ? 'third' : 'follow'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -274,7 +274,7 @@ function zoomed(f) {
 // A thumb that walks. Where it points is bent a little, along walls and through doorways, and it stops by itself when something happens (game/footing.js).
 let walked = null; const playable = () => !!session && document.body.dataset.screen === 'play' && !map.away && !trip && !card.open;
 const thumb = new Thumb({
-  now: () => { const ask = session?.ask; return { ready: !!ask, bearing: stage.bearing, lags: stage.lags, does: !playable() || !ask ? null : asksWay(ask) ? 'aim' : ask.kind === 'position' ? 'spot' : dialogs.open ? (dialogs.open.walks ? 'walk' : null) : ask.kind === 'command' ? 'walk' : null }; },
+  now: () => { const ask = session?.ask; return { ready: !!ask, bearing: stage.bearing, does: !playable() || !ask ? null : asksWay(ask) ? 'aim' : ask.kind === 'position' ? 'spot' : dialogs.open ? (dialogs.open.walks ? 'walk' : null) : ask.kind === 'command' ? 'walk' : null }; },
   go(way, lean) { const ask = session?.ask; if (!ask) return; const walks = !asksWay(ask) && ask.kind !== 'position', to = walks ? bend(director.state, way, lean) : way; walked = walks ? watch(director.state, to) : null; act({ do: 'go', way: to }); if (walks && !settings.get('walked')) { settings.set('walked', true); handy(); } },
   aim: (way) => actors.point(way, 0),
   show(at) { const e = $('thumb'); e.hidden = !at; if (!at) return; e.dataset.state = at.state; e.style.translate = `${at.x}px ${at.y}px`; e.firstChild.style.translate = `${at.dx}px ${at.dy}px`; },
@@ -328,7 +328,7 @@ const gamepad = new Gamepad({
     const ask = session?.ask; if (!ask) return gamepad.held; return ask.kind === 'command' && !dialogs.open ? 'play' : asksWay(ask) ? 'way' : ask.kind === 'position' ? 'spot' : 'dialog';
   },
   ready: () => !!session?.ask || document.body.dataset.screen !== 'play', act, pair: keyboard.pair, wheel: new Wheel($('game')), point: (s) => actors.point(s),
-  menu(step) { const me = director.state.cursor; if (!me) return; const [dx, dy] = step === null ? [0, 0] : DELTA[ahead(step, stage.hold(step))]; at({ x: me.x + dx, y: me.y + dy }, true); },
+  menu(step) { const me = director.state.cursor; if (!me) return; const [dx, dy] = step === null ? [0, 0] : DELTA[ahead(step, stage.facing)]; at({ x: me.x + dx, y: me.y + dy }, true); },
   look: (x, y) => { if (Math.abs(x) > Math.abs(y)) stage.swing(x * 0.0032, 0); else zoomed(Math.exp(y * 0.0015)); },
   move: (way) => { const t = top(); if (t) move(t, way); },
   press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },

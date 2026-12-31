@@ -1592,8 +1592,10 @@ mklev(void)
     reseed_random(rn2_on_display_rng);
 
     init_mapseen(&u.uz);
-    if (getbones())
+    if (getbones()) {
+        clay_ghosts(TRUE);
         return;
+    }
 
     clay_arrive();
     gi.in_mklev = TRUE;
@@ -1604,6 +1606,7 @@ mklev(void)
 
     reseed_random(rn2);
     reseed_random(rn2_on_display_rng);
+    clay_ghosts(FALSE); /* with dice of their own: the level stays as it is */
 }
 
 void

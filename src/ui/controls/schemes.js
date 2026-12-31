@@ -68,11 +68,11 @@ export function keysFor(scheme, touch) {
   const modern = scheme === 'clayhack';
   if (touch) return [
     ['Walk, fight, push', 'Push with a thumb, anywhere'], ['Go there, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ['Use what is at my feet', 'Tap the hero'], ['Search for ten turns', 'Hold Search'],
-    ['Closer, further, the map', 'Pinch'], ['Walk behind the hero', 'Pinch as close as it goes'], ['Go round the hero', 'Twist or slide two fingers'], ['All of the messages', 'Tap your health'],
+    ['Closer, further, the map', 'Pinch'], ['Right up to the hero', 'Pinch as close as it goes'], ['Go round the hero', 'Twist or slide two fingers'], ['All of the messages', 'Tap your health'],
   ];
   return [
     ['Walk', modern ? 'W A S D or arrows, two at once for a diagonal' : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
-    ['Go round the hero', 'Drag'], ['Closer, further', 'The wheel'], ['Walk behind the hero', 'The wheel, as close as it goes'],
+    ['Go round the hero', 'Drag'], ['Closer, further', 'The wheel'], ['Right up to the hero', 'The wheel, as close as it goes'],
     [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
     ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, Map, or as far out as it goes'], ['Any command', modern ? '/ or #, and its name' : '#, and its name'], ...(modern ? [['The commands w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
   ];

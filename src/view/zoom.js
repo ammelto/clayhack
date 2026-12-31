@@ -1,6 +1,6 @@
 // The one dial there is, from close behind the hero's head to the slab on the sculptors' table: how much there is in the picture, as a part of what there is as a rule (1). Everything that changes on the way
 // (how steeply one looks down, how much of a dream it is, when the dungeon turns into a slab) goes by where the dial stands and by nothing else, so that it is one motion, there and back.
-//   HEAD right behind the hero's head, going along with them ... IN close by ... 1 as usual ... OUT furthest off in the game ... SLAB the map ... and on to the whole of the slab, and the rack (tower.js)
+//   HEAD right up to the hero ... IN close by ... 1 as usual ... OUT furthest off in the game ... SLAB the map ... and on to the whole of the slab, and the rack (tower.js)
 // It rests anywhere but between HEAD and IN, and between OUT and SLAB: there it goes on by itself to where it was going, or back, if it was only nudged.
 export const ABOVE = 1.22;      // how far down one looks at the slab on the table, by itself
 export const HEAD = 0.33, IN = 0.6, OUT = 2.2, SLAB = 3.7, NUDGE = 0.25, REST = 160;      // REST: how long the wheel has to be still, in milliseconds, before it does
