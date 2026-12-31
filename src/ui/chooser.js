@@ -56,6 +56,8 @@ export class Chooser {
   pick(n) { this.root.dataset.step = 'hero'; this.set({ role: ROLES[n].role }); }
   next(by) { this.pick((ROLES.findIndex((r) => r.role === this.who.role) + by + ROLES.length) % ROLES.length); }
   back() { if (this.root.dataset.more === 'true') this.unfold(false); else if (this.small() && this.root.dataset.step === 'hero') this.cast(); else this.leave(); }
+  // Pulled away, on a small screen: from a hero to the shelf, and from the shelf to the title.
+  shut() { if (this.root.dataset.step === 'hero') this.cast(); else this.leave(); }
   // What few ever change is out of the way on a small screen.
   unfold(on) { this.root.dataset.more = on; this.opts.textContent = on ? 'Done' : 'More'; this.root.scrollTop = 0; }
   steer(v) { this.controls = v; this.hands.mark(v); }

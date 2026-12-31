@@ -23,6 +23,7 @@ import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
 import { Box } from './ui/box.js';
 import { Cast, Chooser } from './ui/chooser.js';
+import { Drawers } from './ui/drawer.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
@@ -339,11 +340,25 @@ const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () =>
 const shown = () => document.body.dataset.screen, cast = new Cast($('cast'), { spot: (n) => (titleSet.trip || titleSet.seat !== 'cast' ? null : titleSet.spot(n)), pick: (n) => chooser.pick(n), swipe: (by, x, y) => { if (titleSet.seat === 'cast') return; if (by) chooser.next(by); else { const n = titleSet.who(x, y); if (n !== null && n !== titleSet.seat) chooser.pick(n); } } });
 // Keep the rack, and whoever stands close by, clear of the buttons and of the form: beside them or above them, also when a phone is turned.
 function frame() {
-  const on = shown(); if (on !== 'title' && on !== 'hero') return; const box = (on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen')).getBoundingClientRect(), side = small() ? innerWidth > innerHeight : on === 'hero', px = side ? Math.round(innerWidth - box.left) : 0;
+  const on = shown(); if (on !== 'title' && on !== 'hero') return; const e = on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen'), box = { left: e.offsetLeft, top: e.offsetTop }, side = small() ? innerWidth > innerHeight : on === 'hero', px = side ? Math.round(innerWidth - box.left) : 0;
   Object.assign(titleSet, { small: small(), beside: px / innerWidth, under: side ? 0 : Math.max(0, Math.min(0.8, (innerHeight - box.top) / innerHeight)) }); stage.aside(px);
 }
 titleSet.placed = () => { if (shown() === 'hero') requestAnimationFrame(() => cast.lay()); };
 new ResizeObserver(() => frame()).observe($('heroScreen')); addEventListener('resize', () => { frame(); if (shown() === 'hero' && !small() && titleSet.seat === 'cast') { chooser.root.dataset.step = 'hero'; chooser.set({}); } });
+// Whatever comes up for fingers can be pulled away again. For most of it that is what Escape does; a number that was begun, or something being typed, goes first then, so it may take two.
+const leave = () => { document.activeElement?.blur?.(); const o = dialogs.open; if (!o) return; dialogs.key('\x1b'); if (dialogs.open === o) dialogs.key('\x1b'); };
+new Drawers([
+  { on: 'dialog.card', shut: (d) => d.close() },
+  { on: '#heroScreen', way: () => (!small() ? null : innerWidth > innerHeight ? 'right' : 'down'), shut: () => chooser.shut(), again: true },
+  { on: '.towerbox.folded .floorcard', way: () => 'up', stays: true, shut: () => map.fold(false) }, { on: '.towerbox:not(.beside) .floorcard', shut: () => map.fold(true), again: true },
+  { on: '#dialog > .card:not(.near, .hint)', shut: leave }, { on: '#dialog > .bag:not(.back)', but: '.thing:not(.pouch .thing, .counter .thing)', shut: leave }, { on: '#dialog > .box', but: '.thing', shut: leave },
+  { on: '#dialog > .pile', parts: (e) => [e, ...document.querySelectorAll('.pileview')], shut: () => { leave(); heap?.end(); } },
+  { on: '#spells', shut: () => book.close() }, { on: '#belt', shut: () => panel.close() }, { on: '#tools', way: () => (trayed() ? 'down' : null), parts: () => [...$('tools').children].filter((b) => b.id !== 'cameraButton'), shut: () => tray(false) },
+  { on: '#hud.open', way: () => (touch.matches ? 'up' : null), shut: (e) => e.classList.remove('open') },
+], { calm: () => matchMedia('(prefers-reduced-motion: reduce)').matches });
+// A keyboard on the screen covers what is at the bottom of it, and the phone slides the page up as well, to show what is typed. A drawer stands on what is really to be seen, and is no higher than that.
+const pane = globalThis.visualViewport, stand = () => { const all = innerHeight, typing = pane.scale < 1.05 && all - pane.height > 120, { style, dataset } = document.body; dataset.typing = typing; style.setProperty('--keys', `${typing ? Math.max(0, Math.round(all - pane.height - pane.pageTop)) : 0}px`); style.setProperty('--seen', typing ? `${Math.round(pane.height)}px` : '100dvh'); };
+for (const t of ['resize', 'scroll']) pane?.addEventListener(t, stand);
 let looking = false; function choose(n = null, look = false) { looking = look; finale.close(); show('hero'); chooser.open(n); }
 function scores() {
   const list = readScores(keep['/record']), t = $('scoreList'); show('scores');

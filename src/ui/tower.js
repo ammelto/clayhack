@@ -49,7 +49,7 @@ export class TowerMap {
   show(ask, answer) {
     this.clear(); if (this.leaving) this.finish(); this.ask = ask; this.answer = answer; this.plan = this.atlas.tower = build(ask.items, this.atlas.tower);
     this.box = el('div', 'towerbox'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', 'The dungeon so far');
-    this.floors = el('div', 'floors'); this.floors.append(this.hint = el('p', 'hint')); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.box.append(this.view.canvas, this.floors, this.card); this.hands();
+    this.floors = el('div', 'floors'); this.floors.append(this.hint = el('p', 'hint')); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.card.addEventListener('click', () => { if (this.box?.classList.contains('folded')) this.fold(false); }); this.box.append(this.view.canvas, this.floors, this.card); this.hands();
     this.buttons = this.plan.floors.map((f, i) => { const b = el('button', `floor${f.blank ? ' blank' : ''}${f.here ? ' here' : ''}`); b.type = 'button'; b.setAttribute('aria-label', `${nameOf(f)}${f.here ? ', you are here' : ''}`); b.append(el('b', '', f.title.replace('Level ', ''))); if (f.note) b.append(el('i', '', f.note)); b.onclick = () => this.visit(i); this.floors.append(b); return b; });
     // Each wing has its name above it.
     this.names = [...new Map(this.plan.floors.filter((f) => !SIDE.includes(f.dungeon)).map((f) => [f.dungeon, f])).keys()].map((name) => { const own = this.plan.floors.map((f, i) => [f, i]).filter(([f]) => f.dungeon === name), top = own.reduce((a, b) => (b[0].row < a[0].row ? b : a))[1], e = el('span', 'wing', name); this.floors.append(e); return [e, top]; });
@@ -94,6 +94,8 @@ export class TowerMap {
     const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = touch.matches ? (this.over ? 'Drag to move about. Pinch to come closer, twist to turn.' : 'Drag to turn it. Pinch to come closer.') : this.over ? 'Drag to look around. Scroll in on the hero to go back to the game, or out to the Slab Rack. Right-drag to move. Double-click to straighten.' : 'Drag to turn it. Scroll to come closer. The arrow keys go from slab to slab.';
     if (this.over) this.view.fit(w, h, w / 2, (h - this.card.offsetHeight - 10) / 2); else this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3);
   }
+  // On a small screen the card can be put away, all but its name, and the map has the room. It is still the map: a tap on the name, or a pull, brings the card back.
+  fold(on) { if (!this.box) return; this.box.classList.toggle('folded', on); this.refit(); }
   // Keep the buttons over their floors.
   follow() {
     if (!this.box) return; const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
