@@ -304,6 +304,8 @@ const pointer = new Pointer($('view'), {
 function squareAt(x, y) { return (stage.following && stage.bodyAt(x, y, (i, j) => actors.tall(i, j))) || stage.squareAt(x, y); }
 // "In what direction?" The arrows round the hero (view/ways.js), and the one under the mouse.
 if (actors) actors.ways.asked = () => { const ask = session?.ask; return playable() && asksWay(ask) ? { ways: waysIn(ask.query).ways, keys: touch.matches || document.body.dataset.pad ? null : wayKeys(settings.get('controls')) } : null; };
+// What lies over the dungeon then: they keep clear of it.
+if (actors) actors.ways.covers = () => { const v = $('view').getBoundingClientRect(); return [...document.querySelectorAll('#words, #kit button, #hp, #pw, #moods, #pack, #spells, #belt')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left - v.left, top: r.top - v.top, right: r.right - v.left, bottom: r.bottom - v.top })); };
 $('view').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && actors) $('view').style.cursor = actors.ways.on && actors.ways.hover(e.clientX, e.clientY) ? 'pointer' : ''; });
 // Towards the square that was clicked.
 function wayTo(sq) {
