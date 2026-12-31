@@ -41,7 +41,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - An ending in clay: the hero goes into the kiln, and then into the middle of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands there in the evening, or at night if you got far, with three lamps on it.
 - A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
 - A building in the middle of it that belongs to the hero's class: a tower for the Wizard, a cave for the Caveman, a city for the Tourist, thirteen in all. It starts as a ruin and grows with each of NetHack's eight great deeds, and so does the land of that class around it. All eight make it a rainbow, and vows kept change that one further. Everything NetHack says at the end is on some treasure there.
-- `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building.
+- `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building. It is copied with a name, as Discord writes links (`[Ann the Valkyrie ascended](…)`), so that nobody there sees how long it is. Under it is a button for the plain link.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -313,7 +313,13 @@ checks this too.
 ## Shared dungeons
 
 Chats do not run a page, they only read its head, so the words and the picture of a card have to come from a server. `server/share.js` is that
-part. It takes a web `Request` and gives a `Response`, needs no database and no packages, and lays the card together in plain JavaScript from
+part. It takes a web `Request` and gives a `Response`, and needs no database and no packages.
+
+The picture is of the real sculpture. No server can draw that, so `Share` has the player's own browser do it (`photo()` in `src/view/sculpture/view.js`): on the left the hero as they were, over a slab with how far they got
+(`portrait.js`), and on the right the whole diorama. It is sent along when the link is made, and `server/shelf.js` keeps it in a folder (`SHARED`). Anybody can send one, so it has to be a JPEG of the right size for a link that can be
+read, the first one for a link stays, each sender may only send so many in an hour, and the oldest go when there is no more room (1 GB).
+
+A link without such a picture, because it is from before there were any, or the sending failed, or the folder is gone, has a card that the server lays together in plain JavaScript from
 pictures of the real clay in `server/art`: the building of each class at every stage, the prizes, the heroes, and all that can be slain.
 
 - `npm start` runs it with the built site on plain Node, which is how it is [hosted](#hosting). `PORT` says where (8080). Set `SITE` (`https://example.com`) if a proxy in front hides the real address.
@@ -395,6 +401,7 @@ docker build -t clayhack . && docker run --rm -p 8080:8080 clayhack
 The service needs these settings, which are kept in Railway:
 
 - `SITE` is `https://clayhack.melton.io`. The pictures of shared links are looked for there. The home page has that address in its head too (`index.html`), for its own picture.
+- `SHARED` is the folder for the pictures of shared dungeons, on a volume, so that they outlive a deploy. Railway gives a volume to root, so `RAILWAY_RUN_UID` has to be `0`.
 - The health check is `/`.
 - Sleeping is off, since the first visitor to a sleeping service can get an error, and a chat only asks for a card once.
 - The CDN is on. It keeps the built files and the cards. The page of a shared dungeon is `no-cache`, so that is always made afresh.

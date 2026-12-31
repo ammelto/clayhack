@@ -149,6 +149,12 @@ export class Stage {
   }
 
   // A copy of the picture as it is now.
+  // A picture so many dots wide and high, however big the window is: of a guest's scene (lend), once set() has put everything where it is to be, or of a small scene of its own: { scene, camera }.
+  // Afterwards the guest has to resize() it back and draw it.
+  photo(w, h, set, own = null) {
+    const { renderer: r, guest: g } = this, c = document.createElement('canvas'), x = c.getContext('2d'); r.setPixelRatio(Math.min(2, Math.sqrt(MAX_PIXELS / (w * h)))); r.setSize(w, h, false); c.width = w; c.height = h;
+    if (own) { r.shadowMap.needsUpdate = true; r.setRenderTarget(null); r.render(own.scene, own.camera); } else { g.camera.aspect = w / h; g.camera.updateProjectionMatrix(); this.lens.setSize(); set(); r.shadowMap.needsUpdate = true; this.lens.render(this.frame); } x.imageSmoothingQuality = 'high'; x.drawImage(r.domElement, 0, 0, w, h); return c;
+  }
   still() { const from = this.renderer.domElement, c = document.createElement('canvas'); c.width = from.width; c.height = from.height; this.lens.render(this.frame); c.getContext('2d').drawImage(from, 0, 0); return c; }
 
   light(frame) {

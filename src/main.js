@@ -295,7 +295,7 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stag
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
 if (finale) skipping = tour(finale);
-$('share').onclick = () => { if (ended) share(ended); };
+$('share').onclick = () => { if (ended) share(ended, (facts) => finale?.photo(facts)); };
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
