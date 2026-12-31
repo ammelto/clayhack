@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { KINDS } from '../../game/atlas.js';
 import { marked } from '../../models/bodies/marks.js';
-import { floorOf } from '../../models/form/floor.js';
+import { floorOf, underOf } from '../../models/form/floor.js';
 import { COPIES, joined, wall } from '../../models/form/wall.js';
 import { COLS, ROWS } from '../../protocol.js';
 import { SQUARE, dough } from '../tablet.js';
@@ -24,7 +24,7 @@ const edge = (f, a, b, n = 11) => { for (let k = 0; k < n; k++) { const m = (a +
 function formOf(key) {
   const [what, name, a, b, c, d] = key.split('/'), out = new THREE.Color(), dark = (h, deep) => 1 - MORTAR * cl((-h - 0.012) / deep);
   if (what === 'floor') {
-    const v = +d, base = new THREE.Color(+c), under = !a || a === 'checker' ? (PLAIN[name]?.() || floorOf(name, v)) : floorOf('slab', v), it = a ? marked({ THREE }, under.f, +c, a, +b, v) : under;
+    const v = +d, base = new THREE.Color(+c), under = (!a && PLAIN[name]?.()) || floorOf(underOf(name, a), v), it = a ? marked({ THREE }, under.f, +c, a, +b, v, name) : under;
     const ratio = ['r', 'g', 'b'].map((k) => 1 / Math.max(0.004, base[k])); return { high: (x, z) => (it.f(x, 0, z) > 0 ? SKIRT : Math.max(SKIRT, edge((y) => it.f(x, y, z), 0, 0.34) - 0.25)), tone: (x, z, h) => { const k = dark(h, 0.09); if (a) { out.set(it.paint(x, Math.max(0.2, h + 0.25), z)); return [out.r * ratio[0] * k, out.g * ratio[1] * k, out.b * ratio[2] * k]; } return (it.paint ? it.paint(x, 0.25, z) : [1, 1, 1]).map((q) => q * k); } };
   }
   if (what === 'top') {

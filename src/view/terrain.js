@@ -1,6 +1,7 @@
 // The dungeon floor, walls, furniture and the things lying about.
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
+import { useFinish } from '../models/form/finish.js';
 import { COPIES, joined } from '../models/form/wall.js';
 import { DOWN, PIT } from '../models/form/way.js';
 import { decorNamed, terrainFor } from '../models/registry.js';
@@ -21,7 +22,7 @@ import { Crew } from './crew.js';
 import { Slab, hang } from './slab.js';
 import { BURIED, STIRS, TAKES, delay, rise, shoving, stir, takeAt } from './stir.js';
 import { rollBy, seat } from './boulder.js';
-import { toolOf } from './sculptor.js';
+import { finishOf, toolOf } from './sculptor.js';
 import { builtOf, decorFor, hash, markFor, themeFor } from './themes.js';
 import { Pictures, elsewhere, soak, useTool, wear, worked } from './worked.js';
 
@@ -142,8 +143,9 @@ export class Terrain {
 
   // Go somewhere else: `style` is the kind of wall NetHack draws there, `name` what the status line calls the level.
   enter(style, name = this.name) { if (style === this.style && name === this.name) return; this.style = style; this.name = name; this.dressUp(); }
+  // Also when a game begins, before anything of it is seen: the title leaves the dungeon looking the same as its first level, but for whose hands made it.
   dressUp() {
-    const t = themeFor(this.style, this.name), tool = toolOf(), key = JSON.stringify(t) + tool; if (key === this.wearing) return; this.wearing = key; this.stage.stale = true; this.theme = t; useTool(tool, this.ground.u); this.colours = colours(t); this.stage.setting(t); this.slab.reset(); this.crew.reset(); this.rolling.clear(); this.push = null;
+    useFinish(finishOf()); const t = themeFor(this.style, this.name, finishOf()), tool = toolOf(), key = JSON.stringify(t) + tool; if (key === this.wearing) return; this.wearing = key; this.stage.stale = true; this.theme = t; useTool(tool, this.ground.u); this.colours = colours(t); this.stage.setting(t); this.slab.reset(); this.crew.reset(); this.rolling.clear(); this.push = null;
     for (const sq of [...this.squares.keys()]) this.clear(sq); this.strip(); for (const cell of this.known.values()) { this.draw(cell); this.dress(cell.x, cell.y); }
   }
 
@@ -375,7 +377,7 @@ export class Terrain {
 
   // `up` is for a block that is not on the ground: the upper half of a wall.
   lay(sq, x, y, terrain, def, have, { up = 0, join = def.forms === 'walls' ? this.joins(x, y) : null, hole = null } = {}) {
-    const variant = hole ? 0 : Math.floor(hash(x, y, 1) * (join ? COPIES[join.join] : def.variants)), mark = !hole && def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[def.forms] + (join ? `/${join.join}/${!up && this.course(x, y) ? 'foot' : 'head'}` : mark ? `/${mark}/${this.theme.accent.toString(16)}` : hole ? `/${hole}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
+    const variant = hole ? 0 : Math.floor(hash(x, y, 1) * (join ? COPIES[join.join] : def.variants)), mark = !hole && def.forms === 'floors' && markFor(x, y, this.theme), form = def.forms && this.theme[join ? 'blocks' : def.forms] + (join ? `/${join.join}/${!up && this.course(x, y) ? 'foot' : 'head'}` : mark ? `/${mark}/${this.theme.accent.toString(16)}` : hole ? `/${hole}` : ''), key = `${[].concat(def.sym)[0]}:${variant}:${form}|${strip(x)}`, dim = terrain.sym === 'S_darkroom' || terrain.sym === 'S_corr' ? 0.62 : 1;
     const slot = up ? `${sq}+` : sq; have.tiles.push([key, slot]);
     if (/^lava/.test(def.liquid) && (x + 2 * y) % 5 === 0) this.stage.fires.set(`lava${sq}`, [{ x, y: 0.5, z: y, power: 0.9 }]);
     const put = (own, color) => { const one = { key, slot, up, own: own.clone(), color: color.clone() }; have.laid.push(one); this.tiles.get(key).put(slot, this.lifted(one.own, this.rising(sq, this.raised(sq)) || this.growing(sq), up), one.color); this.stage.dirty = true; };

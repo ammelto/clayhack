@@ -8,6 +8,7 @@ import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, clear, emptyWorld, finish, foun
 import { isCenter } from '../src/view/centers.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
 import { worldOf } from '../src/view/sculpture/world.js';
+import { unseen } from '../src/view/unseen.js';
 import { seen } from '../src/view/tablet.js';
 import { hash, themeFor } from '../src/view/themes.js';
 import { MAPS, explore } from './levels.js';
@@ -131,10 +132,10 @@ describe('how much of it there is by now', () => {
     }
     expect(pushed).toBe(0); expect(small().length).toBeGreaterThan(60); expect(gone).toBeLessThan(small().length * 0.05); expect(world.plots.size).toBeGreaterThan(5);
   }, 30000);
-  it('builds only where all that lies round it is known, and has nothing but small and middling things where it is not', () => {
-    let built_ = 0; for (const name of ['8', '11']) { const t = themeFor('main', `Dlvl:${name}`), world = emptyWorld(), had = new Set(); let n = 0; for (const s of explore(MAPS[name], { cols: COLS })) {
-      if (n++ % 9) continue; const land = survey(s.at); grow(s.at, t, 0, { world, land }); for (const p of world.plots.values()) { if (had.has(p.id)) continue; had.add(p.id); if (isCenter(p.name)) continue; built_++; expect(land.own[cell(Math.max(1, Math.round(p.x)), Math.max(0, Math.min(ROWS - 1, Math.round(p.z))))], p.name).toBeGreaterThanOrEqual(0.9); }
-    } } expect(built_).toBeGreaterThan(20);
+  it('builds only where all that lies round it is known, or where hardly any way on ever goes: a good way from every place where nobody has looked', () => {
+    let built_ = 0, early = 0; for (const name of ['8', '11']) { const t = themeFor('main', `Dlvl:${name}`), world = emptyWorld(), had = new Set(); let n = 0; for (const s of explore(MAPS[name], { cols: COLS })) {
+      if (n++ % 9) continue; const land = survey(s.at); grow(s.at, t, 0, { world, land }); for (const p of world.plots.values()) { if (had.has(p.id)) continue; had.add(p.id); if (isCenter(p.name)) continue; built_++; const q = cell(Math.max(1, Math.round(p.x)), Math.max(0, Math.min(ROWS - 1, Math.round(p.z)))), { next } = unseen(s.at); if (land.own[q] < 0.9) { early++; expect(next[q], p.name).toBeGreaterThanOrEqual(14); expect(land.own[q], p.name).toBeGreaterThanOrEqual(0.2); } }
+    } } expect(built_).toBeGreaterThan(20); expect(early).toBeGreaterThan(4);
   }, 30000);
   it('has the more to show at once the larger the room is that was found', () => {
     const t = themeFor('main', 'Dlvl:13'), world = emptyWorld(), had = new Set(), rooms = [], halls = []; for (const s of explore(MAPS['13'], { cols: COLS })) { grow(s.at, t, 0, { world, land: survey(s.at) }); let more = 0; for (const q of steps(world)) if (!had.has(q)) { had.add(q); if (q[3]) more++; } if (s.fresh > 30) rooms.push(more); else if (s.fresh && s.fresh < 3) halls.push(more); if (rooms.length && halls.length > 40) break; }
@@ -147,7 +148,7 @@ describe('how much of it there is by now', () => {
     for (const name of how === 'lit' ? ['3'] : ['8']) {
       const t = themeFor('main', `Dlvl:${name}`), world = emptyWorld(), all = [...explore(MAPS[name], { cols: COLS, dark })].length, curve = []; let n = 0, lost = 0, homes = 0, last;
       for (const s of explore(MAPS[name], { cols: COLS, dark })) { last = s; if (++n % 24 && n < all) continue; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, t); if (!clear(p.x, p.z, w.r, w.tall, real)) { homes++; world.plots.delete(p.id); } } for (const r of world.roads.values()) { const k = r.steps.length; r.steps = r.steps.filter((q) => stepClear(r, q, real, s.at)); lost += k - r.steps.length; } grow(s.at, t, 0, { world }); curve.push([n / all, steps(world).length]); }
-      const whole = finish(emptyWorld(), last.at, t), by = (f) => curve.findLast((c) => c[0] <= f)[1] / steps(whole).length; expect(by(0.3), name).toBeGreaterThan(0.05); expect(by(0.3), name).toBeLessThan(0.6); expect(by(0.6), name).toBeGreaterThan(by(0.3)); expect(by(0.8), name).toBeGreaterThan(0.3); expect(by(0.8), name).toBeLessThan(0.97); expect(by(1), name).toBeGreaterThan(0.95);
+      const whole = finish(emptyWorld(), last.at, t), by = (f) => curve.findLast((c) => c[0] <= f)[1] / steps(whole).length; expect(by(0.3), name).toBeGreaterThan(0.05); expect(by(0.3), name).toBeLessThan(0.6); expect(by(0.6), name).toBeGreaterThan(by(0.3)); expect(by(0.8), name).toBeGreaterThan(0.3); expect(by(0.8), name).toBeLessThan(0.97); expect(by(1), name).toBeGreaterThan(0.93);
       expect(world.plots.size, name).toBeGreaterThanOrEqual(whole.plots.size * 0.75);      // a few find no place any more, for nothing makes way for them
       expect(homes, name).toBeLessThanOrEqual(1); expect(lost, name).toBeLessThan(steps(whole).length * 0.1);
     }

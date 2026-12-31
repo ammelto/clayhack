@@ -8,6 +8,7 @@
 //   - There are more points where the blow lands, or a narrow cut would fall between them. The rest of the body stays as it was.
 //   - Eyes are hard beads. They go along with the clay they are set in.
 import * as THREE from 'three';
+import { handled } from '../form/finish.js';
 import { eyesOf } from './eyes.js';
 
 const HELD = /^(weapon|shield|off)$/, WIDE = 1.75, FINEST = 0.2, PASSES = 3, bell = (x) => Math.exp(-x * x), mine = new WeakSet();
@@ -81,7 +82,7 @@ export function dent(root, { at, way, along, kind = 'dent', r = 0.12, deep = 0.0
     if (!any) continue;
     // Which way it faces now, where it moved: as the triangles round it do.
     if (N) { const S = new Float32Array(P.length), A = new THREE.Vector3(), B = new THREE.Vector3(); for (let i = 0; i < I.length; i += 3) { const [x, y, z] = [I[i], I[i + 1], I[i + 2]]; if (!moved[x] && !moved[y] && !moved[z]) continue; p.fromArray(P, x * 3); A.fromArray(P, y * 3).sub(p); B.fromArray(P, z * 3).sub(p); A.cross(B); for (const j of [x, y, z]) { S[j * 3] += A.x; S[j * 3 + 1] += A.y; S[j * 3 + 2] += A.z; } } for (let i = 0; i < moved.length; i++) if (moved[i]) { p.fromArray(S, i * 3); if (p.lengthSq() > 1e-16) p.normalize().toArray(N, i * 3); } }
-    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (N) s.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (C) s.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); s.setIndex(I); if (mine.has(from)) from.dispose(); mine.add(s); o.geometry = s;
+    const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (N) s.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (C) s.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); s.setIndex(I); if (a.handled) handled(s, parts.eyes.map((e) => e.o.position.toArray())); if (mine.has(from)) from.dispose(); mine.add(s); o.geometry = s;
   }
   for (const { o, up } of parts.eyes) { p.copy(o.position).applyMatrix4(up); const d = push(p); if (d > 0) o.position.copy(p.addScaledVector(W, d).applyMatrix4(up.clone().invert())); }
   return hit;

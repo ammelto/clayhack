@@ -8,7 +8,8 @@ import { COLS, ROWS } from '../protocol.js';
 import * as shelf from '../models/shelf.js';
 import { BOTTOM, CLIMB, EDGE, LOW_LIP, SEAM, SOUTH, TOP, besideFloor, cutOf, rawAt } from './dig.js';
 import { GROUND } from './diorama.js';
-import { otherOf } from './heaps.js';
+import { MARKS, hands } from '../models/form/finish.js';
+import { patchOf } from './heaps.js';
 import { opening } from './stir.js';
 import { PATCH } from './scratches.js';
 import { table } from './table.js';
@@ -40,8 +41,12 @@ float left(vec2 p, vec4 s){ vec2 c = scarAt(p); return c.r <= 0.0 ? 1.0 : 1.0 - 
 // Slip, brushed across the foot. Where a piece was pulled off again it is in patches.
 float slipped(vec2 p, vec4 s){ float torn = scarAt(p).g; if (s.a <= 1.0 || (s.a > 2.999 && torn < 0.5)) return 0.0; vec2 o = p - s.xy; float some = left(p, s) * (torn < 0.5 ? 1.0 : sSoft((sNoise(p * 3.3 + 9.0) + 0.45) / 0.5)); float u = o.x * 0.765 + o.y * 0.644; return some * sSoft(((s.a - 1.0) * (2.0 * s.b + 0.4) - u - s.b) / 0.25) * sSoft((footAt(p, o) - length(o) + 0.03 + 0.03 * sNoise(p * 9.0)) / 0.05); }
 `;
-// What the clay is given where it is worked and nobody lives (diorama.js), by the part of the dungeon: raked waves, tufts of grass drawn with a needle, the marks of a pick, a crust that has cracked, rows of thumbs, or sackcloth pressed into it.
-const GRAINS = { garden: 1, quest: 1, ludios: 1, mines: 2, cellar: 2, Earth: 2, gehennom: 3, Fire: 3, warren: 4, sokoban: 5 }, GRAIN = /* glsl */`uniform int uGrain; uniform int uOther; uniform sampler2D uGround; uniform sampler2D uPass;
+// What the clay is given, by its number (GRAINS in heaps.js): the marks of whoever is at work (models/form/finish.js), as large as the clay is, and in patches what the place is like.
+const NOISE = /* glsl */`
+float clayHash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float clayNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); vec2 o = vec2(0.0, 1.0); return mix(mix(mix(clayHash(i), clayHash(i + o.yxx), f.x), mix(clayHash(i + o.xyx), clayHash(i + o.yyx), f.x), f.y), mix(mix(clayHash(i + o.xxy), clayHash(i + o.yxy), f.x), mix(clayHash(i + o.xyy), clayHash(i + o.yyy), f.x), f.y), f.z) * 2.0 - 1.0; }
+`;
+const GRAIN = /* glsl */`uniform int uOther; uniform float uDot; uniform sampler2D uGround; uniform sampler2D uPass;
 vec4 groundAt(vec2 p){ vec2 u = (p - vec2(${f(GROUND.x0)}, ${f(GROUND.z0)})) / ${f(GROUND.step)}, i = floor(u + 0.5), a = u - i; vec4 h = vec4(0.0); for (int q = -1; q <= 1; q++) for (int r = -1; r <= 1; r++) { ivec2 c = ivec2(i) + ivec2(r, q); if (c.x < 0 || c.y < 0 || c.x >= ${GROUND.w} || c.y >= ${GROUND.h}) continue; float x = r == 0 ? 0.75 - a.x * a.x : 0.5 * (0.5 + float(r) * a.x) * (0.5 + float(r) * a.x), y = q == 0 ? 0.75 - a.y * a.y : 0.5 * (0.5 + float(q) * a.y) * (0.5 + float(q) * a.y); h += x * y * texelFetch(uGround, c, 0); } return h; }
 // Every stroke is made by something that nobody sees, from one end to the other (scratches.js). patchAt: which patch a spot is worked with, and where in it that is, from 0 to 1. at: how far the tool has come there.
 vec4 patchAt(vec2 p){ float row = floor((p.y - ${f(PATCH.z0)}) / ${f(PATCH.h)}), u = (p.x - ${f(PATCH.x0)}) / ${f(PATCH.w)} + 0.5 * mod(row, 2.0); return vec4(floor(u), row, fract(u), fract((p.y - ${f(PATCH.z0)}) / ${f(PATCH.h)})); }
@@ -52,7 +57,10 @@ float strokes(vec2 p, vec2 size, float way, float loose, float wide, float deep,
   vec4 on = patchAt(p - o); float k = (at(on) - 0.75 * (0.65 * on.z + 0.35 * sHash(c + 19.0))) / 0.25, got = pick ? (k <= 0.0 ? 0.0 : 1.0 + 0.6 * max(0.0, 1.0 - k)) : sSoft((k * 2.8 - 1.4 - u / l) / 0.3); u = max(0.0, abs(u) - l * 0.55);
   return -deep * (0.6 + 0.4 * sHash(c + 11.0)) * (1.0 - sSoft(sqrt(u * u * 0.35 + v * v) / wide)) * mix(much.x, much.y, got);
 }
+// A hand goes along a patch row by row, from left to right.
+float handDone(vec2 p){ vec4 t = patchAt(p); return sSoft((at(t) - 0.85 * (floor(t.w * 4.0) + t.z) / 4.0) / 0.1); }
 float grain(vec2 p, vec2 much, int kind){
+  if (kind == 0 && uHand > 0.5) return handFlat(p, much, uDot);
   if (kind == 1) return strokes(p, vec2(0.2, 0.34), 1.5708, 1.1, 0.045, 0.05, much, false) + strokes(p + vec2(0.1, 0.2), vec2(0.27, 0.41), 1.5708, 1.5, 0.05, 0.035, much, false);
   if (kind == 2) return strokes(p, vec2(0.46, 0.4), 1.05, 0.7, 0.07, 0.065, much, true) + 0.02 * sNoise(p * 2.3) * mix(much.x, much.y, at(patchAt(p)));
   if (kind == 3) {      // it cracks from the middle of the patch outwards
@@ -63,13 +71,13 @@ float grain(vec2 p, vec2 much, int kind){
     float row = floor(p.y / 0.3), x = p.x / 0.36 + 0.5 * mod(row, 2.0) + 0.2 * sHash(vec2(row, 1.0)), n = floor(x); vec2 o = vec2((x - n - 0.5) * 0.36, (fract(p.y / 0.3) - 0.42) * 0.3); vec4 t = patchAt(p - o); return (-0.06 * max(0.0, 1.0 - dot(o, o) / 0.028) + 0.015 * sHash(vec2(n, row))) * mix(much.x, much.y, sSoft((at(t) - 0.85 * (floor(t.w * 4.0) + t.z) / 4.0) / 0.1));
   }
   if (kind == 5) { vec2 g = p * 4.4, c = floor(g); vec2 o = fract(g) - 0.5; bool over_ = mod(c.x + c.y, 2.0) < 0.5; float a = over_ ? o.y : o.x, b = over_ ? o.x : o.y; vec4 t = patchAt(p); return (0.03 * (1.0 - 4.0 * a * a) * (1.0 - 1.6 * b * b) - 0.015) * mix(much.x, much.y, sSoft((at(t) * 1.2 - t.z) / 0.15)); }
-  // A fork with four tines, dragged along: one row to the right and the next to the left. No tine is quite as far as the others, and each pushes a little clay before it.
+  // Nobody's: a fork with four tines, dragged along: one row to the right and the next to the left. No tine is quite as far as the others, and each pushes a little clay before it.
   float y = p.y + 0.3 * sin(p.x * 0.8 + 0.6 * sNoise(p * 0.3)) + 0.22 * sNoise(p * 0.5), l = abs(fract(y / 0.3) - 0.5) * 2.0; vec4 t = patchAt(vec2(p.x, y)); float come = at(t), tine = floor(t.w * 4.0), u = mod(t.y, 2.0) < 0.5 ? t.z : 1.0 - t.z, front = come * 1.2 - 0.09 * sHash(t.xy * 5.0 + tine), deep = sSoft((l - 0.35) / 0.6), heap = (front + 0.02 - u) / 0.028;
   return -0.05 * deep * mix(much.x, much.y, sSoft((front - u) / 0.035)) + (come > 0.0 && come < 1.0 ? 0.045 * exp(-heap * heap) * sSoft((l - 0.2) / 0.5) * max(0.0, much.y - much.x) : 0.0);
 }
 `;
 // r: how high the clay is, from the top of the slab. g: how far it is to the nearest floor. b: what fingers and tools did to it. a: how raw it is, where nobody has looked yet.
-const SHAPE = /* glsl */`${BASICS}${SITES}${GRAIN}
+const SHAPE = /* glsl */`${BASICS}${SITES}${NOISE}${MARKS}${GRAIN}
 uniform sampler2D uCells; uniform float uMost; uniform float uBank; uniform vec4 uPush; uniform vec4 uHeap; varying vec2 vP;      // a boulder: where it came from and where it is, which square it opens, how far the near side of that has come down, and how high clay is heaped before it
 vec4 cell(ivec2 c){ return c.x < 0 || c.y < 0 || c.x >= ${COLS} || c.y >= ${ROWS} ? vec4(0.0) : texelFetch(uCells, c, 0); }      // how far open, how deep, how high the clay on its near side starts, and whether it is a floor, with how raw it is, in eighths, times two on top
 // A slab is pressed together out of lumps, and then smeared smooth with the fingers, one stroke beside the other: each is a shallow trough as wide as two fingers, deepest where the hand came
@@ -140,7 +148,7 @@ void main(){
     }
     if (q.r > 0.0 && q.a > 0.5 && abs(j) < 3 && abs(i) < 3) { float far = length(max(abs(o) - 0.38, 0.0)) - 0.12 + rough; k = min(k, mix(1.0, sSoft((far + 0.02) / 0.24), q.r)); d = min(d, far + 0.6 * (1.0 - q.r)); swell = max(swell, 4.0 * q.r * (1.0 - q.r) * exp(-5.0 * far * far)); }
   }
-  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x), d); vec4 site = siteAt(p); vec2 join = joined(p, site); vec4 ground = groundAt(p); if (ground.g + ground.b > 0.0) { float o = ground.a > 0.0 ? sSoft((ground.a + 0.16 * sNoise(p * 2.6 + 31.0) - 0.42) / 0.16) : 0.0; w += ((o < 1.0 ? grain(p, ground.gb, uGrain) * (1.0 - o) : 0.0) + (o > 0.0 ? grain(p, ground.gb, uOther) * o : 0.0)) * sSoft((d - 0.7) / 0.6) * (1.0 - raw); } w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
+  thumbs *= sSoft((d - 0.14) / 0.26); k = mix(k, min(k, sSoft((d + 0.02 - 0.09 * thumbs.x) / 0.46)), raw); float worked = (0.1 * thumbs.x - 0.02 * thumbs.y * (1.0 - thumbs.x)) * k * sSoft((toEdge(p) - ${f(B)}) / 0.4), w = handled(p, max(0.0, 1.0 - 1.6 * thumbs.x), d); vec4 site = siteAt(p); vec2 join = joined(p, site); vec4 ground = groundAt(p); if (ground.g + ground.b > 0.0) { float o = ground.a > 0.0 ? sSoft((ground.a + 0.16 * sNoise(p * 2.6 + 31.0) - 0.42) / 0.16) : 0.0; w += ((o < 1.0 ? grain(p, ground.gb, 0) * (1.0 - o) : 0.0) + (o > 0.0 ? grain(p, ground.gb, uOther) * o : 0.0)) * sSoft((d - 0.7) / 0.6) * (1.0 - raw); } w = w * join.y + join.x; float h = ${f(SEAM)} + (top - ${f(SEAM)}) * k + w * sSoft((d - 0.2) / 0.3) * sSoft((toEdge(p) - ${f(B)}) / 0.4) * sSoft((top - 0.3) / 0.6) + 0.1 * swell * k - worked + ground.r * k * sSoft((d - 0.6) / 1.2) * sSoft((top - 0.3) / 0.9); w -= worked;
   float rim = (d - 0.3) / 0.085; h += 0.055 * exp(-rim * rim) * (1.0 - raw);      // a finished edge is rolled
   if (shoved) {
     vec2 way = uPush.zw - uPush.xy, o = p - uPush.zw; float l = length(way), far = max(0.0, length(p - uPush.xy - way * (l > 0.0 ? clamp(dot(p - uPush.xy, way) / (l * l), 0.0, 1.0) : 0.0)) - 0.38) - 0.12 + rough, r = length(o), front = sSoft(0.7 + dot(o, l > 0.0 ? way / l : vec2(0.0)) / max(r, 0.01)), lie = (r - 0.74) / 0.2;
@@ -189,7 +197,7 @@ export class Slab {
   constructor(terrain) {
     this.terrain = terrain; this.root = new THREE.Group(); this.root.visible = false; const n = COLS * ROWS, pixels = new Float32Array(n * 4);
     this.open = new Float32Array(n); this.to = new Float32Array(n); this.raw = new Float32Array(n); this.rawTo = new Float32Array(n); this.cells = new THREE.DataTexture(pixels, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType); this.sites = new THREE.DataTexture(new Float32Array(SLOTS * 10 * 4), SLOTS, 10, THREE.RGBAFormat, THREE.FloatType); this.where = new THREE.DataTexture(new Uint8Array(WIDE * LONG), WIDE, LONG, THREE.RedFormat); this.where.unpackAlignment = 1; this.lie = new THREE.DataTexture(new Float32Array(GROUND.w * GROUND.h * 4), GROUND.w, GROUND.h, THREE.RGBAFormat, THREE.FloatType); this.passed = new THREE.DataTexture(new Float32Array(PATCH.cols * PATCH.rows), PATCH.cols, PATCH.rows, THREE.RedFormat, THREE.FloatType); this.shape = null; this.dirty = null; this.touched = this.fresh = true; this.listed = null; this.asleep = this.bare = false;      // bare: without the table, which somebody else is showing (passage.js)
-    this.u = { uShape: { value: null }, uSites: { value: this.sites }, uGround: { value: this.lie }, uPass: { value: this.passed }, uGrain: { value: 0 }, uOther: { value: 4 }, uWhere: { value: this.where }, uMost: { value: TOP }, uNear: { value: new THREE.Vector4(...SOUTH) }, uBank: { value: BANK }, uCells: { value: this.cells }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uSag: { value: 0 }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
+    this.u = { uShape: { value: null }, uSites: { value: this.sites }, uGround: { value: this.lie }, uPass: { value: this.passed }, uOther: { value: 4 }, uDot: { value: 1 / FINE }, uWhere: { value: this.where }, uMost: { value: TOP }, uNear: { value: new THREE.Vector4(...SOUTH) }, uBank: { value: BANK }, uCells: { value: this.cells }, uPush: { value: new THREE.Vector4() }, uHeap: { value: new THREE.Vector4() }, uSag: { value: 0 }, uBase: { value: new THREE.Color() }, uCut: { value: new THREE.Color() }, uPale: { value: new THREE.Color() }, uCream: { value: new THREE.Color() } };
   }
   // All of it is to be drawn again, or the last level would still be there where this one is not dug.
   anew() { this.whole = true; this.dirty = [0, 0, COLS - 1, ROWS - 1]; }
@@ -200,13 +208,13 @@ export class Slab {
   // Swallowed or under water, the squares the hero sees are not the level's, and there is no slab to see.
   get on() { const { known, theme, stage } = this.terrain; return known.size > 0 && theme.slab !== false && !stage.wet && !this.asleep; }
   color(theme) {
-    const grain = GRAINS[theme.kind] || 0; if (this.u.uGrain.value !== grain) { this.u.uGrain.value = grain; this.anew(); } this.u.uOther.value = otherOf(theme.kind); const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(cream);
+    const other = patchOf(theme.kind); if (this.u.uOther.value !== other || this.by !== hands.uHand.value) { this.u.uOther.value = other; this.by = hands.uHand.value; this.anew(); } const { uBase, uCut, uPale, uCream } = this.u, { base, cut, pale, cream } = tones(theme); uBase.value.copy(base); uCut.value.copy(cut); uPale.value.copy(pale); uCream.value.copy(cream);
     if (this.side) { const c = this.side.geometry.attributes.color, one = new THREE.Color(); for (let i = 0; i < c.count; i++) { one.copy(base).multiplyScalar(this.look[i * 2]).lerp(pale, this.look[i * 2 + 1]); c.setXYZ(i, one.r, one.g, one.b); } c.needsUpdate = true; } this.worn = theme;
   }
   make() {
     const u = this.u, r = this.terrain.stage.renderer, k = Math.min(FINE, r.capabilities.maxTextureSize / W);
-    this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = 1 / k;
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uCells: u.uCells, uBank: u.uBank, uGround: u.uGround, uPass: u.uPass, uGrain: u.uGrain, uOther: u.uOther, uSites: u.uSites, uWhere: u.uWhere, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
+    this.shape = new THREE.WebGLRenderTarget(Math.floor(W * k), Math.floor(D * k), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); u.uShape.value = this.shape.texture; this.step = u.uDot.value = 1 / k;
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...hands, uDot: u.uDot, uCells: u.uCells, uBank: u.uBank, uGround: u.uGround, uPass: u.uPass, uOther: u.uOther, uSites: u.uSites, uWhere: u.uWhere, uMost: u.uMost, uPush: u.uPush, uHeap: u.uHeap }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: `varying vec2 vP; void main(){ vP = uv * vec2(${f(W)}, ${f(D)}) - ${f(OUT + 0.5)}; gl_Position = vec4(position.xy, 0.0, 1.0); }`, fragmentShader: SHAPE })); this.quad.frustumCulled = false; this.camera = new THREE.Camera();
     const m = clay(0xffffff, { scale: 2.6, prints: 0, detail: 1.3, shine: 0.12, boil: 0 }), compile = m.onBeforeCompile;
     m.onBeforeCompile = (s, r2) => {
       compile(s, r2); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', `${LOOKUP}\nvoid main() {`); swap(s, 'vertexShader', '#include <beginnormal_vertex>', 'vec3 objectNormal = leanAt(inSlab(position.xz + instanceMatrix[3].xz), 0.04);'); swap(s, 'vertexShader', '#include <project_vertex>', `${PLACE}\nvClayPos = vMap;\n#include <project_vertex>`);

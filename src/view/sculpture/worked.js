@@ -2,15 +2,17 @@
 // slant and a shade, and is as fine from near by as it was in the game (slab.js). Every point of the clay says in `work` what was done to it there:
 //
 //   [u, v, n, 0]              n from 1: a tile or a block of wall, with stamp n - 1 pressed into it (press.js), and where on the stamp this is
-//   [x, z, -g, far]           g from 1 to 6: the skin of a slab, worked as in play. x, z: which square, far: how far it is to the nearest floor, or 0 where it was dug
+//   [x, z, -g, far]           g from 1 to 6: the skin of a slab, worked as in play: 1 in the sculptor's own way (models/form/finish.js), the others as whatever it is made to look like. x, z: which square, far: how far it is to the nearest floor, or 0 where it was dug
 //   [much, size, -20 - n, 0]  a rock face or a wall that is built of the same blocks as the walls of the levels in it: n is the first of the stamps of its rows, size how high two of them are
 //   [much, 0, -8, 0]          a road, paved with flat stones
 //   [much, way, -10 - g, 0]   the land, and rock: worked in the way g wherever it lies flat, and where it is steep, laid up in coils that were drawn down with the thumbs. way: how that is turned
 import * as THREE from 'three';
+import { MARKS, hands } from '../../models/form/finish.js';
+import { GRAINS } from '../heaps.js';
 import { SQUARE } from '../tablet.js';
 import { BRIGHT, DEEP, STAMP } from './press.js';
 
-export const WAYS = { crypt: 0, deep: 0, 'Astral Plane': 0, garden: 1, quest: 1, ludios: 1, mines: 2, cellar: 2, Earth: 2, gehennom: 3, Fire: 3, warren: 4, sokoban: 5 }, skinOf = (kind) => -(1 + (WAYS[kind] ?? 0)), ROAD = -8, landOf = (kind) => -(10 + (WAYS[kind] ?? 0)), faceOf = (n) => -(20 + n);
+export const SKIN = -1, ROAD = -8, landOf = (kind) => -(10 + (GRAINS[kind] ?? 0)), faceOf = (n) => -(20 + n);
 export const COPY = 3;      // how many copies of a block there are, one stamp after another: heads first, then feet
 
 const GLSL = /* glsl */`
@@ -20,8 +22,10 @@ float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 float wSoft(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 // One tool, brought down again and again: rows of short strokes, no two quite alike.
 float wStrokes(vec2 p, vec2 size, float way, float loose, float wide, float deep){ vec2 g = p / size; g.x += 0.5 * mod(floor(g.y), 2.0); vec2 c = floor(g), o = (g - c - 0.5 - 0.3 * (vec2(wHash(c), wHash(c + 7.0)) - 0.5)) * size; float t = way + loose * (wHash(c + 3.0) - 0.5), u = o.x * cos(t) + o.y * sin(t), v = o.y * cos(t) - o.x * sin(t), l = size.y * 0.36; u = max(0.0, abs(u) - l * 0.55); return -deep * (0.6 + 0.4 * wHash(c + 11.0)) * (1.0 - wSoft(sqrt(u * u * 0.35 + v * v) / wide)); }
-// The same ways as in play: tufts drawn with a needle, the marks of a pick, a crust that cracked, rows of thumbs, sackcloth, and raked waves.
+// The same ways as in play: the sculptor's own, tufts drawn with a needle, the marks of a pick, a crust that cracked, rows of thumbs, sackcloth, and raked waves.
+float handDone(vec2 p){ return 1.0; }
 float wWay(int way, vec2 p){
+  if (way == 0 && uHand > 0.5) return handFlat(p, vec2(1.0), length(fwidth(p)) * 0.5);
   if (way == 1) return wStrokes(p, vec2(0.2, 0.34), 1.5708, 1.1, 0.045, 0.05) + wStrokes(p + vec2(0.1, 0.2), vec2(0.27, 0.41), 1.5708, 1.5, 0.05, 0.035);
   if (way == 2) return wStrokes(p, vec2(0.46, 0.4), 1.05, 0.7, 0.07, 0.065) + 0.02 * wNoise(p * 2.3);
   if (way == 3) { vec2 g = p / 0.85, c = floor(g); float a = 9.0, b = 9.0; vec2 me = c; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 n = c + vec2(i, j); float d = length(g - n - 0.15 - 0.7 * vec2(wHash(n), wHash(n + 5.0))); if (d < a) { b = a; a = d; me = n; } else if (d < b) b = d; } return -0.09 * (1.0 - wSoft((b - a) / 0.13)) + 0.03 * wHash(me + 2.0); }
@@ -74,7 +78,7 @@ const swap = (s, part, a, b) => { if (!s[part].includes(a)) throw new Error(`wor
 // Clay on which all of that is to be seen. m: any clay of the kit's. uniform: { value: the texture of the stamps }
 export function worked(m, uniform) {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s) => {
-    was(s); s.uniforms.uStamps = uniform; swap(s, 'vertexShader', '#include <common>', '#include <common>\nattribute vec4 work; varying vec4 vWork; varying vec3 vFacing;'); swap(s, 'vertexShader', '#include <begin_vertex>', '#include <begin_vertex>\nvWork = vec4(work.xy, work.z, work.w) * vec4(vec2(1.0 / 256.0), 1.0, 1.0 / 256.0); vFacing = normal;');
-    swap(s, 'fragmentShader', '#include <common>', '#include <common>\nprecision highp sampler2DArray;'); swap(s, 'fragmentShader', 'float clayH;', 'float clayH; vec4 clayWork = worked(vClayPos); diffuseColor.rgb *= clayWork.rgb;'); swap(s, 'fragmentShader', 'float clayTone = ', 'clayH += clayWork.a;\nfloat clayTone = '); swap(s, 'fragmentShader', 'void main() {', `${GLSL}\nvoid main() {`);
+    was(s); Object.assign(s.uniforms, hands, { uStamps: uniform }); swap(s, 'vertexShader', '#include <common>', '#include <common>\nattribute vec4 work; varying vec4 vWork; varying vec3 vFacing;'); swap(s, 'vertexShader', '#include <begin_vertex>', '#include <begin_vertex>\nvWork = vec4(work.xy, work.z, work.w) * vec4(vec2(1.0 / 256.0), 1.0, 1.0 / 256.0); vFacing = normal;');
+    swap(s, 'fragmentShader', '#include <common>', '#include <common>\nprecision highp sampler2DArray;'); swap(s, 'fragmentShader', 'float clayH;', 'float clayH; vec4 clayWork = worked(vClayPos); diffuseColor.rgb *= clayWork.rgb;'); swap(s, 'fragmentShader', 'float clayTone = ', 'clayH += clayWork.a;\nfloat clayTone = '); swap(s, 'fragmentShader', 'void main() {', `${MARKS}${GLSL}\nvoid main() {`);
   }; m.customProgramCacheKey = () => `${key}-worked`; return m;
 }

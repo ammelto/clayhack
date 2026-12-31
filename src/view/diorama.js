@@ -15,8 +15,8 @@
 // Clay that is left over between what has been found, too narrow for any of that, is trimmed: it is given a texture right up to its rim, and small things are set close together on it (cutsOf, trimming).
 // The slab is going to be a floor of the finished sculpture, so the feet of the pillars that will carry the next floor are in it, in one of the three ways of building
 // each part of the dungeon has. Its rules, which test/diorama.test.js holds it to:
-//   - It is worked out from what the player can already see, never from the engine. So it says nothing about what is under it. No building stands on clay that may still
-//     hide a room, as far as anybody can tell from that, and nothing at all next to where the way on may be.
+//   - It is worked out from what the player can already see, never from the engine. So it says nothing about what is under it. No building stands on clay that may well still
+//     hide a room, as far as anybody can tell from that (safeOf), and nothing at all next to where the way on may be.
 //   - It stands only on clay nobody has dug, well clear of every floor: it hides none, it covers none of the raw rim that shows where to look, and nothing in it
 //     can be taken for something that lies there. Only a trimmed piece of clay is filled closer to its floors: nobody has to look for a way on there. If a floor is found under a building after all, which is rare, it is cut loose, and joined on
 //     again somewhere else, and a path that is in the way is rubbed back into the clay.
@@ -24,7 +24,7 @@
 //     it crosswise, brush on slip, press the piece down with a wiggle until the slip comes out, and work a coil into the seam. Nothing else is scratched.
 import { COLS, ROWS } from '../protocol.js';
 import { kindOf } from '../game/atlas.js';
-import { BEGUN, BEYOND, CENTERS, DONE, LEEWAY, SPREAD, centersOf, isCenter, partsBy, stageOf } from './centers.js';
+import { BEGUN, BEYOND, CENTERS, DONE, LEEWAY, SPREAD, centersOf, isCenter, partsBy, slotOf, stageOf } from './centers.js';
 import { EDGE, TOP, blank, rawAt } from './dig.js';
 import { MANY, SETS, heapsOf, humpOf, middle, setsAt, sortsAt } from './heaps.js';
 import { WILDS } from './holds.js';
@@ -148,7 +148,7 @@ const over = (x, z, r, f) => { for (let j = Math.max(0, Math.ceil((z - r - Z0) /
 // known: what to keep clear of, which is what has been found (real) and wherever something may still be hidden (unseen.js).
 // room: how big a thing there is room for at each spot, dug: the same if nothing were hidden any more, and wild: the same for what grows wild. near: how far it is from there to anything that has been found. ripe: which squares are. may: where at least what grows wild may stand, though something may still be hidden there, and loose_: what that has to keep clear of. share: how much of the land round each square has been explored. own: the same whatever way the hero went there, and got: how much it really was, if the game is over. open: whether some of the clay has to wait yet. held: squares that wait only for the hero to go away from them (unseen.js). cuts: the clay to be trimmed. shut(x, z): whether the clay there has been gone all round, however wide it is, and hides nothing.
 export function survey(at, done = false, hero = null) {
-  const real = found(at), doubt = done ? { floors: [], walls: [], ends: [], open: false, left: [], held: [] } : unseen(at, hero), near = nearTo([...real.floors, ...real.walls]), reach = done ? Infinity : doubt.open ? AROUND : Math.max(AROUND, SOME + real.floors.length / WIDER), clay = knownOf(at, [...doubt.floors, ...doubt.walls], near, reach), open = clay.some((is, q) => !is && q % COLS), ripe = ripeOf(at, clay), loose = open ? looseOf(clay, doubt.ends, near) : clay, may = open ? ripeOf(at, loose) : ripe, share = sharesOf(clay, loose), by = open ? about(ripe, 4) : ripe, [floors, walls] = [doubt.floors, doubt.walls].map((l) => l.filter(([x, y]) => by[y * COLS + x]));      // only what is near ripe clay can be in the way of anything
+  const real = found(at), doubt = done ? { floors: [], walls: [], ends: [], open: false, left: [], held: [] } : unseen(at, hero), near = nearTo([...real.floors, ...real.walls]), reach = done ? Infinity : doubt.open ? AROUND : Math.max(AROUND, SOME + real.floors.length / WIDER), clay = knownOf(at, [...doubt.floors, ...doubt.walls], near, reach), open = clay.some((is, q) => !is && q % COLS), loose = open ? looseOf(clay, doubt.ends, near) : clay, share = sharesOf(clay, loose), safe = doubt.open ? safeOf(share, doubt.next) : new Uint8Array(clay.length), ripe = ripeOf(at, clay.map((is, q) => is || safe[q])), may = open ? ripeOf(at, loose) : ripe, by = open ? about(ripe, 4) : ripe, [floors, walls] = [doubt.floors, doubt.walls].map((l) => l.filter(([x, y]) => by[y * COLS + x] && !safe[y * COLS + x]));      // only what is near ripe clay can be in the way of anything
   const known = { floors: [...real.floors, ...floors], walls: [...real.walls, ...walls, ...doubt.left], ripe: open ? ripe : null }, room = new Float32Array(GX * GZ), dug = new Float32Array(GX * GZ), wild = new Float32Array(GX * GZ), box = (dx, dz) => { const a = Math.max(0, Math.abs(dx) - 0.5), b = Math.max(0, Math.abs(dz) - 0.5); return Math.sqrt(a * a + b * b); };
   for (let k = 0; k < room.length; k++) room[k] = Math.min(FARTHEST, xOf(k) - EDGE.x0 - 0.5, EDGE.x1 - xOf(k) - 0.5, zOf(k) - EDGE.z0 - 0.5, EDGE.z1 - zOf(k) - 0.5); for (let k = 0; k < room.length; k++) { wild[k] = room[k] + 0.2; dug[k] = room[k]; }
   for (const [x, y] of real.floors) over(x, y, 3.8, (k, dx, dz) => { dug[k] = Math.min(dug[k], box(dx, dz) - RIM); }); for (const [x, y] of real.walls) over(x, y, 3.8, (k, dx, dz) => { dug[k] = Math.min(dug[k], box(dx, dz) - (dz > 0 ? SLOPE : WALL)); });
@@ -156,7 +156,7 @@ export function survey(at, done = false, hero = null) {
   for (const [x, y] of real.floors) over(x, y, 3.8, (k, dx, dz) => { wild[k] = Math.min(wild[k], box(dx, dz) - WILDER[0]); }); for (const [x, y] of [...real.walls, ...doubt.left]) over(x, y, 3.8, (k, dx, dz) => { wild[k] = Math.min(wild[k], box(dx, dz) - WILDER[dz > 0 ? 2 : 1]); });
   if (open) for (const [is, free] of [[ripe, room], [ripe, wild]]) { for (let k = 0; k < free.length; k++) if (!is[squareOf(xOf(k), zOf(k))]) free[k] = Math.min(0, free[k]); const edge = about(is, 1); for (let y = 0; y < ROWS; y++) for (let x = 1; x < COLS; x++) if (edge[y * COLS + x] && !is[y * COLS + x]) over(x, y, 3.8, (k, dx, dz) => { const d = box(dx, dz); if (d < free[k]) free[k] = d; }); }
   let got = done ? null : share;
-  return { known, real, done, own: share, get got() { return got ||= shareOf(lookedAt(at)); }, likely: open ? may.map((is, q) => (is && doubt.next[q] > BACK ? 1 : 0)) : ripe, may, room, dug, wild, near, ripe, share, open, cuts: cutsOf(at, near, ripe), floors: real.floors.length, held: doubt.held };
+  return { known, real, done, own: share, get got() { return got ||= shareOf(lookedAt(at)); }, likely: open ? may.map((is, q) => (is && doubt.next[q] > BACK ? 1 : 0)) : ripe, may, safe, room, dug, wild, near, ripe, share, open, cuts: cutsOf(at, near, ripe), floors: real.floors.length, held: doubt.held };
 }
 // Only how much of the land round each square has been explored, as survey() has it.
 function shareOf(at) {
@@ -182,6 +182,10 @@ export function ripeOf(at, known) {
 }
 // The same as known, but with a 1 as well where something may be hidden and it is not likely to be the way on (ends). What grows wild may come up there: if a floor is found under it after all, it is pressed back into the clay.
 function looseOf(known, ends, near) { const out = known.slice(); for (let q = 0; q < out.length; q++) if (!out[q] && near[Math.round((Math.floor(q / COLS) - Z0) / GRID) * GX + Math.round((q % COLS - X0) / GRID)] <= OUTER) out[q] = 1; for (const [x, y] of ends) if (out[y * COLS + x] < 2) out[y * COLS + x] = 0; return out; }
+// Clay that is as good as known, though nobody can be sure yet: so many steps from every place where nobody has looked that hardly any way on goes there. Without that a level had no building before nine tenths of it were explored, and all its wide clay lay bare until then.
+// Of 84 levels the game made, a spot like that turned out to be needed about once in fifty times. least: how much of what lies round it has to be explored as well, for each of these distances.
+const SAFE = [{ next: 22, least: 0.2 }, { next: 14, least: 0.5 }];
+const safeOf = (share, next) => { const out = new Uint8Array(share.length); for (let q = 0; q < out.length; q++) if (q % COLS && SAFE.some((s) => next[q] >= s.next && share[q] >= s.least)) out[q] = 1; return out; };
 // How much of the land round each square has been explored, from 0 to 1. What has been seen has all of it, and where the way on may be there is none. Clay has as much as the squares round it on the average, and so have those: so it is less the
 // further it is from where the player has been, and the nearer to where they have not. Where something may still be hidden a little of it is lost with every step besides (LOSS). Clay that has been gone all round has all of it, however wide it is.
 const OUTER = 13, BACK = 7, LOSS = 0.012;      // how far out the ground may be worked where something may still be hidden, and how many steps from where nobody has looked even a tiny thing is safe there: about one in a hundred has to go again
@@ -196,8 +200,9 @@ export function nearer(land, walked) {
   for (let q = 0; q < share.length; q++) if (share[q] > 0) share[q] += (1 - share[q]) * BY * by[q]; return { ...land, share };
 }
 // Whether something belongs at a place by now: it does as soon as so much has been explored round it as it asks for, and no two ask for the same. A building asks for nearly all of it to be known, and it makes no difference whether the hero walks by.
-const ASKS = { thing: [0.08, 0.8], building: [0.9, 0.08], ground: [0.05, 0.6] };
-const due = (land, x, z, what) => { const [least, more] = ASKS[what]; return (what === 'building' ? land.own : land.share)[squareOf(x, z)] >= least + more * hash(Math.round(x * 9), Math.round(z * 9), 131); }, dueSquare = (land) => (q) => due(land, q % COLS, Math.floor(q / COLS), 'ground');
+// On clay that is as good as known (safeOf) all of them ask for less, so that the wide spaces are not the last to be filled.
+const ASKS = { thing: [0.08, 0.8], building: [0.9, 0.08], ground: [0.05, 0.6] }, EASY = { thing: [0.08, 0.4], building: [0.12, 0.45], ground: [0.05, 0.3] };
+const due = (land, x, z, what) => { const [least, more] = (land.safe[squareOf(x, z)] ? EASY : ASKS)[what]; return (what === 'building' ? land.own : land.share)[squareOf(x, z)] >= least + more * hash(Math.round(x * 9), Math.round(z * 9), 131); }, dueSquare = (land) => (q) => due(land, q % COLS, Math.floor(q / COLS), 'ground');
 
 // ---- The clay that is left between what has been found: whole, narrow, shut in all round, and ripe. In pieces for one visit each, those that are small whole and the rest by stretches:
 // [{ id, x, z, list: its squares }].
@@ -280,24 +285,33 @@ export function sitesOf(theme, game = 0) {
 const planned = new WeakMap();
 // How many parts of a building are on by now: all of them, but a column, a stair or a tower only has as many as what lies round it is known for, and -1 if it is not begun.
 // Once the game is over every one of them stands there, so that nothing the player saw is missing, but where hardly anything was found round it there is only the stump: what was looked at can only be told roughly from a link.
-const ROUGHLY = 0.3, stageAt = (p, land) => { const got = land.got[squareOf(p.x, p.z)]; return stageOf(p, land.done ? BEGUN + (DONE - BEGUN) * Math.min(1, got / ROUGHLY) : got); };
+// On clay that is as good as known it is begun at once, and is whole when a good half of what lies round it has been explored (WIDELY).
+const ROUGHLY = 0.3, WIDELY = 0.6, stageAt = (p, land) => { const q = squareOf(p.x, p.z), got = land.got[q], by = land.done ? ROUGHLY : land.safe[q] ? WIDELY : 0; return stageOf(p, by ? Math.max(got, BEGUN + (DONE - BEGUN) * Math.min(1, got / by)) : got); };
 export const dueOn = (p, theme, game, land) => (isCenter(p.name) ? stageAt(p, land) : workOf(p, theme, game).parts.length);
 // The places of a level: { sure: those that can be built on, maybe: those that nobody can tell yet, wait: those of them whose clay is kept free, since they may well be built on }, the soonest first, each no matter whether it is built on already.
-export function planOf(land, theme, game = 0) {
-  const key = `${theme.kind} ${theme.seed} ${game}`, had = planned.get(land); if (had?.key === key) return had; const own = WORLDS[theme.kind], sure = [], maybe = [], wait = [], slots = new Set(), others = new Map(); let one = false; if (land.floors) for (const c of sitesOf(theme, game)) {
+// stood: the columns, stairs and towers that stand there already: [{ name, x, z, turn }]. Those stay where they are, and there is no second one for them.
+export function planOf(land, theme, game = 0, stood = []) {
+  const key = `${theme.kind} ${theme.seed} ${game} ${stood.map((c) => `${c.name},${c.x},${c.z}`).join(' ')}`, had = planned.get(land); if (had?.key === key) return had; const own = WORLDS[theme.kind], sure = [], maybe = [], wait = [], slots = new Set(), others = new Map(); let one = false;
+  for (const { name, x, z, turn = 0 } of stood) { const slot = slotOf({ name, x }, slots); slots.add(slot); sure.push({ name, x, z, turn, slot, need: 0, rank: -2000 }); }
+  if (land.floors) for (const c of sitesOf(theme, game)) {
     if (c.rank > FULL) break; if (c.need > FULL) continue; const wonder = c.name === own.wonder; if ((wonder && one) || slots.has(c.slot)) continue; const w = LOTS[c.name], k = Math.round((c.z - Z0) / GRID) * GX + Math.round((c.x - X0) / GRID), high = w.tall + Math.max(0, rise(c.x, c.z, theme)); if (land.dug[k] < w.r - 0.45 || (c.slot && land.dug[k] < w.r + LEEWAY) || !clear(c.x, c.z, w.r, high, land.real)) continue;
     const home = own.homes.includes(c.name), by = (o) => { const d = Math.hypot(o.x - c.x, o.z - c.z); return d < LOTS[o.name].r + w.r + LANE || (!home && o.name === c.name && d < APART) || (c.slot && o.slot && d < SPREAD); }; if (sure.some(by)) continue;
-    const near = land.near[k] <= w.r + NEAR + (c.slot ? BEYOND : 0); if (near && !maybe.some(by) && clear(c.x, c.z, w.r, high, land.known) && (c.slot ? stageAt(c, land) >= 0 : due(land, c.x, c.z, 'building')) && !others.has(c.slot)) sure.push(c); else { maybe.push(c); if (near && land.open && !wait.some(by)) wait.push(c); } one ||= wonder;
-    // Of a column, a stair or a tower there is one to a slot, at the first place that will do. As long as nobody can tell whether that does, the clay of the next few is kept free as well.
-    if (c.slot) { const n = others.get(c.slot) || 0; if (sure.at(-1) === c || n >= KEPT) slots.add(c.slot); else others.set(c.slot, n + 1); }
+    const near = land.near[k] <= w.r + NEAR + (c.slot ? BEYOND : 0), free = near && clear(c.x, c.z, w.r, high, land.known);
+    // Of a column, a stair or a tower there is one to a slot. Those are what a level is known by, so they do not wait for the best place there may be: the first that can be built on by now will do, unless there may yet be room for a larger one.
+    // As long as there is none, the clay of the best few is kept free.
+    if (c.slot) { const o = others.get(c.slot); if (free && stageAt(c, land) >= 0 && (!o || o.name === c.name) && !maybe.some((m) => m.slot !== c.slot && by(m))) { for (const l of [maybe, wait]) for (let i = l.length; i--;) if (l[i].slot === c.slot) l.splice(i, 1); sure.push(c); slots.add(c.slot); continue; } if (!o) others.set(c.slot, { name: c.name, n: 1 }); else if (o.n++ > KEPT) continue; }
+    else if (free && !maybe.some(by) && due(land, c.x, c.z, 'building')) { sure.push(c); one ||= wonder; continue; }
+    maybe.push(c); if (near && land.open && !wait.some(by)) wait.push(c); one ||= wonder;
   } const out = { key, sure, maybe, wait }; planned.set(land, out); return out;
 }
+// The columns, stairs and towers there are in a world.
+export const stoodIn = (world) => [...(world?.plots.values() || [])].filter((p) => isCenter(p.name));
 
 // ---- What comes next in the towns: { kind: 'road', road, yard } or { kind: 'plot', plot }, or null when there is nothing.
 export function nextTask(world, land, theme, game = 0) {
   const own = WORLDS[theme.kind], { known } = land; if (!own || theme.slab === false || !land.floors) return null; const plots = [...world.plots.values()], s = saltOf(theme, game), up = plots;
   // From the door of each to the nearest path or the next door, and what belongs round it. And if a path was lost, whatever that has cut off is joined on again.
-  const plan = planOf(land, theme, game), kept = [...plan.sure, ...plan.maybe].filter((c) => !plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + LOTS[c.name].r + 2 * SEAM)), no = groundOf(land, world, kept), needs = new Map(plan.sure.map((c) => [`${c.x},${c.z}`, c.need])), soon = (p) => needs.get(`${p.x},${p.z}`) ?? p.id / 1e4;
+  const plan = planOf(land, theme, game, stoodIn(world)), kept = [...plan.sure, ...plan.maybe].filter((c) => !plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + LOTS[c.name].r + 2 * SEAM)), no = groundOf(land, world, kept), needs = new Map(plan.sure.map((c) => [`${c.x},${c.z}`, c.need])), soon = (p) => needs.get(`${p.x},${p.z}`) ?? p.id / 1e4;
   // Buildings first, so that paths know where to go: of those that belong here by now the soonest. What was built already stays, whatever the plan says.
   const wilds = wildsOf(world), steps = [...stepsOf(world), ...wilds], field = gaps(plots, steps), free = (list) => list.filter((t) => !wilds.some((o) => Math.hypot(t[0] - o[0], t[1] - o[1]) < wide(t) + wide(o) - 0.03)); for (const c of plan.sure) {
     const w = LOTS[c.name], k = Math.round((c.z - Z0) / GRID) * GX + Math.round((c.x - X0) / GRID); if (plots.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < LOTS[p.name].r + w.r + 2 * SEAM || (p.name === own.wonder && c.name === own.wonder)) || field.paths[k] < w.r - 0.4 || steps.some((t) => Math.hypot(t[0] - c.x, t[1] - c.z) < w.r + wide(t) + 0.05)) continue;
@@ -314,7 +328,7 @@ export function nextTask(world, land, theme, game = 0) {
   return null;
 }
 // Whatever is built on, or may be: [x, z, how far out].
-const taken = (world, land, theme, game) => [...world.plots.values(), ...planOf(land, theme, game).wait].map((p) => [p.x, p.z, LOTS[p.name].r + 0.12]);
+const taken = (world, land, theme, game) => [...world.plots.values(), ...planOf(land, theme, game, stoodIn(world)).wait].map((p) => [p.x, p.z, LOTS[p.name].r + 0.12]);
 // ---- What is left over between what was found is trimmed, a piece at a time.
 const TIERS = [0.72, 0.5, 0.36, 0.2], FINER = 4, CLOSE = 0.04, trims = new WeakMap(), pieces = new Map();      // how big things are, the big ones first, how many spots there are to a square each way, and how close together they stand. pieces: what was worked out for a piece of clay stays, as long as all is as it was round it
 // What there still is to do on such clay: roads that hold what is to be set down, and in `cut` the squares whose ground is to be worked.
@@ -359,7 +373,7 @@ function trimPlan(land, theme, s) {
 const CELL = 5, LEAST = 0.38, MOST = 14, TWO = 0.72;      // how wide a stretch is, what is too small to put anything in, how many things a trimmed piece has at the most, and how much of a stretch is one of two things
 // How much room there is at every spot for something wild, and 0 where it is not wanted yet: where clay is not ripe, or is kept for a building.
 export function wildRoom(world, land, theme, game = 0, roads = [...world.roads.values()]) {
-  const { lots, paths } = gaps([...world.plots.values(), ...planOf(land, theme, game).wait], roads.flatMap((r) => r.steps)), out = new Float32Array(GX * GZ); for (let k = 0; k < out.length; k++) { const f = Math.min(land.wild[k], lots[k] - 0.12, paths[k] - 0.02); if (f >= LEAST) out[k] = f; } return out;
+  const { lots, paths } = gaps([...world.plots.values(), ...planOf(land, theme, game, stoodIn(world)).wait], roads.flatMap((r) => r.steps)), out = new Float32Array(GX * GZ); for (let k = 0; k < out.length; k++) { const f = Math.min(land.wild[k], lots[k] - 0.12, paths[k] - 0.02); if (f >= LEAST) out[k] = f; } return out;
 }
 const GENTLE = [1.4, 3.2];      // how far from what was found it begins to rise, and over how long a way
 const cellOf = (x, z) => [Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)], keyOf = (i, j) => j * 100 + i;
@@ -461,9 +475,13 @@ function* gathering(world, land, theme, game) {
 function press(world, { from: all, steps, trim, lie }) { const there = new Set([...world.roads.values()].flatMap((r) => r.steps)), from = all.filter((t) => there.has(t)); if (from.length < MANY - 2) return null; const gone = new Set(from);      // in the meantime a floor may have been found under some
   for (const [id, r] of world.roads) { if (!soft(r) || r.from || !r.steps.some((t) => gone.has(t))) continue; r.steps = r.steps.filter((t) => !gone.has(t)); if (!r.steps.length && !r.cut && !r.at) world.roads.delete(id); } return { ...run(world, trim ? 'trim' : null, null, steps), from, ...(lie && { lie }) }; }
 // The same for a game that is over, so that no floor of the finished sculpture has bare clay on it: then there is nowhere left to look.
+const fitting = (stood, at) => { const real = found(at); return (stood || []).filter((c) => isCenter(c.name) && clear(c.x, c.z, LOTS[c.name].r, LOTS[c.name].tall, real)); };
+// A world with nothing in it yet but those.
+export function begunWith(stood, at) { const world = emptyWorld(); for (const { name, x, z, turn } of fitting(stood, at)) { const id = world.next++; world.plots.set(id, { id, name, x, z, turn, n: 0, yard: false }); } return world; }
 export function finish(world, at, theme, game = 0) { for (const _ of finishing(world, at, theme, game)); return world; }
 // The columns, stairs and towers of a level whose game is over, without all the rest: [{ name, x, z, turn }].
-export function centersAt(at, theme, game = 0) { if (!WORLDS[theme.kind] || theme.slab === false) return []; const land = survey(at, true); return planOf(land, theme, game).sure.filter((c) => c.slot).map(({ name, x, z, turn }) => ({ name, x, z, turn })); }
+// stood: where they stood while it was played, if that is known. It is in the player's own game, but not in a link: there they may stand a little way off, in the same stretch of the slab.
+export function centersAt(at, theme, game = 0, stood = []) { if (!WORLDS[theme.kind] || theme.slab === false) return []; const land = survey(at, true); return planOf(land, theme, game, fitting(stood, at)).sure.filter((c) => c.slot).map(({ name, x, z, turn }) => ({ name, x, z, turn })); }
 export const finishing = (world, at, theme, game = 0) => growing(world, survey(at, true), theme, game);
 // Spots along a line, so far apart, and which way it goes there.
 function along(line, pace, left) { const steps = []; for (let n = 1; n < line.length; n++) { const [x, z] = line[n - 1], dx = line[n][0] - x, dz = line[n][1] - z, d = Math.hypot(dx, dz); while (left <= d + 1e-6 && d > 1e-6) { steps.push([x + (dx / d) * left, z + (dz / d) * left, -Math.atan2(dz, dx)]); left += pace; } left -= d; } return steps; }

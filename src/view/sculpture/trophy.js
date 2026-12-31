@@ -1,8 +1,10 @@
 // The whole trophy: the dungeon as a diorama (cave.js), and in the middle of it the building of the hero's class, with the treasure (room/room.js). It is all made from what a finished game leaves behind, and comes out
 // the same wherever that is known: here, or from the link that somebody was sent.
 import * as THREE from 'three';
+import { useFinish } from '../../models/form/finish.js';
 import { earned } from '../../game/earned.js';
 import { dungeonOf } from '../../game/whole.js';
+import { finishOf } from '../sculptor.js';
 import { Cave } from './cave.js';
 import { hallOf } from './halls/index.js';
 import { layoutOf } from './layout.js';
@@ -18,7 +20,7 @@ export class Trophy {
   }
   // Everything cut coarse, and all that stands in the room. The room comes first, since that is what one looks at first.
   start() { const room = this.room.start(); this.ready = Promise.all([room, this.cave?.start(this.plan.tall)]).then(() => this); this.first = room; return this.ready; }
-  look(camera, high) { const a = this.cave?.look(camera, high), b = this.room.look(camera, high); return a || b; }
+  look(camera, high) { useFinish(finishOf(this.plan.who || undefined)); const a = this.cave?.look(camera, high), b = this.room.look(camera, high); return a || b; }
   // How bright the lamps are, on every floor and in the treasure room: they show in the dark (view/daylight.js).
   lamps(much) {
     for (const m of [...Object.values(this.room.skins), ...(this.cave ? [...Object.values(this.cave.skins), this.cave.towns.clay, this.cave.towns.glaze] : [])]) { const { warm } = m.userData; warm.full ||= warm.value.clone(); warm.value.copy(warm.full).multiplyScalar(much); }
