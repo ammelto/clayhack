@@ -6,38 +6,44 @@ import { build, propNamed } from '../src/models/registry.js';
 import { CAST, CLASS, DAY, LIMBS, MUG, STILL, along, arrivals, figure, narrowOf, steam } from '../src/view/arrivals.js';
 import { boxer, called, together } from './placed.js';
 
-let C, TitleSet, all, room;
+let C, TitleSet, all, room, racks;
 beforeAll(async () => {
-  globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ||= class { postMessage() {} }; C = await import('../src/view/classroom.js'); ({ TitleSet } = await import('../src/view/title.js')); room = C.classOf(); const boxOf = await boxer(); all = room.things.map((t) => [called(t), boxOf(t), t]);
+  globalThis.matchMedia ||= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ||= class { postMessage() {} }; C = await import('../src/view/classroom.js'); ({ TitleSet } = await import('../src/view/title.js')); const boxOf = await boxer(), of = (rack) => { const r = C.classOf(rack); return { rack, room: r, all: r.things.map((t) => [called(t), boxOf(t), t]) }; }; racks = { wide: of(C.RACK), tall: of(C.TALL) }; ({ room, all } = racks.wide);
 }, 60000);
-// The title without a page: only what decides where the camera is, and who has been chosen.
-const title = (aspect, low = false) => Object.assign(Object.create(TitleSet.prototype), { stage: { camera: { aspect }, calm: false }, low, on: true, heroes: ROLES.map(() => ({ o: null })), seat: null });
+// The title without a page: only what decides where the camera is, and who has been chosen. more: how much of the picture is covered, and whether it is a small screen.
+const title = (aspect, more = {}) => Object.assign(Object.create(TitleSet.prototype), { stage: { camera: { aspect }, calm: false }, small: false, under: 0, beside: 0, ...more, on: true, heroes: ROLES.map(() => ({ o: null })), seat: null });
 const eyeOf = ({ x, y, z, yaw, tilt, far }) => new THREE.Vector3(x + Math.sin(yaw) * Math.cos(tilt) * far, y + Math.sin(tilt) * far, z + Math.cos(yaw) * Math.cos(tilt) * far);
 
 describe('the clay class', () => {
-  it('has every hero there is to be on the rack, in the order of the form, each at a place of its own', () => {
-    ROLES.forEach((role, n) => { const s = C.seatOf(n), h = room.things.filter((t) => t.hero === n); expect(h.length, role.model).toBe(1); expect([h[0].creature, h[0].x, h[0].y, h[0].z]).toEqual([role.model, s.x, s.y, s.z]); expect(C.RACK.cast.map((i) => C.RACK.boards[i])).toContain(s.y); if (n && C.seatOf(n - 1).row === s.row) expect(s.x).toBeGreaterThan(C.seatOf(n - 1).x); });
-    expect(new Set(ROLES.map((_, n) => { const s = C.seatOf(n); return `${s.x} ${s.y}`; })).size).toBe(ROLES.length);
+  for (const kind of ['wide', 'tall']) it(`has every hero there is to be on the ${kind} rack, in the order of the form, each at a place of its own`, () => {
+    const { rack, room } = racks[kind], seat = (n) => C.seatOf(n, rack); ROLES.forEach((role, n) => { const s = seat(n), h = room.things.filter((t) => t.hero === n); expect(h.length, role.model).toBe(1); expect([h[0].creature, h[0].x, h[0].y, h[0].z]).toEqual([role.model, s.x, s.y, s.z]); expect(rack.cast.map((i) => rack.boards[i])).toContain(s.y); if (n && seat(n - 1).row === s.row) expect(s.x).toBeGreaterThan(seat(n - 1).x); });
+    expect(new Set(ROLES.map((_, n) => { const s = seat(n); return `${s.x} ${s.y}`; })).size).toBe(ROLES.length);
   });
-  it('keeps every hero on its board, between those above and below', () => {
-    const { boards, z, d, w } = C.RACK; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.indexOf(t.y) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
+  for (const kind of ['wide', 'tall']) it(`keeps every hero on its board of the ${kind} rack, between those above and below`, () => {
+    const { all } = racks[kind], { boards, z, d, w } = racks[kind].rack; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.indexOf(t.y) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
   });
-  it('has a model for all of it', () => { for (const t of room.things) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
-  it('has room for all of it', () => {
-    const inside = new THREE.Box3(new THREE.Vector3(room.x0, room.y0, room.z0), new THREE.Vector3(room.x1, room.y1, room.z1)).expandByScalar(0.3), bad = [];
+  it('has a model for all of it', () => { for (const { room } of Object.values(racks)) for (const t of room.things) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
+  for (const kind of ['wide', 'tall']) it(`has room for all of it, with the ${kind} rack`, () => {
+    const { room, all } = racks[kind], inside = new THREE.Box3(new THREE.Vector3(room.x0, room.y0, room.z0), new THREE.Vector3(room.x1, room.y1, room.z1)).expandByScalar(0.3), bad = [];
     all.forEach(([a, p, t], i) => { if (!inside.containsBox(p)) bad.push(`${a} is not in the room: ${JSON.stringify([p.min, p.max, t.x])}`); const q = p.clone().expandByScalar(-0.12); for (const [b, o, u] of all.slice(i + 1)) if (!together(t, u) && q.intersectsBox(o)) bad.push(`${a} and ${b} at ${t.x.toFixed(1)}, ${t.z.toFixed(1)} and ${u.x.toFixed(1)}, ${u.z.toFixed(1)}`); }); expect(bad).toEqual([]);
   });
   it('has nothing on its tables that hangs over the edge', () => {
     const tables = all.filter(([, , t]) => t.make === 'table').map(([, b]) => b); for (const [a, b, t] of all) if (t.y === 4.6 && !t.make) { const mid = b.getCenter(new THREE.Vector3()); expect(tables.some((o) => mid.x > o.min.x && mid.x < o.max.x && mid.z > o.min.z && mid.z < o.max.z), `${a} is on a table`).toBe(true); }
   });
   // On a phone it starts from so far away that it is outside the room, and what hangs on a wall is left out with that wall.
-  for (const [name, aspect, low] of [['wide', 1.6, false], ['tall', 0.46, true]]) it(`${name}: the camera sees every hero, and goes from any to any through nothing`, () => {
-    const solid = all.map(([a, b]) => [a, b.clone().expandByScalar(0.1)]), bad = new Set(), spots = [null, ...ROLES.keys()], look = (eye, what) => { for (const [a, b] of solid) if (b.containsPoint(eye)) bad.add(`${what}: in ${a}`); if (eye.y < 1) bad.add(`${what}: in the floor`); };
-    const seen = (v, n, what) => { const eye = eyeOf(v), s = C.seatOf(n), to = new THREE.Vector3(s.x, s.y + 0.8, s.z), ray = new THREE.Ray(eye, to.clone().sub(eye).normalize()), hit = new THREE.Vector3(); for (const [a, b, t] of all) if (t.hero !== n && t.make !== 'rack' && ray.intersectBox(b, hit) && hit.distanceTo(eye) < to.distanceTo(eye) - 0.8) bad.add(`${what} ${n}: behind ${a}`); };
-    for (const n of ROLES.keys()) { seen(title(aspect, low).view(n), n, 'close by'); seen(title(aspect, low).view(null), n, 'on the title'); }
-    for (const from of spots) for (const to of spots) { if (from === to) continue; const t = title(aspect, low); t.go(from, true); t.go(to); for (let i = 0; i < 60 && t.trip; i++) { t.step(0.04); look(eyeOf(t.at), `${from} to ${to}`); } expect(t.trip).toBe(null); }
+  for (const [name, aspect, more] of [['wide', 1.6], ['a phone upright', 0.53, { small: true, under: 0.6 }], ['a tall phone', 0.46, { small: true, under: 0.5 }], ['a phone on its side', 2.03, { small: true, beside: 0.5 }]]) it(`${name}: the camera sees every hero, and goes from any to any through nothing`, () => {
+    const rack = C.rackFor(aspect), { all } = racks[rack === C.TALL ? 'tall' : 'wide'], solid = all.map(([a, b]) => [a, b.clone().expandByScalar(0.1)]), bad = new Set(), spots = [null, 'cast', ...ROLES.keys()], look = (eye, what) => { for (const [a, b] of solid) if (b.containsPoint(eye)) bad.add(`${what}: in ${a}`); if (eye.y < 1) bad.add(`${what}: in the floor`); };
+    const seen = (v, n, what) => { const eye = eyeOf(v), s = C.seatOf(n, rack), to = new THREE.Vector3(s.x, s.y + 0.8, s.z), ray = new THREE.Ray(eye, to.clone().sub(eye).normalize()), hit = new THREE.Vector3(); for (const [a, b, t] of all) if (t.hero !== n && t.make !== 'rack' && ray.intersectBox(b, hit) && hit.distanceTo(eye) < to.distanceTo(eye) - 0.8) bad.add(`${what} ${n}: behind ${a}`); };
+    for (const n of ROLES.keys()) { seen(title(aspect, more).view(n), n, 'close by'); seen(title(aspect, more).view(null), n, 'on the title'); seen(title(aspect, more).view('cast'), n, 'on the shelf'); }
+    for (const from of spots) for (const to of spots) { if (from === to) continue; const t = title(aspect, more); t.go(from, true); t.go(to); for (let i = 0; i < 60 && t.trip; i++) { t.step(0.04); look(eyeOf(t.at), `${from} to ${to}`); } expect(t.trip).toBe(null); }
     expect([...bad]).toEqual([]);
   });
+  // What is in the picture is measured with the camera itself, against what the buttons leave free.
+  const pictured = (aspect, more, seat) => { const v = title(aspect, more).view(seat), c = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(2 * Math.atan(v.lens)), aspect, 0.1, 300), [x, y, z] = eyeOf(v).toArray(); c.position.set(x, y, z); c.lookAt(v.x, v.y, v.z); if (more.beside) c.setViewOffset(1000 * aspect, 1000, 500 * aspect * more.beside, 0, 1000 * aspect, 1000); c.updateProjectionMatrix(); c.updateMatrixWorld(); return (px, py, pz) => { const p = new THREE.Vector3(px, py, pz).project(c); return [(p.x + 1) / 2, (1 - p.y) / 2]; }; };
+  for (const [name, aspect, more] of [['the closed Duo', 382 / 580, { under: 0.2 }], ['a tall phone', 393 / 740, { under: 0.17 }], ['a phone on its side', 750 / 370, { beside: 0.29 }], ['a small tablet', 760 / 900, { under: 0.15 }]]) it(`${name}: shows every hero on the shelf, whole, clear of the form and big enough for a finger`, () => {
+    const how = { small: true, under: 0, beside: 0, ...more }, rack = C.rackFor(aspect), on = pictured(aspect, how, 'cast'), wide = aspect > 1 ? 750 : 382; for (const n of ROLES.keys()) { const s = C.seatOf(n, rack), [x, y] = on(s.x, s.y, s.z + 0.6), [x1] = on(s.x + 2.05, s.y, s.z + 0.6), [, top] = on(s.x, s.y + 2.25, s.z + 0.6); expect(x - (x1 - x) / 2.6, `${n} left`).toBeGreaterThan(0); expect(x + (x1 - x) / 2.6, `${n} right`).toBeLessThan(1 - how.beside); expect(top, `${n} top`).toBeGreaterThan(0); expect(y, `${n} feet`).toBeLessThan(1 - how.under); expect((x1 - x) * wide, `${n} for a finger`).toBeGreaterThan(44); }
+  });
+  it('keeps whoever is close by clear of the options, on a phone held either way', () => { for (const [aspect, how] of [[382 / 580, { under: 0.62 }], [393 / 740, { under: 0.5 }], [750 / 370, { beside: 0.5 }]]) for (const n of ROLES.keys()) { const s = C.seatOf(n, C.rackFor(aspect)), on = pictured(aspect, { small: true, under: 0, beside: 0, ...how }, n), [x, feet] = on(s.x, s.y, s.z), [, top] = on(s.x, s.y + 2.1, s.z); expect(top, `${n}`).toBeGreaterThan(0); expect(feet, `${n}`).toBeLessThan(1 - (how.under || 0)); expect(x, `${n}`).toBeCloseTo((1 - (how.beside || 0)) / 2, 1); } });
   it('has nothing on its shelves that moves, whoever is chosen and whoever walks past', () => {
     const t = title(1.6), root = new THREE.Group(), stand = (x) => { const o = new THREE.Group(); o.position.set(x, 1, 2); o.scale.setScalar(1.3); const eye = new THREE.Group(); eye.userData.pupil = true; o.add(eye); root.add(o); return o; }, look = (l) => JSON.stringify(l.map((o) => { o.updateMatrixWorld(true); return [o.matrixWorld.elements, o.children[0].matrixWorld.elements]; })), shown = [];
     Object.assign(t, { root, since: null, put: () => {}, shadows: { show: (at, big) => { expect(big).toBe(1); shown.push(at); } } }); t.heroes.forEach((h, n) => Object.assign(h, { o: stand(n), x: n, y: 1, z: 2, size: 1.3 })); const all = t.heroes.map((h) => h.o), was = look(all);

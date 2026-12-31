@@ -17,7 +17,9 @@ export const mapAt = (z) => soft(part(z, 2.5, SLAB));      // how much of the sl
 export const dreamAt = (z) => 1 - soft(part(z, 1.4, 3.2));      // how much of the light of the imagination there is
 
 export class Dial {
-  constructor() { this.z = this.goal = 1; this.way = 0; this.last = -Infinity; this.slow = 1; this.hurry = false; this.gate = 0; this.push = 0; this.since = 0; }
+  // Two fingers have taken hold of it, or let go. What they do in one go stays on this side of where it goes a little harder: only a pinch that begins there leads through.
+  grip(on) { this.held = on ? this.goal : null; }
+  constructor() { this.z = this.goal = 1; this.way = 0; this.last = -Infinity; this.slow = 1; this.hurry = false; this.gate = 0; this.push = 0; this.since = 0; this.held = null; }
   set(z) { this.z = this.goal = z; this.slow = 1; this.hurry = false; this.gate = 0; }
   // Go there by itself.
   to(z) { if (z === this.goal) return; if (Math.abs(ln(this.goal / this.z)) < 0.01) this.slow = 0; this.goal = z; }
@@ -26,7 +28,7 @@ export class Dial {
     if (f === 1) return; const way = Math.sign(ln(f)); if (way !== this.way || now - this.last > FORGET || free) this.gate = 0; this.way = way; this.last = now; this.slow = 1;
     const past = (z, a) => way * ln(z / a) > 1e-6, was = this.goal, next = was * f, at = this.gate || (!free && GATES.find(([a, w]) => w === way && !past(was, a) && past(next, a))?.[0]); if (!at) { this.goal = Math.max(lo, Math.min(hi, next)); return; }
     if (this.gate !== at) { this.gate = at; this.push = 0; this.since = now; } this.push += Math.min(MOST, past(was, at) ? Math.abs(ln(f)) : way * ln(next / at));
-    const open = this.push >= STIFF && now - this.since >= HOLD; this.goal = Math.max(lo, Math.min(hi, at * Math.exp(way * GIVE * Math.min(1, this.push / STIFF)))); if (open) this.gate = 0;
+    const open = this.push >= STIFF && now - this.since >= HOLD && (this.held === null || Math.abs(ln(this.held / at)) < GIVE + 0.02); this.goal = Math.max(lo, Math.min(hi, at * Math.exp(way * GIVE * Math.min(1, this.push / STIFF)))); if (open) this.gate = 0;
   }
   still(now) { return now - this.last > REST; }
   // Which of its two ends a stretch leads to from here, for one who goes that way.

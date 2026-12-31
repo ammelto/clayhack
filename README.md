@@ -59,14 +59,14 @@ On a phone or a tablet the dungeon is the control pad:
 
 | | |
 |---|---|
-| Push with a thumb, anywhere | walk that way: one step for a flick, on and on while it is held. It slides along walls and into doorways, and stops when something hurts, turns up or comes close |
+| Push with a thumb, anywhere | walk that way: one step for a flick or a short push, on and on while it is held, quicker the further it is pushed. It slides along walls and into doorways, and stops when something hurts, turns up or comes close |
 | Tap | go there, fight, open. On the hero: use what is at their feet |
 | Touch and hold | what can be done there |
 | Pinch, twist, slide two fingers | closer or further, round the hero, more or less steeply |
 | When NetHack asks which way | push, and let go when the ring is on the right square. Or tap |
 
 The big button at the right changes with where the hero stands: `Pick up`, `Eat`, `Open`, `Go down`, and `Search` when there is nothing (hold it for ten turns). The dots at the left hold everything else, and a tap on the hero's health shows
-all of their card and the messages so far. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
+all of their card and the messages so far. On the map one finger moves about on the slab, or turns the Slab Rack. A pinch stays in the view it began in, however long it is; pinch again at the end of it to go on, out to the rack or back into the game. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
@@ -144,6 +144,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
 - The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one.
+  On a small screen the shelf itself is the menu: touch somebody, and they come close, with what there is to choose about them; a swipe leads to the next. Nothing on the page says so. An upright screen has a taller rack with fewer on each board (`TALL` in `classroom.js`).
   This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them.
   It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, two friends saying hello, somebody with a hot coffee in both hands, somebody tying an apron. It is quiet: half of the time there is only the sun on the wall. Nobody touches the figures yet.
   `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, and `src/models/props/classroom.js` has what lies around. `src/view/arrivals.js` says who comes in when, and how they move;

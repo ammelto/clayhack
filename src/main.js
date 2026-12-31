@@ -22,7 +22,7 @@ import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
 import { Box } from './ui/box.js';
-import { Chooser } from './ui/chooser.js';
+import { Cast, Chooser } from './ui/chooser.js';
 import { Dialogs } from './ui/dialogs.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
@@ -205,7 +205,7 @@ async function farewell(m) {
 }
 const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); ($('resume').hidden ? $('play') : $('resume')).focus(); }
+async function title(note = '') { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(); }
 
 function press(k) {
   if (!session) return; if (map.away) { map.skip(); return; }
@@ -255,10 +255,12 @@ function touched(x, y) {
 }
 const tray = (on) => { document.body.dataset.tray = on; $('trayButton').setAttribute('aria-expanded', on); }, trayed = () => document.body.dataset.tray === 'true'; $('trayButton').onclick = () => tray(!trayed()); $('tools').addEventListener('click', () => tray(false));
 const fingers = new Fingers({
-  thumb, first: () => stage.first, part: (x) => { tray(false); return !playable() ? null : stage.first && x > innerWidth / 2 ? 'look' : 'walk'; }, zoom: zoomed, twist: (a) => { if (!stage.first && playable()) stage.swing(a, 0); },
+  thumb, first: () => stage.first, part: (x) => { tray(false); return !playable() ? null : stage.first && x > innerWidth / 2 ? 'look' : 'walk'; }, zoom: zoomed, grip: (on) => stage?.dial.grip(on), twist: (a) => { if (!stage.first && playable()) stage.swing(a, 0); },
   look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
 });
 const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind === 'command' && !dialogs.open) press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
+// Safari takes a finger that comes in from the side of the screen for one that wants to go back to the last page. On the dungeon, the map and the rack it does not.
+document.addEventListener('touchstart', (e) => { const { clientX: x } = e.changedTouches[0]; if (e.cancelable && (x < 28 || x > innerWidth - 28 || e.touches.length > 1) && !e.target.closest('button, input, a, .card, dialog') && e.target.closest('#view, .floors, #cast')) e.preventDefault(); }, { passive: false });
 // What is under the thumb follows where the hero stands.
 const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || session?.ask?.kind !== 'command' || !!dialogs.open; };
 if (stage) picture($('corner').querySelector('img'), { kind: 'object', name: 'sack', cls: 'tool', color: 3 });
@@ -315,8 +317,10 @@ $('mapButton').onclick = openMap;
 // The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
 $('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
 let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('cameraButton').dataset.astray = strayed = stage.astray; }); if (stage) picture($('cameraButton').firstChild, { kind: 'prop', name: 'camera' });
-$('play').onclick = () => { if (saved) $('sure').showModal(); else choose(); };
-$('sure').onclose = () => { if ($('sure').returnValue === 'yes') choose(); $('sure').returnValue = ''; };
+// Whoever has a game going is asked once whether it may be lost: at New game, or, for whoever only touched somebody on the shelf to see who that is, not before they really go into the dungeon with them.
+let then = null; const ask = (go) => { if (!saved) { go(); return; } then = go; $('sure').showModal(); }; $('play').onclick = () => ask(() => choose());
+$('titleScreen').onclick = (e) => { if (e.target !== $('titleScreen') || !small()) return; const n = titleSet.who(e.clientX, e.clientY); if (n !== null) choose(n, true); };
+$('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
 $('resume').onclick = () => begin(saved.options || {}, saved);
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => title();
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
@@ -329,12 +333,18 @@ $('share').onclick = () => { if (ended) share(ended, (facts) => finale?.photo(fa
 addEventListener('visibilitychange', () => { if (document.hidden) check(true); });
 
 // Who to be, then in.
-const beside = () => (innerWidth >= 900 ? Math.min(560, innerWidth * 0.5) : 0);
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { storage.clearGame(); begin(o); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); } });
-// Keep the hero clear of the form, beside it or above it, also when a phone is turned.
-const frame = () => { titleSet.low = !beside(); stage.aside(beside()); };
-addEventListener('resize', () => { if (document.body.dataset.screen === 'hero') frame(); });
-function choose() { finale.close(); show('hero'); chooser.open(); }
+// SMALL: a phone, also one that is unfolded, or a window as small as that. Upright, what there is to choose is at the bottom, and on its side it is at the right. style.css has the same words.
+const SMALL = matchMedia('(max-width: 899px), (max-height: 600px)'), small = () => SMALL.matches;
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () => { storage.clearGame(); begin(o); }; if (looking) ask(go); else go(); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); }, onCast: () => { frame(); titleSet.cast(); }, small });
+const shown = () => document.body.dataset.screen, cast = new Cast($('cast'), { spot: (n) => (titleSet.trip || titleSet.seat !== 'cast' ? null : titleSet.spot(n)), pick: (n) => chooser.pick(n), swipe: (by, x, y) => { if (titleSet.seat === 'cast') return; if (by) chooser.next(by); else { const n = titleSet.who(x, y); if (n !== null && n !== titleSet.seat) chooser.pick(n); } } });
+// Keep the rack, and whoever stands close by, clear of the buttons and of the form: beside them or above them, also when a phone is turned.
+function frame() {
+  const on = shown(); if (on !== 'title' && on !== 'hero') return; const box = (on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen')).getBoundingClientRect(), side = small() ? innerWidth > innerHeight : on === 'hero', px = side ? Math.round(innerWidth - box.left) : 0;
+  Object.assign(titleSet, { small: small(), beside: px / innerWidth, under: side ? 0 : Math.max(0, Math.min(0.8, (innerHeight - box.top) / innerHeight)) }); stage.aside(px);
+}
+titleSet.placed = () => { if (shown() === 'hero') requestAnimationFrame(() => cast.lay()); };
+new ResizeObserver(() => frame()).observe($('heroScreen')); addEventListener('resize', () => { frame(); if (shown() === 'hero' && !small() && titleSet.seat === 'cast') { chooser.root.dataset.step = 'hero'; chooser.set({}); } });
+let looking = false; function choose(n = null, look = false) { looking = look; finale.close(); show('hero'); chooser.open(n); }
 function scores() {
   const list = readScores(keep['/record']), t = $('scoreList'); show('scores');
   t.replaceChildren(...list.slice(0, 20).map((s, i) => { const li = document.createElement('li'), b = document.createElement('b'), p = document.createElement('p'), n = document.createElement('span'); n.textContent = i + 1; b.textContent = `${s.name}, ${s.points.toLocaleString()} points`; p.textContent = `${s.align} ${s.gender} ${s.race} ${s.role}: ${s.how}, deepest level ${s.deepest}, ${s.when}`; li.append(n, b, p); return li; }));

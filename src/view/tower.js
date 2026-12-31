@@ -264,10 +264,11 @@ export class TowerView {
   heroAt() { if (!this.spot || !this.out) return null; P.copy(this.work).add(this.spot.at).project(this.camera); return [((P.x + 1) / 2) * this.w, ((1 - P.y) / 2) * this.h]; }
   // The span that shows all of that slab, from wherever it is looked at.
   get slabSpan() { const [w, h] = this.room, s = SIZE, e = this.bounds([[s.x0, s.x1, s.y0, s.y1, s.z0, s.z1]], this.turn, this.lean); return 1.06 * Math.max(s.x1 - s.x0, e.x1 - e.x0, (1.12 * (e.y1 - e.y0) * w) / h); }      // the near end of it is larger than it is from far off
-  // The eye may go as far as the edges of the slab, but the more of it is in the picture the nearer it stays to the middle. This has nothing to do with where
+  // The eye goes about over the slab, but the more of it is in the picture the nearer it stays to the middle, and at an edge it stops while there is still mostly clay to be seen, and little of the bare table: fingers that come down
+  // beside the slab would lead there. This has nothing to do with where
   // the camera is, so that what is being looked at stays where it is while the camera goes round it.
   aimOver() {
-    const p = this.work, s = SIZE, free = Math.max(0, Math.min(1, 3 * (1 - this.spanGoal / (1.06 * (s.x1 - s.x0))))), within = (v, a, b) => { const mid = (a + b) / 2, r = ((b - a) / 2) * free; return Math.max(mid - r, Math.min(mid + r, v)); };
+    const p = this.work, s = SIZE, free = Math.max(0, Math.min(1, 3 * (1 - this.spanGoal / (1.06 * (s.x1 - s.x0))))), [w, h] = this.room, rim = 0.32 * this.spanGoal * Math.min(1, h / w), within = (v, a, b) => { const mid = (a + b) / 2, half = (b - a) / 2, r = Math.max(0, Math.min(half * free, half - rim)); return Math.max(mid - r, Math.min(mid + r, v)); };
     this.goal.set(within(this.eye.x, p.x + s.x0, p.x + s.x1), p.y, within(this.eye.z, p.z + s.z0, p.z + s.z1));
   }
   // Move over the slab by so many pixels, across and down the picture.

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bend, footing, stops, watch } from '../src/game/footing.js';
 import { State } from '../src/game/state.js';
 import { Fingers } from '../src/ui/controls/fingers.js';
-import { AGAIN, FIRST, REACH, Thumb, wayOf } from '../src/ui/controls/thumb.js';
+import { AGAIN, FIRST, REACH, SETTLE, SLOW, Thumb, wayOf } from '../src/ui/controls/thumb.js';
 import { quick } from '../src/ui/prompts.js';
 
 const [N, NE, E, SE, S, SW, W, NW] = [0, 1, 2, 3, 4, 5, 6, 7], Q = Math.PI / 4, at = (deg, r = 40) => [Math.sin((deg * Math.PI) / 180) * r, -Math.cos((deg * Math.PI) / 180) * r];
@@ -48,7 +48,12 @@ describe('a walk ends', () => {
 describe('a thumb', () => {
   let t, went, aimed, now, seen; const wait = (ms) => vi.advanceTimersByTime(ms);
   beforeEach(() => { vi.useFakeTimers(); went = []; aimed = []; now = { does: 'walk', ready: true, bearing: 0 }; t = new Thumb({ now: () => now, go: (w) => went.push(w), aim: (w) => aimed.push(w), show: (a) => { seen = a; } }); }); afterEach(() => vi.useRealTimers());
-  it('takes one step for a flick, and goes on while it is held', () => { t.down(0, 0); expect(went).toEqual([]); t.move(5, 0); expect(went).toEqual([]); t.move(40, 0); expect(went).toEqual([E]); wait(100); t.up(); wait(2000); expect(went).toEqual([E]); expect(seen).toBeNull(); t.down(0, 0); t.move(0, 40); wait(FIRST + AGAIN * 2 + 5); expect(went).toEqual([E, S, S, S, S]); });
+  it('takes one step for a flick, and goes on while it is held', () => { t.down(0, 0); expect(went).toEqual([]); t.move(5, 0); expect(went).toEqual([]); t.move(40, 0); expect(went).toEqual([E]); wait(100); t.up(); wait(2000); expect(went).toEqual([E]); expect(seen).toBeNull(); t.down(0, 0); t.move(0, 46); wait(FIRST + AGAIN * 2 + 5); expect(went).toEqual([E, S, S, S, S]); });
+  it('never goes faster than a square takes to walk, and slower for a thumb that hardly pushes', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../src/view/actors.js', import.meta.url), 'utf8'), walk = +/LAST = \{ move: ([\d.]+)/.exec(src)[1] * 1000; expect(walk).toBeGreaterThan(0); for (const ms of [FIRST, SLOW, AGAIN]) expect(ms).toBeGreaterThan(walk * 1.1);
+    const steps = (far) => { went.length = 0; t.down(0, 0); t.move(far, 0); wait(5000); t.up(); return went.length; }; expect(steps(46)).toBeGreaterThan(steps(18) * 1.2);
+  });
+  it('goes the way of the push, and not of how the thumb came down', () => { t.down(0, 0); t.move(15, 0); expect(went).toEqual([]); t.move(6, 32); expect(went).toEqual([S]); t.up(); went.length = 0; t.down(0, 0); t.move(18, 0); expect(went).toEqual([]); t.up(); expect(went).toEqual([E]); went.length = 0; t.down(0, 0); t.move(18, 0); wait(SETTLE + 1); expect(went).toEqual([E]); t.up(); expect(went).toEqual([E]); });
   it('turns without being lifted, even right round, and stands still in the middle', () => { t.down(0, 0); t.move(200, 0); expect(t.x).toBe(200 - REACH); wait(AGAIN); t.move(200 - REACH * 2, 0); expect(went).toEqual([E, W]); t.move(t.x + 3, t.y); wait(2000); expect(went).toEqual([E, W]); });
   it('waits for NetHack, and never answers what it asks meanwhile', () => { t.down(0, 0); now.ready = false; t.move(40, 0); wait(500); expect(went).toEqual([]); now.ready = true; wait(30); expect(went).toEqual([E]); now.does = null; wait(2000); now.does = 'walk'; wait(2000); t.move(0, 40); wait(2000); expect(went).toEqual([E]); });
   it('goes on another way after a bump, but has to be lifted after danger', () => { t.down(0, 0); t.move(40, 0); t.halt('bump'); wait(1000); expect(went).toEqual([E]); t.move(0, 40); expect(went).toEqual([E, S]); t.halt('danger'); wait(500); t.move(-40, 0); wait(1000); expect(went).toEqual([E, S]); t.up(); t.down(0, 0); t.move(-40, 0); expect(went).toEqual([E, S, W]); });
