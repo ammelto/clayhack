@@ -1,4 +1,4 @@
-// The ground is given its texture by hand, and nobody is seen doing it: a fork is dragged through the clay, a needle cuts the grass tuft by tuft, a pick strikes, a crust cracks, thumbs go along in rows, and sackcloth is
+// The ground is given its texture by hand, and nobody is seen doing it: whoever plays goes over the clay in their own way (models/form/finish.js), and in some places a needle cuts the grass tuft by tuft, a pick strikes, a crust cracks, thumbs go along in rows, and sackcloth is
 // rolled in. Which of them it is, and what each stroke looks like when so much of it has been made, is in slab.js. This says where one is at work: patch by patch, the nearest to the hero first, a few at a time. No three.js here, so it can be tested alone.
 //
 // A patch is what one hand does without moving on. from: how deep the texture was before it was worked the last time, to: how deep it is after that, on the grid of the ground (diorama.js), and pass: how far the

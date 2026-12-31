@@ -1,6 +1,7 @@
 // The worlds on the floors of the finished sculpture (world.js), drawn. From far off they are lumps, cut together with the floor. Nearer by they are the pieces the sculptors set down in the game, but
 // lighter copies of them: there are hundreds to a level, and most are no bigger than a fingernail. All that is the same is drawn in one go.
 import * as THREE from 'three';
+import { finished } from '../../models/form/finish.js';
 import { sceneryNamed } from '../../models/registry.js';
 import * as shelf from '../../models/shelf.js';
 import { fired, glazed } from './cave.js';
@@ -9,20 +10,20 @@ import { isWet } from './glaze.js';
 const FROM = [0, 75, 230], MANY = [Infinity, 10, 3], CELLS = [0, 8, 17], LARGE = 2.1;      // from how many dots to a unit each sort of copy is drawn, on how many floors at once, how many cells across a piece they are thinned out to, and how many times as many a building of the land has (lore.js), which is that much larger
 const C = new THREE.Color(), M = new THREE.Matrix4(), V = new THREE.Vector3(), N = new THREE.Vector3(), NM = new THREE.Matrix3();
 
-// A copy of a model with less in it, in one mesh: all points in one cell of a grid become one. dye: 1 where it takes the colour that goes with each copy: what is of the clay of the slab, or its leaves.
+// A copy of a model with less in it, in one mesh: all points in one cell of a grid become one. It keeps the marks of the sculptor's hand (models/form/finish.js). dye: 1 where it takes the colour that goes with each copy: what is of the clay of the slab, or its leaves.
 // What is liquid in it, a pond or lava, comes last and is a group of its own, for the second of the two clays it is drawn in.
 export function lighter(model, cells, dyed) {
-  model.updateMatrixWorld(true); const list = []; model.traverse((m) => { if (m.isMesh && m.visible) list.push(m); }); const box = new THREE.Box3(), pos = [], normal = [], color = [], dye = [], index = [], pool = []; for (const m of list) box.expandByObject(m); const step = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) / cells;
+  model.updateMatrixWorld(true); const list = []; model.traverse((m) => { if (m.isMesh && m.visible) list.push(m); }); const box = new THREE.Box3(), pos = [], normal = [], color = [], dye = [], hand = [], index = [], pool = []; for (const m of list) box.expandByObject(m); const step = Math.max(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z) / cells;
   list.forEach((m, which) => {
-    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, own = m.material.color || C.set(0xffffff), into = isWet(m.material) ? pool : index, leaf = dyed === 'leaves' && own.g > own.r * 1.05, dyes = dyed === 'leaves' ? leaf : dyed && !which, at = new Map(), to = new Uint32Array(p.count), sums = [], first = pos.length / 3; NM.getNormalMatrix(m.matrixWorld);
+    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, h = g.attributes.handled, own = m.material.color || C.set(0xffffff), into = isWet(m.material) ? pool : index, leaf = dyed === 'leaves' && own.g > own.r * 1.05, dyes = dyed === 'leaves' ? leaf : dyed && !which, at = new Map(), to = new Uint32Array(p.count), sums = [], first = pos.length / 3; NM.getNormalMatrix(m.matrixWorld);
     for (let i = 0; i < p.count; i++) {
-      V.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); N.fromBufferAttribute(n, i).applyMatrix3(NM).normalize(); const key = `${Math.floor((V.x - box.min.x) / step)},${Math.floor((V.y - box.min.y) / step)},${Math.floor((V.z - box.min.z) / step)}`; let k = at.get(key); if (k === undefined) { at.set(key, (k = sums.length)); sums.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
-      const s = sums[k]; to[i] = k; s[0] += V.x; s[1] += V.y; s[2] += V.z; s[3] += N.x; s[4] += N.y; s[5] += N.z; s[6] += c ? c.getX(i) : 1; s[7] += c ? c.getY(i) : 1; s[8] += c ? c.getZ(i) : 1; s[9]++;
+      V.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); N.fromBufferAttribute(n, i).applyMatrix3(NM).normalize(); const key = `${Math.floor((V.x - box.min.x) / step)},${Math.floor((V.y - box.min.y) / step)},${Math.floor((V.z - box.min.z) / step)}`; let k = at.get(key); if (k === undefined) { at.set(key, (k = sums.length)); sums.push([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); }
+      const s = sums[k]; to[i] = k; s[0] += V.x; s[1] += V.y; s[2] += V.z; s[3] += N.x; s[4] += N.y; s[5] += N.z; s[6] += c ? c.getX(i) : 1; s[7] += c ? c.getY(i) : 1; s[8] += c ? c.getZ(i) : 1; s[9]++; if (h) { N.fromBufferAttribute(h, i).applyMatrix3(NM); s[10] += N.x; s[11] += N.y; s[12] += N.z; s[13] += h.getW(i); }
     }
-    for (const s of sums) { const k = s[9], l = Math.hypot(s[3], s[4], s[5]) || 1; pos.push(s[0] / k, s[1] / k, s[2] / k); normal.push(s[3] / l, s[4] / l, s[5] / l); color.push(...(leaf ? [s[6] / k, s[7] / k, s[8] / k] : [(s[6] / k) * own.r, (s[7] / k) * own.g, (s[8] / k) * own.b])); dye.push(dyes ? 1 : 0); }
+    for (const s of sums) { const k = s[9], l = Math.hypot(s[3], s[4], s[5]) || 1; pos.push(s[0] / k, s[1] / k, s[2] / k); normal.push(s[3] / l, s[4] / l, s[5] / l); color.push(...(leaf ? [s[6] / k, s[7] / k, s[8] / k] : [(s[6] / k) * own.r, (s[7] / k) * own.g, (s[8] / k) * own.b])); dye.push(dyes ? 1 : 0); const f = Math.hypot(s[10], s[11], s[12]); hand.push(...(f ? [s[10] / f, s[11] / f, s[12] / f, s[13] / k] : [0, 1, 0, 0])); }
     const had = new Set(), many = g.index ? g.index.count : p.count; for (let i = 0; i < many; i += 3) { const [a, b, d] = [0, 1, 2].map((k) => to[g.index ? g.index.getX(i + k) : i + k]); if (a === b || b === d || a === d) continue; const key = [a, b, d].sort((x, y) => x - y).join(); if (had.has(key)) continue; had.add(key); into.push(a + first, b + first, d + first); }
   });
-  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); out.setAttribute('dye', new THREE.Float32BufferAttribute(dye, 1)); out.setIndex([...index, ...pool]); if (pool.length) { out.addGroup(0, index.length, 0); out.addGroup(index.length, pool.length, 1); } return out;
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); out.setAttribute('dye', new THREE.Float32BufferAttribute(dye, 1)); out.setAttribute('handled', new THREE.Float32BufferAttribute(hand, 4)); out.setIndex([...index, ...pool]); if (pool.length) { out.addGroup(0, index.length, 0); out.addGroup(index.length, pool.length, 1); } return out;
 }
 // Fired clay, or glaze, of which only what is of the slab's own clay takes the colour that goes with each copy.
 function dyed(m) {
@@ -30,7 +31,7 @@ function dyed(m) {
 }
 
 export class Towns {
-  constructor(cave) { Object.assign(this, { cave, clay: dyed(fired({ scale: 9, prints: 0.4, detail: 0.5 })), glaze: dyed(glazed()), models: new Map(), sets: new Map(), worn: '' }); }
+  constructor(cave) { Object.assign(this, { cave, clay: finished(dyed(fired({ scale: 9, prints: 0.4, detail: 0.5 })), 1.3), glaze: dyed(glazed()), models: new Map(), sets: new Map(), worn: '' }); }
   // What was cut for a floor: where every piece on it is, in its own section.
   add(piece, { names, of, at, tint }) { const by = names.map(() => []); of.forEach((n, i) => by[n].push(i)); piece.world = { names, by, at, tint }; for (let i = 0; i < at.length; i += 16) M.fromArray(at, i).premultiply(piece.at).toArray(at, i); this.worn = ''; }
   // The model by that name, or null while it is being made.

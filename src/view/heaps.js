@@ -33,7 +33,9 @@ export function heapsOf(small, s = 0) {
 }
 // How much higher the ground is for that at some spot, and which tool it is worked with there: a number as in slab.js, by the part of the dungeon.
 export const humpOf = ({ x, z, r, h }, X, Z) => h * slope(1.25 * (1 - Math.hypot(X - x, Z - z) / r));
-export const OTHERS = { garden: 4, quest: 4, ludios: 5, mines: 3, cellar: 5, Earth: 3, gehennom: 2, Fire: 2, warren: 5, sokoban: 4 }, otherOf = (kind) => OTHERS[kind] ?? 4;
+// What the clay is given where it is worked and nobody lives (diorama.js). Nearly all of it has the surface its sculptor leaves on everything (0: models/form/finish.js, or raked waves if it is nobody's). Only here and there, where it was worked again, is it made to look like something, by the part of
+// the dungeon: 1 tufts of grass drawn with a needle, 2 the marks of a pick, 3 a crust that has cracked, 4 rows of thumbs, 5 sackcloth pressed into it.
+export const GRAINS = { garden: 1, quest: 1, ludios: 1, mines: 2, cellar: 2, Earth: 2, gehennom: 3, Fire: 3, warren: 4, sokoban: 5 }, patchOf = (kind) => GRAINS[kind] ?? 4;
 export const middle = (list) => ({ x: list.reduce((n, t) => n + t[0], 0) / list.length, z: list.reduce((n, t) => n + t[1], 0) / list.length });
 
 // ---- How it looks while it is done, twelve poses a second. n: which pose, late: how many poses after the first this one begins, flat: whether it goes into the ground, and not into a lump.

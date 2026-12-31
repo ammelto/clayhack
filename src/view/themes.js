@@ -6,6 +6,7 @@
 //   - None of it looks like something NetHack has for real, such as candles, boxes or books.
 //   - Rock the hero has looked at and a passage hidden in it look alike: NetHack shows both as S_stone, and so do we.
 //   - Nothing stands beside a hallway: the clay it is dug into is its side (dig.js).
+import { by } from '../models/form/ways.js';
 export const hash = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 
 // wall, floor: colours. walls, floors: how they are built (models/form/wall.js, floor.js). marks: patterns worked into the floor tiles.
@@ -34,10 +35,11 @@ export const THEME_NAMES = Object.keys(THEMES);
 export const builtOf = ({ walls, wall, floor }) => [walls, wall, floor].map((v, i) => (i ? v.toString(16).padStart(6, '0') : v)).join('/');
 
 // `style` is the kind of wall NetHack drew: main, mines, gehennom, ludios or sokoban. `name` is the level as the status line has it.
-export function themeFor(style, name = '') {
+// hand: whose it is (`finish` in models/props/hands.js), which goes for how its floors and the `blocks` of its walls are laid (models/form/ways.js).
+export function themeFor(style, name = '', hand = '') {
   const n = +(/\d+/.exec(name)?.[0] || 1), kind = THEMES[name] ? name : /^Home/.test(name) ? 'quest' : style !== 'main' && THEMES[style] ? style : n < 5 ? 'cellar' : n < 10 ? 'garden' : n < 15 ? 'crypt' : n < 20 ? 'warren' : 'deep', t = THEMES[kind];
   // Neighbouring levels of one theme still differ: another flag, another pattern.
-  return { ...t, kind, n, seed: n * 13 + kind.length, accent: t.accents[n % t.accents.length], motif: t.marks[n % (t.marks.length || 1)] };
+  return { ...t, floors: by(t.floors, hand), blocks: by(t.walls, hand), kind, n, seed: n * 13 + kind.length, accent: t.accents[n % t.accents.length], motif: t.marks[n % (t.marks.length || 1)] };
 }
 
 const WALL = /^S_(?!lava).*(wall|corn)$/, CORNER = /^S_(tl|tr|bl|br)corn$/;

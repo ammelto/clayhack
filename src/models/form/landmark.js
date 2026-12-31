@@ -54,7 +54,8 @@ function stair(P, kind, game, n) {
   const spot = (i) => { const a = (a0 + ((i + 0.5) * TAU) / all) * way; return [sin(a) * (out - 0.045), (n ? 0 : foot) + (i + 1) * step, cos(a) * (out - 0.045)]; }, rail = many(each, (i) => [spot(i)]).map(([x, y, z]) => [x, y + 0.135, z]);
   P.trim(o.hue, [...many(each - 1, (i) => rod(rail[i], rail[i + 1], 0.024)), ...(last ? [ball(...rail.at(-1), 0.045)] : [])]); P.trim(SHADE, many(each, (i) => (i % 2 ? [] : [rod([spot(i)[0], spot(i)[1] - 0.02, spot(i)[2]], rail[i], 0.02)])));
   // At the top the pillar ends in a lamp.
-  if (last) { put(P, PALE, disc(0, high + 0.02, 0, newel + 0.045, 0.03, 0.02), { detail: 44 }); put(P, 0xf6cf58, ball(0, high + 0.12, 0, 0.085), { detail: 44 }); P.trim(DARK, [hoop(0, high + 0.12, 0, 0.088, 0.018), ball(0, high + 0.215, 0, 0.032)]); }
+  if (last) { put(P, PALE, disc(0, high + 0.02, 0, newel + 0.045, 0.03, 0.02), { detail: 44 }); put(P, 0xf6cf58, ball(0, high + 0.12, 0, 0.085), { detail: 44 }); P.trim(DARK, hoop(0, high + 0.12, 0, 0.088, 0.018)); P.trim(0xf6cf58, ball(0, high + 0.215, 0, 0.032));      // the knob is as light as the lamp, or from above it would be an eye
+  }
 }
 export const stairSeats = many(STAIR.parts, (n) => [n ? STAIR.foot + n * STAIR.each * STAIR.step : 0]);
 

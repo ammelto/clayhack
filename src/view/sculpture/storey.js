@@ -14,8 +14,8 @@ import { lanes } from './open.js';
 import { PALER, laid } from './press.js';
 import { cellAt, onLane } from './slabs.js';
 import { SHAFTS } from './styles.js';
-import { skinOf } from './worked.js';
-import { humpOf, otherOf } from '../heaps.js';
+import { SKIN } from './worked.js';
+import { humpOf, patchOf } from '../heaps.js';
 import { rise, slope } from '../swell.js';
 
 // How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, tiles: to a floor tile, post: round a post and up it.
@@ -57,7 +57,7 @@ export function pour(slab, glaze, g, wet, how = {}) {
 // Whether the ground is worked with the other tool there, where small things were pressed together (../heaps.js).
 const reworked = (s, x, z) => { if (!s.lies?.length) return false; const [a, b] = s.half ? offHalf(s.half, ...cellAt(x, z)) : cellAt(x, z); return s.lies.some((l) => l.g && Math.hypot(l.x - a, l.z - b) < l.r - 0.1 + 0.2 * n3(a * 1.6, b * 1.6, 7, 3)); };
 // Its tiles and walls are laid as they were in play, and its skin is worked as it was there.
-export const layer = (s) => laid({ stamps: s.stamps, bed: (x, z) => { const c = cellOf(x, z); return [x / SQUARE + 40, z / SQUARE + 40, reworked(s, x, z) ? -(1 + otherOf(s.theme.kind)) : skinOf(s.theme.kind), s.squares[c] ? 0 : Math.min(9, s.near[c])]; } });
+export const layer = (s) => laid({ stamps: s.stamps, bed: (x, z) => { const c = cellOf(x, z); return [x / SQUARE + 40, z / SQUARE + 40, reworked(s, x, z) ? -(1 + patchOf(s.theme.kind)) : SKIN, s.squares[c] ? 0 : Math.min(9, s.near[c])]; } });
 export function floor(out, glaze, s, { slab: n, tiles }) {
   const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, laid: layer(s), pale: PALER, half: s.half ? X1 : null }), p = g.attributes.position, wet = liquid(s.squares, p), b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -X1 + b || x > X1 - b || z < BACK + b || z > FRONT - b; let v = y; if (rim && y > 0 && sills.some((d) => d.side * x > 0 && Math.abs(z - (d.z ?? 0.2)) < 0.12)) v = 0; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += swellOf(s, x, z) + sm(1.4, 4, s.near[c]) * (0.012 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.014 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }

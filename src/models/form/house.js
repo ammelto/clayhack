@@ -9,7 +9,7 @@ import { PI, TAU, abs, atan2, cos, floor, hypot, lap, max, min, saw, sin, sm, sm
 
 export const PALE = 0xf4ebde, SHADE = 0xcdbdac, DARK = 0x4a3830, LIT = 0xf6cf58, TILE = 0xb8684a;
 // Small things of one colour that are pressed on here and there, such as the frames of doors and windows, become one piece in the end: `trim` keeps them until then.
-export const one = (name, make, more) => made(name, (P) => { const kept = new Map(); P.trim = (color, list, o = {}) => { const k = `${color} ${o.shine || 0}`; if (!kept.has(k)) kept.set(k, [color, [], o]); kept.get(k)[1].push(list); }; make(P); for (const [color, list, o] of kept.values()) put(P, color, list, { detail: 50, melt: 0.012, k: 0.006, ...o }); }, { tint: true, ...more }), plain = { tint: false };
+export const one = (name, make, more) => made(name, (P) => { const kept = new Map(); P.trim = (color, list, o = {}) => { const k = `${color} ${o.shine || 0}`; if (!kept.has(k)) kept.set(k, [color, [], o]); kept.get(k)[1].push(list); }; make(P); for (const [color, list, o] of kept.values()) put(P, color, list, { detail: 50, melt: 0.012, k: 0.006, ...o }); }, { tint: true, big: 1.3, ...more }), plain = { tint: false };
 export const luck = (a, b = 0) => { const n = sin(a * 127.1 + b * 311.7) * 43758.5453; return n - floor(n); };
 // The same bit with something taken off its face, or put on it: how much at each place, up to `most`.
 export const worn = (a, f, most = 0) => bit((x, y, z, far) => { const d = a.f(x, y, z, far); return d > 0.08 + most || d < -0.08 ? d : 0.85 * (d + f(x, y, z)); }, ...a.b.map((v, i) => (i < 3 ? v - most : v + most)));

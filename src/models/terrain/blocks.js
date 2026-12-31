@@ -1,6 +1,6 @@
 import { marked } from '../bodies/marks.js';
 import { figure } from '../form/figure.js';
-import { floorOf } from '../form/floor.js';
+import { floorOf, underOf } from '../form/floor.js';
 import { smax } from '../form/shapes.js';
 import { wall } from '../form/wall.js';
 import { HOLED, holed } from '../form/way.js';
@@ -17,7 +17,7 @@ const walls = (K, { form = 'loaf/s/head', variant: v }) => { const [name, join, 
 // 'flag/inlaid/c8503c': the form, and the pattern worked into its clay with the colour of that (bodies/marks.js). 'flag/well': the form, with a hole for some stairs.
 const floors = (K, { form = 'slab', variant: v }) => {
   const [name, mark, accent] = form.split('/'), one = floorOf(name, v), paint = painted(EARTH, one.paint); if (HOLED.includes(mark)) return tile(EARTH, { ...one, f: holed(one.f, mark), detail: 28, paint }); if (!mark) return tile(EARTH, { ...one, paint });
-  const plain = mark === 'checker' ? one : floorOf('slab', v), m = marked(K, plain.f, EARTH, mark, parseInt(accent, 16), v); return tile(EARTH, { ...plain, f: m.f, detail: m.detail, paint: m.paint });
+  const plain = floorOf(underOf(name, mark), v), m = marked(K, plain.f, EARTH, mark, parseInt(accent, 16), v, name); return tile(EARTH, { ...plain, f: m.f, detail: m.detail, paint: m.paint });
 };
 const slab = (color, h, inset, look) => (K, { variant: v }) => tile(color, { f: (x, y, z) => { const b = y - h + 0.012 * Math.cos((x * [1, 0.4, -0.7][v] + z * [0.3, -1, 0.8][v]) * 5); return 0.86 * smax(smax(Math.abs(x) - inset, Math.abs(z) - inset, 0.09), b, 0.08); }, bounds: [-0.55, -0.02, -0.55, 0.55, h + 0.08, 0.55], detail: 16 }, look);
 // A still square of something liquid, for the view to set flowing (view/liquid.js). It reaches right to the edges, to join the next one.

@@ -9,3 +9,5 @@ const MATES = { archeologist: ['healer', 'ranger'], barbarian: ['ranger', 'monk'
 export const matesOf = (by = who()) => MATES[by] || ['ranger', 'monk'];
 // What the sculptor likes to work with. It shows along the foot of every wall, where it was joined to the slab (worked.js): the shapes of the dungeon are the same for all thirteen, and the hand is not.
 export const toolOf = (by = who()) => SCULPTORS[by]?.tool;
+// And how they leave the surface of all they make (models/form/finish.js).
+export const finishOf = (by = who()) => SCULPTORS[by]?.finish;

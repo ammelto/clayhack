@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { COLS } from '../src/protocol.js';
 import { BITS, emptyWorld, finish, isSmall, isWild, lieOf, survey, wide } from '../src/view/diorama.js';
-import { CLOSE, LATE, MANY, MOST, OTHERS, PUSHED, SETS, heapsOf, humpOf, pushedTo, setsAt, sortsAt } from '../src/view/heaps.js';
+import { CLOSE, LATE, MANY, MOST, GRAINS, PUSHED, SETS, heapsOf, humpOf, patchOf, pushedTo, setsAt, sortsAt } from '../src/view/heaps.js';
 import { themeFor } from '../src/view/themes.js';
 import { MAPS, explore } from './levels.js';
 
@@ -17,7 +17,7 @@ describe('small things that stand close together', () => {
   });
   it('become something else than those in the places beside them', () => { for (let x = 0; x < 70; x += 4.5) for (let z = 0; z < 15; z += 4.5) { const it = sortsAt(x, z, 1234.5); expect(new Set(it).size).toBe(4); expect(sortsAt(x + 9, z, 1234.5)[0] === it[0] && sortsAt(x + 4.5, z, 1234.5)[0] === it[0]).toBe(false); expect(sortsAt(x, z + 9, 1234.5)[0] === it[0] && sortsAt(x, z + 4.5, 1234.5)[0] === it[0]).toBe(false); } });
   it('grow into the larger one of their own kind if most of them are of one', () => { const jars = [at(1, 1, 'jar'), at(2, 1, 'jar'), at(1, 2, 'jar'), at(2, 2)]; expect(setsAt('cellar', 1, 1, 0, jars)[0][0]).toBe('jar'); expect(setsAt('cellar', 1, 1, 0, jars)).toHaveLength(SETS.cellar.length); });
-  it('come to things there are, larger than what is small', () => { for (const [kind, list] of Object.entries(SETS)) for (const [model, more] of list) { expect(BITS[model], `${kind} ${model}`).toBeTruthy(); expect(Math.max(BITS[model][1] * 1.6, BITS[model][2]) * more, `${kind} ${model}`).toBeGreaterThan(0.64); } for (const n of Object.values(OTHERS)) expect(n).toBeLessThan(6); });
+  it('come to things there are, larger than what is small', () => { for (const [kind, list] of Object.entries(SETS)) for (const [model, more] of list) { expect(BITS[model], `${kind} ${model}`).toBeTruthy(); expect(Math.max(BITS[model][1] * 1.6, BITS[model][2]) * more, `${kind} ${model}`).toBeGreaterThan(0.64); } for (const kind of Object.keys({ ...SETS, ...GRAINS })) { expect(patchOf(kind), kind).toBeGreaterThan(0); expect(patchOf(kind), kind).toBeLessThan(6); } });
   it('are pushed to the middle, never back, and are all there at the end', () => { for (let late = 0; late <= LATE; late++) { let last = 0; for (let n = 0; n <= PUSHED; n++) { const { way } = pushedTo(n, late); expect(way).toBeGreaterThanOrEqual(last); last = way; } expect(last).toBe(1); } });
 });
 describe('a level where that was done', () => {
