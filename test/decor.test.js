@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { build, decor, decorNamed } from '../src/models/registry.js';
 import { MARKS } from '../src/models/bodies/marks.js';
-import { ROOF, THEME_NAMES, decorFor, markFor, roofFor, themeFor } from '../src/view/themes.js';
+import { THEME_NAMES, decorFor, markFor, themeFor } from '../src/view/themes.js';
 import tables from '../src/data/tables.json';
 
 // A little map: a lit room, a dark room, and a hallway with a bend between them.
@@ -29,17 +29,6 @@ describe('decor', () => {
       expect(low, name).toBeGreaterThanOrEqual(0); expect(high, name).toBeLessThanOrEqual(1); expect(steep, `${name} ${v}`).toBeLessThan(most); expect(steep, `${name} ${v}`).toBeGreaterThan(0.05);
     }
   });
-  it('has a roof over all that has been seen from inside, which says nothing of what lies there or of what nobody has seen', () => each((t, n) => {
-    const things = {}; for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) things[`${x},${y}`] = { kind: 'object', name: 'dagger' };
-    for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) {
-      const at = look(), r = roofFor(x, y, at, t), sym = at(x, y).sym; expect(roofFor(x, y, look(ROCK, things), t), n).toEqual(r); expect(roofFor(x, y, look(null), t), n).toEqual(r);
-      expect(r.length > 0, `${n} ${sym}`).toBe(!!t.roof && !/stone|upstair/.test(sym)); for (const d of r) expect(decorNamed(d.model), d.model).toBeTruthy();
-    }
-    expect(!!t.roof, n).toBe(!/Air|Astral|Water|Fire/.test(n));
-  }));
-  it('keeps the roof above the tallest heads and lets no light be lost under it', () => {
-    for (const d of decor.filter((o) => /^roof/.test(o.name))) { expect(d.overhead, d.name).toBe(true); const b = new THREE.Box3().setFromObject(build({ kind: 'decor', name: d.name })); expect(ROOF + b.min.y, d.name).toBeGreaterThan(1.2); expect(b.max.x - b.min.x > 1 || /beam/.test(d.name), d.name).toBe(true); }
-  });
   it('gives way to anything that is really there', () => each((t, n) => {
     const things = {}; for (let y = 0; y < MAP.length; y++) for (let x = 0; x < MAP[0].length; x++) things[`${x},${y}`] = { kind: 'object', name: 'dagger' };
     expect(all(look(ROCK, things), t), n).toEqual([]);
@@ -50,7 +39,7 @@ describe('decor', () => {
     const seen = new Set(); each((t) => { for (const d of all(look(), t)) seen.add(d.model); }); expect([...seen]).toContain('torch');
   });
   it('has a model for everything the themes ask for, none of them named like a real thing', () => {
-    const asked = new Set(['puffs', 'torch-out', 'lantern-out', 'trim-shop', 'trim-temple', 'trim-throne']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner]) if (m) asked.add(m); if (t.roof) asked.add(`roof-${t.roof}`); if (t.beams) asked.add('roof-beam'); }
+    const asked = new Set(['puffs', 'torch-out', 'lantern-out', 'trim-shop', 'trim-temple', 'trim-throne']); for (const n of THEME_NAMES) { const t = themeFor(n, n); for (const m of [...t.hang, ...t.top, t.corner]) if (m) asked.add(m); }
     expect([...asked].filter((m) => !decorNamed(m))).toEqual([]); expect([...new Set(THEME_NAMES.flatMap((n) => themeFor(n, n).marks))].filter((m) => !MARKS[m])).toEqual([]); expect(decor.map((d) => d.name).filter((m) => !asked.has(m))).toEqual([]);
     const real = new Set(tables.objects.map((o) => o[0])); expect([...asked].filter((m) => real.has(m))).toEqual([]);
   });

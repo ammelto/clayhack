@@ -51,10 +51,10 @@ export class Missiles {
   // Somebody lets go of something. Returns how long it is until it gets there.
   start(c) {
     const now = this.actors.now, { by, from, end, dx, dy, far } = this.course(c), seen = !!(by || c.by === null), venom = c.thing?.cls === 'venom'; let wind = 0;
-    if (by) { wind = by.threw != null && now - by.threw < 1 ? AGAIN : WIND; by.threw = now + wind; if (c.by !== HERO || c.path.length || far) by.face(dx, dy); this.actors.rush(by); by.acts = by.acts.filter((k) => k.kind !== 'throw'); const { weapon, shield } = by.gear?.worn || {}; by.free = !c.shot && weapon && !shield ? 'left' : 'right'; by.act('throw', { style: venom ? 'spit' : c.shot ? 'shoot' : 'throw', side: by.free === 'left' ? -1 : 1, delay: wind - WIND, dx, dy }); if (c.by === HERO) this.stage.jab(wind); }
+    if (by) { wind = by.threw != null && now - by.threw < 1 ? AGAIN : WIND; by.threw = now + wind; if (c.by !== HERO || c.path.length || far) by.face(dx, dy); this.actors.rush(by); by.acts = by.acts.filter((k) => k.kind !== 'throw'); const { weapon, shield } = by.gear?.worn || {}; by.free = !c.shot && weapon && !shield ? 'left' : 'right'; by.act('throw', { style: venom ? 'spit' : c.shot ? 'shoot' : 'throw', side: by.free === 'left' ? -1 : 1, delay: wind - WIND, dx, dy }); }
     if (!c.thing || !end) return by ? wind + 0.1 : 0;
     const start = now - 1 / 24, takes = far ? airtime(far, c.shot) : 0.17, heft = c.thing.heft || 0, spin = spinOf(c.thing), struck = this.blow(c, dx, dy);
-    const f = { c, by, end, dx, dy, far, heft, spin, seen, struck, takes, at: start + wind, start, turn: this.terrain.rest(end.x, end.y, c.thing).turn, high: lofty(far, c.shot, heft) * (this.stage.first && c.by === HERO ? 0.5 : 1), rolls: this.stage.calm ? 0 : turns(far, spin), way: Math.atan2(dx, dy), low: !by && !c.shot, from: null, to: null, phase: 'air', bits: [], late: null, seed: (this.count = (this.count + 1) % 997) + 1 };
+    const f = { c, by, end, dx, dy, far, heft, spin, seen, struck, takes, at: start + wind, start, turn: this.terrain.rest(end.x, end.y, c.thing).turn, high: lofty(far, c.shot, heft), rolls: this.stage.calm ? 0 : turns(far, spin), way: Math.atan2(dx, dy), low: !by && !c.shot, from: null, to: null, phase: 'air', bits: [], late: null, seed: (this.count = (this.count + 1) % 997) + 1 };
     f.origin = from; f.o = new THREE.Group(); f.turned = new THREE.Group(); f.o.add(f.turned); f.o.visible = false; this.actors.scene.add(f.o); f.half = { x: 0.13, y: 0.1, z: 0.13 }; f.mid = new THREE.Vector3(0, 0.1, 0);
     const put = (m) => { if (f.phase === 'over' || f.turned.children.length) return; const b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3()); b.getCenter(f.mid); f.half = { x: s.x / 2, y: s.y / 2, z: s.z / 2 }; f.fit = Math.min(1, 0.42 / Math.max(s.x, s.y, s.z)); const o = tint(m.clone(), c.thing.tint); worn(o, null); o.position.sub(f.mid); f.turned.add(o); }, m = shelf.get(specOf(c.thing), put); if (m) put(m);
     if (struck) { struck.hit.solve(); if (!struck.t.who.hero) struck.t.act('flinch', { delay: wind + takes, dx, dy, hit: struck.hit }); if (!c.hit.broke) this.actors.bit('pow', struck.t, -dx, -dy, 1, wind + takes, struck.hit); }
@@ -83,12 +83,11 @@ export class Missiles {
   goes(f) { if (f.gone) return; f.gone = true; if (!f.quiet) this.actors.onCue({ do: 'thrown', shot: f.c.shot, heft: f.heft }); }
   // Where it leaves from, when it does.
   leaves(f) {
-    const { by, c, dx, dy, origin } = f; if (by?.me && this.actors.all.get(c.by) === by) { const { hand, size } = this.actors.reachOf(by, by.free); if (c.shot || c.thing.cls === 'venom') hand.addScaledVector(V.set(dx, 0, dy), size < 1 ? 0.1 : 0.2); f.near = size; return hand; }
-    f.near = 1; return new THREE.Vector3(origin.x + (c.on ? 0 : dx * 0.5), this.terrain.height(origin.x, origin.y) + (f.low ? c.on ? 0.42 : 0.12 : 0.5), origin.y + (c.on ? 0 : dy * 0.5));
+    const { by, c, dx, dy, origin } = f; if (by?.me && this.actors.all.get(c.by) === by) { const { hand } = this.actors.reachOf(by, by.free); if (c.shot || c.thing.cls === 'venom') hand.addScaledVector(V.set(dx, 0, dy), 0.2); return hand; }
+    return new THREE.Vector3(origin.x + (c.on ? 0 : dx * 0.5), this.terrain.height(origin.x, origin.y) + (f.low ? c.on ? 0.42 : 0.12 : 0.5), origin.y + (c.on ? 0 : dy * 0.5));
   }
   aims(f) {
     const { c, dx, dy, end } = f, floor = this.terrain.height(end.x, end.y);
-    if (c.hit?.target === HERO && this.stage.first) { const e = this.stage.camera.position; return new THREE.Vector3(e.x - dx * 0.3, e.y - 0.12, e.z - dy * 0.3); }
     if (c.hit) { const s = f.struck?.hit.aim?.spot; if (s) return new THREE.Vector3(s.x - dx * f.half.x * 0.7, s.y, s.z - dy * f.half.z * 0.7); if (c.hit.target != null || !c.hit.broke) return new THREE.Vector3(end.x - dx * 0.25, floor + 0.42, end.y - dy * 0.25); return new THREE.Vector3(end.x, floor + f.half.y * 0.7, end.y); }
     if (c.lands) { const s = this.strikes(c, dx, dy); return new THREE.Vector3(s.x, s.floor + f.mid.y * s.size, s.z); }
     return new THREE.Vector3(end.x, c.on || this.terrain.takes(end.x, end.y) ? floor + 0.4 : floor - 0.35, end.y);      // caught, or gone out of sight, or into the water
@@ -108,7 +107,7 @@ export class Missiles {
   breaks(f) {
     const { c, dx, dy } = f, ruin = ruinOf(c.thing), at = this.ground(c.hit, dx, dy), floor = this.terrain.height(c.hit.x, c.hit.y), high = Math.max(0.06, f.to.y - floor); f.wet = ruin.wet && paint(c.thing, ruin.inside);
     f.pool = new THREE.Vector3(at.x, floor, at.z); this.spill(c.thing, at.x, at.z, dx, dy, c.hit.target != null); if (!f.quiet) this.actors.onCue({ do: 'broken', shell: ruin.shell });
-    if (!(c.hit.target === HERO && this.stage.first)) at.x = f.to.x, at.z = f.to.z; this.scatter(f, ruin, new THREE.Vector3(at.x, floor, at.z), high, paint(c.thing), f.wet);
+    at.x = f.to.x; at.z = f.to.z; this.scatter(f, ruin, new THREE.Vector3(at.x, floor, at.z), high, paint(c.thing), f.wet);
   }
   // Bits fly from a place on the floor, `y` above it.
   scatter(f, ruin, at, y, color, wet = color) {
@@ -138,10 +137,10 @@ export class Missiles {
     if (!this.list.size) return; this.stage.dirty = true;
     for (const f of this.list) {
       const { c, dx, dy } = f, size = 0.95, one = f.turned.children.length > 0; let t = now - f.at;
-      if (f.phase === 'air' && t < -1e-6) { const h = this.leaves(f); if (!c.shot && c.thing.cls !== 'venom') { show(f.o, one); f.turned.quaternion.copy(this.turnAt(f, 1, 1)); this.put(f, h.x, h.y, h.z, size * (f.fit ?? 1) * f.near); } continue; }      // still in the hand
+      if (f.phase === 'air' && t < -1e-6) { const h = this.leaves(f); if (!c.shot && c.thing.cls !== 'venom') { show(f.o, one); f.turned.quaternion.copy(this.turnAt(f, 1, 1)); this.put(f, h.x, h.y, h.z, size * (f.fit ?? 1)); } continue; }      // still in the hand
       if (f.phase === 'air') {
         if (!f.from) { this.goes(f); f.from = this.leaves(f); f.to = this.aims(f); } const p = Math.min(1, t / f.takes);
-        if (p >= 1 - 1e-6) { this.arrive(f); t = now - f.at; } else { const near = Math.min(1, p * 3), a = f.from, b = f.to, k = (f.fit ?? 1) * f.near; show(f.o, one); f.turned.quaternion.copy(this.turnAt(f, 1 - p, 1, slope(p, a.y, b.y, f.high, f.far))); this.put(f, a.x + (b.x - a.x) * p, height(p, a.y, b.y, f.high), a.z + (b.z - a.z) * p, size * (k + (1 - k) * near), f.spin === 'point' ? 1 : 1 + 0.12 * Math.sin(p * Math.PI)); continue; }
+        if (p >= 1 - 1e-6) { this.arrive(f); t = now - f.at; } else { const near = Math.min(1, p * 3), a = f.from, b = f.to, k = f.fit ?? 1; show(f.o, one); f.turned.quaternion.copy(this.turnAt(f, 1 - p, 1, slope(p, a.y, b.y, f.high, f.far))); this.put(f, a.x + (b.x - a.x) * p, height(p, a.y, b.y, f.high), a.z + (b.z - a.z) * p, size * (k + (1 - k) * near), f.spin === 'point' ? 1 : 1 + 0.12 * Math.sin(p * Math.PI)); continue; }
       }
       if (f.phase === 'settles') {
         const k = settle(t, f.spin, f.heft), s = k && this.strikes(c, dx, dy); if (k) { show(f.o, one); f.turned.quaternion.copy(this.turnAt(f, 0, k.turn || (f.spin === 'point' ? k.back : 0))); const go = 1 - k.back; this.put(f, s.x + (s.rest.x - s.x) * go, s.floor + f.mid.y * size * k.tall + k.up, s.z + (s.rest.z - s.z) * go, size, k.tall); } else this.lie(f);

@@ -4,7 +4,7 @@ import { gameKey, useDigits } from '../src/ui/input.js';
 import { Keyboard, Pair } from '../src/ui/controls/keyboard.js';
 import { Gamepad } from '../src/ui/controls/gamepad.js';
 import { nearest } from '../src/ui/focus.js';
-import { DELTA, RING, asksWay, begins, hotkey, read, stepKey, stepLabel } from '../src/ui/controls/schemes.js';
+import { DELTA, RING, asksWay, begins, hotkey, read, stepKey } from '../src/ui/controls/schemes.js';
 
 const ev = (key, more = {}) => ({ key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === ' ' ? 'Space' : key, shiftKey: /^[A-Z]$/.test(key), ctrlKey: false, altKey: false, metaKey: false, ...more });
 const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), special = ['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'F5', 'Shift'];
@@ -50,11 +50,11 @@ describe('either way', () => {
     }
     expect([...'5mFg'].every(begins)).toBe(true); expect([...'hiksZ'].some(begins)).toBe(false); useDigits(true); expect(begins('n')).toBe(true); expect(begins('8')).toBe(false);
   });
-  it('first person counts steps from where the hero looks', () => {
+  it('counts steps from where the camera looks, once it has gone round', () => {
     for (let facing = 0; facing < 8; facing++) for (const [key, step] of [['ArrowUp', 0], ['ArrowDown', 4], ['h', 6], ['u', 1]]) {
       const a = read(ev(key), { scheme: 'classic', facing }); expect(a.do).toBe('walk'); expect(stepKey(a.step, a.run, facing)).toBe(RING[(step + facing) % 8]);
     }
-    expect(read(ev('ArrowLeft'), { scheme: 'clayhack', facing: 3 })).toEqual({ do: 'turn', by: -1 }); expect(stepKey(read(ev('w'), { scheme: 'clayhack', facing: 2 }).step, false, 2)).toBe('l');
+    expect(stepKey(read(ev('ArrowLeft'), { scheme: 'clayhack', facing: 2 }).step, false, 2)).toBe('k'); expect(stepKey(read(ev('w'), { scheme: 'clayhack', facing: 2 }).step, false, 2)).toBe('l');
     expect(read(ev('L'), { scheme: 'classic', facing: 0 })).toMatchObject({ step: 2, run: true }); expect(read(ev('i'), { scheme: 'classic', facing: 0 })).toEqual({ do: 'key', key: 'i' });
     expect(read(ev('k', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x0c' }); expect(read(ev('d', { ctrlKey: true }), { scheme: 'classic', facing: 2 })).toEqual({ do: 'key', key: '\x04' });
     useDigits(true); const a = read(ev('8', { code: 'Digit8' }), { scheme: 'classic', facing: 2 }); expect(stepKey(a.step, a.run, 2)).toBe('6'); expect(stepKey(1, true)).toBe('9');
@@ -70,9 +70,6 @@ describe('the labels on buttons', () => {
     }
     for (const scheme of ['classic', 'clayhack']) for (const k of ['m', 'o', 'd', '<', '>', '@']) expect(read(press(hotkey(k, scheme)), { scheme, kind: 'position', open: true })).toEqual({ do: 'key', key: k });
     for (const scheme of ['classic', 'clayhack']) for (const k of [...printable, '\x1b', '\r']) { const l = hotkey(k, scheme, true), e = l.length === 1 ? ev(l) : press(l); expect(read(e, { scheme, kind: 'menu', open: true }), `${scheme} ${l}`).toEqual({ do: 'key', key: k }); }
-  });
-  it('name the steps', () => {
-    for (const digits of [false, true]) { useDigits(digits); for (const scheme of ['classic', 'clayhack']) for (let step = 0; step < 8; step++) expect(read(press(stepLabel(step, scheme)), { scheme, kind: 'key', way: true, open: true, facing: 2 })).toMatchObject({ do: 'walk', step }); }
   });
 });
 describe('two keys at once', () => {
@@ -101,15 +98,12 @@ describe('the keyboard', () => {
       did = []; down(a); wait(30); down(b); wait(70); up(a); wait(40); up(b); wait(900); expect(did, `${a} ${b}`).toEqual([to]);
     }
   });
-  it('goes on walking when an arrow only turned in first person', () => {
-    now.facing = 0; down('a'); wait(60); expect(did).toEqual([6]); down('ArrowLeft'); up('ArrowLeft'); expect(did).toEqual([6, 'turn']); wait(240); expect(did).toEqual([6, 'turn', 6]); up('a'); wait(900); expect(did.length).toBe(3);
-  });
 });
 describe('a gamepad', () => {
-  const setup = (mode = 'play', first = false) => {
-    const log = [], pad = { connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }, say = (n) => (...a) => { log.push([n, ...a]); }, s = { mode, t: 0, log, pad, first, ready: true };
+  const setup = (mode = 'play') => {
+    const log = [], pad = { connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] }, say = (n) => (...a) => { log.push([n, ...a]); }, s = { mode, t: 0, log, pad, ready: true };
     s.wheel = { open: false, at: null, show() { this.open = true; }, point(i) { this.at = i ?? this.at; }, hide() { this.open = false; const a = this.at; this.at = null; return a === null ? null : `item ${a}`; } };
-    s.g = new Gamepad({ mode: () => s.mode, ready: () => s.ready, act: (a) => log.push(a), menu: say('menu'), cancel: say('cancel'), point: say('point'), look: say('look'), move: say('move'), press: say('press'), wheel: s.wheel, pair: { down: say('down'), up: say('up'), clear() {} }, first: () => s.first, used() {}, pads: () => [null, pad] });
+    s.g = new Gamepad({ mode: () => s.mode, ready: () => s.ready, act: (a) => log.push(a), menu: say('menu'), cancel: say('cancel'), point: say('point'), look: say('look'), move: say('move'), press: say('press'), wheel: s.wheel, pair: { down: say('down'), up: say('up'), clear() {} }, used() {}, pads: () => [null, pad] });
     s.run = (ms = 16) => { for (const end = s.t + ms; s.t < end;) s.g.poll(s.t += 16); return log.splice(0); }; s.set = (i, on) => { pad.buttons[i].pressed = on; }; s.tap = (i) => { s.set(i, true); const a = s.run(); s.set(i, false); return [...a, ...s.run()]; }; s.stick = (x, y) => { pad.axes[0] = x; pad.axes[1] = y; }; s.run(); return s;
   };
   it('points without moving, and steps on A', () => {
@@ -118,9 +112,8 @@ describe('a gamepad', () => {
   });
   it('does the common things, and what can be done here or there', () => {
     const s = setup(); expect([2, 3, 0, 1, 9].map((b) => s.tap(b)[0])).toEqual([{ do: 'key', key: 's' }, { do: 'bag' }, { do: 'here' }, ['menu', null], { do: 'settings' }]); s.stick(1, 0); s.run(); expect(s.tap(1)).toEqual([['menu', 2]]);
-    expect(setup('play', true).tap(0)).toEqual([{ do: 'walk', step: 0, run: false }]);
   });
-  it('goes in behind the eyes and out again with a press of the right stick', () => { for (const first of [false, true]) expect(setup('play', first).tap(11)).toEqual([{ do: 'view' }]); });
+  it('goes in behind the hero and out again with a press of the right stick', () => { expect(setup().tap(11)).toEqual([{ do: 'view' }]); });
   it('has a ring: hold, point, let go', () => { const s = setup(); s.set(4, true); s.run(); s.stick(0, 1); s.run(); s.stick(0, 0); s.run(); s.set(4, false); expect(s.run()).toEqual([{ do: 'key', key: 'item 4' }]); s.set(4, true); s.run(); s.set(4, false); expect(s.run()).toEqual([]); });
   it('works dialogs, and what was held before one opened does not press anything in it', () => {
     const s = setup(); s.stick(0, 1); s.set(0, true); s.run(); s.mode = 'dialog'; expect(s.run(900)).toEqual([]); s.stick(0, 0); s.set(0, false); s.run(); expect(s.tap(13)).toEqual([['move', [0, 1]]]); expect(s.tap(0)).toEqual([['press']]); expect(s.tap(1)).toEqual([['cancel']]);

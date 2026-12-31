@@ -15,7 +15,7 @@ vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec, re
 const floor = { sym: 'S_room', color: 7 }, me = { id: 1, name: 'valkyrie', letter: '@', color: 15, size: 2, hero: true, key: 1 }, dog = { id: 9, name: 'little dog', letter: 'd', color: 15, size: 1, key: 9 };
 const cell = (x, y, who = null, thing = null) => ({ do: 'cell', cell: { x, y, terrain: floor, thing, who } }), room = (x0, sort) => { const out = []; for (let x = x0; x < x0 + 5; x++) for (let y = 3; y < 7; y++) out.push(cell(x, y)); return [{ do: 'reset', place: sort === 'mines' ? 52 : 3 }, { do: 'level', name: 'Dlvl:3', style: sort }, ...out]; };
 function scene() {
-  const stage = { scene: new THREE.Scene(), onPose: [], onView: [], onDeep: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} }, terrain = new Terrain(stage), actors = new Actors(stage, terrain);
+  const stage = { scene: new THREE.Scene(), onPose: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, trail() {} }, terrain = new Terrain(stage), actors = new Actors(stage, terrain);
   return { stage, terrain, actors, take: (cues) => actors.step(cues, true) };
 }
 const count = (g) => g.all.reduce((n, t) => n + t.mesh.count, 0);

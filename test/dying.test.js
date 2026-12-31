@@ -9,7 +9,7 @@ const { Actors } = await import('../src/view/actors.js'), { Terrain } = await im
 const floor = { sym: 'S_room', color: 7 }, newt = { key: 9, id: 9, name: 'newt', letter: ':', color: 3, size: 0, x: 4, y: 4 };
 const corpse = { kind: 'corpse', name: 'newt', letter: ':', color: 3 }, cell = (thing = null) => ({ do: 'cell', cell: { x: 4, y: 4, terrain: floor, thing } }), die = { do: 'die', key: 9 };
 function scene() {
-  const stage = { scene: new THREE.Scene(), onPose: [], onView: [], onDeep: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, jab() {} };
+  const stage = { scene: new THREE.Scene(), onPose: [], angle: 0, at: new THREE.Vector3(), goal: new THREE.Vector3(), fires: new Map(), heat: { watch() {} }, torch: new THREE.Object3D(), setting() {}, mood() {}, look() {}, trail() {} };
   const terrain = new Terrain(stage), actors = new Actors(stage, terrain); let t = 0;
   const lying = () => terrain.scene.children.filter((o) => o.visible && ['corpse', 'object', 'statue'].includes(o.userData.spec?.kind)).length, bodies = () => new Set([...actors.all.values(), ...actors.leaving]).size;
   const pose = () => { t += 1 / 12; for (const f of stage.onPose) f(t); return [bodies(), lying()]; }, run = (n) => Array.from({ length: n }, pose);

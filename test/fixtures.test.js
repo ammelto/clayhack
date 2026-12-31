@@ -33,7 +33,7 @@ describe('what stands in a room', () => {
   });
   it('has iron bars that go the way of their wall, from one side to the other, and that one can look through', () => {
     const f = near(pieces(spec('S_bars', 'loaf'))); for (const x of [-0.5, 0.5]) expect(f(x, 0.2, 0)).toBeLessThan(0.01); expect(f(0.125, 0.45, 0)).toBeGreaterThan(0.02); expect(f(0, 0.45, 0)).toBeLessThan(0);
-    const size = (more) => box(build(spec('S_bars', 'loaf', more))).getSize(new THREE.Vector3()), h = size('/h'), v = size('/v'), tall = size('/hi'); expect(h.x).toBeGreaterThan(1); expect(h.z).toBeLessThan(0.4); expect(v.z).toBeGreaterThan(1); expect(v.x).toBeLessThan(0.4); expect(tall.y).toBeGreaterThan(h.y + 0.4);
+    const size = (more) => box(build(spec('S_bars', 'loaf', more))).getSize(new THREE.Vector3()), h = size('/h'), v = size('/v'); expect(h.x).toBeGreaterThan(1); expect(h.z).toBeLessThan(0.4); expect(v.z).toBeGreaterThan(1); expect(v.x).toBeLessThan(0.4);
     const at = (cells) => Terrain.prototype.across.call({ cell: (x, y) => (cells[`${x},${y}`] ? { terrain: { sym: cells[`${x},${y}`] } } : null) }, 5, 5); expect(at({ '5,4': 'S_bars', '5,6': 'S_vwall' })).toBe('v'); expect(at({ '4,5': 'S_bars' })).toBe('h'); expect(at({ '4,5': 'S_room' })).toBe('');
   });
   it('tells a drawbridge that is down from one that is up', () => {

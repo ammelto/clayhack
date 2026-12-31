@@ -8,6 +8,5 @@ export default [
   { sym: ['S_vcdoor', 'S_hcdoor'], sides: true, way: true, make: leaf(false) },
   { sym: ['S_vodoor', 'S_hodoor'], sides: true, way: true, make: leaf(true) },
   // No door, or a broken one: NetHack shows both alike. It does not say either which way they go, so the view adds that once the walls beside it have been seen: '/h', '/v' or neither.
-  // From inside the wall goes on overhead, so there the frame is whole: '/hi', '/vi'.
-  { sym: ['S_ndoor'], way: true, make(K, { form = '' }) { const side = form.split('/')[3] || ''; return turned(figure((P) => (/i$/.test(side) ? door(P, lookOf(form), { open: null }) : gap(P, lookOf(form || undefined), { alone: !side }))), side[0] === 'v'); } },
+  { sym: ['S_ndoor'], way: true, make(K, { form = '' }) { const side = form.split('/')[3] || ''; return turned(figure((P) => gap(P, lookOf(form || undefined), { alone: !side })), side === 'v'); } },
 ];

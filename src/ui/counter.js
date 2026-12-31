@@ -24,13 +24,13 @@ export class CounterPanel extends Gather {
       const b = place(el('button', 'thing'), v.rect('grid', v.cell(i, true))); b.type = 'button'; b.setAttribute('aria-label', `${it.name}, ${it.cost} ${it.coin}${it.used ? ', used up' : ''}`); if (it.key) b.append(el('kbd', '', it.key)); const over = (on) => { this.on = on ? it : null; v.hover = on ? it.index : null; this.tell(); };
       b.onpointerenter = b.onfocus = () => over(true); b.onpointerleave = b.onblur = () => over(false); b.onclick = () => this.choose(it); b.ondblclick = () => this.pay(new Map([[it.index, -1]])); this.buttons.set(it.index, b); this.ui.append(b);
     });
-    const foot = el('div', 'pilefoot'), row = el('div', 'bagrow'); foot.style.top = `${top + s.height * unit + 12}px`; this.label = el('p', 'label'); this.label.setAttribute('aria-live', 'polite'); this.main = this.button('', () => this.take(), '\r', 'btn main'); row.append(this.main, this.button('Not now', () => this.leave(), '\x1b')); foot.append(this.label, row); this.ui.append(foot); for (const it of this.bill) this.mark(it, this.picked.has(it.index)); this.tell();
+    const foot = el('div', 'pilefoot'), row = el('div', 'bagrow'); foot.style.top = `${top + s.height * unit + 12}px`; this.label = el('p', 'label'); this.label.setAttribute('aria-live', 'polite'); this.main = this.button('', () => this.take(), 'btn main'); row.append(this.main, this.button('Not now', () => this.leave())); foot.append(this.label, row); this.ui.append(foot); for (const it of this.bill) this.mark(it, this.picked.has(it.index)); this.tell();
   }
   mark(it, on) { const b = this.buttons.get(it.index); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); this.view.want(it.index, on); }
   tell() {
     if (!this.label) return; const n = this.picked.size, on = this.on, sum = total(n ? this.bill.filter((i) => this.picked.has(i.index)) : this.bill), purse = this.gold();
     this.label.textContent = on ? `${on.name}${on.used ? ', used up' : ''}: ${on.cost} zorkmids` : `${n ? 'These come' : this.bill.length > 1 ? 'It all comes' : 'That comes'} to ${sum} zorkmids. You have ${purse}.`;
-    const text = n && n < this.bill.length ? `Pay ${sum}` : `Pay for ${this.bill.length > 1 ? 'everything' : 'it'}`; if (this.main.dataset.text !== text) { this.main.dataset.text = text; const again = this.button(text, () => this.take(), '\r', 'btn main'); again.dataset.text = text; const had = document.activeElement === this.main; this.main.replaceWith(again); this.main = again; if (had) again.focus(); }
+    const text = n && n < this.bill.length ? `Pay ${sum}` : `Pay for ${this.bill.length > 1 ? 'everything' : 'it'}`; if (this.main.dataset.text !== text) { this.main.dataset.text = text; const again = this.button(text, () => this.take(), 'btn main'); again.dataset.text = text; const had = document.activeElement === this.main; this.main.replaceWith(again); this.main = again; if (had) again.focus(); }
   }
   pay(what) { this.answer({ picks: [...what].map(([index, count]) => ({ index, count })) }); }
   take() { this.pay(this.chosen); }
