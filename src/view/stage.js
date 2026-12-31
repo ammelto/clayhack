@@ -154,7 +154,7 @@ export class Stage {
     const gone = this.gone > 0; this.waking.set({ gone: this.gone, back, heart: this.heart, far: this.far, time: this.time });
     const much = this.guest ? 0 : shot ? (shot.dream ?? 0) : gone ? (this.gone < 1 ? 1 : 0) : this.awake ? 0 : 1; if (this.dream.toward(much, dt, this.calm || !!this.guest || gone || shot?.dream !== undefined)) { this.dirty = true; if (!shot || shot.dream !== undefined) this.dim(); }
     if (!pose && !moving && !sliding && !nearing && !orbiting && !this.dirty) return;       // nothing new to see: let the laptop rest
-    if (this.covered) { this.dirty = true; return; }
+    if (this.covered || this.shot?.veiled) { this.dirty = true; return; }
     this.dirty = false;
     place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
@@ -168,6 +168,8 @@ export class Stage {
     const { renderer: r, guest: g } = this, c = document.createElement('canvas'), x = c.getContext('2d'); r.setPixelRatio(Math.min(2, Math.sqrt(MAX_PIXELS / (w * h)))); r.setSize(w, h, false); c.width = w; c.height = h;
     if (own) { r.shadowMap.needsUpdate = true; r.setRenderTarget(null); r.render(own.scene, own.camera); } else { g.camera.aspect = w / h; g.camera.updateProjectionMatrix(); this.lens.setSize(); set(); r.shadowMap.needsUpdate = true; this.lens.render(this.frame); } x.imageSmoothingQuality = 'high'; x.drawImage(r.domElement, 0, 0, w, h); return c;
   }
+  // Have the graphics card get ready for something that is not to be seen yet, while the page goes on. It is made ready for the picture that the lens draws the scene in.
+  warm(o) { const { renderer: r } = this, had = r.getRenderTarget(); r.setRenderTarget(this.lens.composer.scene); r.compile(o, this.camera, this.scene); r.setRenderTarget(had); }
   still() { const from = this.renderer.domElement, c = document.createElement('canvas'); c.width = from.width; c.height = from.height; this.lens.render(this.frame); c.getContext('2d').drawImage(from, 0, 0); return c; }
 
   light(frame) {

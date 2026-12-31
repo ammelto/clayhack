@@ -6,24 +6,28 @@ export const buildOf = (url) => /-([\w-]{8,})\.js(?:$|[?#])/.exec(url)?.[1] || n
 export const sizeOf = (m) => m.pieces.reduce((n, p) => n + p.index.byteLength + Object.values(p.attributes).reduce((k, a) => k + a.byteLength, 0), 0) + m.tones.reduce((n, t) => n + t.byteLength, 0) + (m.less || []).reduce((n, l) => n + (l || []).reduce((k, a) => k + a.byteLength, 0), 0);
 const asked = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
+const LULL = 400;      // in milliseconds: how long a sculptor has had nothing to do before anything is written down
+
 // Every question is answered, if only with null: without a database, or with a full one, everything is sculpted anew.
+// Whoever writes keeps all the others waiting, even those who only want to know what there is. So a sculptor writes down what they made when there is nothing left to make, and all of it in one go: otherwise, on a first visit, each could only
+// begin once those before them had written, and most of the time one of them sculpted alone.
 export function larder(url, idb = globalThis.indexedDB) {
   const build = buildOf(url); if (!build || !idb) return { get: async () => null, put: () => {} };
-  // What there was as the worker began: anything newer is on the page's own shelf already. A question about it would have to wait for all that the others are writing.
-  let there = new Set(); const db = (async () => {
+  // What there was as the worker began: anything newer is on the page's own shelf already.
+  let there = new Set(), mine = [], timer = 0; const db = (async () => {
     const r = idb.open('clayhack-models', 1); r.onupgradeneeded = () => { r.result.createObjectStore('models'); r.result.createObjectStore('about'); }; const d = await asked(r); d.onversionchange = () => d.close();
-    // Those of another build are of no use to anybody.
-    const t = d.transaction(['models', 'about'], 'readwrite'), about = t.objectStore('about'); if ((await asked(about.get('build'))) !== build) { t.objectStore('models').clear(); about.clear(); about.put(build, 'build'); } else there = new Set(await asked(t.objectStore('models').getAllKeys())); return d;
+    const t = d.transaction(['models', 'about']), [was, keys] = await Promise.all([asked(t.objectStore('about').get('build')), asked(t.objectStore('models').getAllKeys())]); if (was === build) there = new Set(keys); return d;
   })(); db.catch(() => {});
+  async function write() {
+    const all = mine; mine = []; if (!all.length) return; const t = (await db).transaction(['models', 'about'], 'readwrite', { durability: 'relaxed' }), models = t.objectStore('models'), about = t.objectStore('about'); t.onabort = t.onerror = (e) => e.preventDefault?.();
+    if ((await asked(about.get('build'))) !== build) { models.clear(); about.clear(); about.put(build, 'build'); }      // those of another build are of no use to anybody
+    const names = new Set(all.map(([name]) => name)), list = ((await asked(about.get('list'))) || []).filter(([k]) => !names.has(k)); for (const [name, model, size] of all) { models.put(model, name); list.push([name, size]); }
+    let sum = list.reduce((n, [, s]) => n + s, 0); while (sum > MOST) { const [k, s] = list.shift(); models.delete(k); sum -= s; } about.put(list, 'list');
+  }
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => write().catch(() => {}), LULL); };
   return {
-    async get(key) { try { const d = await db, name = `${build} ${key}`; return there.has(name) ? (await asked(d.transaction('models').objectStore('models').get(name))) || null : null; } catch { return null; } },
-    // Whoever waits for it may give the model away then: it has been copied.
-    put(key, model) {
-      let copied; const done = new Promise((ok) => { copied = ok; }), size = sizeOf(model);
-      (async () => {
-        const t = (await db).transaction(['models', 'about'], 'readwrite', { durability: 'relaxed' }), models = t.objectStore('models'), about = t.objectStore('about'), name = `${build} ${key}`; t.onabort = t.onerror = (e) => e.preventDefault?.(); models.put(model, name); copied();
-        const list = ((await asked(about.get('list'))) || []).filter(([k]) => k !== name); list.push([name, size]); let all = list.reduce((n, [, s]) => n + s, 0); while (all > MOST) { const [k, s] = list.shift(); models.delete(k); all -= s; } about.put(list, 'list');
-      })().catch(copied); return done;
-    },
+    async get(key) { if (mine.length) wait(); try { const d = await db, name = `${build} ${key}`; return there.has(name) ? (await asked(d.transaction('models').objectStore('models').get(name))) || null : null; } catch { return null; } },
+    // The model is copied right away, so whoever made it may give it away then.
+    put(key, model) { mine.push([`${build} ${key}`, structuredClone(model), sizeOf(model)]); wait(); },
   };
 }

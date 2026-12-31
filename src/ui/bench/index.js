@@ -148,4 +148,4 @@ window.clayBench = { asked, view, words, questions }; game.dialogs.tablet = ques
 for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES });
 const again = () => { draw(); settle(); dispatchEvent(new Event('resize')); }; let was = `${innerWidth}x${innerHeight}${touch.matches}`; settings.onChange((k) => { if (k === 'bar') again(); });
 addEventListener('resize', () => { const s = `${innerWidth}x${innerHeight}${touch.matches}`; if (s !== was) { was = s; draw(); settle(); } });
-view.start(); again(); hear(); setInterval(() => { follow(); learn(); if (!stale && deed() !== since) { stale = true; tellAll(true); } }, 120);
+(game.titleSet?.up || Promise.resolve()).then(() => view.start()); again(); hear(); setInterval(() => { follow(); learn(); if (!stale && deed() !== since) { stale = true; tellAll(true); } }, 120);

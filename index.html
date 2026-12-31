@@ -10,7 +10,9 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='13' fill='%23f0893a'/><circle cx='11' cy='13' r='5' fill='white'/><circle cx='21' cy='13' r='5' fill='white'/><circle cx='12' cy='14' r='2.4'/><circle cx='20' cy='14' r='2.4'/></svg>">
 </head>
 <body data-screen="wait">
-  <main id="game"><canvas id="view" tabindex="0" aria-label="The dungeon"></canvas>
+  <main id="game"><!-- The title as it will be, for as long as it is still being made, where the camera is sure to see just that (view(null) in src/view/title.js). scripts/first-art.js makes the picture. -->
+    <picture id="still"><source media="(min-width: 900px) and (min-height: 601px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)" srcset="./src/first.webp"><img alt="" fetchpriority="high" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></picture>
+    <canvas id="view" tabindex="0" aria-label="The dungeon"></canvas>
     <div id="text" role="region" aria-label="The dungeon in letters" hidden></div>
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
@@ -47,6 +49,6 @@
       <p>NetHack's own options are inside this box: turn the latch. In the game they are also under O. The map in letters is among them.</p></section></dialog>
   <dialog id="linkCard" class="card" aria-labelledby="linkTitle"><h2 id="linkTitle">Copy this link</h2><input id="link" readonly aria-label="The link"><form method="dialog" class="foot"><button class="btn main">Done</button></form></dialog>
   <dialog id="sure" aria-labelledby="sureTitle"><form method="dialog" class="hangtag"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><div class="foot"><button class="btn" value="no">Keep it</button><button class="btn" value="yes">Start again</button></div></form></dialog>
-  <script type="module" src="./src/main.js"></script><script type="module" src="./src/ui/bench/index.js"></script>
+  <script type="module" src="./src/start.js"></script>
 </body>
 </html>
