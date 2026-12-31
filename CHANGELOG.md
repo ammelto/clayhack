@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.14 (2026-12-31)
+
+- **Death:** When the game asks which way, all the arrows can be seen and clicked, even right behind the hero and whichever way the camera looks.
+
 ## 1.7.12 (2026-12-31)
 
 - **Title-load:** The title is there from the first moment, with everyone on it, instead of filling up figure by figure. On a phone it comes up all at once.
