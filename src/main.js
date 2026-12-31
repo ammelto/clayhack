@@ -205,8 +205,8 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       else if (m.ask.kind === 'command' && map.noting) { map.noting = false; openMap(); }      // back to the floor the note is on
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
     },
-    onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = { ...keep, ...kept }); },
-    onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
+    onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = storage.carry(keep, kept)); },
+    onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = storage.carry(keep, m.keep)); },
     async onOver(m) {
       falls = null;
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind

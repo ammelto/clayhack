@@ -14,7 +14,9 @@ async function run(mode, f) {
     });
   } finally { db.close(); }
 }
-// What outlives any one game: high scores, bones and NetHack's options file.
+// What outlives any one game: high scores, bones, the ghosts of those who died and NetHack's options file.
+// Bones and ghosts are gone once somebody has met them. So what a game has now replaces them, or they would come again.
+export const carry = (keep, now) => ({ ...Object.fromEntries(Object.entries(keep).filter(([f]) => !/^\/(bon|ghost)/.test(f))), ...now });
 export const loadKeep = () => run('readonly', (s) => s.get('keep')).then((k) => k || {}, () => ({}));
 export const saveKeep = (files) => (files && Object.keys(files).length ? run('readwrite', (s) => s.put(files, 'keep')).catch(() => {}) : null);
 export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
