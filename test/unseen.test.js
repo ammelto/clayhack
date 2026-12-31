@@ -1,7 +1,7 @@
 // Where the sculptors may build: only where nothing can be hidden any more, as far as a player can tell. Tried on levels NetHack made.
 import { describe, expect, it } from 'vitest';
 import { COLS } from '../src/protocol.js';
-import { clear, emptyWorld, found, inTheWay, isWild, nextTask, spotsOf, stepClear, survey, workOf } from '../src/view/diorama.js';
+import { clear, dueOn, emptyWorld, found, inTheWay, isWild, nextTask, spotsOf, stepClear, survey, workOf } from '../src/view/diorama.js';
 import { hash, themeFor } from '../src/view/themes.js';
 import { unseen } from '../src/view/unseen.js';
 import { MAPS, explore } from './levels.js';
@@ -12,8 +12,8 @@ const has = (list, x, y) => list.some(([a, b]) => a === x && b === y);
 function play(name, pace, dark) {
   const theme = themeFor(name === 'town' ? 'mines' : 'main', `Dlvl:${+name || 7}`), world = emptyWorld(), o = { built: 0, lost: 0, homes: 0, steps: 0 }; let land = null, news = true; for (const s of explore(MAPS[name], { cols: COLS, dark })) {
     o.steps++; if (s.fresh) { news = true; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, theme); if (clear(p.x, p.z, w.r, w.tall, real)) continue; o.lost++; o.homes++; world.plots.delete(p.id); for (const r of [...world.roads.values()]) if (r.a === p.id || r.b === p.id) world.roads.delete(r.id); } for (const r of [...world.roads.values()]) { const n = r.steps.length; if (isWild(r)) { r.steps = r.steps.filter((q) => stepClear(r, q, real)); if (r.steps.length < n) o.lost++; } else if (!r.steps.every((q) => stepClear(r, q, real))) { o.lost++; world.roads.delete(r.id); } } }
-    if (o.steps % pace) continue; if (news) land = survey(s.at); news = false; const t = nextTask(world, land, theme, 0); if (!t) continue; if (t.kind === 'grow') { const p = world.plots.get(t.id); p.n = workOf(p, theme).parts.length; continue; } o.built++; world.next++;
-    if (!t.road || !isWild(t.road)) for (const r of world.roads.values()) if (isWild(r) && r.a !== 'rails') { const no = new Set(inTheWay(r, spotsOf(t))); r.steps = r.steps.filter((_, i) => !no.has(i)); } if (t.kind === 'plot') world.plots.set(t.plot.id, { ...t.plot, n: workOf(t.plot, theme).parts.length }); else { if (t.yard) world.plots.get(t.yard).yard = true; world.roads.set(t.road.id, t.road); }
+    if (o.steps % pace) continue; if (news) land = survey(s.at); news = false; const t = nextTask(world, land, theme, 0); if (!t) continue; if (t.kind === 'grow') { const p = world.plots.get(t.id); p.n = dueOn(p, workOf(p, theme), land.floors); continue; } o.built++; world.next++;
+    if (!t.road || !isWild(t.road)) for (const r of world.roads.values()) if (isWild(r) && r.a !== 'rails') { const no = new Set(inTheWay(r, spotsOf(t))); r.steps = r.steps.filter((_, i) => !no.has(i)); } if (t.kind === 'plot') world.plots.set(t.plot.id, { ...t.plot, n: dueOn(t.plot, workOf(t.plot, theme), land.floors) }); else { if (t.yard) world.plots.get(t.yard).yard = true; world.roads.set(t.road.id, t.road); }
   } return { ...o, plots: world.plots.size };
 }
 

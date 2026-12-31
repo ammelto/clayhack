@@ -26,6 +26,8 @@ const soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t
 const LAID = KINDS.map((k) => (k === 'none' ? null : { terrain: { sym: k === 'wall' ? 'S_hwall' : k === 'water' ? 'S_pool' : k === 'lava' ? 'S_lava' : 'S_room' } })), LIQUID = KINDS.map((k) => k === 'water' || k === 'lava');
 // A level of the atlas as a place to look squares up in: at(x, y) is as terrain.js has it.
 export const seen = (squares) => (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? undefined : LAID[squares[y * COLS + x]] || undefined);
+// The same with what lies about there: the world on its clay is worked out from this (diorama.js).
+export const seenWith = (squares, items) => { const known = seen(squares); return (x, y) => known(x, y) || (items?.[y * COLS + x] ? { terrain: null, thing: true } : undefined); };
 // Where a square is on it, and how high whatever stands on a kind of square stands.
 export const flat = (x, y) => [(x - (COLS - 1) / 2) * SQUARE, (y - (ROWS - 1) / 2) * SQUARE, 0];
 export const standing = (kind) => (kind === 'water' || kind === 'lava' ? WET * SQUARE : 0);

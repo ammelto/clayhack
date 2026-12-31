@@ -1,11 +1,11 @@
 // The buildings and what lies between them (src/models/scenery): they stand flat, nothing of them hangs in the air, and each fits the lot it is put on.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { decor, scenery } from '../src/models/registry.js';
+import { decor, scenery, sceneryNamed } from '../src/models/registry.js';
 import { BITS, LOTS, STYLES, WILD, WORLDS, workOf } from '../src/view/diorama.js';
 import { themeFor } from '../src/view/themes.js';
 
-const made = new Map(), def = (name) => scenery.find((d) => d.name === name) || decor.find((d) => d.name === name);
+const made = new Map(), def = (name) => sceneryNamed(name) || decor.find((d) => d.name === name);
 const model = (name) => { if (!made.has(name)) { const g = def(name).make({}), all = []; g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh) all.push(o); }); made.set(name, { g, all, box: new THREE.Box3().setFromObject(g) }); } return made.get(name); };
 const reach = ({ g }) => { let r = 0; const v = new THREE.Vector3(); g.traverse((o) => { const a = o.isMesh && o.geometry.attributes.position; for (let i = 0; a && i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); r = Math.max(r, Math.hypot(v.x, v.z)); } }); return r; };
 const tops = new Map(), top = (name) => { if (!tops.has(name)) tops.set(name, model(name).box.max.y); return tops.get(name); };

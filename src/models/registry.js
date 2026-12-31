@@ -18,6 +18,7 @@ import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
 import { inKiln } from './form/figure.js';
 import { bespoke } from './form/bespoke.js';
+import { landmark } from './form/landmark.js';
 import { identityOf } from './identity.js';
 
 const load = (files) => Object.entries(files).flatMap(([path, d]) => [].concat(d).map((x) => ({ file: path.replace(/^.*\/|\.js$/g, ''), ...x })));
@@ -31,7 +32,7 @@ export const terrain = load(import.meta.glob('./terrain/*.js', { eager: true, im
 
 const byKey = (defs, field) => new Map(defs.flatMap((d) => [].concat(d[field] ?? []).map((k) => [k, d])));
 const creatureNames = byKey(creatures, 'name'), propNames = byKey(props, 'name'), decorNames = byKey(decor, 'name'), sceneryNames = byKey(scenery, 'name'), effectNames = byKey(effects, 'name'), objectNames = byKey(objects, 'name'), objectClasses = byKey(objects, 'cls'), terrainSyms = byKey(terrain, 'sym');
-export const decorNamed = (name) => decorNames.get(name), propNamed = (name) => propNames.get(name), sceneryNamed = (name) => sceneryNames.get(name) || bespoke(name);
+export const decorNamed = (name) => decorNames.get(name), propNamed = (name) => propNames.get(name), sceneryNamed = (name) => sceneryNames.get(name) || bespoke(name) || landmark(name);
 export const terrainFor = (sym) => terrainSyms.get(sym) || (/trap|pit|hole|mine|web|board|portal|square|teleporter/.test(sym) ? terrainSyms.get('trap') : terrainSyms.get('symbol'));
 
 const K = {
@@ -57,7 +58,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
 //   { kind: 'prop', name: 'hand-…', by }                              a hand, of the sculptor of that hero
 //   { kind: 'decor', name }                                           only for show: src/view/themes.js says where
-//   { kind: 'scenery', name }                                         what the sculptors build on the slab: src/view/diorama.js says where. own:…, a building only one game has (form/bespoke.js)
+//   { kind: 'scenery', name }                                         what the sculptors build on the slab: src/view/diorama.js says where. own:…, a building only one game has (form/bespoke.js), or center:…, a part of a column, a stair or a tower (form/landmark.js)
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke
 export function modelKey(s) {
   switch (s.kind) {

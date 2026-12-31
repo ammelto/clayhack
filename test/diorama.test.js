@@ -4,7 +4,7 @@ import { COLS, ROWS } from '../src/protocol.js';
 import { readFileSync } from 'node:fs';
 import { Atlas, KINDS, kindOf } from '../src/game/atlas.js';
 import { decorNamed, sceneryNamed } from '../src/models/registry.js';
-import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, emptyWorld, finish, found, handsFor, inTheWay, isTrim, isWild, lieOf, liftAt, modelsOf, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, styleOf, survey, towns, trimsLeft, wide, wildRoom, workOf } from '../src/view/diorama.js';
+import { BITS, LOTS, NEAR, STYLES, WILD, WORLDS, bareOf, clear, dueOn, emptyWorld, finish, found, handsFor, inTheWay, isTrim, isWild, lieOf, liftAt, modelsOf, nextTask, placeFor, planOf, progress, rise, roadClear, setAt, sitesOf, spotsOf, stepClear, styleOf, survey, towns, trimsLeft, wide, wildRoom, workOf } from '../src/view/diorama.js';
 import { EDGE, TOP, heightAt, rawAt } from '../src/view/dig.js';
 import { worldOf } from '../src/view/sculpture/world.js';
 import { seen } from '../src/view/tablet.js';
@@ -22,9 +22,9 @@ const theme = themeFor('main', 'Dlvl:3'), inside = (w, x, y, more = 0) => Math.h
 const kept = (w) => JSON.parse(JSON.stringify([[...w.plots.values()], [...w.roads.values()]]));
 function grow(at, t = theme, game = 0, { world = emptyWorld(), land = survey(at), paid = land.floors, each = () => {}, wild = false } = {}) {
   for (let i = 0; i < 600; i++) {
-    const task = nextTask(world, land, t, game, { paid }); if (!task || (!wild && task.road && isWild(task.road))) break; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = workOf(p, t, game).parts.length; continue; }
+    const task = nextTask(world, land, t, game, { paid }); if (!task || (!wild && task.road && isWild(task.road))) break; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = dueOn(p, workOf(p, t, game), paid); continue; }
     if (!task.road || !isWild(task.road)) for (const r of world.roads.values()) if (isWild(r) && r.a !== 'rails') { const no = new Set(inTheWay(r, spotsOf(task))); r.steps = r.steps.filter((_, i) => !no.has(i)); }
-    if (task.kind === 'road') { world.next++; if (task.yard) world.plots.get(task.yard).yard = true; if (task.road.steps.length || task.road.at) world.roads.set(task.road.id, task.road); } else { world.next++; world.plots.set(task.plot.id, task.plot); task.plot.n = workOf(task.plot, t, game).parts.length; } each(task, world);
+    if (task.kind === 'road') { world.next++; if (task.yard) world.plots.get(task.yard).yard = true; if (task.road.steps.length || task.road.at) world.roads.set(task.road.id, task.road); } else { world.next++; world.plots.set(task.plot.id, task.plot); task.plot.n = dueOn(task.plot, workOf(task.plot, t, game), paid); } each(task, world);
   }
   return world;
 }
@@ -54,7 +54,7 @@ describe('the world on the clay', () => {
   });
   it('brings more hands the further it is behind, and none when all is done', () => { let was = 0; for (let n = 0; n < 120; n++) { const k = handsFor(n); expect(k).toBeGreaterThanOrEqual(was); was = k; } expect(handsFor(2)).toBe(0); expect(handsFor(8)).toBe(1); expect(was).toBe(4); });
   it('begins with homes, and has at most one wonder, once there is a town round it', () => {
-    let wonders = 0, homes = 0, all = 0; for (let game = 0; game < 12; game++) { const mines = themeFor('mines', 'Dlvl:4'), plan = planOf(survey(mapOf(LEVEL), true), mines, game, 400).sure, own = WORLDS.mines; expect(own.homes, `${game}`).toContain(plan.filter((c) => c.name !== own.wonder)[0].name); for (const c of plan) if (c.name === own.wonder) expect(c.need).toBeGreaterThanOrEqual(130);
+    let wonders = 0, homes = 0, all = 0; for (let game = 0; game < 12; game++) { const mines = themeFor('mines', 'Dlvl:4'), plan = planOf(survey(mapOf(LEVEL), true), mines, game, 400).sure, own = WORLDS.mines; expect(own.homes, `${game}`).toContain(plan.filter((c) => c.name !== own.wonder && !c.slot)[0].name); for (const c of plan) if (c.name === own.wonder) expect(c.need).toBeGreaterThanOrEqual(130);
       const w = [...finish(emptyWorld(), mapOf(LEVEL), mines, game).plots.values()], n = plan.filter((c) => c.name === own.wonder).length; expect(n).toBeLessThanOrEqual(1); wonders += n; all += w.length; homes += w.filter((p) => own.homes.includes(p.name)).length; } expect(wonders).toBeGreaterThan(5); expect(homes).toBeGreaterThan(all * 0.4);
   });
   it('is no plan of streets: buildings crowd together here and leave gaps there, and none of it is on a grid', () => {
@@ -154,8 +154,8 @@ describe('the world built again from what a link has', () => {
       const t = themeFor(name === 'town' ? 'mines' : 'main', `Dlvl:${+name || 7}`), game = 777, world = emptyWorld(); let last, land = null, n = 0;
       for (const s of explore(MAPS[name], { cols: COLS })) {
         last = s; n++; if (s.fresh) { land = null; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, t, game); if (clear(p.x, p.z, w.r, w.tall, real)) continue; world.plots.delete(p.id); for (const r of [...world.roads.values()]) if (r.a === p.id || r.b === p.id) world.roads.delete(r.id); } }
-        if (n % 6) continue; const task = nextTask(world, (land ||= survey(s.at)), t, game, { tame: true }); if (!task) continue; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = workOf(p, t, game).parts.length; continue; }
-        world.next++; if (task.kind === 'plot') world.plots.set(task.plot.id, { ...task.plot, n: workOf(task.plot, t, game).parts.length }); else { if (task.yard) world.plots.get(task.yard).yard = true; world.roads.set(task.road.id, task.road); }
+        if (n % 6) continue; const task = nextTask(world, (land ||= survey(s.at)), t, game, { tame: true }); if (!task) continue; if (task.kind === 'grow') { const p = world.plots.get(task.id); p.n = dueOn(p, workOf(p, t, game), land.floors); continue; }
+        world.next++; if (task.kind === 'plot') world.plots.set(task.plot.id, { ...task.plot, n: dueOn(task.plot, workOf(task.plot, t, game), land.floors) }); else { if (task.yard) world.plots.get(task.yard).yard = true; world.roads.set(task.road.id, task.road); }
       }
       const squares = Uint8Array.from({ length: COLS * ROWS }, (_, i) => { const c = last.at(i % COLS, Math.floor(i / COLS)); return c && !c.terrain.unknown ? KINDS.indexOf(kindOf(c.terrain.sym)) : 0; }), again = () => worldOf({ squares, items: null, world: { kind: t.kind, seed: t.seed, game } }), { plots } = again();
       const saw = [...world.plots.values()]; expect(saw.length, name).toBeGreaterThan(10); expect(saw.filter((p) => plots.some((q) => q.name === p.name && Math.hypot(q.x - p.x, q.z - p.z) < 1)).length / saw.length, name).toBeGreaterThan(0.85); expect(again()).toEqual(again());

@@ -5,7 +5,7 @@ import { Color, Euler, Matrix4, Quaternion, SRGBColorSpace, Vector3 } from 'thre
 import { dressed } from '../claim.js';
 import { LOTS, emptyWorld, finish, wide } from '../diorama.js';
 import { garnish, pieces } from '../garnish.js';
-import { seen, tones } from '../tablet.js';
+import { seenWith, tones } from '../tablet.js';
 import { COLS } from '../../protocol.js';
 import { Dough } from './dough.js';
 import { ground } from './land.js';
@@ -18,7 +18,7 @@ import { toppedBy, wildsOf } from './wilds.js';
 const WHITE = new Color(0xf2ece0), TIP = 0.1286;      // how high the skin of a slab is over its floors (tablet.js)
 // What was built on a level, all of it: { plots, steps }, as garnish.js has it. squares, items: as the atlas keeps them. world: { kind, seed, game, claim }, where claim says what of it the class of the hero has made their own (claim.js)
 export function worldOf({ squares, items, world }) {
-  const known = seen(squares), at = (x, y) => known(x, y) || (items?.[y * COLS + x] ? { terrain: null, thing: true } : undefined), w = finish(emptyWorld(), at, world, world.game); return dressed({ plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) }, world, world.game, world.claim);
+  const w = finish(emptyWorld(), seenWith(squares, items), world, world.game); return dressed({ plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) }, world, world.game, world.claim);
 }
 // Half a level has what stands on that half of the world of the whole.
 const kept = new Map(), mine = (job) => { let w = kept.get(job.id); if (!w || w.of !== job.squares) { w = { of: job.squares, ...worldOf(job.half ? { ...job, squares: job.whole } : job) }; kept.set(job.id, w); if (kept.size > 24) kept.delete(kept.keys().next().value); } return w; };

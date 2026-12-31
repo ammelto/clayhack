@@ -27,7 +27,7 @@ import * as shelf from '../models/shelf.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import { asOf, holdings, stepOf } from './claim.js';
 import { TOP, heightAt } from './dig.js';
-import { LOTS, bareOf, centreOf, clear, emptyWorld, found, GROUND, handsFor, inTheWay, isTrim, isWild, liftAt, lieOf, middleOf, modelsOf, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, styleOf, survey, trimsLeft, wide, wildRoom, workOf } from './diorama.js';
+import { LOTS, bareOf, centreOf, clear, dueOn, emptyWorld, found, GROUND, handsFor, inTheWay, isTrim, isWild, liftAt, lieOf, middleOf, modelsOf, nextTask, owing, placeFor, progress, seatOf, setAt, sizeOf, spotsOf, stepClear, styleOf, survey, trimsLeft, wide, wildRoom, workOf } from './diorama.js';
 import { SLOTS } from './slab.js';
 import { all, told } from './garnish.js';
 import { Grip, raised } from './grip.js';
@@ -105,7 +105,7 @@ export class Crew {
   // Takes in what is known by now: how much more may be built, and what stands where it may not stay.
   plan() {
     this.touched = false; const { terrain: T, world } = this, { theme } = T, game = this.game(), known = found(T.cell), lie = [known.floors, known.walls].map((l) => l.reduce((n, [x, y]) => (n * 31 + y * 80 + x) % 1e9, l.length)).join(); if (lie !== this.seenOf) { this.seenOf = lie; this.idle = false; this.land = null; this.uneven = true; } const counts = new Uint16Array(ACROSS * DEEP); this.budget = known.floors.length; if (this.floors && known.floors.length >= this.floors.length + ROOM) { this.wait = Math.max(this.wait, this.now + PAUSE); for (const j of this.jobs) if (!isTrim(j.w) && !this.out(spotOf(j.w))) this.withdraw(j); } this.floors = known.floors;
-    if (T.known.size) this.asked ||= [...holdings(this.claim()), ...modelsOf(theme, styleOf(theme, game))];
+    if (T.known.size) this.asked ||= [...holdings(this.claim()), ...modelsOf(theme, styleOf(theme, game), game)];
     for (const list of [known.floors, known.walls]) for (const [x, y] of list) counts[patch(x, y)]++; const news = !this.counts.some((n) => n); counts.forEach((n, k) => { if (n !== this.counts[k] && !news) this.stirred[k] = this.news = this.now; }); this.counts = counts;
     for (const [id, k] of [...world.plots]) { if (this.works.has(id)) continue; const w = k.n >= 0 && this.work(k); if (w) this.add(w); else world.plots.delete(id); }
     for (const [id, r] of [...world.roads]) if (!this.roads.has(id)) this.roads.set(id, { ...r, put: new Map() });
@@ -161,7 +161,7 @@ export class Crew {
   // What shows part n of something while it is formed, `size` as big as its model. Null if only the crowd can.
   pieceOf(o, n, crowd, model, size, color) { if (o.form?.n !== n) { this.ended(o); o.form = { n, piece: Piece.of(this.root, crowd, model, size, hash(n, this.visits, 5) * 6.28, color) }; } return o.form.piece; }
   // How much there is still to do that has not been begun.
-  get left() { let n = owing(this.world, this.land ||= survey(this.terrain.cell), this.terrain.theme, this.game(), this.budget); for (const j of this.jobs) if (j.kind === 'build') n -= j.w.parts.length - Math.max(0, j.w.n); return n; }
+  get left() { let n = owing(this.world, this.land ||= survey(this.terrain.cell), this.terrain.theme, this.game(), this.budget); for (const j of this.jobs) if (j.kind === 'build') n -= Math.max(0, this.reach(j.w) - Math.max(0, j.w.n)); return n; }
   // Whether something is being put right already. One is enough to look at: whatever else has lost its clay goes down with it.
   get mending() { return this.jobs.some((j) => j.kind === 'press' || j.kind === 'rub'); }
   sinkIn(w, dt) { w.sunk += dt; const p = w.sunk / 0.4; if (p < 1) { w.squash = 0.95 * p; this.place(w); return; } this.world.plots.delete(w.id); this.drop(w); this.touch(); }
@@ -185,7 +185,7 @@ export class Crew {
         world.next = r.id + 1; if (task.yard) world.plots.get(task.yard).yard = true; if (!r.steps.length && !r.at && !r.cut) continue; world.roads.set(r.id, task.road); this.roads.set(r.id, r); if (r.at || r.cut) this.uneven = true; if (calm) { this.fillRoad(r); continue; }
         this.start('lay', r, { t: r.at || r.cut ? -groomOf(r) : 0 }); continue; }
       let w = this.works.get(task.id); if (task.kind === 'plot') { const probe = this.work(task.plot); if (!this.ready(probe)) return; this.begin(task.plot); continue; }
-      if (!this.ready(w)) return; const until = w.parts.length; if (calm) { w.n = until; w.t = setAt(until); this.save(w); this.fill(w); } else this.start('build', w, { until });
+      if (!this.ready(w)) return; const until = this.reach(w); if (calm) { w.n = until; w.t = setAt(until); this.save(w); this.fill(w); } else this.start('build', w, { until });
     }
   }
   // What stands here turns into what it is by now, if the hero has made more of the level their own.
@@ -213,9 +213,11 @@ export class Crew {
   }
   // Begins a building.
   begin(plot) {
-    const { world, terrain: T } = this, p = { ...plot, id: world.next }, w = this.work(p); if (!clear(p.x, p.z, w.r, w.tall, found(T.cell))) return; world.next++; world.plots.set(p.id, p); const o = this.add(w), until = o.parts.length; this.uneven = true;
+    const { world, terrain: T } = this, p = { ...plot, id: world.next }, w = this.work(p); if (!clear(p.x, p.z, w.r, w.tall, found(T.cell))) return; world.next++; world.plots.set(p.id, p); const o = this.add(w), until = this.reach(o); this.uneven = true;
     if (this.stage.calm || !this.free.length) { o.n = until; o.t = setAt(until); this.save(o); this.fill(o); } else { o.t = 0; this.start('build', o, { until }); }
   }
+  // How many of its parts may be on by now.
+  reach(w) { return dueOn(w, w, this.budget); }
   // What is kept of a place.
   save(w) { const k = this.world.plots.get(w.id); if (k) Object.assign(k, { x: w.x, z: w.z, n: w.as && w.n >= 0 ? LOTS[w.name].parts.length : w.n }); }
   // All of a place that has been made already, at once.

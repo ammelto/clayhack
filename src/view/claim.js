@@ -6,6 +6,7 @@
 // opens one sees what the player saw. There is no three.js here.
 //
 // claim: { who, deeds }: the class, by the name of its model, and how many great deeds they have done. Or null.
+import { isCenter } from './centers.js';
 import { BITS, LOTS, WORLDS, cityOf } from './diorama.js';
 import { EDGE } from './dig.js';
 import { HOLDS, RATHER, SIZES } from './holds.js';
@@ -34,7 +35,7 @@ export const rankOf = (name, kind) => { const w = WORLDS[kind], { r, tall } = LO
 export const asOf = ({ name, x, z }, theme, game, claim) => (heldAt(x, z, theme, game, claim) ? theirs(name, theme.kind, claim.who, hash(Math.round(x * 9), Math.round(z * 9), 83)) : null);
 // The same for a place that is known to be theirs. at: from 0 to 1, which of those that would do.
 export function theirs(name, kind, who, at) {
-  if (name === 'pillar' || !LOTS[name] || !HOLDS[who]) return null; const { r, tall } = LOTS[name], rank = rankOf(name, kind), own = HOLDS[who][rank], R = rank === 'wonder' ? r + SPARE : r;
+  if (name === 'pillar' || isCenter(name) || !LOTS[name] || !HOLDS[who]) return null; const { r, tall } = LOTS[name], rank = rankOf(name, kind), own = HOLDS[who][rank], R = rank === 'wonder' ? r + SPARE : r;
   const [model, k] = choose([own].flat().map((m) => { const [k, much] = fit(...SIZES[m], R, tall, MOST[rank]); return [m, k, much]; }), at); return [model, +k.toFixed(3)];
 }
 // What a thing by the way is instead: [x, z, turn, which, how large], as it stands in a road.

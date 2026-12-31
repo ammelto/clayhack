@@ -13,6 +13,7 @@ import { landBy } from './land.js';
 import { lanes } from './open.js';
 import { PALER, laid } from './press.js';
 import { cellAt, onLane } from './slabs.js';
+import { SHAFTS } from './styles.js';
 import { skinOf } from './worked.js';
 import { rise } from '../swell.js';
 
@@ -103,7 +104,7 @@ function doorway({ kind }, u, y, k) {
 export function turned(out, x, y, z, h, r, seed, bare, free, [around0, up], color) {
   out.grid(around0, up, (i, b, p, c) => { const t = b / up, a = -(i / around0) * 2 * PI, q = Math.min(r(t, a, seed) * (1 + bare * n3(Math.cos(a) * 1.4, t * 3.4, Math.sin(a) * 1.4, seed)), free + 0.6 * Math.max(0, t - 0.22)); p.set(x + Math.cos(a) * q + bare * 0.1 * n3(t * 2, seed, 1, 4), y + t * h, z + Math.sin(a) * q); c.copy(color); });
 }
-const LIVING = (t) => 0.085 + 0.24 * Math.pow(Math.abs(t - 0.42) * 1.8, 2.6), COLUMN = (t) => (t < 0.1 ? 0.135 - 0.03 * sm(0.05, 0.07, t) : t < 0.13 ? 0.115 : t > 0.93 ? 0.2 : t > 0.8 ? 0.085 + 0.1 * Math.pow((t - 0.8) / 0.13, 1.6) : t > 0.77 ? 0.1 : 0.088 - 0.012 * t);
+const { living: LIVING, halls: COLUMN } = SHAFTS;
 function post(out, s, h, fine, q) {
   const { S, kind } = s.rock, foot = s.F - UNDER + 0.06, H = s.y1 - foot - 0.07, base = inner(s), stone = base.clone().lerp(PALE, 0.34), r = s.r, seed = h.x * 3 + s.i;
   if (h.rim) { turned(out, h.x, foot, h.z, H, (t) => 0.05 + 0.05 * Math.pow(Math.abs(t - 0.5) * 2, 3), seed, 0.1, 0.2, fine.post, stone); return; }      // thin, but short, and there are five of them

@@ -25,10 +25,13 @@
 //   - Stairs are solid down to the ground, or wind round a pillar in a turret. A bridge stands on piers. Nothing hangs in the air.
 import { ITEMS, KINDS } from '../../game/atlas.js';
 import { COLS, ROWS } from '../../protocol.js';
+import { CENTERS, postsBy } from '../centers.js';
+import { centersAt } from '../diorama.js';
+import { seenWith } from '../tablet.js';
 import { themeFor } from '../themes.js';
 import { BUILDS, choose } from './builds.js';
 import { marksOf, underOf } from './fights.js';
-import { DOWN, UP, deedsOf, mapOf } from './halves.js';
+import { DOWN, UP, deedsOf, mapOf, ontoHalf, within } from './halves.js';
 import { clear } from './land.js';
 import { BACK, BAND, FRONT, HALF, HIGH, REACH, SQUARE } from './measures.js';
 import { loreOf } from './lore.js';
@@ -72,6 +75,12 @@ function postOf(s, q) {
   let best = null; for (let b = -9; b <= 9; b++) for (let a = -7; a <= 7; a++) { const x = q.x + a, y = q.y + b; if (x < 2 || y < 5 || x > COLS - 3 || y > ROWS - 2 || Math.abs(px(x)) > s.wide - 0.35) continue; const wide = s.near[y * COLS + x]; if (wide < 1.9) continue; const d = Math.hypot(a, b) + (wide < 2.4 ? 2 : 0); if (!best || d < best.d) best = { x: px(x), z: pz(y), d, free: (wide - 0.72) * SQUARE }; }
   return best || { x: cl(px(q.x), 0.3 - s.wide, s.wide - 0.3), z: RIM, d: 0, free: 0.06, rim: true };
 }
+
+// How far it is from a place between the squares to the nearest square there is something at, at most as far as survey() looks.
+const roomAt = (squares, x, y) => { let d = 4; for (let v = Math.max(0, Math.floor(y) - 4); v <= Math.min(ROWS - 1, Math.floor(y) + 5); v++) for (let u = Math.max(0, Math.floor(x) - 4); u <= Math.min(COLS - 1, Math.floor(x) + 5); u++) if (squares[v * COLS + u]) d = Math.min(d, Math.hypot(Math.max(0, Math.abs(u - x) - 0.5), Math.max(0, Math.abs(v - y) - 0.5))); return d; };
+// The columns that stood on a level while it was played (centers.js), as they lie in this room: its posts are those, wherever one is near.
+const stood = (s, had) => { const map = s.whole || s.squares; if (!had.has(map)) had.set(map, centersAt(seenWith(map, s.items), s.world, s.world.game)); return had.get(map); };      // had: what was found out before, since both halves of a level ask
+const columns = (s, had) => stood(s, had).filter((c) => CENTERS[c.name].what === 'column' && (!s.half || within(s.half, c.x))).map((c) => { const [x, y] = s.half ? ontoHalf(s.half, c.x, c.z) : [c.x, c.z]; return { x: px(x), z: pz(y), free: (roomAt(s.squares, x, y) - 0.05) * SQUARE }; }).filter((c) => c.free > 0.08 && Math.abs(c.x) < s.wide - 0.35);
 
 // ---- the diorama ----
 const spin = (o, u, v) => { const c = Math.cos(o.turn), s = Math.sin(o.turn); return { x: o.x + u * c + v * s, z: o.z - u * s + v * c }; };
@@ -125,14 +134,14 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   const home = settle(all, [...chain, ...forks.map((j) => [j.a, j.b])], r, room), parts = [], storeys = [];
   // What has happened to the land near each lot; and the levels are dug in the clay that is there.
   const country = countryOf(Math.abs(Math.floor(+game || 0)) % 2147483000), told = all.filter((l) => !l.sky), regions = regionsOf(told.map((l) => ({ kind: l.list.find((s) => s.theme)?.theme.kind, box: { x: l.box.x, z: l.box.z, turn: l.turn, w: l.box.w, d: l.box.d } })), Math.abs(Math.floor(+game || 0))), claim = room?.deeds ? claimOf(room, all.map((l) => l.box)) : null, claimed = (b) => claim && offOf(claim.from[0], b.x, b.z) < 0.5, taleOf = (l) => (claimed(l.box) ? claim.tale : regions.find((q) => q.sites.includes(told.indexOf(l)))?.tale || null); if (claim) regions.unshift(claim);
-  all.forEach((l, n) => {
+  const had = new Map(); all.forEach((l, n) => {
     const { made } = l, p = { tale: taleOf(l), n, name: l.name, build: l.build, x: l.x, z: l.z, turn: l.turn, y: l.y, w: l.box.w, d: l.box.d, main: l.main, sky: l.sky, home: l === home, storeys: [], more: made.more, box: l.box }; let last = null;
     for (const { s: e, u, v, turn, F, k = 0, open, back = 0, body = HALF, yard = false } of made.floors) {
       const high = e.raw ? e.high : HIGH, y = p.y + F, own = !e.second, s = { wide: e.raw ? body : (e.wide ?? HALF), body, half: e.half || null, twin: null, other: null, yard, whole: e.half ? e.l.squares : null, id: storeys.length, level: e.raw ? null : e.f.level, floors: e.raw ? e.past : own ? [e.f] : [], past: e.raw || !own ? [] : e.past, raw: !!e.raw, part: p, at: { ...spin(p, u, v), turn: p.turn + turn }, spot: { u, v, turn }, F: y, y0: open ? y - 0.8 : y, y1: open ? y + 0.6 + back : y + (yard ? 0.6 : high), i: p.storeys.length, open: !!open, k, sway: open ? (l.build === 'hall' ? 0.05 : l.sky ? 0.04 : 0.13) : 0, foot: y - 0.25, back, lanes: [], theme: e.theme ? (l.sky ? e.theme : dyed(e.theme, taleOf(l), country)) : null, ground: taleOf(l)?.rock ? taleOf(l) : country, squares: e.half ? mapOf(e.l.squares, e.half) : e.l?.squares || null, items: e.l?.items || null, world: !e.raw && e.theme && e.theme.slab !== false ? { kind: e.theme.kind, seed: e.theme.seed, game, claim: room?.who ? { who: room.who, deeds: room.deeds } : null } : null };
       if (s.theme) Object.assign(s, { inside: styleOf(s.theme, game), outside: shellOf(s.theme, game) }); if (!s.raw) { Object.assign(s, survey(s.squares)); if (last && last.theme.kind === s.theme.kind && last.outside === s.outside) s.outside = (s.outside + 1) % SHELLS[s.theme.kind].length; }      // two floors side by side never have the same outside
       if (!own) { s.twin = s.other = last; last.other = s; } p.storeys.push(s); storeys.push(s); for (const g of [...s.floors, ...s.past]) byFloor.set(g, s); last = s;
     }
-    for (const s of p.storeys) if (!s.raw) { s.posts = s.open || s.yard ? [] : spots(s).map((q) => postOf(s, q)); s.marks = marksOf(s.squares, s.half ? deedsOf(atlas.deeds?.get(s.level), s.half) : atlas.deeds?.get(s.level), s.id, underOf(s)); }
+    for (const s of p.storeys) if (!s.raw) { s.posts = s.open || s.yard ? [] : spots(s).map((q) => postOf(s, q)); if (s.posts.length && s.world) s.posts = postsBy(s.posts, columns(s, had)); s.marks = marksOf(s.squares, s.half ? deedsOf(atlas.deeds?.get(s.level), s.half) : atlas.deeds?.get(s.level), s.id, underOf(s)); }
     p.y0 = Math.min(...p.storeys.map((s) => s.y0)); p.y1 = Math.max(...p.storeys.map((s) => s.y1)); parts.push(p); l.part = p;
   });
 

@@ -6,6 +6,11 @@ import { hash } from '../themes.js';
 // Which of the three a level is built in. `game` is the game's own number, so that no two games are the same.
 export const styleOf = (theme, game = 0) => Math.floor(hash(theme.seed, game % 9973, 61) * 3);
 export const shellOf = (theme, game = 0) => Math.floor(hash(theme.seed, game % 9973, 67) * 3);
+// The posts of those that storey.js cuts itself, turned on a wheel.
+export const SHAFTS = {
+  living: (t) => 0.085 + 0.24 * Math.pow(Math.abs(t - 0.42) * 1.8, 2.6),
+  halls: (t) => (t < 0.1 ? 0.135 - 0.03 * sm(0.05, 0.07, t) : t < 0.13 ? 0.115 : t > 0.93 ? 0.2 : t > 0.8 ? 0.085 + 0.1 * Math.pow((t - 0.8) / 0.13, 1.6) : t > 0.77 ? 0.1 : 0.088 - 0.012 * t),
+};
 export const STYLES = {
   cellar: [
     { name: 'Brickwork', note: 'brick piers and brick stairs', base: 'works' },

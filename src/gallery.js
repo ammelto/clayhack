@@ -15,6 +15,8 @@ import { WALLS } from './models/form/wall.js';
 import { wornOn } from './game/pack.js';
 import { everyone, roleOf } from './game/roles.js';
 import { ROLES, nameOf } from './models/form/bespoke.js';
+import { landmark } from './models/form/landmark.js';
+import { partsBy } from './view/centers.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 import { BITS, LOTS, STYLES, WILD, WORLDS, workOf } from './view/diorama.js';
@@ -27,13 +29,14 @@ const q = new URLSearchParams(location.search), first = (v) => [].concat(v)[0], 
 const COLOR = { potion: 13, scroll: 15, wand: 5, gem: 6, ring: 1, amulet: 10, spellbook: 12, armor: 12, weapon: 6, tool: 3, rock: 7, chain: 6, ball: 6 };
 const HEROES = ['archeologist', 'barbarian', 'cave dweller', 'healer', 'knight', 'monk', 'cleric', 'rogue', 'ranger', 'samurai', 'tourist', 'valkyrie', 'wizard'], object = (name, color = 3) => ({ kind: 'object', name, cls: /ring$/.test(name) ? 'ring' : /amulet/.test(name) ? 'amulet' : /blindfold|lenses|towel/.test(name) ? 'tool' : 'armor', color });
 const OUTFITS = [null, [], [['plate mail'], ['helmet', 6], ['leather gloves'], ['low boots']], [['red dragon scale mail'], ['cloak of protection', 13], ['dwarvish iron helm'], ['x amulet', 6]], [['robe', 1], ['cornuthaum'], ['speed boots'], ['x ring', 1, 'ring1'], ['x ring', 4, 'ring2']], [['Hawaiian shirt'], ['alchemy smock', 15], ['fedora'], ['blindfold']]];
-// Whole buildings as they stand on the slab of their place, all their parts set on, in its colour: ?show=lots&kind=mines,garden. With &wild=1 it is what lies about there.
+// Whole buildings as they stand on the slab of their place, all their parts set on, in its colour: ?show=lots&kind=mines,garden. With &wild=1 it is what lies about there, and with
+// &centers=1 the columns, stairs and towers (view/centers.js) in all three ways of building: &part=1 as far as the second part. &game=7: the tower and the stair of that game.
 function lotsOf(kinds) {
-  return kinds.flatMap((kind) => { const own = WORLDS[kind], theme = themeFor(kind, kind); if (q.get('wild')) return [...new Set([...WILD[kind], ...own.bits])].map((name) => ({ theme, name, lot: [{ model: name, big: BITS[name][0], x: 0, y: 0, z: 0, turn: 0 }] })); return [...new Set([...own.homes, ...own.more, ...own.great, own.wonder])].flatMap((name) => (LOTS[name].base === 'pillar' ? STYLES[kind].map((label, style) => [label, style]) : [[name, 0]]).map(([label, style]) => { let game = 0, w; do w = workOf({ name }, theme, game++); while (LOTS[name].base === 'pillar' && !w.base.includes(`-${style}-`)); return { theme, name: label, lot: [{ model: w.base, big: w.big, x: 0, y: 0, z: 0, turn: 0 }, ...w.parts] }; })); });
+  return kinds.flatMap((kind) => { const own = WORLDS[kind], theme = themeFor(kind, kind); if (q.get('centers')) return [...STYLES[kind].map((label, style) => [label, 'column', style]), ['stair', 'winding', 0], ['tower', 'bastion', 0]].map(([label, name, style]) => ({ theme, name: label, lot: partsBy(name, kind, style, +(q.get('game') || 7)).slice(0, +(q.get('part') || 9) + 1).map((p) => ({ ...p, x: 0, z: 0, turn: 0 })) })); if (q.get('wild')) return [...new Set([...WILD[kind], ...own.bits])].map((name) => ({ theme, name, lot: [{ model: name, big: BITS[name][0], x: 0, y: 0, z: 0, turn: 0 }] })); return [...new Set([...own.homes, ...own.more, ...own.great, own.wonder])].flatMap((name) => (LOTS[name].base === 'pillar' ? STYLES[kind].map((label, style) => [label, style]) : [[name, 0]]).map(([label, style]) => { let game = 0, w; do w = workOf({ name }, theme, game++); while (LOTS[name].base === 'pillar' && !w.base.includes(`-${style}-`)); return { theme, name: label, lot: [{ model: w.base, big: w.big, x: 0, y: 0, z: 0, turn: 0 }, ...w.parts] }; })); });
 }
 async function build({ lot, theme }) {
   const g = new THREE.Group(), { pale, cream } = tones(theme), tint = pale.clone().lerp(cream, 0.14); g.scale.setScalar(+q.get('big') || 0.4);
-  for (const { model, big: k, x, y, z, turn } of lot) { const def = scenery.find((d) => d.name === model), m = (await shelf.want({ kind: def ? 'scenery' : 'decor', name: model })).clone(); let one = !!def?.tint; m.traverse((o) => { if (!o.isMesh || !one) return; one = false; o.material = o.material.clone(); o.material.color.multiply(tint); }); m.scale.setScalar(k); m.position.set(x, y, z); m.rotation.y = turn; g.add(m); }
+  for (const { model, big: k, x, y, z, turn } of lot) { const def = scenery.find((d) => d.name === model) || landmark(model), m = (await shelf.want({ kind: def ? 'scenery' : 'decor', name: model })).clone(); let one = !!def?.tint; m.traverse((o) => { if (!o.isMesh || !one) return; one = false; o.material = o.material.clone(); o.material.color.multiply(tint); }); m.scale.setScalar(k); m.position.set(x, y, z); m.rotation.y = turn; g.add(m); }
   return g;
 }
 const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@', color: 7 }, { kind: 'corpse', name: q.get('name'), letter: '@', color: 7 }, { kind: 'statue', name: q.get('name'), letter: '@', color: 7 }]

@@ -9,7 +9,7 @@ import { PI, floor, max, min } from './shapes.js';
 
 const RED = 0xc8503c, BLUE = 0x4a78b8, YELLOW = 0xe0a83a, GREEN = 0x5f8f42, PLUM = 0x8a5a86, SLATE = 0x66758a, RUST = 0xa8583a, TEAL = 0x3f8a86, ASH = 0x5a4a4c, STRAW = 0xcfa055, ROSE = 0xc97a86, SNOW = 0xe6ecee;
 // What there is to choose from in each place. round: how often a house is round. walls, roofs, hues, marks: see WALLS, ROOFS and MARKS.
-const OF = {
+export const OF = {
   mines: { round: 0.5, walls: ['loaf', 'drawn', 'stone'], roofs: ['hat', 'gable', 'spire'], hues: [RED, BLUE, YELLOW, GREEN, RUST], marks: ['chimney', 'lean', 'beams'] },
   cellar: { round: 0.35, walls: ['brick', 'stone'], roofs: ['gable', 'spire', 'teeth'], hues: [RUST, SLATE, STRAW, PLUM], marks: ['chimney', 'buttress', 'lean'] },
   garden: { round: 0.85, walls: ['drawn', 'coil'], roofs: ['dome', 'hat'], hues: [RED, ROSE, YELLOW, TEAL], marks: ['chimney', 'balls', 'lean'] },
@@ -36,7 +36,8 @@ const OF = {
   quest: { round: 0.2, walls: ['stone', 'loaf'], roofs: ['hip', 'gable', 'dome'], hues: [GREEN, RED, TEAL, STRAW], marks: ['porch', 'flag', 'beams'] },
 };
 export const ROLES = ['a', 'b', 'c', 'd', 'hall', 'tower'];
-const NAME = /^own:([^:]+):(\d+):(\w+)$/, dice = (n) => { let s = (n % 2147483000) + 17; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; r(); r(); return r; }, pick = (r, l) => l[min(l.length - 1, floor(r() * l.length))], sum = (t) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1e6, 7);
+const NAME = /^own:([^:]+):(\d+):(\w+)$/;
+export const dice = (n) => { let s = (n % 2147483000) + 17; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; r(); r(); return r; }, pick = (r, l) => l[min(l.length - 1, floor(r() * l.length))], sum = (t) => [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1e6, 7);
 export const nameOf = (kind, game, role) => `own:${OF[kind] ? kind : 'quest'}:${Math.abs(floor(game)) % 9973}:${role}`;
 // { walls, roof, hue, mark: what the whole village does, round, storeys, w, d, h, side: what this house does }
 export function recipeOf(name) {
@@ -48,10 +49,10 @@ export function recipeOf(name) {
 export const hueOf = (name) => { const o = recipeOf(name); return o.roof === 'teeth' ? SHADE : o.hue; };
 // How far out it goes from its middle, as it was modelled: the corners of its roof, and what is built on.
 export function reachOf(name) { const o = recipeOf(name), grown = o.storeys > 1 && o.role !== 'tower' ? 1.1 : 1, w = o.w * grown, d = o.d * grown, m = max(w, d), roof = { hat: m + 0.1, spire: m * 1.28 + 0.03, dome: m * 1.22, gable: Math.hypot(w + 0.08, d + 0.08), hip: Math.hypot(w + 0.1, d + 0.1), teeth: o.round ? w * 1.15 + 0.03 : Math.hypot(w + 0.06, d + 0.06) }[o.roof], more = { lean: Math.hypot(o.w + 0.28, o.d * 0.82), porch: Math.hypot(0.21, o.d + 0.24), buttress: Math.hypot(o.w + 0.06, o.d * 0.8 + 0.06), flag: o.w * 0.7 + 0.24 }[o.mark] || 0; return max(roof, more, (o.round ? o.w * 1.08 : Math.hypot(o.w, o.d)) + 0.02, Math.hypot(0.09, (o.round ? o.w + 0.03 : o.d) + 0.07)); }      // the last: its door
-const WALLS = {
+export const WALLS = {
   brick: (b, along) => laid(b, along, { h: 0.095, w: 0.19, edge: 0.03, deep: 0.02 }), stone: (b, along) => laid(b, along, { h: 0.14, w: 0.23, edge: 0.05, deep: 0.026 }), loaf: (b, along) => laid(b, along, { h: 0.18, w: 0.3, edge: 0.08, deep: 0.03 }), coil: (b) => coiled(b, 0.1, 0.034), drawn: (b) => drawn(b, 11, 0.022),
 };
-const ROOFS = {
+export const ROOFS = {
   hat: (P, o, y, w, d) => put(P, o.hue, hat(max(w, d) * 0.98, 0.52 * o.high, [o.tilt + 0.1 * o.side, 0.05], y - 0.03, { brim: 0.055 }), { detail: 42, melt: 0.03 }),
   spire: (P, o, y, w, d) => put(P, o.hue, [spire(max(w, d) * 1.28, 0.55 * o.high, { y: y - 0.03 }), ball(0, y + 0.55 * o.high - 0.04, 0, 0.042)], { detail: 44 }),
   dome: (P, o, y, w, d) => put(P, o.hue, [footed(drawn(ball(0, y - 0.02, 0, w * 1.2, 0.36 * o.high, d * 1.2), 9, 0.024), y - 0.03), ball(0, y + 0.34 * o.high, 0, 0.05)], { k: 0.03, detail: 42, melt: 0.03 }),
@@ -59,9 +60,9 @@ const ROOFS = {
   hip: (P, o, y, w, d) => put(P, o.hue, [hip(w + 0.09, y, 0.3 * o.high, d + 0.09), ball(0, y + 0.31 * o.high, 0, 0.045)], { k: 0.02, detail: 44 }),
   teeth: (P, o, y, w, d) => put(P, SHADE, o.round ? [lathe([[y - 0.04, w * 0.96], [y, w * 1.12], [y + 0.05, w * 1.12]]), ...ringed(max(6, floor(w * 24)), 0, 0, w * 0.98, y + 0.03)] : [slab(0, y, 0, w + 0.04, 0.045, d + 0.04, 0.02), ...teeth(w + 0.04, d + 0.04, y + 0.03, w > 0.35 ? 5 : 3)], { k: 0.014, detail: 46 }),
 };
-const block = (o, w, y0, y1, d) => WALLS[o.walls](o.round ? lathe([[y0, w * 1.05], [y0 + 0.06, w * 1.07], [(y0 + y1) / 2, w], [y1, w * 0.95]], { safe: 0.9 }) : slab(0, (y0 + y1) / 2, 0, w, (y1 - y0) / 2, d, 0.045), o.round ? round(w) : square(w, d));
+export const block = (o, w, y0, y1, d) => WALLS[o.walls](o.round ? lathe([[y0, w * 1.05], [y0 + 0.06, w * 1.07], [(y0 + y1) / 2, w], [y1, w * 0.95]], { safe: 0.9 }) : slab(0, (y0 + y1) / 2, 0, w, (y1 - y0) / 2, d, 0.045), o.round ? round(w) : square(w, d));
 // What everybody in the village has: [what is of the clay of the walls, what is pressed on besides].
-const MARKS = {
+export const MARKS = {
   chimney: (P, o, top) => [[rod([-0.55 * o.w * o.side, top - 0.12, -0.45 * o.d], [-0.62 * o.w * o.side, top + 0.3 * o.high, -0.5 * o.d], 0.055, 0.058), hoop(-0.62 * o.w * o.side, top + 0.3 * o.high, -0.5 * o.d, 0.055, 0.026)], null],
   buttress: (P, o) => [pair((k) => pair((q) => [at(slab(0, o.h * 0.36, 0, 0.055, o.h * 0.38, 0.055, 0.03), [k * o.w * (o.round ? 0.78 : 1), 0, q * o.d * (o.round ? 0.78 : 0.8)])])), null],
   lean: (P, o) => { const x = o.side * (o.w + 0.1), y = o.h * 0.62; return [[slab(x, y / 2, -0.03, 0.12, y / 2, o.d * 0.7, 0.04)], () => put(P, o.hue, at(slab(0, 0, 0, 0.17, 0.028, o.d * 0.82, 0.025), [x + 0.01 * o.side, y + 0.035, -0.03], { z: -o.side * 0.42 }), { detail: 44 })]; },
