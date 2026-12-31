@@ -1,0 +1,27 @@
+# Changelog
+
+## 1.6.11 (2026-12-31)
+
+- **Camera:** At the closest zoom the camera keeps its direction, so the same key always goes the same way on the screen. Drag to turn it.
+
+## 1.5.10 (2026-12-31)
+
+- **Ghost:** Whoever dies is now a ghost in the next dungeon, on the level where they fell and with what they had. If the next hero never gets that far, the ghost waits for one who does.
+
+## 1.4.9 (2026-12-31)
+
+- **Questions:** The heart is no longer partly covered while the game asks you something.
+
+## 1.3.8 (2026-12-31)
+
+- **Death:** When the hero dies, they slump over and the dream blows away from them, until only still clay is left on the table. Then you are asked whether to keep playing.
+- **Death:** Keep playing, and the dream comes back in as a fog and lifts the hero up again. From then on it is practice mode, and the game no longer counts for the high scores. End it, and the sculptor's hand takes the figure to the kiln.
+- **Death:** Practice mode is no longer chosen when a game begins. It is offered only when the hero dies.
+- **Death:** When the game asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way.
+- **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
+- **Shadows:** Two students are at work on the slab whenever the map is open. You see only their shadows, which move as real people did, from motion capture recorded at Carnegie Mellon.
+- **Shadows:** The map's camera never shows the places where they sit, and it goes to the Slab Rack and back over the table in one smooth move.
+- **Performance:** The title is there sooner, and at once for whoever comes back.
+- **Performance:** The stairs, the death scene and the start of a game run more smoothly.
+- **Performance:** Models have fewer points where nobody can tell the difference, and fewer still from far away.
+- **Performance:** The fire in the kiln keeps burning while the sculpture is made ready.

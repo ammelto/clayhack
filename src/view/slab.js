@@ -9,6 +9,7 @@ import * as shelf from '../models/shelf.js';
 import { BOTTOM, CLIMB, EDGE, LOW_LIP, SEAM, SOUTH, TOP, besideFloor, cutOf, rawAt } from './dig.js';
 import { GROUND } from './diorama.js';
 import { MARKS, hands } from '../models/form/finish.js';
+import { nth } from '../models/form/lighter.js';
 import { patchOf } from './heaps.js';
 import { opening } from './stir.js';
 import { PATCH } from './scratches.js';
@@ -19,7 +20,7 @@ import { real, work } from './worked.js';
 
 // How much of its sag there is at x, when a slab is held by its ends: all of it in the middle.
 export const hang = (x) => Math.max(0, 1 - ((x - (EDGE.x0 + EDGE.x1) / 2) / ((EDGE.x1 - EDGE.x0) / 2)) ** 2);
-const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20, BANK = 0.17;      // points of the picture to a square, how far it goes past the map, how many pieces a side of a patch is in, and how much higher the slab is where it is drawn up to a wall
+const FINE = 32, OUT = 2, W = COLS + 2 * OUT, D = ROWS + 2 * OUT, SMOOTH = 5, SHARP = 20, AFAR = 14, BANK = 0.17;      // points of the picture to a square, how far it goes past the map, how many pieces a side of a patch is in (AFAR: a fine one, on the way to another level), and how much higher the slab is where it is drawn up to a wall
 const { x0, x1, z0, z1, round: R, bevel: B } = EDGE, f = (n) => n.toFixed(4);
 export const SLOTS = 200; const PER = 5, WIDE = Math.ceil((x1 - x0) * PER), LONG = Math.ceil((z1 - z0) * PER);      // how many joints there can be on a slab, and how fine the picture is that says where they are
 
@@ -174,7 +175,7 @@ const PLACE = /* glsl */`{ vec2 at = inSlab(position.xz + instanceMatrix[3].xz);
 const swap = (s, part, a, b) => { if (!s[part].includes(a)) throw new Error(`slab: no ${a}`); s[part] = s[part].replace(a, b); };
 
 // A square of mesh with a hem, so that no crack shows where a fine one meets a plain one.
-function patch(n) {
+export function patch(n) {
   const pos = [], index = [], N = n + 3; for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) { const a = Math.max(0, Math.min(n, i)), b = Math.max(0, Math.min(n, j)); pos.push(a / n - 0.5, a !== i || b !== j ? -0.12 : 0, b / n - 0.5); }
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; index.push(a, a + N, a + 1, a + 1, a + N, a + N + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(index); return g;
@@ -288,6 +289,8 @@ export class Slab {
     const box = all ? [0, 0, t.width, t.height] : [Math.max(0, Math.floor((a - 4 + OUT) * k)), Math.max(0, Math.floor((b - 4 + OUT) * k)), t.width, t.height]; if (!all) { box[2] = Math.min(t.width, Math.ceil((c + 5 + OUT) * k)) - box[0]; box[3] = Math.min(t.height, Math.ceil((d + 5 + OUT) * k)) - box[1]; }
     t.scissorTest = true; t.scissor.set(...box); r.setRenderTarget(t); r.render(this.quad, this.camera); r.setRenderTarget(was);
   }
+  // As it is seen with so many dots to a square.
+  seen(dots) { if (!this.fine) return; this.sharp ||= this.fine.geometry; this.fine.geometry = nth(dots) === 2 ? this.afar ||= patch(AFAR) : this.sharp; }
   // Which patches there are to see. Only where the clay is cut do they need to be fine.
   list() {
     const { stage } = this.terrain, reach = Math.ceil(stage.reach || 14) + 1, cx = Math.round(stage.at.x), now = `${cx},${reach}`; if (now === this.listed) return; this.listed = now; const { open } = this, at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS ? 0 : open[y * COLS + x]), put = (o, x, z) => { o.instanceMatrix.array.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, z, 1], o.count++ * 16); };

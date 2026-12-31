@@ -10,6 +10,7 @@ import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
 import { handOf, matesOf } from './sculptor.js';
+import { turn, warm } from './warm.js';
 import { FOV, OFF, fovAt, lensAt, viewOf } from './rigs.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
@@ -24,7 +25,7 @@ export class Passage {
     for (const name of HANDS) for (const by of [undefined, ...matesOf()]) shelf.get(handOf(name, by));      // for each game anew: they may be somebody else's
     if (this.view) return; const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } });
     v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); v.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, V()); v.tower.visible = false; s.scene.add(v.tower);
-    const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
+    warm(s.renderer, s.scene, { root: v.tower });
   }
   // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
   leave() { this.end(); this.stage.follow(this.stage.following, true); this.terrain.keeping = true; }
@@ -33,11 +34,13 @@ export class Passage {
   // Returns false when there is nothing to show.
   start(plan, atlas, trip, { sound, done }) {
     this.actors.finish(); const { stage: s, terrain: T } = this, kept = T.kept; if (!kept?.hero || !this.actors.all.get(HERO) || s.calm) { this.end(); return false; } this.warm(); T.hurry();
-    this.waiting = true; const run = ++this.run, since = performance.now(), begin = () => {
+    this.waiting = true; const run = ++this.run; this.know(run); const since = performance.now(), begin = () => {
       if (this.run !== run) return; if (shelf.busy() && performance.now() - since < 350) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
       this.waiting = false; if (!this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
     }; begin(); return true;
   }
+  // What is on the next level is there some time before its slab is brought in, and comes to be known in that time.
+  async know(run) { const { renderer: r, scene } = this.stage, over = () => this.run !== run || !(this.waiting || this.on); if (r.compile) while (!over()) { await warm(r, scene, { over }); if (!over()) await turn(); } }
   begin(plan, atlas, trip, kept, sound, done) {
     const { stage: s, terrain: T, actors: A, view: v } = this, c = s.renderer.domElement, w = c.clientWidth, h = c.clientHeight, a = kept.hero, b = A.all.get(HERO); if (!a || !b) return false;
     Object.assign(this, { on: true, trip, kept, posed: null, dark: s.scene.fog.color.clone(), fog: [s.scene.fog.near, s.scene.fog.far], sees: viewOf(s), wideness: fovAt(s.close), lens: lensAt(s.close), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });

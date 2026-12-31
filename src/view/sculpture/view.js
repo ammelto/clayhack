@@ -42,8 +42,8 @@ export class View {
   constructor(stage) { this.stage = stage; this.on = false; this.clock = (game) => closing(game.atlas); this.onMove = this.onOpen = () => {}; }
 
   // ---- open and shut ----
-  // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely.
-  open(game) {
+  // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely. unseen: it is only made ready, while the stage shows something else, until appear() is called.
+  open(game, unseen = false) {
     this.close(); const st = this.stage, day = (this.day = daylight(this.clock(game))), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
     const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.away = false; this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, path: null, turned: false, strayed: false, landed: -Infinity, wheeled: -Infinity, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
@@ -51,9 +51,11 @@ export class View {
     this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; if (this.trio) this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
-    st.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; this.pace = 3;
+    if (!unseen) this.appear(); this.pace = 3;
     return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; t.lamps(day.lamps); this.stopsOf(); return t; });
   }
+  // The picture is its own from now on.
+  appear() { this.stage.lend(this); this.at = { ...this.at, ...this.far() }; this.goal = { ...this.at }; }
   // Things in the room as they are at this hour: what is not painted yet, and the clock.
   placed(o, t) { dry(o, t); if (t.name === 'class-clock') setClock(o, this.day.hour); }
   // Also when it broke off half way.
@@ -187,9 +189,10 @@ export class View {
   async photo(facts, [w, h] = [1200, 630]) {
     const { trophy, stage: st } = this, ready = () => this.on && this.over && trophy && this.trophy === trophy; if (!ready()) return null; const spec = trophy.won.hero, hero = spec && (await shelf.want(spec).catch(() => null))?.clone(); if (!ready()) return null;
     const { tablet, at, aside } = this, own = Math.round(w * SEEN.part), out = document.createElement('canvas'), x = out.getContext('2d'), who = portrait(facts, hero || null, own / h); out.width = w; out.height = h; if (tablet) tablet.visible = false; Object.assign(this, { over: false, tablet: null, aside: 0, dots: [w - own, h] });
+    const { cave } = trophy; if (cave) cave.hurry = true;      // there is only this one picture
     try {
       x.drawImage(st.photo(w - own, h, () => { this.at = { ...this.far(SEEN.turn, SEEN.tilt) }; this.at.far *= SEEN.off; this.place(); }), own, 0); x.drawImage(st.photo(own, h, null, who), 0, 0); return out;
-    } finally { who.done(); if (tablet) tablet.visible = true; Object.assign(this, { at, aside, tablet, dots: null }); st.resize(); this.over = true; st.host(0); }
+    } finally { if (cave) cave.hurry = false; who.done(); if (tablet) tablet.visible = true; Object.assign(this, { at, aside, tablet, dots: null }); st.resize(); this.over = true; st.host(0); }
   }
 
   // ---- for the stage ----

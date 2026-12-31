@@ -59,7 +59,7 @@ export async function soak(times = 12) {
     for (let s = 0; s < terrain.slab.sites.image.width; s++) if (d[s * 4 + 3] > 0 && !stand.has(s)) wrong.push(`${dug}: a mark with nothing on it`); const drawn = [...terrain.crowds].filter(([k]) => /^built/.test(k)).reduce((m, [, q]) => m + q.parts[0][0].mesh.count, 0), put = c.shown.reduce((m, o) => m + (o.go?.wait ? 0 : o.parts.length), 0); if (drawn !== put) wrong.push(`${dug}: ${drawn} drawn, ${put} there`);
   } return [...new Set(wrong)].slice(0, 12);
 }
-// The map, with whoever thinks about it (thinker.js), t seconds after they came: await o.think(5).
+// The map, with the two who work on it (students.js), t seconds after it was opened: await o.think(5).
 export async function think(t = 2) {
-  const c = window.clayhack, { map } = c; if (!map.box) c.openMap(); for (let i = 0; i < 200 && !map.box; i++) await nap(20); const v = map.view, k = v.thinker; for (let i = 0; i < 300 && !k.there; i++) await nap(20); L.clear(); c.stage.lead = () => true; k.there = 1; k.t = t; k.last = ''; v.dirty = true; v.tick(0.0001); return { there: k.there, t: k.t };
+  const c = window.clayhack, { map } = c; if (!map.box) c.openMap(); for (let i = 0; i < 200 && !map.box; i++) await nap(20); const v = map.view, k = v.students; for (let i = 0; i < 300 && !k.there; i++) await nap(20); L.clear(); c.stage.lead = () => true; k.t = t; k.last = ''; v.dirty = true; v.tick(0.0001); return { there: k.there, t: k.t };
 }

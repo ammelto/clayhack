@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
 globalThis.Worker ??= class { postMessage() {} addEventListener() {} terminate() {} }; globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-const { Stage } = await import('../src/view/stage.js'), { OFF, facingOf, fovAt, place } = await import('../src/view/rigs.js'), { Dial, HEAD, IN, OUT } = await import('../src/view/zoom.js'), { SOUTH, TOP, heightAt, leftOf, lowAt, nearOf, sunkOf } = await import('../src/view/dig.js'), { decorFor, themeFor } = await import('../src/view/themes.js'), { read, stepKey } = await import('../src/ui/controls/schemes.js');
+const { Stage } = await import('../src/view/stage.js'), { OFF, facingOf, fovAt, place } = await import('../src/view/rigs.js'), { Dial, HEAD, IN, OUT } = await import('../src/view/zoom.js'), { SOUTH, TOP, heightAt, leftOf, lowAt, nearOf, sunkOf } = await import('../src/view/dig.js'), { decorFor, themeFor } = await import('../src/view/themes.js'), { DELTA, ahead, read, stepKey } = await import('../src/ui/controls/schemes.js'), { Actors } = await import('../src/view/actors.js');
 
 function stage(over = {}) {
-  const at = new THREE.Vector3(4, 0, 7); return Object.assign(Object.create(Stage.prototype), { camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 180), scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, at, goal: at.clone(), room: 0, following: false, close: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, pace: 0, trailing: false, wake: [], backs: 0, rest: null, kept: null, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, ...over });
+  const at = new THREE.Vector3(4, 0, 7); return Object.assign(Object.create(Stage.prototype), { camera: new THREE.PerspectiveCamera(30, 1.6, 0.5, 180), scene: { fog: new THREE.Fog(0, 17, 32) }, dial: new Dial(), play: 1, at, goal: at.clone(), room: 0, following: false, close: 0, angle: 0, angleGoal: 0, tip: 0, tipGoal: 0, rest: null, lens: { set() {} }, renderer: { domElement: { clientWidth: 1280, clientHeight: 800 } }, ...over });
 }
 const there = (s) => { s.angle = s.angleGoal; s.tip = s.tipGoal; place(s); return s.camera; }, Q = Math.PI / 2;
 // A room of 5 by 3 with a wall round it, in rock.
@@ -24,25 +24,19 @@ describe('going round the hero', () => {
   });
 });
 
-describe('behind the hero', () => {
-  // The camera behind them, as it is there. A step on the map: to the right, and down.
-  const behind = (over = {}) => { const s = stage(over); s.goes(true); s.dial.set(HEAD); s.close = 1; return s; }, UP = [0, -1], RIGHT = [1, 0], DOWN = [0, 1], LEFT = [-1, 0], deg = (s) => { const a = Math.round((s.angleGoal * 180) / Math.PI) % 360; return a < 0 ? a + 360 : a; };
-  const settle = (s) => { for (let i = 0; i < 180; i++) s.comes(1 / 60); };
-  it('is on their far side from where they are going, whichever of the eight ways that is', () => { for (let w = 0; w < 8; w++) { const [x, z] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]][w], s = behind(); for (let i = 0; i < 3; i++) s.trail(x, z); there(s); expect((s.camera.position.x - 4) * x + (s.camera.position.z - 7) * z, `${w}`).toBeLessThan(-1); expect(s.facing || 0).toBe(w); } });
-  it('has them in the lower half of the picture, all of them, with more of the way ahead than of the way behind', () => {
-    for (const [w, h] of [[1280, 800], [382, 580], [844, 390]]) { const s = behind(); s.camera.aspect = w / h; s.camera.fov = fovAt(1); s.camera.updateProjectionMatrix(); there(s); s.camera.updateMatrixWorld(); const y = (up, ahead = 0) => new THREE.Vector3(4, up, 7 - ahead).project(s.camera).y; expect(y(0), `${w}`).toBeGreaterThan(-0.75); expect(y(0.5)).toBeLessThan(0); expect(y(1.3)).toBeLessThan(0.6); expect(y(0, -1)).toBeGreaterThan(-1.02); expect(y(0, 4)).toBeLessThan(1); }
+describe('right up to the hero', () => {
+  const near = (over = {}) => { const s = stage(over); s.goes(true); s.dial.set(HEAD); s.close = 1; return s; };
+  it('has them in the lower half of the picture, all of them, and the floor round them', () => {
+    for (const [w, h] of [[1280, 800], [382, 580], [844, 390]]) { const s = near(); s.camera.aspect = w / h; s.camera.fov = fovAt(1); s.camera.updateProjectionMatrix(); there(s); s.camera.updateMatrixWorld(); const y = (up, ahead = 0) => new THREE.Vector3(4, up, 7 - ahead).project(s.camera).y; expect(y(0), `${w}`).toBeGreaterThan(-0.75); expect(y(0.5)).toBeLessThan(0); expect(y(1.3)).toBeLessThan(0.6); expect(y(0, -1)).toBeGreaterThan(-1.02); expect(y(0, 4)).toBeLessThan(1); }
   });
-  it('comes round as they turn, without a jump and without going too far', () => { const s = behind(); s.trail(...RIGHT); expect(deg(s)).toBe(270); let was = s.angle, n = 0; while (s.trailing && n++ < 300) { s.comes(1 / 60); expect(s.angle).toBeLessThanOrEqual(was + 1e-9); expect(was - s.angle).toBeLessThan(0.09); expect(s.angle).toBeGreaterThan(-Q - 1e-3); was = s.angle; } expect(s.angle).toBeCloseTo(-Q); expect(n).toBeLessThan(120); });
-  it('lets them step back without turning round at once, but not walk that way', () => { const s = behind(); s.trail(...UP); settle(s); s.trail(...DOWN); s.trail(...DOWN); expect(deg(s)).toBe(0); s.trail(...UP); s.trail(...DOWN); s.trail(...DOWN); expect(deg(s)).toBe(0); s.trail(...DOWN); expect(deg(s)).toBe(180); });
-  it('goes down the middle of a slanting hallway and does not swing to and fro', () => { const s = behind(); for (let i = 0; i < 3; i++) { s.trail(...UP); s.trail(...RIGHT); } const a = deg(s); for (let i = 0; i < 5; i++) { s.trail(...(i % 2 ? RIGHT : UP)); expect(deg(s)).toBe(a); } expect(a).toBe(315); });
-  it('knows where they were going before it came, and puts everything back when it leaves', () => { const s = stage(); s.swing(0.4, 0.1); there(s); s.trail(...LEFT); expect(s.angleGoal).toBeCloseTo(0.4); expect(s.goes(true)).toBe(true); expect(s.goes(true)).toBe(false); expect(deg(s)).toBe(90); expect(s.tipGoal).toBe(0); s.trail(...UP); expect(s.goes(false)).toBe(true); expect(s.angleGoal).toBeCloseTo(0.4); expect(s.tipGoal).toBeCloseTo(0.1); });
-  it('goes on the way a held key began, however the camera comes round', () => {
-    const s = behind(); let t = 1000; expect(stepKey(2, false, s.hold(2, t))).toBe('l'); s.trail(...RIGHT); for (let i = 0; i < 9; i++) { settle(s); expect(stepKey(2, false, s.hold(2, t += 130))).toBe('l'); s.trail(...RIGHT); }      // to the right, all along the wall
-    expect(stepKey(0, false, s.hold(0, t += 130))).toBe('l'); expect(stepKey(2, false, s.hold(2, t += 5000))).toBe('j');      // and straight on is where they are going now
+  it('looks the way it did from further off, there and back, and only how steeply is its own', () => { const s = stage(); s.swing(0.4, 0.1); there(s); expect(s.goes(true)).toBe(true); expect(s.goes(true)).toBe(false); expect([s.angle, s.angleGoal, s.tipGoal]).toEqual([0.4, 0.4, 0]); expect(s.goes(false)).toBe(true); expect(s.angleGoal).toBe(0.4); expect(s.tipGoal).toBeCloseTo(0.1); });
+  it('is turned by hand, and stays like that when one goes up again', () => { const s = near(); s.swing(1.2, 0); expect(s.angleGoal).toBeCloseTo(1.2); s.goes(false); expect(s.angleGoal).toBeCloseTo(1.2); s.goes(true); expect(s.angleGoal).toBeCloseTo(1.2); });
+  it('does not turn when the hero does: the same key is the same way on the map after every step', () => {
+    const s = near({ time: 0, frame: 0, onPose: [], onFrame: [], calm: false, seen: HEAD, roomGoal: 0, hidden: () => false }); s.swing(-Q, 0); there(s); const was = s.angle;
+    for (const [step, x, z] of [[2, 0, 1], [2, 0, 1], [0, 1, 0], [4, -1, 0], [4, -1, 0], [4, -1, 0], [4, -1, 0], [6, 0, -1]]) { expect(DELTA[ahead(step, s.facing)]).toEqual([x, z]); s.look(s.goal.x + x, s.goal.z + z, true); there(s); expect([s.angle, s.angleGoal]).toEqual([was, was]); }
   });
-  it('takes other keys by the picture the player still has, while it is on its way', () => { const s = behind(); s.hold(2, 1000); s.trail(...RIGHT); expect(s.lags).toBe(true); expect(stepKey(0, false, s.hold(0, 1100))).toBe('k'); settle(s); expect(s.lags).toBe(false); });
-  it('can be led round them by hand, and is behind them again when they go on', () => { const s = behind(); s.trail(...UP); settle(s); s.swing(1.2, 0); expect(s.trailing).toBe(false); expect(s.angleGoal).toBeCloseTo(1.2); s.trail(...UP); expect(deg(s)).toBe(0); });
-  it('is there at once for whoever wants it calm', () => { const s = behind({ calm: true }); s.trail(...RIGHT); s.home(); expect(s.angle).toBe(s.angleGoal); });
+  it('points where the key goes, with the ring and with the arrows', () => { const a = Object.create(Actors.prototype); Object.assign(a, { stage: { facing: 2 }, pointed: { step: 1, up: null } }); expect(a.way).toBe(3); a.stage.facing = null; expect(a.way).toBe(1); a.pointed.up = 6; expect(a.way).toBe(7); });
+  it('is put back by the button', () => { const s = near(); s.swing(1.2, 0); s.home(); expect(s.angleGoal).toBe(0); const calm = near({ calm: true }); calm.swing(1.2, 0); calm.home(); expect(calm.angle).toBe(0); });
 });
 
 describe('the keys', () => {

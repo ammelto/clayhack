@@ -35,7 +35,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right behind the hero, where the camera goes along with them.
+- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right up to the hero.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: `textmap`, among NetHack's own options (`O`, `/options` on the tablet, or More options in the settings). It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -44,6 +44,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
 - A building in the middle of it that belongs to the hero's class: a tower for the Wizard, a cave for the Caveman, a city for the Tourist, thirteen in all. It starts as a ruin and grows with each of NetHack's eight great deeds, and so does the land of that class around it. All eight make it a rainbow, and vows kept change that one further. Everything NetHack says at the end is on some treasure there.
 - `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building. It is copied with a name, as Discord writes links (`[Ann the Valkyrie ascended](…)`), so that nobody there sees how long it is. Under it is a button for the plain link.
+- Whoever dies is a ghost in the next dungeon, always, on the level where they fell and with what they had.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -87,15 +88,14 @@ chest. Walking on leaves it all there. `,` brings it back, with NetHack's letter
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
 
-As close as it goes, the camera follows right behind the hero's head, and comes round as they turn. Everything else is as it is from above: the same keys, clicks, taps and cards. Up is always where the camera looks, and a key that is
-held keeps its way while the camera comes round, so holding `D` goes along a wall to the right and not round in a circle. A step or two back does not turn the camera; a third does. Drag to look round, and it is behind the hero again
-when they go on. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
+As close as it goes, the camera is right up to the hero and goes along with them. Everything else is as it is from above: the same keys, clicks, taps and cards. It never turns by itself: it looks the way it did from further off, so `D` is
+always to the right in the picture, whichever way the hero walks. Drag to turn it, and it stays like that, close by and further off. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms, and pressing it
-goes right behind the hero or up again.
+goes right up to the hero or up again.
 
-The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right behind the hero, and up again the other way; at the far end a little more opens the map.
+The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right up to the hero, and up again the other way; at the far end a little more opens the map.
 
 ## How it fits together
 
@@ -154,6 +154,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them.
   It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, two friends saying hello, somebody with a hot coffee in both hands, somebody tying an apron. It is quiet: half of the time there is only the sun on the wall. Nobody touches the figures yet.
   `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, and `src/models/props/classroom.js` has what lies around. `src/view/arrivals.js` says who comes in when, and how they move;
+  they walk and drink as real people did, who were recorded at Carnegie Mellon (`src/data/shadow-motion.json`, made by `scripts/shadow-motion.mjs`);
   `src/view/shadows.js` has the bodies that throw the shadows, which are not drawn themselves, and `src/view/softness.js` makes the edges of all shadows there smooth. In a tall window they are bigger, so that they go by above the rack. With reduced motion they stand still. `test/classroom.test.js` checks that every role has a place, that the camera sees each
   of them and goes from any to any other through nothing, and that those who walk past are put together like people.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
@@ -260,7 +261,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), and the tag that says "You are here" is tied to them. Paper flags on skewers
   (`src/view/flags.js`) say what the rooms are: the entrance, the exit, a shop and what it sells, a temple. The names come from `src/game/rooms.js`: what NetHack says on the way in, a shopkeeper seen among the wares, and the stairs, so they never say more than the player knows (`test/rooms.test.js`). A click on one, on the hero's own level, walks there. The rooms keep what is in them, there and in the
   sculpture: `src/view/tiles.js` lays their floors with the same tiles, patterns and turns as in the game, and `src/view/interior.js` puts up the same decor, doors and furniture, only where the hero has seen it.
-- Behind the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. `trail` in `stage.js` keeps it behind them, `hold` keeps the way of a key that is held, and `thumb.js` does the same for a thumb.
+- Right up to the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. It used to come round behind the hero at every turn, which made the same key mean another way after each step, so only the player turns it now.
   What stands on the slab between the camera and the hero is pressed flat (`before` in `crew.js`). `test/orbit.test.js` checks that the clay never hides the hero, from any side. `test/browser-follow.js` walks about like that in a browser.
 - `src/ui/prompts.js` says what can be done with what is underfoot, for the button under a thumb, from what the player can already see. `hotkey` in `schemes.js` says which key does a thing, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
@@ -316,7 +317,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Nothing on the clay is suddenly there or suddenly gone while it is in the picture. What stands where a passage is dug, and is small or of middling size, gets soft and is pushed along the way the hero is going (`src/view/plough.js`): it rolls before them as a lump, turning just as far as it goes, is pushed on if they dig on, leaves some of itself behind each time, and is pressed and smeared into the clay until it has its colour and its seam is rubbed away. What comes up swells out of the clay of the slab and only then takes its own colour, and what comes of a heap begins with as much clay as the heap had. What is large is pressed flat where it stands. `through()` in `test/browser-diorama.js` films a passage being dug through all that, and `pops()` counts whatever breaks this rule.
   Nothing that came up has to make way for anything later: small things keep off the clay that is kept for buildings and centerpieces, and seven steps away from where nobody has looked, so only about one in two hundred has to go because there was a passage after all. Buildings and centerpieces wait until what is round them has been explored, or until nobody would expect a way on there. The wider the bare clay round something is, the sooner it comes up (`bareAt`), and centerpieces come before houses. All that is large comes up one after another,
   for whoever stops to watch. None does during a fight. Whoever goes on misses nothing: by the time they are on the stairs all of it is there. With reduced motion the pieces are just there. Besides the strokes of the fingers that smeared the slab smooth, which go round whatever was dug (`handled` in `slab.js`), those are the only marks there are on it.
-  - The map is the real slab, and there it is only being planned: nothing new comes up while it is open, and nobody is seen at work. `src/view/thinker.js` is the shadow of whoever thinks about it, as on the title: chin in hand, on the half of the slab where the hero is not, with a nod or a hand held out now and then. It goes when the map is turned or zoomed.
+  - The map is the real slab, and there it is only being planned: nothing new comes up while it is open. `src/view/students.js` is the shadows of two students who work on it, as on the title. They sit across from each other, just outside of the picture, so all there is of them is what leans in over the ends of the slab. They are at work from the first moment the map is to be seen until the last, and never come or go. One of them carves, rubs a seam or shows where something could go, while the other one looks, or thinks with their chin in one hand or both, with folded arms, or bent low over the slab. How they think is as real people did it who were recorded (`scripts/shadow-motion.mjs`). They begin with something else each time, and keep still for half of the time.
+  - Where the two of them sit is never in the picture, or their shadows would be nobody's. However the map is turned, moved or zoomed, the camera stays clear of the ends of the table (`hidden` in `src/view/cross.js`). To the Slab Rack it goes as on a film set: it looks up from the slab and on over the table, no wider than before, until all of the table is below the picture. Only then does it see the whole rack, and the table is not there any more, for it is behind the camera. The place of the slab that is on the table is empty on the rack. `test/browser-seats.js` goes through all of that in the browser and counts the moments in which a seat is to be seen.
   - The tools on that table (`leftAt` in `src/view/table.js`) are somewhere else after every room or so that is found, as if somebody had been at it in between. Whoever finds nothing sees no change.
   - Every hero was made by a different sculptor, and theirs are the hands that put the next level on the table, and that see to them at the end. Only the two who carry the slabs are others. Thirteen pairs of
     arms are in `src/models/props/hands.js`: a flowered shirt and a watch, a tattoo and nothing else, a robe with stars. `src/view/sculptor.js` knows whose turn it is. `gallery.html?show=sculptors` has all of them.
@@ -344,6 +346,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
   bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+  A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
+  dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
+  What somebody waits for is made before what is only made ahead of time.
 - `src/models/bodies/outfit.js` dresses the hero: worn things change the options of the two-legged body, so they fit everyone who
   has one. Where nothing is worn heroes keep their own clothes, except what they really start with and can take off (`real` in
   `heroes.js`), and what NetHack starts them in looks as their sculptor made it (`cloak`, `helm` and `shirt` there). Amulets and rings show in the bag only. `gallery.html?show=outfits` and `?show=worn&hero=knight` show it all.
@@ -403,6 +408,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+- `test/browser-perf.js` says how long every frame takes, in play, on the stairs, at the end of a game and on the title, and what made a slow one slow. `test/browser-same.js` says how far two pictures of the same moment are apart.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-pocket.js` shows the hero picking things up, pose by pose: `await p.start(); await p.sheet(['apple'], ['long sword', 'gold piece'])`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
@@ -426,8 +432,12 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 
 ## What we change in NetHack
 
-No game rules. [clayhack.patch](clayhack.patch) has it all:
+One game rule, the ghosts, and nothing else about how it plays. [clayhack.patch](clayhack.patch) has it all:
 
+- `src/bones.c`: whoever dies is a ghost in the next dungeon. NetHack leaves bones on some levels only, never on the first three, and a later game finds one in three of them. Its bones and their dice stay as they are, but every hero who
+  dies also leaves a small file, `ghost<dungeon>.<level>`, with themselves and their things in it. The next one to come to that level meets them there: in their bones if NetHack brings those, or else on the level as it was newly made,
+  where they can be walked to. Then both files are gone, so nobody is met twice, and whoever is not met waits on. Whoever fell in the quest, in Fort Ludios or on the planes is as deep in the main dungeon. Four functions in `save.c` and
+  `restore.c` are no longer private for it, and `files.c`, `mklev.c` and `end.c` call it. The ghosts come after a level is made and do not touch its dice, so shared links are as they were. `test/ghost.test.js` keeps to all that.
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor. Those in `dothrow.c`, `mthrowu.c`,
   `potion.c` and `uhitm.c` say who lets go of something, whom it hits, and whether it breaks, as far as the hero can see it.

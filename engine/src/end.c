@@ -1381,6 +1381,18 @@ really_done(int how)
         display_nhwindow(WIN_MESSAGE, FALSE);
     }
 
+    /* ClayHack: with bones or without, they are a ghost in the next dungeon.
+       If a shopkeeper has just taken everything they come without it. */
+    if (how <= GENOCIDED) {
+        struct obj *all = gi.invent;
+
+        if (taken)
+            gi.invent = (struct obj *) 0;
+        clay_leave_ghost(how, endtime);
+        if (taken)
+            gi.invent = all;
+    }
+
     if (bones_ok) {
         if (!wizard || paranoid_query(ParanoidBones, "Save bones?"))
             savebones(how, endtime, corpse);

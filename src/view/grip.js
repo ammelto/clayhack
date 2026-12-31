@@ -7,6 +7,7 @@
 // all others of its kind.
 import * as THREE from 'three';
 import { clayOf, colorOf } from '../models/bodies/dented.js';
+import { whole } from '../models/form/lighter.js';
 
 export const FPS = 12, MOST = 6;      // MOST: how many bodies are formed at once. Any more are there at once, as they are for whoever wants less motion.
 const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math, unit = (t) => max(0, min(1, t)), soft = (t) => { t = unit(t); return t * t * (3 - 2 * t); }, bump = (u) => { const q = 1 - u * u; return q > 0 ? q * q : 0; };
@@ -79,7 +80,7 @@ export class Grip {
     this.root = root; this.seed = seed; this.size = size; this.held = []; const own = new THREE.Color(colorOf(root)), a = colour === null ? own : new THREE.Color(colour), b = other === null ? a.clone().offsetHSL(0, 0, 0.05) : new THREE.Color(other); this.box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     const list = clayOf(root), clays = new Map(); this.eyes = list.eyes.map(({ o }) => ({ o, was: o.visible })); root.traverse((o) => { if (o !== root && HELD.test(o.name)) this.held.push({ o, was: o.visible }); });
     this.parts = list.map(({ o, to }) => {
-      const from = o.geometry, at = from.attributes, n = at.position.count, m = frame ? frame.clone().multiply(to) : to.clone(), P = new Float32Array(n * 3), C = at.color && o.material.vertexColors ? new Float32Array(n * 3) : null;
+      const from = whole(o.geometry), at = from.attributes, n = at.position.count, m = frame ? frame.clone().multiply(to) : to.clone(), P = new Float32Array(n * 3), C = at.color && o.material.vertexColors ? new Float32Array(n * 3) : null;
       for (let i = 0; i < n; i++) { V.fromBufferAttribute(at.position, i).applyMatrix4(m); P[i * 3] = V.x; P[i * 3 + 1] = V.y; P[i * 3 + 2] = V.z; for (let k = 0; k < 3; k++) { const v = P[i * 3 + k]; if (v < this.box[k]) this.box[k] = v; if (v > this.box[k + 3]) this.box[k + 3] = v; } if (C) { C[i * 3] = at.color.getX(i); C[i * 3 + 1] = at.color.getY(i); C[i * 3 + 2] = at.color.getZ(i); } }
       const g = new THREE.BufferGeometry(), dye = o.material.color; g.index = from.index; for (const [k, v] of Object.entries(at)) g.setAttribute(k, k === 'position' || k === 'normal' || (k === 'color' && C) ? new THREE.BufferAttribute(new Float32Array(n * 3), 3) : v); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);      // never worked out again: it is small, and there for a moment
       const was = o.material; if (magic && was.emissive) { let c = clays.get(was); if (!c) { c = was.clone(); c.onBeforeCompile = was.onBeforeCompile; c.customProgramCacheKey = was.customProgramCacheKey; clays.set(was, c); } o.material = c; } o.geometry = g; const over_ = (c) => (C && dye ? [c.r / max(0.02, dye.r), c.g / max(0.02, dye.g), c.b / max(0.02, dye.b)] : null); return { o, from, g, was, P, C, n, A: over_(a), B: over_(b), K: ground === null ? null : over_(new THREE.Color(ground)), back: m.clone().invert() };

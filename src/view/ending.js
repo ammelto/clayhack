@@ -12,6 +12,7 @@ import { shatter } from './sculpture/room/remains.js';
 import { HARD } from './sculpture/room/worth.js';
 import { View, near } from './sculpture/view.js';
 import { handOf } from './sculptor.js';
+import { knows, turn, warm } from './warm.js';
 import { SIDE, Slump, slumped } from './slump.js';
 
 const prop = (name) => (/^hand-/.test(name) ? handOf(name) : { kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
@@ -27,10 +28,10 @@ export class Ending extends View {
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
   // the dungeon any more. limp: they lie there, dead (slump.js). done: called once the acting is over, or failed, with what went wrong.
   play(game, { hero = null, limp = false, at = { x: 0, z: 0 }, stood = {}, sound = () => {}, clear = () => {}, done = () => {}, failed = console.error } = {}) {
-    this.close(); Object.assign(this, { game, me: hero, limp, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
-    all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (hero && how !== 'quit' && how !== 'going') this.out(); else this.start(false); });
+    this.close(); this.bits = this.burst = null; Object.assign(this, { game, me: hero, limp, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
+    all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (!hero || how === 'quit' || how === 'going') { this.start(false); return; } if (this.attempt(() => this.make(false))) this.out(); });
   }
-  close() { this.run = null; this.playing = this.stage.awake = false; this.leave(); this.act = this.posed = null; if (!this.on) this.stage.lend(null); super.close(); }
+  close() { this.run = null; this.playing = this.stage.awake = false; this.leave(); this.act = this.posed = this.made = null; if (!this.on) this.stage.lend(null); super.close(); }
   // Straight to the end of it, from wherever it is.
   skip() { if (!this.playing) return; this.hurry = true; if (this.taking) { this.leave(); this.start(true); } }
   hear(name, loud, now, at) { const k = `${name}${at}`; if (now >= at && !this.heard.has(k)) { this.heard.add(k); if (now < at + 0.5 && !this.hurry) this.sound(name, loud); } }
@@ -48,20 +49,39 @@ export class Ending extends View {
 
   // ---- in the clay class (plinth.js) ----
   // If the sculpture can't be made, the player must not be left with nothing to press.
-  start(quick) { const { failed } = this, lost = (e) => { try { this.close(); } catch (more) { console.error(more); } failed(e); }; try { this.begins(quick)?.catch(lost); } catch (e) { lost(e); } }
+  start(quick) { this.attempt(() => this.begins(quick)); }
+  attempt(f) { const { failed } = this, lost = (e) => { try { this.close(); } catch (more) { console.error(more); } failed(e); }; try { f()?.catch(lost); return true; } catch (e) { lost(e); return false; } }
+  // Everything the kiln and the sculpture need is laid out while the dungeon is still to be seen and nothing in it moves, just before the hand comes, and the graphics card gets to know it all from then on (warm.js).
+  make(quick) {
+    const { run, game } = this, opened = this.open(game, true); Object.assign(this, { run, playing: true, isReady: false, hurry: this.hurry || quick }); this.build(); const { won } = this.trophy; this.fateOf = won.posed ? 'glazed' : won.end; if (!quick && this.me && this.fateOf === 'burst') this.shards(); this.strange = false; if (!quick) this.know();
+    return (this.made = opened.then(async (t) => { if (!t || this.run !== run) return; this.isReady = true; }));
+  }
+  // The card gets to know everything there is, seen or not, and then what comes from the shelf and the cutters, as it comes, until the acting is over. strange: some of the sculpture may still be new to it.
+  async know() {
+    const { run } = this, r = this.stage.renderer, over = () => this.run !== run || !this.playing; if (!r.compile) return; this.strange = true;
+    const { cave } = this.trophy; if (cave) cave.ready = (m) => over() || knows(r, m); await warm(r, this.scene, { root: this.shop, over, shadows: true });      // the kiln is seen first
+    while (!over()) { const whole = this.built; if (await warm(r, this.scene, { over, shadows: this.taking !== null })) this.stage.dirty = true; else if (whole) this.strange = false; if (!over()) await turn(); }
+  }
   begins(quick) {
-    if (!this.run) return null; const run = this.run, { game } = this, ready = this.open(game).then(async (t) => { if (!t || this.run !== run) return; await this.stage.renderer.compileAsync?.(this.scene, this.camera).catch(() => {}); if (this.run === run) this.isReady = true; }); this.isReady = false; this.run = run; this.playing = true; this.clear();
-    this.t = this.waited = 0; this.fated = null; this.hurry ||= quick; const { won } = this.trophy, fired = !quick && this.me && won.how !== 'quit' && won.how !== 'going'; this.phase = null; this.fateOf = won.posed ? 'glazed' : won.end; this.build(); if (fired) this.enter('kiln'); else this.enter('wait');
-    this.act = (dt) => this.go_(dt); this.posed = () => { this.draw(); return true; }; return ready;
+    if (!this.run) return null; const made = this.made || this.make(quick); this.appear(); this.clear();
+    this.t = this.waited = 0; this.fated = null; const { won } = this.trophy, fired = !quick && this.me && won.how !== 'quit' && won.how !== 'going'; this.phase = null; if (this.me) { this.guest.clear(); this.guest.add(this.stood_(this.me)); } if (fired) this.enter('kiln'); else this.enter('wait');
+    this.act = (dt) => this.go_(dt); this.posed = () => { this.draw(); return true; }; return made;
   }
   build() {
     const k = (this.shop = new THREE.Group()), put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); k.add(o); return o; };
     k.position.set(AWAY, 0, 0); this.corner = new Room(() => { this.stage.dirty = true; }); this.corner.u.uHome.value.makeTranslation(-AWAY, 0, 0); this.corner.raise(paned(kilnCorner(), this.day.pane), (o, t) => this.placed(o, t)); k.add(this.corner.g); put('kiln', 0, 0, 0); put('logs', 4.9, 0, 0.6, -0.3); this.door = put('door', ...DOOR.off.slice(0, 3)); this.door.rotation.order = 'YXZ'; this.lamp = new THREE.PointLight(0xff7a2a, 14, 7, 1.4); this.lamp.position.set(0, 2.2, 2.6); k.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 9, 1.4); this.glow.position.set(0, 1.4, 4.6); k.add(this.glow);
-    this.guest = new THREE.Group(); k.add(this.guest); this.carry = this.hand('pinch', 1, k); this.carry2 = this.hand('pinch', -1, k); this.scene.add(k); if (this.me) { const b = new THREE.Box3().setFromObject(this.me), s = TALL / Math.max(0.2, b.max.y - b.min.y); this.me.scale.multiplyScalar(s); this.me.position.set(0, -b.min.y * s, 0); this.guest.add(this.me); }
+    this.guest = new THREE.Group(); k.add(this.guest); this.carry = this.hand('pinch', 1, k); this.carry2 = this.hand('pinch', -1, k); this.scene.add(k); if (this.me) this.guest.add(this.stood_(this.me.clone()));      // it is still in the dungeon, and this one is only for the card to know it by
     const c = (this.crew = new THREE.Group()); this.setter = this.hand('pinch', 1, c, 1); this.scene.add(c);
   }
+  // The hero as they stand in the kiln.
+  stood_(me) { const b = new THREE.Box3().setFromObject(me), s = TALL / Math.max(0.2, b.max.y - b.min.y); me.scale.multiplyScalar(s); me.position.set(0, -b.min.y * s, 0); return me; }
+  // What is left of them if they burst.
+  shards() {
+    const { pieces, low, tall } = shatter(this.me.clone(), { many: 17, seed: this.trophy.won.seed || 7, pale: 0.38 }), g = (this.burst = new THREE.Group()); g.visible = false; this.shop.add(g);
+    this.bits = pieces.map((p, i) => { const a = i * 2.39996; g.add(p.o); return { o: p.o, from: [p.c.x, p.c.y - low, p.c.z].map((v) => (v * TALL) / tall), k: TALL / tall, size: Math.min(p.size.x, p.size.y, p.size.z) * 0.5 * (TALL / tall), v: p.head ? [-0.5, 3.6, 2.6] : [Math.cos(a) * (1.4 + (i % 3) * 0.7), 1.6 + 2.2 * ((i * 7) % 5) / 5, 1.3 + (i % 4) * 0.8], spin: p.head ? [1.5, 2, 1] : [a, a * 1.7, a * 0.6] }; });
+  }
   enter(name) {
-    this.phase = name; this.away = name === 'kiln'; this.t = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
+    this.phase = name; this.away = name === 'kiln'; this.t = this.burnt = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
     this.show(name !== 'kiln');
     if (name === 'set') { this.shop.removeFromParent(); this.dim(); this.light = 1; this.stage.renderer.toneMappingExposure = 0; this.hero = this.trophy.room.things.get('hero') || null; if (this.hero) this.hero.visible = false; this.at = this.far(...FIRST); this.goal = this.far(); this.pace = 0.5; this.going = false; if (!this.trophy.cave) { this.t = LOOK - 0.4; this.goIn(); this.at = { ...this.goal }; } }
     this.stage.dirty = true;
@@ -70,10 +90,12 @@ export class Ending extends View {
   show(on) { this.class.g.visible = on; if (this.trophy.cave) this.trophy.cave.root.visible = on; }
   // While the kiln is on, the sculpture is cut for the one who will look at it.
   ahead() { if (this.phase !== 'kiln' && this.phase !== 'wait') return null; const c = (this.eye ||= new THREE.PerspectiveCamera()), v = this.far(...FIRST); c.fov = this.camera.fov; c.aspect = this.camera.aspect; c.far = 1000; c.updateProjectionMatrix(); c.position.set(v.x + Math.sin(v.turn) * Math.cos(v.tilt) * v.far, v.y + Math.sin(v.tilt) * v.far, v.z + Math.cos(v.turn) * Math.cos(v.tilt) * v.far); c.lookAt(v.x, v.y, v.z); return c; }
-  get whole_() { const { cave } = this.trophy; return this.isReady && (!cave || cave.built || this.waited > SLOW); }
-  // The clock of the acting. It waits at the fire until all of the sculpture is there.
+  // All of it is there, and the card knows it.
+  get built() { const { cave } = this.trophy; return this.isReady && (!cave || cave.built || this.waited > SLOW); }
+  get whole_() { return this.built && (!this.strange || this.waited > SLOW + 2); }
+  // The clock of the acting. It waits at the fire until all of the sculpture is there. The fire has a clock of its own, as it goes on burning all that time.
   go_(dt) {
-    if (!this.playing) return false; if (this.hurry && this.isReady) { this.finish(); return true; } this.t += dt; if (this.isReady) this.waited += dt; const { phase, t } = this, ready = this.whole_;
+    if (!this.playing) return false; if (this.hurry && this.isReady) { this.finish(); return true; } this.t += dt; this.burnt += dt; if (this.isReady) this.waited += dt; const { phase, t } = this, ready = this.whole_;
     if (phase === 'wait') { this.stage.renderer.toneMappingExposure = 0; if (ready) this.enter('set'); }
     else if (phase === 'kiln') { if (this.t > SHUT + FIRE && !ready && t < SHUT + FIRE + OPEN) this.t = SHUT + FIRE; if (t > SHUT + FIRE + OPEN + SHOW) { this.enter(ready ? 'set' : 'wait'); } else this.stage.renderer.toneMappingExposure = Math.min(part(t, 0, 0.35), 1 - part(t, SHUT + FIRE + OPEN + SHOW - 0.35, 0.3)); }
     else if (phase === 'set') { this.stage.renderer.toneMappingExposure = this.exposure * part(t, 0, 0.6); if (t > LOOK && !this.going) this.goIn(); if (t > LOOK + (this.hero ? SET : PLAIN)) { this.finish(); return true; } } return phase === 'kiln' || phase === 'set';
@@ -81,19 +103,20 @@ export class Ending extends View {
   goIn() { this.going = true; this.goal = this.fit(this.room, 0.06, 0.16); this.goal.turn = near(this.at.turn, this.goal.turn); this.pace = 3.4; }
   dim() { this.lamp.intensity = this.glow.intensity = 0; this.scene.add(this.lamp, this.glow); }
   // How everything is at this moment, twelve times a second.
-  draw() { const { t, phase } = this; if (phase === 'kiln') this.kiln(t); else if (phase === 'set') this.put(t - LOOK); }
+  draw() { const { t, phase } = this; if (phase === 'kiln') this.kiln(t, this.burnt); else if (phase === 'set') this.put(t - LOOK); }
 
-  kiln(t) {
+  // t: how far the acting is. burnt: how long the kiln has been on the screen, which is longer if the fire had to wait.
+  kiln(t, burnt = t) {
     const down = ease(part(t, 0.1, 1)), gone = ease(part(t, 1.25, 0.6)), shut = ease(part(t, 1.55, 0.75)), hot = part(t, SHUT, 1.2), open = ease(part(t, SHUT + FIRE, OPEN)), after = t - SHUT - FIRE - OPEN * 0.6, d = shut * (1 - open), at = DOOR.off.map((v, i) => mix(v, DOOR.on[i], d)), lift = Math.sin(Math.PI * d) * 0.7;
     this.guest.position.set(IN[0], IN[1] + (1 - down) * 4.4 + 0.12 * (1 - part(t, 0.9, 0.25)), IN[2] + 0.5 * (1 - down)); this.guest.rotation.z = 0.1 * Math.sin(t * 9) * (1 - down); this.carry.visible = gone < 1; this.carry.position.set(gone * 0.5, this.guest.position.y + TALL * 1.0 + gone * 8, this.guest.position.z);
     this.door.position.set(at[0], at[1] + lift, at[2] + 1.5 * Math.sin(Math.PI * d)); this.door.rotation.set(at[4], at[3], 0); this.door.scale.setScalar(1.12); const holding = (t > 1.4 && t < 2.5) || (open > 0 && open < 1); this.carry2.visible = holding; this.carry2.position.set(this.door.position.x + 0.2, this.door.position.y + 3.1 + 5 * (part(t, 1.8, 0.7) > 0.8 && t < SHUT ? part(t, 2.3, 0.2) : 0), this.door.position.z + 0.75);
-    const f = 1 + 0.2 * Math.sin(t * 23) + 0.12 * Math.sin(t * 37), inside = 1 - open; this.light = mix(1, 0.4, hot * inside); this.lamp.intensity = 14 + 20 * hot * f; this.glow.intensity = 11 * hot * f * (0.35 + 0.65 * inside); this.shop.position.y = hot * inside && t < SHUT + FIRE ? 0.02 * Math.sin(t * 60) : 0;
+    const f = 1 + 0.2 * Math.sin(burnt * 23) + 0.12 * Math.sin(burnt * 37), inside = 1 - open; this.light = mix(1, 0.4, hot * inside); this.lamp.intensity = 14 + 20 * hot * f; this.glow.intensity = 11 * hot * f * (0.35 + 0.65 * inside); this.shop.position.y = hot * inside && t <= SHUT + FIRE ? 0.02 * Math.sin(burnt * 60) : 0;
     this.hear('squelch', 40, t, 1.12); this.hear('thud', 60, t, 2.25); this.hear('rumbling', 60, t, SHUT + 0.2); this.hear('rumbling', 80, t, SHUT + 1.6); this.hear('thud', 50, t, SHUT + FIRE); if (after >= 0) this.fate(after); const close = t > 0.9 && t < 1.7 ? 0.75 : t > SHUT + FIRE ? 0.62 : 1; this.goal.far = 15 * (this.wide ? 1 : 1.6) * close; this.goal.y = close < 1 ? 1.75 : 2.5;
   }
   // What the kiln made of them.
   fate(t) {
     const how = this.fateOf, { room } = this.trophy; if (!this.fated) {
-      this.fated = { t: 0 }; if (how === 'burst') { const { pieces, low, tall } = shatter(this.me.clone(), { many: 17, seed: this.trophy.won.seed || 7, pale: 0.38 }), g = new THREE.Group(); this.fated.bits = pieces.map((p, i) => { const a = i * 2.39996; g.add(p.o); return { o: p.o, from: [p.c.x, p.c.y - low, p.c.z].map((v) => (v * TALL) / tall), k: TALL / tall, size: Math.min(p.size.x, p.size.y, p.size.z) * 0.5 * (TALL / tall), v: p.head ? [-0.5, 3.6, 2.6] : [Math.cos(a) * (1.4 + (i % 3) * 0.7), 1.6 + 2.2 * ((i * 7) % 5) / 5, 1.3 + (i % 4) * 0.8], spin: p.head ? [1.5, 2, 1] : [a, a * 1.7, a * 0.6] }; }); this.guest.clear(); this.guest.add(g); }
+      this.fated = { t: 0 }; if (how === 'burst') { if (!this.bits) this.shards(); this.fated.bits = this.bits; this.guest.clear(); this.guest.add(this.burst); this.burst.visible = true; }
       else { const s = room.things?.get('hero'); if (s) { const o = s.clone(), { hx, hz } = this.plan, b = s.userData.box, k = TALL / Math.max(0.2, b.max.y - b.min.y); o.position.set(-hx * k, -b.min.y * k, -hz * k); o.scale.setScalar(k); this.guest.clear(); this.guest.add(o); } }
     }
     this.guest.position.set(...IN); if (how === 'burst') { const g = 9; for (const b of this.fated.bits) { const at = b.from.map((q, i) => q + b.v[i] * t), z = IN[2] + at[2], ground = (z > 4.5 ? 0 : z > 3.3 ? 0.32 : 1.02) - IN[1] + b.size * 0.6; let y = b.from[1] + b.v[1] * t - (g * t * t) / 2; const lands = (b.v[1] + Math.sqrt(b.v[1] ** 2 + 2 * g * Math.max(0, b.from[1] + 1))) / g, s = Math.min(t, lands); if (t > lands) { at[0] = b.from[0] + b.v[0] * lands; at[2] = b.from[2] + b.v[2] * lands; } y = Math.max(ground, y); b.o.position.set(at[0], y, at[2]); b.o.rotation.set(...b.spin.map((q) => q * s)); b.o.scale.setScalar(b.k); } this.hear('loud_pop', 100, t, 0); this.hear('potion_crash_and_break', 80, t, 0.06); this.hear('bone_rattle', 50, t, 0.6); }
