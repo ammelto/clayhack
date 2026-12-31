@@ -1,4 +1,5 @@
 // The short questions on the tablet: what there is to answer, and where it is written. And the font that the words of the page are in.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bare, decides, describe as about, dies, fateful, lives, offered, plan, spread } from '../src/ui/bench/asking.js';
 import { handFont } from '../src/view/hand.js';
@@ -39,6 +40,12 @@ describe('something to decide', () => {
       for (const a of s.answers) { expect(a.x).toBeGreaterThan(end); end = a.x + a.w; expect(a.y - a.h / 2).toBeGreaterThan(0); expect(a.h).toBeGreaterThanOrEqual(1.2); expect(long(a.text) * a.size).toBeLessThan(a.w); } expect(end).toBeLessThan(wide);
       expect(s.title.map((t) => t.text).join(' ')).toBe(q.title); s.title.forEach((t, i) => { expect(t.x).toBeGreaterThanOrEqual(0); expect(t.y - 0.3 * t.size).toBeGreaterThan(low - 0.12); expect(t.y).toBeLessThan(i ? s.title[i - 1].y : s.high); });
     }
+  });
+});
+describe('the tablet and the tray', () => {
+  it('lie over each other as ever while something is asked: the tray on the tablet, never the tablet on the heart', () => {
+    const css = readFileSync(new URL('../src/ui/bench/bench.css', import.meta.url), 'utf8'), page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), high = (s) => { const at = css.indexOf(`${s} {`); expect(at, s).toBeGreaterThan(-1); return +/z-index: (\d+)/.exec(css.slice(at, css.indexOf('}', at)))[1]; };
+    expect(high('[data-asks] #kit')).toBeGreaterThanOrEqual(high('#words[data-asks]')); expect(page.indexOf('id="kit"')).toBeGreaterThan(page.indexOf('id="log"'));      // of two that are as high, the later one is on top; the tablet is put right after the log
   });
 });
 describe('the font', () => {
