@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.11 (2026-12-31)
+
+- **Camera:** At the closest zoom the camera keeps its direction, so the same key always goes the same way on the screen. Drag to turn it.
+
 ## 1.5.10 (2026-12-31)
 
 - **Ghost:** Whoever dies is now a ghost in the next dungeon, on the level where they fell and with what they had. If the next hero never gets that far, the ghost waits for one who does.
