@@ -2,8 +2,8 @@
 // tested alone. Everything here ends, and leaves things as they were: nothing on the set moves unless something has just happened to it.
 export const FPS = 12;
 
-// ---- New squares come up out of the clay in a ripple that runs out from the hero. It is all in the picture: the game has gone on already.
-const FLOOR = [-0.42, -0.17, 0.045, -0.02, 0], WALL = [[0.3, 1.13], [0.72, 1.07], [1.13, 0.965], [0.95, 1.02], [1, 1]], SPEED = 24, LATEST = 0.7;
+// ---- New squares come up out of the clay in a ripple that runs out from the hero, a wall in two pinches: drawn up, it settles, and is drawn up again. It is all in the picture: the game has gone on already.
+const FLOOR = [-0.42, -0.17, 0.045, -0.02, 0], WALL = [[0.3, 1.12], [0.68, 0.965], [0.6, 1.06], [1.1, 0.965], [1, 1]], SPEED = 24, LATEST = 0.7;
 export const BURIED = -40;      // where things wait until their square comes up: far out of sight
 export const delay = (far) => Math.min(LATEST, far / SPEED);      // in seconds
 // How a square stands so long after its turn came: { y: how far up or down, tall, wide }, or null once it is at rest.

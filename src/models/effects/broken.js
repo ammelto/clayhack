@@ -1,19 +1,22 @@
 // What flies about when something breaks. They are sculpted once, in plain clay, and take the colour of whatever it was (view/missiles.js).
-import { bench } from '../bodies/tools.js';
-const one = (name, make) => ({ name, make(K) { const F = bench(K); make(F); return F.g; } }), PLAIN = 0xa8a29a;
-// A bit of the side of a bottle: a hollow ball with all but one corner cut away, its thick broken edges showing. `pts` is the shape of it, seen from outside.
-const shard = (F, R, thick, pts) => { const wall = F.cut(F.ball(0, 0, 0, R), F.ball(0, 0, 0, R - thick), 0.004), corner = F.at(F.sheet(pts, R * 0.5, 0.004), [0, 0, R]); return F.at(F.keep(wall, corner), [0, 0, -R + thick / 2], {}); };
-const SHAPES = [[[-0.07, -0.05], [0.075, -0.03], [0.01, 0.085]], [[-0.05, -0.065], [0.045, -0.055], [0.07, 0.03], [-0.03, 0.07]], [[-0.028, -0.085], [0.035, -0.06], [0.012, 0.09]], [[-0.055, -0.035], [0.05, -0.04], [0.03, 0.045]]];
+//
+// It was a pot that somebody made, so the bits of it are bits of a pot: curved, as thick as its wall, with the lines on them that the fingers left as it turned, and torn at the edges.
+import { sized } from '../form/prop.js';
+
+const { cos, sin } = Math, one = sized(1), PLAIN = 0xa8a29a;
+// A bit of the side of it, standing in the xy plane and curved about z: a ball that is hollow, with all but one corner cut away. `pts` is its outline as it is seen from outside.
+const R = 0.165, THICK = 0.034, shard = (F, pts, turn) => { const wall = F.scored(F.cut(F.ball(0, 0, 0, R), F.ball(0, 0, 0, R - THICK), 0.004), (x, y) => x * sin(turn) + y * cos(turn), 0.034, 0.006, 0.3); return F.at(F.keep(wall, F.sheet(pts, { z: R, t: R * 0.6, bevel: 0.006, soft: 0.006 }), 0.008), [0, 0, -R + THICK / 2]); };
+const SHAPES = [[[-0.07, -0.05], [0.0, -0.034], [0.075, -0.03], [0.036, 0.024], [0.01, 0.085], [-0.022, 0.018]], [[-0.05, -0.065], [0.045, -0.055], [0.042, -0.012], [0.07, 0.03], [0.01, 0.042], [-0.03, 0.07]], [[-0.028, -0.085], [0.035, -0.06], [0.022, 0.01], [0.012, 0.09], [-0.012, 0.02]], [[-0.055, -0.035], [0.0, -0.028], [0.05, -0.04], [0.03, 0.045], [-0.008, 0.026]]];
 
 export default [
-  // The bits hang from joints with names, for each to go its own way. They lie in the xy plane, curved about z.
+  // The bits hang from joints with names, for each to go its own way.
   one('shards', (F) => {
-    SHAPES.forEach((pts, i) => F.part(`shard${i}`, [0, 0, 0], () => F.put(PLAIN, [shard(F, 0.165, 0.034, pts)], { shine: 1, lumps: 0.3, d: 80, seed: i + 1 })));
-    F.part('neck', [0, 0, 0], () => F.put(PLAIN, [F.ring(0, 0, 0, 0.058, 0.026), F.rod([0.05, 0.01, 0], [0.06, 0.06, 0.01], 0.02, 0.01), F.rod([-0.03, 0.01, 0.045], [-0.035, 0.045, 0.05], 0.02, 0.01)], { k: 0.012, shine: 1, lumps: 0.3 }));
-    F.part('cork', [0, 0, 0], () => F.put(0xb98a5a, [F.cone(0, -0.05, 0, 0.042, 0.052, 0.1, 0.015)], { lumps: 1 }));
-    F.part('drop', [0, 0, 0], () => F.put(PLAIN, [F.ball(0, 0, 0, 0.042), F.rod([0, 0, 0], [0, 0.07, 0], 0.03, 0.01)], { k: 0.03, shine: 1 }));
-    F.part('crumb', [0, 0, 0], () => F.put(PLAIN, [F.ball(0, 0, 0, 0.036, 0.028, 0.03), F.ball(0.022, 0.012, 0.01, 0.02)], { k: 0.012, lumps: 2 }));
-  }),
+    SHAPES.forEach((pts, i) => F.part(`shard${i}`, [0, 0, 0], () => F.put(PLAIN, [shard(F, pts, i * 0.5)], { d: 110, k: 0.004, shine: 0.7 })));
+    F.part('neck', [0, 0, 0], () => F.put(PLAIN, [F.ring(0, 0, 0, 0.058, 0.026), F.point([0.05, 0.01, 0], [0.062, 0.062, 0.01], 0.022), F.point([-0.03, 0.01, 0.045], [-0.036, 0.047, 0.05], 0.022)], { k: 0.014, d: 90, shine: 0.7 }));
+    F.part('cork', [0, 0, 0], () => F.put(0xb98a5a, [F.thumbs(F.cone(0, -0.05, 0, 0.042, 0.054, 0.1, 0.014), [[0, 0.055, 0, 0.034, 0.009]])], { d: 90 }));
+    F.part('drop', [0, 0, 0], () => F.put(PLAIN, [F.string([[0, -0.008, 0, 0.042], [0, 0.034, 0, 0.026], [0.006, 0.074, 0, 0.008]], 10)], { d: 90, shine: 0.9 }));
+    F.part('crumb', [0, 0, 0], () => F.put(PLAIN, [F.ball(0, 0, 0, 0.036, 0.028, 0.03), F.ball(0.022, 0.012, 0.01, 0.02)], { k: 0.01, d: 80 }));
+  }, { hung: true }),
   // What was in it as it hits the clay: a low pool with a ragged rim of tongues, leaning out, each with a drop on its end.
-  one('splat', (F) => F.put(PLAIN, [F.ball(0, 0.02, 0, 0.2, 0.045, 0.2), ...F.round(9, (c, s, i) => { const r = 0.16 + 0.03 * (i % 3), h = 0.1 + 0.05 * ((i * 5) % 3); return [F.rod([c * r, 0.02, s * r], [c * (r + 0.08), h, s * (r + 0.08)], 0.042, 0.02), F.ball(c * (r + 0.09), h + 0.012, s * (r + 0.09), 0.03)]; })], { k: 0.04, shine: 1 })),
+  one('splat', (F) => F.put(PLAIN, [F.ball(0, 0.02, 0, 0.21, 0.045, 0.21), ...F.many(9, (i) => { const a = i * 0.698 + 0.12 * (i % 2), r = 0.16 + 0.03 * (i % 3), h = 0.1 + 0.05 * ((i * 5) % 3), p = (d, y, w) => [cos(a) * d, y, sin(a) * d, w]; return [F.string([p(r - 0.03, 0.02, 0.044), p(r + 0.04, h * 0.5, 0.03), p(r + 0.075, h * 0.92, 0.017)], 12), F.ball(cos(a) * (r + 0.09), h + 0.012, sin(a) * (r + 0.09), 0.03)]; })], { k: 0.03, d: 60, shine: 0.9 }), { hung: true }),
 ];

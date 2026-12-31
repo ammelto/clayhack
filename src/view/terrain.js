@@ -57,7 +57,7 @@ class Tiles {
     if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; ground.group.add(this.mesh);
   }
   put(sq, matrix, color) {
-    let i = this.slots.get(sq); if (i === undefined) { if (this.mesh.count >= this.most) return; i = this.mesh.count++; this.slots.set(sq, i); this.squares[i] = sq; }
+    let i = this.slots.get(sq); if (i === undefined) { if (this.mesh.count >= this.most) return; if (!this.mesh.count) this.mesh.visible = true; i = this.mesh.count++; this.slots.set(sq, i); this.squares[i] = sq; }
     this.mesh.setMatrixAt(i, matrix); if (this.ground.sag) this.mesh.instanceMatrix.array[i * 16 + 13] -= this.ground.sag * hang(matrix.elements[12]); this.mesh.setColorAt(i, color); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
   }
   take(sq) {

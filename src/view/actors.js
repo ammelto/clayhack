@@ -13,18 +13,20 @@ import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
 import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { Legs, planted, solesOf, stepping } from './feet.js';
+import { Grip, flattened, kneaded, poured } from './grip.js';
 import { startFor } from './giveway.js';
 import { gaitOf } from './memory.js';
 import { Missiles, THROW } from './missiles.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 import { MOST, RUSH, lasts, pocket, trip } from './pocket.js';
 
-const LAST = { move: 0.25, attack: 0.5, die: 0.55, beat: 0.09, enter: 0.25 };      // seconds each kind of cue takes
+const LAST = { move: 0.25, attack: 0.5, die: 0.55, beat: 0.09, enter: 5 / 12 };      // seconds each kind of cue takes
 const GAP = { move: 0.17, attack: 0.36, die: 0.3, beat: 0.09, enter: 0.08 };        // and how long until the next step
+const TURNS = { growth: 0.7, magic: 0.85 };      // how long it takes until one shape has turned into another. The game goes on meanwhile
 const SIZE = [0.72, 0.85, 1, 1.18, 1.35, 1.5, 1.5, 1.7];
 const turnTo = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 const ease = (was, to, by) => was + Math.max(-by, Math.min(by, to - was));
-const JOINTS = { right: 'arm-right', left: 'arm-left', head: 'head', tail: 'tail', ear: 'ear' }, BITS = [['swipe', 15], ['scratch', 15], ['chomp', 15], ['pow', 11]], bit = ([name, color]) => ({ kind: 'effect', name, color });
+const JOINTS = { right: 'arm-right', left: 'arm-left', head: 'head', tail: 'tail', ear: 'ear' }, BITS = [['swipe', 15], ['scratch', 15], ['chomp', 15], ['pow', 11], ['spark', 7]], bit = ([name, color]) => ({ kind: 'effect', name, color });
 // Dying, pose by pose: a start, and then over, the way a figure falls off its feet. DOWN is how far they have fallen, 0 to 1, and THUD how tall that has them.
 // Then their corpse is there in their place, just as they lie. If there is none they lie for one pose more, and SINK into the floor.
 const DOWN = [0, 0.06, 0.25, 0.62, 1, 1, 1], THUD = [1.08, 1, 1, 1, 0.86, 1.03, 1], SINK = 4, WAITS = 3;      // WAITS: seconds, for a corpse that is still on the sculptor's bench
@@ -41,13 +43,14 @@ class Actor {
     this.from = new THREE.Vector2(who.x, who.y); this.to = this.from.clone(); this.seen = this.from.clone(); this.facing = this.yaw = who.hero ? 0.35 : 0.2; this.acts = []; this.soles = []; this.lead = 1; this.aside = this.interest = 0; this.phase = Math.random() * 9;
     this.dress(who);
   }
-  dress(who, gear = this.gear) {
+  // cause: why they have another shape now, if they have (director.js).
+  dress(who, gear = this.gear, cause = null) {
     this.gear = gear; this.who = who; const has = (f) => !!gear?.flags.includes(f), ghostly = who.detected || has('invisible'), wears = who.hero && gear?.worn, spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, ...(who.hero && { level: this.level, kin: this.kin?.() }), ...(wears && { wears }) };
     this.aloft = has('floating') || has('flying'); const kind = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.steed?.tint}:${who.pet}:${ghostly}:${who.tint}`, key = `${kind} ${shelf.keyOf(spec)}`;
-    if (key === this.wearing) { this.hold(); return; } const same = kind === this.kind && !!this.me; this.wearing = key; this.kind = kind; this.mount = null; if (same) this.hold(); else this.me = null;      // a change of clothes: the old ones stay on until the new are ready
+    if (key === this.wearing) { this.hold(); return; } const same = kind === this.kind && !!this.me; this.wearing = key; this.kind = kind; this.mount = null; if (same) this.hold(); else { this.past = this.me || this.past; this.me = null; }      // the old shape, or the old clothes, stay on until the new are ready
     const wear = (m) => {
-      if (this.wearing !== key || this.fallen) return; this.body.clear(); if (this.me) heal(this.me); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
-      if (ghostly) thin(o, 0.4); this.body.add(o); this.whole = m; this.big = size; for (const b of this.blows) dent(o, b); this.flat = !!m.userData.facesCamera; this.findJoints(); this.eyes = eyesOf(o).map((e) => ({ e, was: e.scale.y })); this.tongue = o.getObjectByName('tongue'); this.legs = who.steed ? null : Legs.of(o); this.stands = null; if (!who.steed) { this.soles = solesOf(m); this.size = size; } this.held = null; this.hold(); this.ride(); if (!same) this.act('enter');
+      if (this.wearing !== key || this.fallen) return; this.formed(); const old = this.me || this.past, turns = !!old && !!TURNS[cause] && !who.steed && !old.position.y; this.past = null; this.body.clear(); if (turns) this.body.add(old); else if (old) heal(old); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
+      if (ghostly) thin(o, 0.4); this.body.add(o); this.whole = m; this.big = size; for (const b of this.blows) dent(o, b); this.flat = !!m.userData.facesCamera; this.findJoints(); this.eyes = eyesOf(o).map((e) => ({ e, was: e.scale.y })); this.tongue = o.getObjectByName('tongue'); this.legs = who.steed ? null : Legs.of(o); this.stands = null; if (!who.steed) { this.soles = solesOf(m); this.size = size; } this.held = null; this.hold(); this.ride(); if (turns) { o.visible = false; this.act('change', { cause, old }); } else if (!old) this.act('enter');
       if (who.pet) { const put = (h) => { if (this.me !== o) return; const t = h.clone(); t.position.y = new THREE.Box3().setFromObject(m).max.y * size + 0.17; this.body.add(t); }, h = shelf.get({ kind: 'effect', name: 'heart', color: 13 }, put); if (h) put(h); }
     };
     if (who.steed) { const get = (m) => { if (this.wearing !== key) return; this.mount = m; this.ride(); }, m = shelf.get({ kind: 'creature', name: who.steed.name, letter: who.steed.letter, color: who.steed.color }, get); if (m) this.mount = m; }
@@ -61,6 +64,18 @@ class Actor {
   findJoints() { this.joints = {}; this.bent = false; for (const [k, name] of Object.entries(JOINTS)) { const o = this.me.getObjectByName(name); if (!o) continue; const frame = new THREE.Quaternion(); for (let up = o.parent; up && up !== this.me.parent; up = up.parent) frame.premultiply(up.quaternion); this.joints[k] = { o, rest: o.quaternion.clone(), frame, back: frame.clone().invert() }; } }
   // `fix` and `w`: what aim.js adds to it.
   bend(pose, fix = null, w = 0) { if (!pose && !this.bent) return; this.bent = !!pose; for (const [k, j] of Object.entries(this.joints || {})) { const a = pose?.[k], aims = fix?.joint === k; if (!a && !aims) j.o.quaternion.copy(j.rest); else swing(j, a, aims ? fix.turn : null, w); } }
+  // One pose of clay that is being formed: whoever turns up is squeezed out of a lump, and whoever changes goes back into one and comes out as something else (grip.js). Says whether there is more to come.
+  forms(k, t, calm) {
+    const long = k.kind === 'enter' ? LAST.enter : TURNS[k.cause]; if (calm || !this.me || t >= long - 1e-6) { this.formed(); return false; }
+    if (!k.grip) {
+      const { old } = k, magic = k.cause === 'magic', seed = this.phase; if (old) { old.visible = this.me.visible = true; } const a = old && colorOf(old), b = old && colorOf(this.me), was = old && Grip.on(old, { seed, size: old.scale.x, other: b, magic });
+      k.grip = old && !was ? null : Grip.on(this.who.steed ? this.body : this.me, { seed, size: this.who.steed ? 1 : this.big, ...(old && { colour: a, other: b, magic }) }); k.was = was; if (!k.grip) { this.formed(); return false; } was?.meets(k.grip);
+    }
+    if (!k.old) { k.grip.pose(kneaded(t / long), t); return true; }
+    const half = long / 2, out = t < half, p = out ? t / half : (t - half) / half; k.old.visible = out; this.me.visible = !out; if (k.cause === 'magic') (out ? k.was : k.grip).pose(poured(p, out), t); else (out ? k.was : k.grip).pose(kneaded(out ? 1 - p : p), t); return true;
+  }
+  // Whatever is still being formed is done.
+  formed() { for (const k of this.acts) if (k.kind === 'enter' || k.kind === 'change') { k.over = true; k.grip?.end(); k.was?.end(); if (k.old) { k.old.removeFromParent(); heal(k.old); k.old = null; if (this.me) this.me.visible = true; } } this.acts = this.acts.filter((k) => !k.over); }
   // At rest, as the sculptor made them.
   settle() { this.bend(null); this.legs?.rest(); for (const { e, was } of this.eyes || []) e.scale.y = was; this.tongue?.scale.setScalar(this.tongue.userData.kept ? 0.001 : 1); }
   // Where the body is once it has come to rest on its square: next to what lies there, if anything does.
@@ -106,10 +121,10 @@ class Actor {
   // What aim.js has to know of them. `place`: where they stand.
   poise(place) { return { me: this.me, at: place, yaw: this.flat ? Math.sin(this.facing) * 0.4 : this.facing, joints: this.joints, size: this.who.size }; }
   // A blow lands, once: `hit` is what goes on between two of them (Actors.strike). Its dent is there from now on, but never in the hero, who has a game to finish.
-  wound(hit) { if (hit.landed) return; hit.landed = true; const b = hit.aim?.blow; if (!b || !this.me || this.who.hero) return; this.blows.push(b); this.settle(); dent(this.me, b); }
+  wound(hit) { if (hit.landed) return; hit.landed = true; const b = hit.aim?.blow; if (!b || !this.me || this.who.hero) return; this.formed(); this.blows.push(b); this.settle(); dent(this.me, b); }
   // The end: from now on this body only falls. Whatever was about to hit them has.
-  drop() { for (const k of this.acts) if (k.kind === 'flinch' && k.hit) { k.hit.solve(); this.wound(k.hit); } this.acts = this.acts.filter((k) => k.kind === 'flinch'); this.facing = this.yaw; if (!this.me || this.who.steed) return; this.settle(); this.body.clear(); this.body.add(this.me); this.body.rotation.set(0, 0, 0); }
-  away() { this.group.removeFromParent(); this.fallen?.dispose(); if (this.me) heal(this.me); this.me = null; this.wearing = ''; }
+  drop() { this.formed(); for (const k of this.acts) if (k.kind === 'flinch' && k.hit) { k.hit.solve(); this.wound(k.hit); } this.acts = this.acts.filter((k) => k.kind === 'flinch'); this.facing = this.yaw; if (!this.me || this.who.steed) return; this.settle(); this.body.clear(); this.body.add(this.me); this.body.rotation.set(0, 0, 0); }
+  away() { this.formed(); this.sunk?.end(); this.group.removeFromParent(); this.fallen?.dispose(); if (this.me) heal(this.me); this.me = null; this.wearing = ''; }
   act(kind, data = {}) { this.acts.push({ kind, t: 0, start: null, ...data }); }
   face(dx, dy) { if (dx || dy) this.facing = Math.atan2(dx, dy); }
 }
@@ -127,7 +142,8 @@ export class Actors {
   // Whoever and whatever moves belongs to the level it is on.
   get scene() { return this.terrain.scene || this.stage.scene; }
 
-  play(steps) { while (this.queue.length) this.step(this.queue.shift(), true); this.queue.push(...steps); this.wait = this.now; this.advance(); }
+  // Whoever was still being formed is done too: the player has gone on.
+  play(steps) { while (this.queue.length) this.step(this.queue.shift(), true); for (const a of this.all.values()) a.formed(); this.queue.push(...steps); this.wait = this.now; this.advance(); }
   finish() { while (this.queue.length) this.step(this.queue.shift(), true); this.missiles.finish(); }
 
   advance() {
@@ -147,6 +163,8 @@ export class Actors {
   // Start one step. Returns how long to hold before the next.
   step(cues, hurry) {
     let hold = 0; const need = (k) => { hold = Math.max(hold, GAP[k]); };
+    // Whoever turns into something else does so to the end before the next thing happens to them, or it would be over before anybody has seen it. Everybody else goes on, and a key ends it.
+    const turns = (key, cause) => { if (!hurry && !this.stage.calm && TURNS[cause] && this.queue.some((s) => s.some((c) => c.key === key || c.target === key))) hold = Math.max(hold, TURNS[cause] + 1 / 12); };
     for (const c of cues) {
       if (c.do !== 'cell') this.onCue(c, hurry);
       const a = this.all.get(c.key);
@@ -155,12 +173,12 @@ export class Actors {
         case 'cell': if (this.missiles.passes(c) || this.missiles.keep(c)) break; this.missiles.clear(c.cell); this.terrain.set(c.cell, hurry ? null : c.fly, c.ends ? null : c.landed); break;      // ends: missiles.js has seen to its dent
         case 'throw': if (hurry) this.missiles.skip(c); else hold = Math.max(hold, this.missiles.start(c)); break;
         case 'level': this.terrain.enter(c.style ?? this.terrain.style, c.name); break;
-        case 'grow': { this.level = c.level || 1; const h = this.all.get(HERO); if (h) { h.level = this.level; h.dress(h.who); } break; }
+        case 'grow': { this.level = c.level || 1; const h = this.all.get(HERO); if (h) { h.level = this.level; h.dress(h.who, h.gear, 'growth'); } break; }
         case 'gear': this.gear = c.gear || c; this.all.get(HERO)?.dress(this.all.get(HERO).who, this.gear); this.stage.mood(this.gear.flags); break;
         case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.scene, this.terrain.memory.blows(c.who.key), c.who.key === HERO ? this.gear : null, this.level, () => this.kin()); this.all.set(c.who.key, n); } if (c.who.key === HERO) { n.dress(c.who, this.gear); this.follow(n, this.fresh); } else this.meet(c.who); break; }
-        case 'change': a ? a.dress(c.who) : null; if (this.all.get(c.who.key)) this.all.get(c.who.key).dress(c.who); break;
+        case 'change': { const n = this.all.get(c.who.key); n?.dress(c.who, n.gear, c.cause); turns(c.who.key, c.cause); break; }
         case 'move': {
-          const m = this.all.get(c.key) || new Actor({ ...c.who, x: c.from.x, y: c.from.y }, this.scene, this.terrain.memory.blows(c.key), null, this.level, () => this.kin()); this.all.set(c.key, m); m.dress(c.who);
+          const m = this.all.get(c.key) || new Actor({ ...c.who, x: c.from.x, y: c.from.y }, this.scene, this.terrain.memory.blows(c.key), null, this.level, () => this.kin()); this.all.set(c.key, m); m.dress(c.who, m.gear, c.cause); turns(c.key, c.cause);
           m.finish(this.terrain); this.rush(m, c.far); m.face(c.to.x - c.from.x, c.to.y - c.from.y);
           if (c.far) this.put(m, c.to.x, c.to.y); else { // Carry on from where it is seen, unless it has fallen behind: then from the last square, not through walls.
             if (m.seen.distanceTo(m.to) < 0.7) m.from.copy(m.seen); else m.from.copy(m.to); m.to.set(c.to.x, c.to.y); m.acts = m.acts.filter((x) => x.kind !== 'move'); m.act('move'); m.lead = -m.lead; m.next = m.plan(this.terrain.under(c.to.x, c.to.y), m.lead); need('move'); if (c.key === HERO) this.terrain.memory.tick(); if (!m.aloft) this.terrain.brush(c.to.x, c.to.y); this.meet(c.who); if (!m.aloft) this.terrain.spring(c.to.x, c.to.y, hurry ? 0 : LAST.move); }
@@ -193,13 +211,13 @@ export class Actors {
     this.stage.dirty = true; return hold;
   }
   // Whatever they were doing, they are done with it, and stand where it left them.
-  still(a) { if (!a.acts.length) return; a.acts = []; a.settle(); const { x, z } = a.spot(this.terrain.under(a.to.x, a.to.y)); a.body.rotation.set(0, 0, 0); a.group.position.set(x, this.footing(a), z); a.group.visible = true; }
+  still(a) { if (!a.acts.length) return; a.formed(); a.acts = []; a.settle(); const { x, z } = a.spot(this.terrain.under(a.to.x, a.to.y)); a.body.rotation.set(0, 0, 0); a.group.position.set(x, this.footing(a), z); a.group.visible = true; }
   // How high they stand on their square.
   footing(a) { return a.aloft ? 0.32 : this.terrain.height(a.to.x, a.to.y, a.who.letter === ';'); }
   // One blow between two of them. Where it lands is worked out when it is wanted: by then both are where they strike from. `a` may be nobody that can be seen.
   strike(a, t, dx, dy, far = Math.max(Math.abs(dx), Math.abs(dy)) > 1.5) {
     const style = a ? a.style(far) : 'butt', side = a?.side ?? 1, at = (o) => this.where(o), n = (this.hits = (this.hits || 0) + 1), hit = { style, aim: null };
-    hit.solve = () => { hit.solve = () => {}; if (t.me) hit.aim = aim({ by: a?.me ? a.poise(at(a)) : a && { size: a.who.size }, on: t.poise(at(t)), dx, dy, style, side, far, n, weapon: a?.gear?.worn.weapon?.name }); }; return hit;
+    hit.solve = () => { hit.solve = () => {}; t.formed(); if (t.me) hit.aim = aim({ by: a?.me ? a.poise(at(a)) : a && { size: a.who.size }, on: t.poise(at(t)), dx, dy, style, side, far, n, weapon: a?.gear?.worn.weapon?.name }); }; return hit;
   }
   // Where they stand, for aim.js.
   where(o) { return { ...o.spot(this.terrain.under(o.to.x, o.to.y)), y: o.aloft ? 0.32 : this.terrain.height(o.to.x, o.to.y, o.who.letter === ';') }; }
@@ -207,9 +225,9 @@ export class Actors {
   sinks(a) { if (a.me && !a.who.detected) this.terrain.memory.smear(a.to.x, a.to.y, colorOf(a.me), a.who); }
   // Something to see in the air for a moment, in front of whoever it is: the sweep of a blade, a snap of teeth, a clay star where a blow lands (`hit`: which one).
   bit(name, who, dx, dy, side, wait, hit = null) {
-    const m = shelf.get(name === 'puff' || name === 'spark' ? { kind: 'effect', name: name === 'puff' ? 'cloud' : name, color: who.who.color ?? 7 } : bit([name, BITS.find(([n]) => n === name)[1]])); if (!m) return;
+    const m = shelf.get(name === 'puff' ? { kind: 'effect', name: 'cloud', color: who.who.color ?? 7 } : bit([name, BITS.find(([n]) => n === name)[1]])); if (!m) return;
     const l = Math.hypot(dx, dy) || 1, size = Math.min(1.3, SIZE[who.who.size] ?? 1), near = name === 'pow' ? 0.28 : name === 'spark' ? 0.9 : 0.58; const o = m.clone(); o.visible = false; o.traverse((x) => { x.castShadow = false; }); this.scene.add(o);
-    this.bits.add({ o, name, side, at: this.now + wait, x: who.to.x + dx / l * near, z: who.to.y + dy / l * near, y: name === 'pow' ? 0.5 : 0.36 * size + (who.aloft ? 0.32 : 0), turn: Math.atan2(dx, dy), size, hit });
+    this.bits.add({ o, name, side, at: this.now + wait, x: who.to.x + dx / l * near, z: who.to.y + dy / l * near, y: name === 'pow' ? 0.5 : name === 'spark' && !dx && !dy ? 0 : 0.36 * size + (who.aloft ? 0.32 : 0), turn: Math.atan2(dx, dy), size, hit });
   }
   poseBits(now) {
     for (const b of this.bits) {
@@ -256,7 +274,7 @@ export class Actors {
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
   // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
   // Takes somebody off the map, just as they stand there, for a hand to carry away (view/ending.js). Nobody is left behind.
-  lift(key) { const a = this.all.get(key); if (!a) return null; this.all.delete(key); a.group.removeFromParent(); return a; }
+  lift(key) { const a = this.all.get(key); if (!a) return null; a.formed(); this.all.delete(key); a.group.removeFromParent(); return a; }
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // From inside, the ring lies on the square straight ahead: where a step, a kick or a throw would go.
@@ -280,7 +298,7 @@ export class Actors {
     for (const a of [...this.all.values(), ...this.leaving]) {
       const swims = a.who.letter === ';', crawls = !a.aloft && gaitOf(a.who) === 'belly', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, aims = null, much = 0, going = null, unseen = false, thud = 1;
       a.acts = a.acts.filter((k) => {
-        k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
+        if (k.over) return false; k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
         if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p < 1) { const h = 4 * p * (1 - p); y = (crawls ? 0.03 : 0.2) * h; s = 0.94 + 0.16 * h; } else { s = 0.9; if (!k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); } } return t < LAST.move + 0.06; }
         if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'throw') { const p = Math.min(1, t / THROW), b = strike(k.style, p, k.side, a.joints || {}), reach = b.reach || 0; x += k.dx * reach; z += k.dy * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; turn = b.turn || 0; bent = b; return p < 1; }
@@ -290,9 +308,10 @@ export class Actors {
         if (k.kind === 'die') {
           const n = Math.floor(t * 12 + 1e-6), left = this.terrain.remains(a.to.x, a.to.y), down = DOWN.length - 1; if (!a.fallen) { s = n < 2 ? 1.1 : Math.max(0.12, 1.1 - n / 6); if (n > 5) a.gone = true; return !a.gone; }
           a.down = DOWN[n] ?? 1; a.fallen.fall(a.down); thud = THUD[n] ?? 1; if (n < down) return true; if (left && (left.made || t > WAITS)) { a.gone = true; return false; } if (left) return true;
-          const p = (n - down) / SINK; if (n === down) this.sinks(a); y = -(a.fallen.high + 0.02) * p; a.gone = p >= 1; return !a.gone;
+          // Nothing is left of them: they are pressed flat where they lie, and the floor keeps the smear.
+          const p = (n - down) / SINK; if (n === down) this.sinks(a); if (a.sunk === undefined) { a.body.updateMatrix(); a.me.updateMatrix(); a.sunk = this.stage.calm ? null : Grip.on(a.me, { seed: a.phase, frame: a.body.matrix.clone().multiply(a.me.matrix) }); } if (a.sunk) a.sunk.pose(flattened(p), t); else y = -(a.fallen.high + 0.02) * p; a.gone = p >= 1; return !a.gone;
         }
-        if (k.kind === 'enter') { const p = Math.min(1, t / LAST.enter); scale = 0.55 + 0.45 * p; s = 1 + 0.25 * Math.sin(p * Math.PI); return p < 1; }
+        if (k.kind === 'enter' || k.kind === 'change') { if (k.cause === 'magic' && !k.grip && !this.stage.calm) this.bit('spark', a, 0, 0, 1, 0); return a.forms(k, t, this.stage.calm); }
         return false;
       });
       if (a.gone) { this.terrain.release(a.to.x, a.to.y, a); a.away(); this.leaving.delete(a); continue; }
@@ -316,6 +335,6 @@ export class Actors {
       const { x, z } = a.spot(here), at = a.stands?.at, moved = at && Math.hypot(at.x - x, at.z - z) > 0.06, turned = Math.abs(Math.sin((a.facing - (a.stoodAt ?? a.facing)) / 2)) > 0.24;
       if (!a.stands || ((moved || turned) && a.aside === (here ? 1 : 0))) { a.next = a.plan(here, 0); a.land(this.terrain, !!moved); }
     }
-    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && (a.next || a.stands)) a.legs.reach(going === null || !a.next ? a.stands || a.next : stepping(a.stands, a.next, a.lead, going), floor, a.size);
+    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && a.acts.some((k) => k.grip)) a.legs.rest(); else if (a.legs && (a.next || a.stands)) a.legs.reach(going === null || !a.next ? a.stands || a.next : stepping(a.stands, a.next, a.lead, going), floor, a.size);
   }
 }

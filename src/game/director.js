@@ -1,10 +1,11 @@
 // Turns a turn's events into cues the view can act out, in order. No three.js here, so it can be tested alone.
 //
-// Cue kinds: { do: 'cell', cell }  { do: 'enter', who }  { do: 'move', key, from, to, far, who }  { do: 'exit', key }
+// Cue kinds: { do: 'cell', cell }  { do: 'enter', who }  { do: 'move', key, from, to, far, who }  { do: 'change', who }  { do: 'exit', key }
 //   { do: 'gear', gear }  { do: 'sound', name, volume }  { do: 'tune', ... }  { do: 'bell' }  { do: 'achievement', id, moment, again }
 //   { do: 'pickup', key, x, y, thing }  { do: 'throw', ... }: something in the air, all the way to where it ends (throws.js)
 //   { do: 'die', key }  { do: 'attack', key, target, hit }  { do: 'hurt', key }  { do: 'beat' }  { do: 'reset', place }
 // A cell cue has fly: { dx, dy } when its object is in the air: thrown, shot or kicked, and landed: { dx, dy } where it comes down after that.
+// Whoever is something else now than they were has a cause, on their move or change cue: 'growth' if NetHack says that they grew up, 'mind' if the hero only imagines it, and 'magic' for all the rest.
 // A level cue after a reset has the style of its walls too.
 // Cues come in steps: everything inside one step happens together, and steps follow one another.
 import { HERO } from '../protocol.js';
@@ -26,6 +27,7 @@ export class Director {
       for (const id of missing) { step.push({ do: this.dying.has(id) ? 'die' : 'exit', key: id }); this.dying.delete(id); S.forget(id); }
       missing = new Set(); if (step.length) steps.push(step); step = [];
     };
+    const grows = events.filter((e) => e.t === 'message' && /\bgrows? up into\b/.test(e.text)).map((e) => e.text), cause = ({ was }, who) => (was === undefined ? {} : { cause: S.gear?.flags?.includes('hallucinating') ? 'mind' : grows.some((t) => t.includes(who.name)) ? 'growth' : 'magic' });
     const over = passing(events, (x, y) => S.creatureAt(x, y) || events.some((e) => e.t === 'cell' && e.who && e.x === x && e.y === y));
     for (const [at, e] of events.entries()) {
       this.atlas?.hear(e, S);
@@ -42,9 +44,9 @@ export class Director {
           if (m) {
             const id = m.who.key; missing.delete(id);
             const far = Math.max(Math.abs(m.from.x - m.who.x), Math.abs(m.from.y - m.who.y)) > 2;
-            step.push({ do: 'move', key: id, from: m.from, to: { x: m.who.x, y: m.who.y }, far, who: m.who });
+            step.push({ do: 'move', key: id, from: m.from, to: { x: m.who.x, y: m.who.y }, far, who: m.who, ...cause(change, m.who) });
           } else if (change.came) { missing.delete(change.came.key); step.push({ do: 'enter', who: change.came }); }
-          else if (change.changed) { missing.delete(change.changed.key); step.push({ do: 'change', who: change.changed }); }
+          else if (change.changed) { missing.delete(change.changed.key); step.push({ do: 'change', who: change.changed, ...cause(change, change.changed) }); }
           break;
         }
         case 'underfoot': case 'atfeet': if (change.cell) step.push({ do: 'cell', cell: change.cell }); break;

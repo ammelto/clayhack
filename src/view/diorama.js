@@ -1,10 +1,10 @@
 // The world on the clay: what the sculptors build on the slab that nobody walks on, while the hero walks about below it. This says what is built next, and where, and
-// in what order it is made. No three.js here, so it can be tested alone. crew.js moves the hands, and models/scenery has the pieces.
+// in what order it is made. No three.js here, so it can be tested alone. crew.js forms it, and models/scenery has the pieces.
 //
 // It is one world to a level, and it grows. It begins with a single home. Others come up beside it, a path leads from each door to the nearest one there is, and yards fill
 // up round them: a hamlet, a village, a town, and at last a city with something in it that there is only one of. Now and then somebody settles further off, and as both places
 // grow they run into each other. There is no plan to it but that. Every part of the dungeon has buildings of its own, and they are as big as its creatures need them to be.
-// The sculptor makes the world and the player helps by exploring: every floor that is found lets the towns grow a little further, and when they have come that far the hands have nothing to do.
+// The sculptor makes the world and the player helps by exploring: every floor that is found lets the towns grow a little further, and when they have come that far nothing more is made.
 // What belongs where is settled by the game's own number before anybody has been there (sitesOf), and what was explored is only a mask over that. So the finished sculpture has the same towns, and so has whoever opens a link to it.
 // Round the towns lies wild land: woods, rocks, graves, or rails that go from one cave to the next, as it may be. It spreads out from what has been found, and by the time a level
 // is known there is no bare clay left on it. Towns come first: where one wants to grow, the wild land gives way.
@@ -148,7 +148,7 @@ function cutsOf(at, near, doubt) {
 // The square of a piece of clay that is nearest to the middle of it.
 export function centreOf(list) { const X = list.reduce((n, q) => n + (q % COLS), 0) / list.length, Z = list.reduce((n, q) => n + Math.floor(q / COLS), 0) / list.length, far = (q) => Math.hypot(q % COLS - X, Math.floor(q / COLS) - Z), q = list.reduce((a, b) => (far(b) < far(a) ? b : a)); return { x: q % COLS, z: Math.floor(q / COLS) }; }
 
-// ---- How much work it is, to know how many hands are wanted. A part is one, and joining something to the slab two.
+// ---- How much work it is, to know in how many places it should go on at once. A part is one, and joining something to the slab two.
 const BASE = 2, costOf = (w) => BASE + w.parts.length;
 // A stretch of wild land, or of rails, is kept like a path that goes from nobody to nobody. It costs nothing: how far it reaches is what has to be earned. Rails stay when a town wants to grow, and the rest makes way.
 export const isWild = (r) => r.b === null, soft = (r) => isWild(r) && r.a !== 'rails', reaches = (floors) => (floors ? 3 + floors * 0.06 : 0);
@@ -358,41 +358,20 @@ export function placeFor(w, land, world, hero = null, avoid = [], s = 0) {
   const plots = [...world.plots.values()].filter((p) => p.id !== w.id), mine = new Set([...world.roads.values()].filter((r) => r.a === w.id || r.b === w.id).map((r) => r.id)), steps = stepsOf(world, mine), wilds = [...world.roads.values()].flatMap((r) => (soft(r) ? r.steps : []));
   return pick(land, gaps(plots, steps), w, plots, steps, avoid, (x, z, gap) => { const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz); if (d < 0.5) return null; const k = hero ? Math.max(0, Math.min(1, ((hero.x - w.x) * dx + (hero.z - w.z) * dz) / (d * d))) : 0; return d + (wilds.some((t) => Math.hypot(t[0] - x, t[1] - z) < w.r + wide(t)) ? 1.5 : 0) + Math.min(4, Math.max(0, gap)) * 0.6 + (hero && Math.hypot(w.x + dx * k - hero.x, w.z + dz * k - hero.z) < w.r + 1.2 ? 12 : 0); }, s);
 }
-// How many pairs of hands there are to be at once, when so much is still to be done. One is enough for whoever takes their time.
+// In how many places it is to go on at once, when so much is still to be done. One is enough for whoever takes their time.
 export const handsFor = (left) => (left < 3 ? 0 : left < 18 ? 1 : left < 40 ? 2 : left < 70 ? 3 : 4);
 
-// ---- How it is made, in seconds: the foot is scored, slip is brushed on, the base is pressed down, a finger goes round the seam, and then the parts are set on it.
+// ---- How it is made, in seconds: the ground is scored, slip goes over it, the base is pinched up out of that, its seam is worked in all round, and then the parts come up on it.
 export const TIMES = { score: 0.7, slip: 0.45, press: 0.75, seam: 0.95, part: 0.75 };
 const START = { score: 0, slip: TIMES.score, press: TIMES.score + TIMES.slip, seam: TIMES.score + TIMES.slip + TIMES.press }, SEAMED = START.seam + TIMES.seam;
 export const setAt = (n) => SEAMED + n * TIMES.part;      // when part n begins to be set, from 0
 const part = (t, from, long) => Math.max(0, Math.min(1, (t - from) / long));
 // How far a piece of work has come after so long. clay: what has been done to the slab, as slab.js wants it: up to 1 scored, up to 2 slipped, up to 3 the seam
-// worked in. doing: what the hands are at, `p` of the way through. on: how many pieces are down, the base too, and the one that is being set is not.
+// worked in. doing: what is going on, `p` of the way through. on: how many pieces are there, the base too, and the one that is coming up is not.
 export function progress(w, t) {
   if (t < START.slip) return { doing: 'score', p: part(t, 0, TIMES.score), clay: part(t, 0.12, TIMES.score - 0.2), on: 0 };
   if (t < START.press) { const p = part(t, START.slip, TIMES.slip); return { doing: 'slip', p, clay: 1 + p, on: 0 }; }
   if (t < START.seam) return { doing: 'press', p: part(t, START.press, TIMES.press), clay: 2, on: 0 };
   if (t < SEAMED) { const p = part(t, START.seam, TIMES.seam); return { doing: 'seam', p, clay: 2 + Math.max(0.01, p), on: 1 }; }
   const n = Math.floor((t - SEAMED) / TIMES.part + 1e-6); return n < w.parts.length ? { doing: 'set', p: part(t, SEAMED + n * TIMES.part, TIMES.part), clay: 3, on: 1 + n } : { doing: null, p: 1, clay: 3, on: 1 + w.parts.length };
-}
-
-// ---- How it is moved, in seconds. A piece that has been joined does not just come up: a wire is drawn through under it, and then it can be lifted. That leaves the scratches, the
-// slip and the torn seam behind, so while one pair of hands holds the piece up, another ribs them smooth. Then the new place is scored and slipped, as for any joint, and
-// the piece is pressed down there and its seam worked in.
-// joined: whether there is a base down yet, wipe: whether any of the scar is left to smooth, to: whether there is somewhere to go. Without that it is carried off.
-const MOVE = { cut: 0.7, lift: 0.4, carry: 1.1, wipe: 2.4, press: 1 };
-export function moveTimes({ joined = true, wipe = true, to = true } = {}) {
-  const loose = joined ? MOVE.cut + MOVE.lift : 0, smooth = loose + (joined ? 0.2 : 0), clean = smooth + (wipe ? MOVE.wipe : 0), score = Math.max(clean + 0.15, loose + MOVE.carry), slip = score + TIMES.score, press = slip + TIMES.slip, seam = press + MOVE.press;
-  return { joined, wipe, to, loose, smooth, clean, score, slip, press, seam, end: joined && to ? seam + TIMES.seam : joined ? Math.max(clean, loose + MOVE.carry) : clean };
-}
-// cut: how far the wire is through. up: 0 on the slab to 1 clear of it. go: how far it is on its way. smooth: how much of the scar is smooth again. join: as progress() has it, at the new place, or null.
-export function moving(t, m) {
-  const join = !m.joined || !m.to || t < m.score ? null : t < m.slip ? { doing: 'score', p: part(t, m.score, TIMES.score), clay: part(t, m.score + 0.12, TIMES.score - 0.2) } : t < m.press ? { doing: 'slip', p: part(t, m.slip, TIMES.slip), clay: 1 + part(t, m.slip, TIMES.slip) } : t < m.seam ? { doing: 'press', p: part(t, m.press, MOVE.press), clay: 2 } : { doing: 'seam', p: part(t, m.seam, TIMES.seam), clay: 2 + Math.max(0.01, part(t, m.seam, TIMES.seam)) };
-  return { cut: m.joined ? part(t, 0, MOVE.cut) : 0, up: m.joined ? part(t, MOVE.cut, MOVE.lift) : 0, go: m.joined ? part(t, m.loose, MOVE.carry) : 0, smooth: m.wipe ? part(t, m.smooth, MOVE.wipe) : t >= m.smooth ? 1 : 0, join };
-}
-// The way the rib goes over a scar: to and fro, a rib's width further each time. Only where there is still clay (`whole(x, z)`), so what has been dug away is left out. [[x, z, how far across it that is]]
-export function strokes({ x, z, r }, whole) {
-  const out = [], c = 0.765, s = 0.644, R = r + 0.2; let all = 0, back = false;
-  for (let u = -R + 0.2; u < R; u += 0.5, back = !back) { const half = Math.sqrt(R * R - u * u), n = Math.max(2, Math.round(half / 0.12)); for (let i = 0; i <= n; i++) { const v = (back ? -1 : 1) * half * (2 * i / n - 1), a = x + u * c - v * s, b = z + u * s + v * c; all++; if (whole(a, b)) out.push([a, b, (u + r + 0.75) / (2 * r + 1.1)]); } }
-  return out.length < all * 0.15 ? [] : out;
 }

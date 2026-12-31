@@ -28,6 +28,11 @@ describe('dying', () => {
   it('shrinks to nothing when it leaves nothing, and hides nothing that comes later', () => {
     const { actors, run } = scene(); actors.play([[cell(), die]]); expect(run(12).at(-1)).toEqual([0, 0]); actors.play([[cell(corpse)]]); expect(run(1)).toEqual([[0, 1]]);
   });
+  it('is pressed flat into the clay when it leaves nothing, and gives the shape it shares with others back untouched', () => {
+    const { actors, run } = scene(), mesh = () => { let m = null; for (const a of [...actors.all.values(), ...actors.leaving]) a.group.traverse((o) => { if (o.isMesh && o.geometry.type === 'BoxGeometry' || o.isMesh && o.geometry.attributes.position.count === 24) m ||= o; }); return m; };
+    const top = (m) => { const at = m.geometry.attributes.position, v = new THREE.Vector3(), ys = []; m.updateWorldMatrix(true, false); for (let i = 0; i < at.count; i++) ys.push(v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).y); return Math.max(...ys) - Math.min(...ys); }, m = mesh(), own = m.geometry, was = [...own.attributes.position.array]; actors.play([[cell(), die]]);
+    const high = []; for (let i = 0; i < 12; i++) { run(1); if (mesh()) high.push(top(mesh())); } expect(high.length).toBeGreaterThan(2); expect(Math.min(...high)).toBeLessThan(0.5 * high[0]); expect(m.geometry).toBe(own); expect([...own.attributes.position.array]).toEqual(was);
+  });
   it('leaves what was already next to it where it is, and puts it back in the middle afterwards', () => {
     const sword = { kind: 'object', name: 'long sword', cls: 'weapon', color: 6 }, { actors, terrain, run } = scene(), on = cell(sword); on.cell.stood = true;
     const item = () => terrain.squares.get(4 * 80 + 4).lying[0], body = () => [...actors.all.values(), ...actors.leaving][0]?.group.position;
@@ -48,5 +53,10 @@ describe('a hand that takes somebody off the map', () => {
     const { actors, terrain, run } = scene(), hero = { key: HERO, id: 1, hero: true, name: 'samurai', letter: '@', color: 15, size: 2, x: 5, y: 4 }; actors.play([[{ do: 'enter', who: hero }]]); run(6); let top = terrain.scene; while (top.parent) top = top.parent;
     const alive = () => { let n = 0; top.traverse((o) => { if (o.userData.alive) n++; }); return n; }, me = actors.all.get(HERO); expect(alive()).toBe(2);
     expect(actors.lift(HERO)).toBe(me); expect(alive()).toBe(1); expect(me.group.parent).toBeNull(); run(12); expect(alive()).toBe(1); expect([...actors.all.keys()]).toEqual([newt.key]); expect(actors.lift(HERO)).toBeNull();
+  });
+  it('turns into something else to the end before it is hit, unless a key is pressed', () => {
+    const forming = (a) => a.acts.some((k) => k.kind === 'change'), snake = { ...newt, name: 'garter snake', letter: 'S', color: 2 }, turn = [{ do: 'change', who: snake, cause: 'magic' }], blow = [{ do: 'attack', key: 7, target: 9, hit: true }], struck = (a) => a.acts.some((k) => k.kind === 'flinch');
+    const { actors, run } = scene(), a = actors.all.get(9); actors.play([turn, blow]); run(6); expect(forming(a)).toBe(true); expect(struck(a)).toBe(false); run(6); expect(forming(a)).toBe(false); expect(struck(a)).toBe(true);
+    const two = scene(), b = two.actors.all.get(9); two.actors.play([turn, blow]); two.run(3); expect(forming(b)).toBe(true); two.actors.play([]); expect(forming(b)).toBe(false); expect(b.who.name).toBe('garter snake');
   });
 });

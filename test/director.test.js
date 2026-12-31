@@ -32,6 +32,13 @@ describe('the director', () => {
     const level = (value) => ({ t: 'status', field: 'level', value: String(value) }), d = new Director(), grows = (e) => d.take(e).steps.flat().filter((c) => c.do === 'grow').map((c) => c.level);
     expect(d.take([{ t: 'clear' }, cell(5, 5, who(1, 'tourist')), level(14)]).steps[0]).toEqual([{ do: 'grow', level: 14 }]); expect(grows([level(14)])).toEqual([]); expect(grows([level(15)])).toEqual([15]); expect(grows([level(13)])).toEqual([13]);
   });
+  it('says why somebody is something else now: they grew up, the hero imagines it, or it was magic', () => {
+    const say = (text) => ({ t: 'message', text }), why = (d, ...events) => d.take(events).steps.flat().filter((c) => c.who?.key === 9).map((c) => [c.do, c.cause]), hazy = () => { const d = start(); d.take([{ t: 'gear', worn: {}, shape: { name: 'valkyrie', letter: '@', color: 15, size: 2 }, steed: null, flags: ['hallucinating'] }]); return d; };
+    expect(why(start(), cell(7, 5, who(9, 'crocodile')), say('The newt grows up into a crocodile!'))).toEqual([['change', 'growth']]);
+    expect(why(start(), cell(7, 5, who(9, 'crocodile')), say('The kitten grows up into a housecat.'))).toEqual([['change', 'magic']]);
+    expect(why(start(), cell(7, 5), cell(8, 5, who(9, 'red dragon')))).toEqual([['move', 'magic']]); expect(why(hazy(), cell(7, 5, who(9, 'red dragon')))).toEqual([['change', 'mind']]);
+    expect(why(start(), cell(7, 5), cell(8, 5, who(9, 'newt')))).toEqual([['move', undefined]]);
+  });
   it('flinches when the hero is hurt', () => { const d = start(); d.take([{ t: 'status', field: 'hp', value: '16' }]); expect(acts(d.take([{ t: 'status', field: 'hp', value: '12' }]))).toEqual(['hurt:1']); });
   it('jumps rather than walks across the map', () => { expect(start().take([cell(5, 5), cell(20, 9, who(1, 'valkyrie'))]).steps.flat().find((c) => c.do === 'move').far).toBe(true); });
   it('starts afresh on a new level', () => { const d = start(); expect(d.take([{ t: 'clear' }, cell(30, 3, who(1, 'valkyrie'))]).steps[0][0].do).toBe('reset'); expect(d.state.creatures.size).toBe(1); });
