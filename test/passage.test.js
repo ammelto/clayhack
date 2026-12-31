@@ -28,7 +28,7 @@ describe('two levels at once', () => {
   });
   it('leaves nothing of it behind once it has been put away, and uses its place for the next', () => {
     const { terrain, take, old } = both(); terrain.drop(); expect(terrain.kept).toBeNull(); expect(count(old)).toBe(0); expect(old.group.visible).toBe(false); expect(old.group.children.filter((o) => o.userData.alive)).toEqual([]);
-    const now = terrain.ground; terrain.keeping = true; take(room(5, 'main')); expect(terrain.ground).toBe(old); expect(terrain.kept.ground).toBe(now); expect(old.group.visible).toBe(true); terrain.drop();
+    const now = terrain.ground; terrain.keeping = true; take(room(5, 'main')); expect(terrain.ground).toBe(old); expect(terrain.kept.ground).toBe(now); expect(old.group.visible).toBe(false); terrain.drop(); expect(old.group.visible).toBe(true); expect(now.group.visible).toBe(false);      // never one on top of the other
   });
   it('lets nothing more come up on the clay while somebody looks at the map, and goes on from there after it', () => {
     const { stage, terrain: { crew } } = both(); stage.renderer = {}; let open = false, grown = 0; crew.paused = () => open; crew.grow = () => { grown++; }; crew.pose(1); const { now } = crew, n = grown; open = true; for (let t = 1; t < 9; t += 0.5) crew.pose(t); expect(crew.now).toBe(now); expect(grown).toBe(n);

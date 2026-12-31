@@ -23,7 +23,9 @@ export function modelsOf(won, plan) {
 }
 
 // b: the bench (tools.js), with every model on it. shape: what shapeOf gives. looks: what looksOf gives.
-export function furnish(b, { won, plan: p, shape, looks }) {
+export function furnish(b, about) { for (const _ of furnishing(b, about)); }
+// The same, but it stops after every few things, so that whoever asks can let the page draw in between.
+export function* furnishing(b, { won, plan: p, shape, looks }) {
   const { F, hx, hz, R0, rich, sign, size, spots, prizes, small, stands, burst, big } = p, { raise, inside, gap, box: [x0, z0, x1, z1] } = shape, mix = (u, v) => u + (v - u) * rich, r = dice(p.seed * 31 + 77), trim = b.plain(looks.metal), stone = (t) => b.plain(looks.wall.clone().lerp(looks.trim, t)), has = (vow) => p.vows.includes(vow);
   const at = (key, f) => { const was = b.now; b.now = key; const out = f(); b.now = was; return out; }, w = (x1 - x0) / 2, d = (z1 - z0) / 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
   // Whether a thing so wide has room on the floor of the court, or on the ground beside it.
@@ -31,11 +33,11 @@ export function furnish(b, { won, plan: p, shape, looks }) {
 
   // ---- on the ledges, whatever they slew; and an empty base for what there is no more of ----
   const many = won.slain.length + won.gone.length; for (const [x, y, z] of [...spots, ...small, ...prizes]) if (y < F + 0.05) b.take(x, z, 0.13, 'ledge'); for (const [x, y, z] of prizes) if (y < F + 0.3) for (const k of [0.4, 0.75, 1.1]) b.take(x, z + k, 0.13, 'view');      // and nothing before a prize
-  spots.forEach(([x, y, z, turn], i) => {
+  const slain = ([x, y, z, turn], i) => {
     const last = i - (spots.length - won.gone.length); if (last >= 0) return at(`gone ${last}`, () => { const geo = new T.CylinderGeometry(0.085, 0.1, 0.11, 24, 4), q = geo.attributes.position; for (let j = 0; j < q.count; j++) if (q.getY(j) > 0.05) q.setY(j, 0.03 + 0.05 * n3(q.getX(j) * 22, q.getZ(j) * 22, x, 1)); geo.computeVertexNormals(); b.add(geo, b.plain(0x6f6470), x, y + 0.05, z); });
     if (!has('pacifist')) return won.slain[i] && at(`statue ${i}`, () => b.statue(`foe ${won.slain[i].name}`, looks.statue, x, y - 0.006, z, size, turn));
     at(won.slain[i] ? `statue ${i}` : null, () => { const h = piece(b, 'bloom', size * (0.98 + 0.25 * r()), p.kept.all ? 0xffffff : PETALS[Math.floor(r() * 6)], b.gold, p.kept.all ? b.gold : undefined); h.position.set(x, y - 0.004, z); h.rotation.y = (r() - 0.5) * 0.9; b.g.add(h); });
-  });
+  }; for (const [i, spot] of spots.entries()) { slain(spot, i); yield; }
   // On the shelves a prize for every great deed, each on a base of the clay of this class; a cup for everything else they achieved; and a little stack of clay from every place they went.
   const on = (y) => (y < F + 0.05 ? y : y - 0.005), few = [...small]; let great = 0; won.cups.forEach((_, i) => {
     const deed = won.prizes[i], q = deed && prizes[great]; if (q) { great++; at(`cup ${i}`, () => { const [x, y, z] = q; b.spin([[0, -0.02], [0.19, -0.02], [0.2, 0.02], [0.17, 0.055], [0, 0.06]], stone(0.15), x, on(y), z, 40); b.stand(`prize ${deed}`, x, on(y) + 0.055, z, PRIZE - 0.05, cl((hx - x) * 0.06, -0.35, 0.35)); }); return; }
@@ -43,6 +45,7 @@ export function furnish(b, { won, plan: p, shape, looks }) {
   });
   won.clays.forEach((c, i) => { const q = few.shift(); if (q) at(`clay ${i}`, () => { const m = b.plain(colorOf(c)); for (let y = 0; y < 2; y++) for (let k = 0; k < 2 - y; k++) { const e = (k - (1 - y) / 2) * 0.115; b.box(q[0] + e - 0.052, q[0] + e + 0.052, on(q[1]) + y * 0.075 - 0.004, on(q[1]) + y * 0.075 + 0.073, q[2] - 0.07, q[2] + 0.07, m, 0.016); } }); });
 
+  yield;
   // ---- in the middle, the hero ----
   b.take(hx, hz, R0 + (burst ? 0.12 : 0), 'hero'); if (stands && b.models.hero) at('hero', () => {
     const top = p.rings * 0.085, me = b.models.hero.clone(), box = new T.Box3().setFromObject(b.models.hero), k = big / (box.max.y - box.min.y);
@@ -50,29 +53,35 @@ export function furnish(b, { won, plan: p, shape, looks }) {
     const body = new T.Group(); body.add(me); for (const s of ['weapon', 'shield']) if (b.models[s]) arm(me, (slot) => (slot === s ? b.specs.get(s) : null), false); if (has('nudist')) me.getObjectByName('shield')?.clear(); if (has('pacifist')) flower(b, me.getObjectByName('weapon')); me.updateMatrixWorld(true); settle(me); if (has('nudist')) wreath(b, me);
     body.scale.setScalar(k); body.position.set(hx, F + top - box.min.y * k - 0.004, hz); body.traverse((q) => { if (!q.isMesh) return; q.castShadow = q.receiveShadow = true; const m = q.material; if (m?.color) q.material = b.glaze(m.color.getHex(), 'survivor', { vertexColors: m.vertexColors, side: m.side }); }); b.g.add(body);
   });
+  yield;
   // Who it was, cut in the stone at the front. Whoever never read a word has left a thumb print there.
   const words = [won.name, won.fate].filter(Boolean).join(', '), mid = SIGN / 2 + 0.03, high = SIGN * 0.66; if (words) at('plate', () => {
     if (!has('illiterate')) { const pale = looks.wall.getHSL({}).l < 0.24, q = plaque([{ text: words }], sign.wide - 0.1, high, { size: high * 0.95, align: 'center', middle: true, bold: true, fine: 260, ink: pale ? '#f3dfb4' : '#3a2018' }); q.position.set(sign.x, mid, sign.z + 0.012); q.traverse((o) => { o.userData.alone = true; }); b.g.add(q); return; }
     const h = high * 1.1, geo = new T.PlaneGeometry(h * 0.9, h * 1.1, 120, 140), q = geo.attributes.position, col = new Float32Array(q.count * 3), c = new T.Color(); for (let j = 0; j < q.count; j++) { const x = q.getX(j) / (h * 0.36), y = q.getY(j) / (h * 0.48), e = Math.hypot(x, y), line = Math.sin(Math.hypot(x * 1.2, y + 0.35 + 0.2 * x * x) * 26), k = cl((1 - e) / 0.15); q.setZ(j, e < 1 ? 0.012 + 0.012 * line * k * k * (3 - 2 * k) : -0.03); c.copy(looks.wall).multiplyScalar(e < 1 ? 0.62 + (line > 0 ? 0.3 : 0) : 1).toArray(col, j * 3); } geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.computeVertexNormals(); b.add(geo, b.clay('print', () => { return b.plain(0xffffff, { vertexColors: true }); }), sign.x, mid, sign.z + 0.01);
   });
+  yield;
   // Along the top of that stone, from both ends, a rosette for every vow they kept.
   won.rosettes.forEach((_, k) => at(`rosette ${k}`, () => { const s = k % 2 ? 1 : -1, o = b.models.rosette.clone(), h = new T.Group(); h.add(o); h.scale.setScalar(0.72); h.rotation.x = -0.12; h.position.set(sign.x + s * (sign.wide / 2 - 0.02 - Math.floor(k / 2) * 0.27), SIGN + 0.155, sign.z - 0.17); b.fire(h); b.g.add(h); }));
 
+  yield;
   // ---- on the floor. What has its own place first, and then the rest, as near as it can come to where it would like to be ----
   const rest = (name, x, z, q, make, want = won.treasures.has(name)) => { if (!want) return; at(name, () => { let c = b.near(x, z, q, (u, v) => floor(u, v, q)); if (c) { make(c[0], F + raise(...c, 0.85), c[1]); return; } const s = x < mx ? -1 : 1; for (const [u, v] of [[mx + s * (w + 0.9), mz + 0.8], [mx - s * (w + 0.9), mz + 0.8], [mx + s * (w + 1.2), mz - d]]) if ((c = b.near(u, v, q, (e, f) => beside(e, f, q), 900))) { make(c[0], -0.01, c[1]); return; } }); };
   const pot = (h, q, m, line) => (x, y, z) => { const c = new T.SplineCurve(line.map(([u, v]) => new T.Vector2(u * q, v * h))); b.spin(c.getPoints(40).map((o) => [o.x, o.y]), m, x, y, z, 44); };
   const JR = mix(0.36, 0.62), jar = JR * 0.36, xj = R0 + jar + (burst ? 0.34 : 0.12); for (const [s, v, c, name] of [[-1, won.hp, 0xb8283a, 'health'], [1, won.power, 0x2d5fc0, 'power']]) { const h = JR * (0.4 + 0.6 * Math.sqrt(cl(v / 320))); const q = h * 0.36, jar = pot(h, q, b.plain(new T.Color(c).lerp(looks.wall, 0.25)), JAR); rest(name, hx + s * xj, hz + 0.05, q, (x, y, z) => { jar(x, y, z); b.spin([[q * 0.59, h * 0.955], [q * 0.4, h * 0.985], [0, h * 0.995]], b.glaze(c, 'liquid'), x, y, z, 32); }, true); }
   { const many = won.items.length, z = z1 - 0.3, wide = Math.min(mix(2, 3.6), many * 0.36, 2 * (w - 0.5)); won.items.forEach((_, i) => rest(`item ${i}`, mx + ((i + 0.5) / many - 0.5) * wide, z - Math.abs((i + 0.5) / many - 0.5) * 0.9, 0.12, (x, y, v) => b.stand(`item ${i}`, x, y, v, mix(0.19, 0.24), (r() - 0.5) * 0.4), true)); }
-  const front = hoard(b, p, shape, won, { floor, r });
+  yield; const front = hoard(b, p, shape, won, { floor, r });
+  yield;
   // What they found standing about, on a low step of its own.
   won.finds.slice(0, 4).forEach((f, i) => { const s = i % 2 ? 1 : -1; rest(`find ${i}`, mx + s * w * 0.72, mz + (i < 2 ? -0.35 : 0.45) * d, 0.26, (x, y, z) => { b.box(x - 0.25, x + 0.25, y - 0.12, y + 0.05, z - 0.24, z + 0.24, stone(0.4)); b.stand(f.kind, x, y + 0.045, z, f.kind === 'throne' ? 0.46 : 0.33, -s * 0.35); }, true); });
-  const urns = won.six.length; won.six.forEach((v, i) => { const s = i < urns / 2 ? -1 : 1, k = s < 0 ? i : urns - 1 - i, q = mix(0.1, 0.13); rest(`urn ${i}`, mx + s * (w - 0.3 - k * 0.08), mz + d * 0.15 + k * 0.32, q, pot((0.1 + 0.36 * Math.min(1.2, v / 25)) * mix(0.8, 1.1), q, b.plain(new T.Color(URNS[i % 6]).lerp(looks.wall, p.grade ? 0 : 0.35)), URN), true); });
+  yield; const urns = won.six.length; won.six.forEach((v, i) => { const s = i < urns / 2 ? -1 : 1, k = s < 0 ? i : urns - 1 - i, q = mix(0.1, 0.13); rest(`urn ${i}`, mx + s * (w - 0.3 - k * 0.08), mz + d * 0.15 + k * 0.32, q, pot((0.1 + 0.36 * Math.min(1.2, v / 25)) * mix(0.8, 1.1), q, b.plain(new T.Color(URNS[i % 6]).lerp(looks.wall, p.grade ? 0 : 0.35)), URN), true); });
   rest('shield', hx - R0 - 0.3, hz + 0.45, 0.2, armour, won.treasures.has('shield') || won.six.length > 0 || has('nudist')); rest('seats', mx - w * 0.8, front - 0.3, 0.2, tally, won.treasures.has('seats') || many > spots.length);
   for (let k = 0; k < won.chests; k++) { const s = mix(0.21, 0.28); rest(`chest ${k}`, hx + R0 + 0.5 + (k % 3) * s * 1.6, front + 0.1 - Math.floor(k / 3) * 0.4, s * 0.72, (x, y, z) => b.stand('chest', x, y, z, s, -0.12 - 0.1 * r())); }
+  yield;
   rest('hourglass', hx - R0 - 0.5, front + 0.1, mix(0.12, 0.16), (x, y, z) => { const h = (0.16 + 0.055 * log(won.turns)) * mix(0.85, 1.1), q = h * 0.3; for (const v of [0, h * 0.91]) b.spin([[0, 0], [q * 1.25, 0], [q * 1.25, h * 0.09], [0, h * 0.09]], trim, x, y + v, z, 32); const c = new T.SplineCurve([[q * 0.95, 0.09], [q, 0.24], [q * 0.55, 0.42], [q * 0.16, 0.5], [q * 0.55, 0.58], [q, 0.76], [q * 0.95, 0.91]].map(([u, v]) => new T.Vector2(u, v * h))); b.spin(c.getPoints(30).map((o) => [o.x, o.y]), b.plain(0xe8d3a0), x, y, z, 32); for (let k = 0; k < 3; k++) { const t = k * 2.094 + 0.5; b.add(new T.CylinderGeometry(q * 0.09, q * 0.09, h * 0.84, 10), trim, x + Math.cos(t) * q * 1.08, y + h / 2, z + Math.sin(t) * q * 1.08); } });
+  yield;
   rest('score', hx - R0 - 1, front, mix(0.2, 0.26), (x, y, z) => abacus(b, won.points, x, y, z, mix(0.34, 0.46), trim, 0.14));
   rest('words', hx + R0 + 0.2, z1 - 0.7, 0.13, (x, y, z) => b.stand('scroll', x, y, z, mix(0.16, 0.2), -0.3)); rest('scores', hx - R0 - 0.2, z1 - 0.7, 0.14, (x, y, z) => b.stand('book', x, y, z, mix(0.17, 0.21), 0.3)); rest('odds', hx - R0 - 1.3, front - 0.4, mix(0.17, 0.21), (x, y, z) => b.stand('box', x, y, z, mix(0.23, 0.29), 0.2));
-  if (p.rainbow) dress(b, { won, p, shape, looks, r, at, beside, floor });
+  yield; if (p.rainbow) dress(b, { won, p, shape, looks, r, at, beside, floor });
 
   // Their armour, propped against a block; and for whoever wore none, a leaf.
   function armour(x, y, z) {

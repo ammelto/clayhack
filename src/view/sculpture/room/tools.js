@@ -40,8 +40,9 @@ export class Bench {
   near(x0, z0, r, ok, most = 260, step = 0.06) { for (let i = 0; i < most; i++) { const t = i * 2.4, d = step * Math.sqrt(i), x = x0 + Math.cos(t) * d, z = z0 + Math.sin(t) * d; if (this.free(x, z, r) && ok(x, z)) { this.take(x, z, r); return [x, z]; } } return null; }
 
   // Every group's meshes of one clay become one mesh. What is moved by itself later has `alone`.
-  bake() {
-    for (const g of this.groups.values()) {
+  bake() { for (const _ of this.baking()); }
+  *baking() {
+    for (const g of this.groups.values()) { yield;
       g.updateMatrixWorld(true); const by = new Map(), gone = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.userData.alone || !o.visible) return; const key = `${o.material.uuid} ${o.castShadow}`; if (!by.has(key)) by.set(key, []); by.get(key).push(o); });
       for (const list of by.values()) { if (list.length < 2) continue; const m = new T.Mesh(joined(list, list[0].material.vertexColors, g), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; this.own.add(m.geometry); gone.push(...list); g.add(m); } for (const o of gone) o.removeFromParent();
     }

@@ -54,7 +54,7 @@ const STRIP = 10, strip = (x) => Math.floor(x / STRIP);
 class Tiles {
   constructor(ground, mesh, most = STRIP * ROWS, liquid = null, sort = 'plain') {
     if (liquid) flowing(mesh.material, liquid); this.ground = ground; this.most = most;
-    this.mesh = new THREE.InstancedMesh(mesh.geometry, liquid ? mesh.material : elsewhere(mesh.material, sort, ground.u), most); this.mesh.count = 0;
+    this.mesh = new THREE.InstancedMesh(mesh.geometry, liquid ? mesh.material : elsewhere(mesh.material, sort, ground.u), most); this.mesh.count = 0; this.mesh.setColorAt(0, C.set(0xffffff));      // with a colour for each from the start: a shader without them would be made for nothing
     this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.slots = new Map(); this.squares = [];
     if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; ground.group.add(this.mesh);
   }
@@ -117,7 +117,7 @@ export class Terrain {
     this.cell = (x, y) => (x < 0 || x >= COLS ? undefined : this.known.get(y * COLS + x));
     this.at = (x, y) => { const c = this.known.get(y * COLS + x); return !c || c.terrain.unknown || x < 0 || x >= COLS ? null : { sym: c.terrain.sym, thing: c.thing }; };
     this.near = SOUTH; this.round = false;      // round: the camera is not where it is as a rule, so other walls than those south of a floor are in the way
-    this.perched = new Set(); this.use(new Ground(this, worked)); this.crew = new Crew(this); this.dressUp(); stage.onPose.push((t) => { this.goRound(); flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.crew.pose(t); this.slab.pose(); });
+    this.perched = new Set(); this.use(new Ground(this, worked)); this.crew = new Crew(this); stage.onFrame?.push(() => this.crew.think(5)); this.dressUp(); stage.onPose.push((t) => { this.goRound(); flow.time.value = (stage.calm ? 0.3 : 1) * t; flow.glow.value = 0.35 + 0.65 * stage.dark; this.cull(); this.move(t); this.makeRoom(); this.turnFlats(); this.live(t); this.crew.pose(t); this.slab.pose(); });
   }
 
   use(ground) { this.ground = ground; this.scene = ground.group; this.tiles = ground.tiles; this.crowds = ground.crowds; this.slab = ground.slab; this.slab.facing(this.near); if (this.crew) this.slab.root.add(this.crew.root); ground.group.visible = true; }
@@ -127,12 +127,12 @@ export class Terrain {
   leave(place) {
     const s = this.stage; if (!this.keeping || place == null || place === this.memory.place || !this.known.size) return null; this.keeping = false; this.drop();
     this.hurry(); const reach = s.reach; s.reach = COLS; this.slab.pose(); this.cull(); this.picture(); s.reach = reach;
-    this.kept = { ground: this.ground, squares: this.squares, fires: s.fires, night: s.scene.fog?.color.clone(), at: s.at.clone(), actors: [], hero: null }; this.crew.forget(); this.use(this.spare || new Ground(this, wear())); this.spare = null;
+    this.kept = { ground: this.ground, squares: this.squares, fires: s.fires, night: s.scene.fog?.color.clone(), at: s.at.clone(), actors: [], hero: null }; this.crew.forget(); this.use(this.spare || new Ground(this, wear())); this.spare = null; this.scene.visible = false;      // until its slab is brought in (passage.js), or the way there is not shown after all (drop)
     this.squares = new Map(); this.decor = new Map(); this.movers = new Map(); s.fires = new Map(); useTool(toolOf(), this.ground.u); return this.kept;
   }
   // It is out of sight.
   drop() {
-    const k = this.kept; if (!k) return; this.kept = null; const g = this.spare = k.ground; g.bend(0); for (const sq of k.squares.values()) for (const o of sq.props) this.scrap(o); for (const a of k.actors) a.away(); for (const t of g.all) t.empty(); g.group.position.set(0, 0, 0); g.group.visible = false;
+    const k = this.kept; if (!k) return; this.kept = null; this.scene.visible = true; const g = this.spare = k.ground; g.bend(0); for (const sq of k.squares.values()) for (const o of sq.props) this.scrap(o); for (const a of k.actors) a.away(); for (const t of g.all) t.empty(); g.group.position.set(0, 0, 0); g.group.visible = false;
   }
   // Nothing is still on its way: all of it is as it is going to be.
   hurry() {

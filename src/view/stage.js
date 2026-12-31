@@ -28,7 +28,7 @@ export class Stage {
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.dial = new Dial(); this.play = 1; this.lead = null; this.covered = false; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.dial = new Dial(); this.play = 1; this.lead = null; this.covered = false; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.onFrame = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.following = false; this.close = 0; this.angle = this.angleGoal = this.tip = this.tipGoal = this.pace = 0; this.trailing = false; this.wake = []; this.backs = 0; this.rest = this.kept = null;      // play: where the dial was last at rest in the game. lead(dt): the map, while it has the dial. covered: it hides all there is. following: the camera goes along right behind the hero, or is on its way there. close: how far on that way it is. angle, tip: how far it is round the hero, and up or down, from where it is as a rule. trailing: it is coming round by itself, and pace: how fast. wake: the last two ways the hero went, as where the camera would be for each. backs: how many steps they have just taken towards it. rest: where it was before it followed them. kept: the last step the player asked for
     this.lens = clayLens(r, this.scene, this.camera, lensAt(0));
     this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.awake = false;      // awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
@@ -140,11 +140,13 @@ export class Stage {
     const away = this.at.distanceTo(this.goal), moving = away > 0.002;
     if (moving) { if (away > 12) this.at.copy(this.goal); else this.at.lerp(this.goal, 1 - Math.exp(-dt * GLIDE)); }
     const round = this.angleGoal - this.angle, tip = this.tipGoal - this.tip, orbiting = Math.abs(round) + Math.abs(tip) > 1e-4; if (orbiting) { const k = this.calm ? 1 : 1 - Math.exp(-dt * ORBIT); if (this.trailing && !this.calm) this.comes(dt); else this.angle = Math.abs(round) < 0.001 ? this.angleGoal : this.angle + round * k; this.tip = Math.abs(tip) < 0.001 ? this.tipGoal : this.tip + tip * k; }
-    if (pose) {
+    if (!pose) for (const f of this.onFrame) f();      // what can be done between two poses
+    else {
       const late = this.hourGoal - this.hour; if (late) { const most = HASTE / FPS; this.hour = Math.abs(late) < most ? this.hourGoal : this.hour + Math.sign(late) * most; this.mood(this.flags || []); }
       this.frame = frame; boil(this.shot?.dry ? 0 : frame);      // clay that nobody is working on, and that is not alive, keeps its fingerprints
       // `stale`: the clay changed all at once (terrain.js), so what was posed before it is posed again. No picture is ever half one level and half the next.
       for (let n = 0; n < 2; n++) { this.stale = false; for (const f of this.onPose) f(frame / FPS, frame); if (!this.stale) break; }
+      if (this.guest) return;      // the picture was just lent to somebody, who has yet to say where it is seen from
       this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + LAMP * this.dream.amount);
       this.light(frame); this.shot?.light?.(frame);
       if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }

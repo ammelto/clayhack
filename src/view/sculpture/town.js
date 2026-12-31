@@ -40,13 +40,17 @@ export class Towns {
   look() {
     const { cave } = this, near = cave.pieces.filter((p) => p.world && p.dots > FROM[1]).sort((a, b) => b.dots - a.dots), count = [0, 0, 0], how = new Map(); for (const p of near) { let q = p.dots > FROM[2] ? 2 : 1; while (q && count[q] >= MANY[q]) q--; count[q]++; if (q) how.set(p, q); }
     const key = [...how].map(([p, q]) => `${p.id}:${q}`).join(); if (key === this.worn) return false; let waits = false; for (const p of [...how.keys()]) if (p.world.names.map((n) => this.model(n)).some((m) => !m.made)) { how.delete(p); waits = true; }
+    // The copies are made a few at a time, and shown once the graphics card knows them. Until then those floors stay as they were cut.
+    const t = performance.now(); for (const [p, q] of [...how]) for (const name of p.world.names) { const set = this.sets.get(`${name}/${q}`); if (set && cave.ready(set)) continue; const m = this.model(name); if (!m.cuts[q]) { if (!cave.hurry && performance.now() - t > 6) { how.delete(p); waits = true; break; } m.cuts[q] = lighter(m.made, CELLS[q] * (name.startsWith('own:') ? LARGE : 1), m.dyed); } if (!set) this.make(`${name}/${q}`, m.cuts[q], q, 4); if (!cave.ready(this.sets.get(`${name}/${q}`))) { how.delete(p); waits = true; } } if (waits) cave.changed();
     for (const p of cave.pieces) if (p.world) { p.built = how.has(p); cave.shut(p); }
     const want = new Map(); for (const [p, q] of how) p.world.names.forEach((name, n) => { const id = `${name}/${q}`; if (!want.has(id)) want.set(id, { name, q, list: [] }); want.get(id).list.push([p, n]); });
     for (const [id, set] of this.sets) if (!want.has(id)) set.visible = false;
     for (const [id, { name, q, list }] of want) {
-      const total = list.reduce((a, [p, n]) => a + p.world.by[n].length, 0), m = this.model(name); let set = this.sets.get(id); if (!set || set.userData.room < total) { if (set) { set.removeFromParent(); set.dispose(); } const g = (m.cuts[q] ||= lighter(m.made, CELLS[q] * (name.startsWith('own:') ? LARGE : 1), m.dyed)), room = Math.ceil(total * 1.4) + 4; set = new THREE.InstancedMesh(g, g.groups.length ? [this.clay, this.glaze] : this.clay, room); set.userData.room = room; set.castShadow = q > 1; set.receiveShadow = true; set.frustumCulled = false; this.sets.set(id, set); cave.root.add(set); set.setColorAt(0, C.set(0xffffff)); }
+      const total = list.reduce((a, [p, n]) => a + p.world.by[n].length, 0), m = this.model(name); let set = this.sets.get(id); if (set.userData.room < total) set = this.make(id, m.cuts[q], q, Math.ceil(total * 1.4) + 4);
       let k = 0; for (const [p, n] of list) for (const i of p.world.by[n]) { set.instanceMatrix.array.set(p.world.at.subarray(i * 16, i * 16 + 16), k * 16); set.setColorAt(k++, C.fromArray(p.world.tint, i * 3)); } set.count = k; set.visible = true; set.instanceMatrix.needsUpdate = set.instanceColor.needsUpdate = true;
     } this.worn = waits ? '' : key; return true;
   }
+  // Room for so many copies of one of them. None is there yet.
+  make(id, g, q, room) { const old = this.sets.get(id); if (old) { old.removeFromParent(); old.dispose(); } const set = new THREE.InstancedMesh(g, g.groups.length ? [this.clay, this.glaze] : this.clay, room); set.userData.room = room; set.castShadow = q > 1; set.receiveShadow = true; set.frustumCulled = false; set.visible = false; set.count = 0; this.sets.set(id, set); this.cave.root.add(set); set.setColorAt(0, C.set(0xffffff)); return set; }
   done() { for (const s of this.sets.values()) { s.removeFromParent(); s.dispose(); } for (const m of this.models.values()) for (const g of m.cuts) g?.dispose(); this.clay.dispose(); this.glaze.dispose(); }
 }

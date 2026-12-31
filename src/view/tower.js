@@ -11,6 +11,7 @@ import { meadow } from '../game/meadow.js';
 import { turf } from '../models/bodies/lawn.js';
 import { decorNamed, sceneryNamed } from '../models/registry.js';
 import * as shelf from '../models/shelf.js';
+import { turn, warm } from './warm.js';
 import { COLS, ROWS } from '../protocol.js';
 import { onTable } from './daylight.js';
 import { Journey } from './journey.js';
@@ -179,10 +180,12 @@ export class TowerView {
     for (const j of plan.joins) this.beads(j); if (this.shop) this.setTable(game);
     this.over = false; this.shift = null; this.turn = this.land.flow * TURN; this.tilt = this.lean = TILT; this.yaw = quick || calm.matches ? this.turn : this.turn * 0.1; this.fresh = true; this.choose(chosen); this.at.copy(this.goal); this.span = quick ? 0 : this.spanGoal * 0.72; this.wake();
   }
-  // The workshop is a lot to make and to draw for the first time, and that is not to be waited for on the way to the map: it is done once beforehand, out of sight.
-  prepare(atlas) {
+  // The workshop is a lot to make and to draw for the first time, and that is not to be waited for on the way to the map: it is done once beforehand, out of sight, and a little at a time. Whoever opens the map meanwhile just goes on from there.
+  async prepare(atlas) {
     const l = this.now; if (this.readied || this.open || !this.renderer || !this.w || !l || !this.spot) return; this.readied = true;
-    const floor = { level: l.level, index: null, n: 1, title: 'Level 1', note: '', lines: [], here: true, blank: false, old: false, dungeon: 'The Dungeons of Doom', col: 0, row: 1 }; this.build({ floors: [floor], joins: [] }, atlas, 0, { quick: true }); this.study(true, true); this.span = this.spanGoal; this.at.copy(this.goal); this.stock(); this.look(); this.renderer.render(this.scene, this.camera); this.close();
+    const floor = { level: l.level, index: null, n: 1, title: 'Level 1', note: '', lines: [], here: true, blank: false, old: false, dungeon: 'The Dungeons of Doom', col: 0, row: 1 }; plan = { floors: [floor], joins: [] }, over = () => this.plan !== plan, rest = async () => { this.open = false; await turn(); return over(); };
+    this.build(plan, atlas, 0, { quick: true }); this.study(true, true); this.span = this.spanGoal; this.at.copy(this.goal); if (await rest()) return; this.stock(); this.look(); if (await rest()) return;
+    await warm(this.renderer, this.scene, { into: null, over }); if (!over()) this.close();
   }
   // The table is the one in the game, seen from further off: whatever lies on it is just as far from the slab that is being worked on. The workshop is around it.
   setTable(game = null) {
