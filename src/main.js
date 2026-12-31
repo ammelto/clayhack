@@ -21,7 +21,7 @@ import { kinOf, roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
 import { Belt } from './game/belt.js';
 import { Spells, signOf } from './game/spells.js';
-import { settings, touch } from './settings.js';
+import { settings, teaching, touch } from './settings.js';
 import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
@@ -30,6 +30,7 @@ import { Cast, Chooser } from './ui/chooser.js';
 import { Drawers } from './ui/drawer.js';
 import { Dialogs } from './ui/dialogs.js';
 import { graphics } from './ui/graphics.js';
+import { dies, fateful, lives } from './ui/bench/asking.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { BeltPanel } from './ui/belt.js';
@@ -55,7 +56,7 @@ import { Quick } from './ui/quick.js';
 import { Gamepad } from './ui/controls/gamepad.js';
 import { move, reachable } from './ui/focus.js';
 import { Wheel } from './ui/wheel.js';
-import { DELTA, RING, ahead, asksWay, begins, sector, stepKey } from './ui/controls/schemes.js';
+import { DELTA, RING, ahead, asksWay, begins, sector, stepKey, wayKeys, waysIn } from './ui/controls/schemes.js';
 import { TowerMap } from './ui/tower.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
@@ -114,7 +115,7 @@ function aboutThing(item, side, near) {
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); actors.kin = kin; titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); map.game = stage; stage.lead = (dt) => map.drive(dt); map.onBack = () => { stage.goes(false); settings.set('view', 'third'); }; heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.claim = () => atlas.claim; terrain.crew.paused = () => !!map.box; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); actors.kin = kin; titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); map.game = stage; stage.lead = (dt) => map.drive(dt); map.onBack = () => { stage.goes(false); settings.set('view', 'third'); }; heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.claim = () => atlas.claim; terrain.crew.paused = () => !!map.box || stage.stands; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -138,7 +139,7 @@ const CHOICES = { disclose: '+i +a +v +g +c +o', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // NetHack lays the hero's own things aside for the length of its tutorial, and no file of its has them: whoever went on from the middle of it would come out
-// without them. So a tutorial that was left starts over instead, with the same hero. Nothing is lost by it but a few steps.
+// without them. So a tutorial that was left starts over instead, with the same hero, or the game does without one if it has been switched off since. Nothing is lost by it but a few steps.
 const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = false;
 async function leaveTutorial() { session.stop(); session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); await storage.saveGame(record({})); await title(); }
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
@@ -166,13 +167,14 @@ function climb(ask) {
 // The hands in a game belong to whoever made that hero. An old save may not say who that was.
 hired(() => { const role = atlas.begun?.role || playing?.role; return role ? roleOf(role).model : null; });
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
-  finale.close(); playing = options; moves = 0; half = false; useDigits(false);
+  rouse(); finale.close(); playing = options; moves = 0; half = false; useDigits(false);
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
   director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
-    onAnswer: (ask, a) => { if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
+    onAnswer: (ask, a) => { if (lives(ask, a)) { actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
     onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
     turn(m) {
+      if (fateful(m.ask)) waiting = [];      // a key that was meant for the fight does not answer this
       if (document.body.dataset.screen === 'loading') show('play');
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
       if (wires.game === session) { const said = (e) => e.t === 'message'; actors.play(director.take(m.events.filter((e) => !said(e))).steps); hud.status(); textMap.draw(director.state, null); wires.hear(m.ask, m.events.filter(said).map((e) => e.text)); return; }      // somebody is at the options, in the box on the kiln
@@ -191,7 +193,10 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !belt.job && !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
       const l = loot.step(m.ask, { hp: +director.state.status.hp, messages }); if (l?.answer) { session.answer(l.answer); return; }
       const own = window.clayBench?.asked(m.ask); if (own) { session.answer(own.answer); return; }
-      if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || among(m.ask, extras)); if (loot.on && !l?.hold && box.el) { $('dialog').prepend(box.behind()); $('dialog').classList.add('open'); } view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through || (dialogs.open?.tablet && !document.body.dataset.pad)) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
+      const put = () => { if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || among(m.ask, extras)); if (loot.on && !l?.hold && box.el) { $('dialog').prepend(box.behind()); $('dialog').classList.add('open'); } view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through || (dialogs.open?.tablet && !document.body.dataset.pad)) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]); };
+      // The hero is dead. That is seen first: they sink down, and the light that was only imagined goes out. Then comes the question.
+      if (dies(m.ask)) { later = null; falls = m.ask; const shown = () => { if (falls !== m.ask) return; falls = null; if (session?.ask === m.ask) put(); }; actors.slump(shown, () => { wake(true); sound.play('clay_die', 70); }); let seen = -1, rounds = 0; const clock = () => { if (falls !== m.ask) return; if (stage.time === seen || !actors.death || ++rounds > 4) shown(); else { seen = stage.time; setTimeout(clock, 4000); } }; clock(); return; }      // the clock is for a page where nothing is drawn, because nobody sees it, or should anything else keep the hero from getting there
+      put();
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
       else if (waiting.length) press(waiting.shift());
@@ -201,32 +206,39 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = { ...keep, ...kept }); },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = { ...keep, ...m.keep }); },
     async onOver(m) {
+      falls = null;
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
       if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); book.close(); panel.close(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
     },
-    onCrash(m) { if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
   const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
 }
 
+// Awake, the dungeon is only clay on a table. From the hero on the dream blows away, or comes back to them (view/waking.js).
+const FOG = 0.95;      // when it gets to the hero, in seconds: then they rise, and are up when it is gone (INWARD, RISES)
+let falls = null;      // falls: the question that waits until the hero is down. Until then nothing answers it, and until they are back nobody plays on
+const wake = (on) => { if (stage) { stage.spent = on; const at = on && actors.all.get(HERO)?.group.position; if (at) stage.heart.copy(at); stage.dirty = true; } };
+const rouse = () => { falls = null; stage?.dreaming(true); actors?.revive(); };      // nobody is dead any more, whatever comes next
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m) {
   reading.close();
-  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); it?.settle(); let me = it?.me?.clone(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level, kin: spec.kin })).clone();
-  await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
+  const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); const limp = !!actors.death?.body; let me = actors.model(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level, kin: spec.kin })).clone();
+  if (!limp) await new Promise((ok) => setTimeout(ok, 900)); if (session) return;      // long enough to see what did it
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas }; inWords(earned({ ...ended, scores }).treasures); const gone = actors.lift(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
-  finale.play({ ...ended, scores }, { hero: me, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
+  finale.play({ ...ended, scores }, { hero: me, limp, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
 }
-const emptied = () => { actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
+const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-async function title(note = '', first = false) { reading.close(); trip = null; map.clear(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; $('savedAbout').textContent = learning(saved?.about) ? 'The tutorial, from the beginning' : saved?.about || ''; $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(first ? { focusVisible: false } : {}); }      // first: the page has just been opened, and nobody has touched a key yet, so there is no ring round it
+const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') tellSaved(); });
+async function title(note = '', first = false) { reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await Promise.all([storage.loadGame(), storage.loadKeep()]); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(first ? { focusVisible: false } : {}); }      // first: the page has just been opened, and nobody has touched a key yet, so there is no ring round it
 
 function press(k) {
-  if (!session) return; if (map.away) { map.skip(); return; }
+  if (!session || falls || stage?.returns) return; if (map.away) { map.skip(); return; }
   if (dialogs.open) { dialogs.key(k); return; }
   if (!session.ask) { if (waiting.length < 6) waiting.push(k); return; }
   if (session.ask.kind === 'command') half = k !== '\x1b' && begins(k); bag.asked = k; session.answer({ key: k });
@@ -243,7 +255,7 @@ function act(a) {
 }
 // A square was chosen. `right` is the right mouse button, or a long touch: what can be done there, or in the classic scheme a look.
 function at(sq, right) {
-  const ask = session?.ask; if (!ask) return; if (asksWay(ask)) { const k = right ? '\x1b' : wayTo(sq); if (k) press(k); return; }
+  const ask = session?.ask; if (!ask || falls || stage?.returns) return; if (asksWay(ask)) { const k = right ? '\x1b' : wayTo(sq); if (k) press(k); return; }
   if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => at(sq, right)); return; }
   if (dialogs.open?.through && ask.kind === 'pause') { dialogs.open.click(); return; } if (!sq) return; if (dialogs.open) { dialogs.open.click?.(sq); return; }
   if (!(sq.x > 0 && sq.x < 80 && sq.y >= 0 && sq.y < 21)) return; const { x, y } = sq, menu = right && settings.get('controls') === 'clayhack';
@@ -274,7 +286,7 @@ function touched(x, y) {
 const tray = (on) => { document.body.dataset.tray = on; $('trayButton').setAttribute('aria-expanded', on); }, trayed = () => document.body.dataset.tray === 'true'; $('trayButton').onclick = () => tray(!trayed()); $('tools').addEventListener('click', () => tray(false));
 const fingers = new Fingers({
   thumb, walks: () => { tray(false); return playable(); }, zoom: zoomed, grip: (on) => stage?.dial.grip(on), twist: (a) => looked(a, 0),
-  look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
+  look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(actors.ways.square(e.clientX, e.clientY) || touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
 });
 const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind === 'command' && !dialogs.open) press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
 // Safari takes a finger that comes in from the side of the screen for one that wants to go back to the last page. On the dungeon, the map and the rack it does not.
@@ -284,11 +296,14 @@ const handy = () => { if (!touch.matches) return; quick.tell(director.state); $(
 if (stage) picture($('corner').querySelector('img'), { kind: 'object', name: 'sack', cls: 'tool', color: 3 });
 const looked = (dx, dy) => { if (playable()) stage.swing(dx, dy); };
 const pointer = new Pointer($('view'), {
-  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, look: looked, fingers,
+  act: (e, right) => { if (map.away) map.skip(); else at(actors.ways.square(e.clientX, e.clientY) || squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, look: looked, fingers,
 });
 // What a point of the window shows. From behind the hero everybody is so big that their heads are over other squares, so there a click on somebody means them.
 function squareAt(x, y) { return (stage.following && stage.bodyAt(x, y, (i, j) => actors.tall(i, j))) || stage.squareAt(x, y); }
-// "In what direction?" Towards the square that was clicked.
+// "In what direction?" The arrows round the hero (view/ways.js), and the one under the mouse.
+if (actors) actors.ways.asked = () => { const ask = session?.ask; return playable() && asksWay(ask) ? { ways: waysIn(ask.query).ways, keys: touch.matches || document.body.dataset.pad ? null : wayKeys(settings.get('controls')) } : null; };
+$('view').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && actors) $('view').style.cursor = actors.ways.on && actors.ways.hover(e.clientX, e.clientY) ? 'pointer' : ''; });
+// Towards the square that was clicked.
 function wayTo(sq) {
   const me = director.state.cursor; if (!sq || !me) return null; const dx = sq.x - me.x, dy = sq.y - me.y;
   return dx || dy ? stepKey(sector(dx, dy), false) : '.';
@@ -328,7 +343,7 @@ let then = null, warning = null; const ask = (go) => { if (!saved) { go(); retur
   const w = tag.offsetWidth, h = tag.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, from.left + from.width * 0.6)), y = Math.max(8, from.top - h - 34); Object.assign(tag.style, { left: `${x}px`, top: `${y}px`, translate: 'none' }); warning.draw([[from.left + from.width / 2, from.top + 9, x + HOLE_AT, y + HOLE_AT]]); }; $('play').onclick = () => ask(() => choose());
 $('titleScreen').onclick = (e) => { if (e.target !== $('titleScreen') || !small()) return; const n = titleSet.who(e.clientX, e.clientY); if (n !== null) choose(n, true); };
 $('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
-$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, lessons: settings.get('controls') === 'classic' ? undefined : 'clayhack' }) : begin(saved.options || {}, saved));
+$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching() }) : begin(saved.options || {}, saved));
 let signup = null;      // the clipboard with the best games on it
 $('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
@@ -388,6 +403,7 @@ function scores() {
 // Settings that belong to this browser.
 const extras = [{ name: 'textmap', about: 'the map in letters', get on() { return !!settings.get('text'); }, flip() { settings.set('text', !settings.get('text')); letters(); } }];      // ours, among NetHack's options (extras.js)
 const letters = () => { const on = !!settings.get('text'); textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
+$('showTutorial').checked = settings.get('tutorial'); $('showTutorial').onchange = (e) => settings.set('tutorial', e.target.checked);
 $('showStairs').checked = settings.get('stairs'); $('showStairs').onchange = (e) => settings.set('stairs', e.target.checked);
 // The settings are on the kiln, in the class. From the rack the camera goes over there; from a dungeon one is simply there, and back again afterwards.
 // NetHack's own options, inside that box (ui/wiring.js). Only a game can say what they are and change them: the one that is being played, or, on the title, one that is begun for it, which nobody sees and which is not kept. What was changed is for the next games too.

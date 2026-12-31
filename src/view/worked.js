@@ -14,6 +14,8 @@ const nothing = floats(new Uint16Array(4), 1, 1, THREE.RGBAFormat);
 // All of it for one level. While the hero is on the stairs there are two to be seen (Ground in terrain.js), and each has its own.
 export const wear = () => ({ uDents: { value: nothing }, uStains: { value: nothing }, uDamp: { value: floats(new Uint16Array(wet.length), COLS, ROWS, THREE.RGFormat) }, uTool: { value: 0 } });
 export const worked = wear();
+// How real the clay is: 0 in the dream, 1 when nobody dreams it (waking.js). Then the tiles have the colours of the dough on the map: what theirs are multiplied by for that is in uWalls and uFloors.
+export const real = { uReal: { value: 0 }, uWalls: { value: new THREE.Color(1, 1, 1) }, uFloors: { value: new THREE.Color(1, 1, 1) } };
 export const useTool = (name, u = worked) => { u.uTool.value = Math.max(0, TOOLS.indexOf(name)); };
 export function soak(cells, u = worked) { const t = u.uDamp.value, half = t.image.data; damp(cells, COLS, ROWS, wet); for (let i = 0; i < wet.length; i++) half[i] = THREE.DataUtils.toHalfFloat(wet[i]); t.needsUpdate = true; }
 
@@ -103,7 +105,7 @@ export class Pictures {
 // How far up or down the clay is at a point of the picture of the dents. A tile is only so thick.
 export const UNEVEN = 'float uneven(vec2 dents){ return max(dents.r + dents.g, -0.17); }';
 const SHARED = /* glsl */`${UNEVEN}
-uniform sampler2D uDents; uniform sampler2D uStains; uniform sampler2D uDamp; uniform float uTool; varying vec3 vMap; varying vec3 vFace;
+uniform float uReal; uniform vec3 uWalls; uniform vec3 uFloors; uniform sampler2D uDents; uniform sampler2D uStains; uniform sampler2D uDamp; uniform float uTool; varying vec3 vMap; varying vec3 vFace;
 vec2 onMap(vec3 p){ return vec2((p.x + 0.5) / ${COLS}.0, (p.z + 0.5) / ${ROWS}.0); }
 `;
 // Looks up a dent softly: red is the ground, green what is pressed into it. Straight lines from point to point would show as facets from close by.
@@ -133,10 +135,10 @@ float tooled(float u, float v){
 const LOOK = {
   floor: /* glsl */`
 { vec2 uv = onMap(vMap), dampness = texture2D(uDamp, uv).rg; vec2 dents = dentAt(uv); float up = smoothstep(0.35, 0.8, vFace.y), dent = uneven(dents) * up; vec4 stain = texture2D(uStains, uv) * up;
-  diffuseColor.rgb = diffuseColor.rgb * (1.0 - stain.a) + stain.rgb; dents *= up * 9.0; diffuseColor.rgb *= max(0.52, 1.0 + clamp(dents.r, -0.34, 0.12) + clamp(dents.g, -0.34, 0.12)); workedH = dent; WEATHER }`,
+  diffuseColor.rgb *= mix(vec3(1.0), uFloors, uReal * smoothstep(-0.02, 0.06, diffuseColor.r - diffuseColor.b)); diffuseColor.rgb = diffuseColor.rgb * (1.0 - stain.a) + stain.rgb; dents *= up * 9.0; diffuseColor.rgb *= max(0.52, 1.0 + clamp(dents.r, -0.34, 0.12) + clamp(dents.g, -0.34, 0.12)); workedH = dent; WEATHER }`,
   wall: /* glsl */`
 { vec2 dampness = texture2D(uDamp, onMap(vMap)).rg; vec3 n = abs(vFace); float side = smoothstep(0.6, 0.3, n.y) * smoothstep(0.75, 0.95, max(n.x, n.z)), h = tooled(n.x > n.z ? vMap.z + 40.0 : vMap.x + 10.0, vMap.y) * side;
-  diffuseColor.rgb *= 1.0 + clamp(h * 9.0, -0.28, 0.1); workedH = h; WEATHER }`,
+  diffuseColor.rgb *= mix(vec3(1.0), uWalls, uReal) * (1.0 + clamp(h * 9.0, -0.28, 0.1)); workedH = h; WEATHER }`,
 };
 const WEATHER = /* glsl */`
   float wetness = smoothstep(0.05, 0.75, dampness.r + 0.3 * clayNoise(vec3(vMap.xz * 2.1, vMap.y)) * dampness.r), dryness = smoothstep(0.1, 0.8, dampness.g);
@@ -150,7 +152,7 @@ export function work(material, sort = 'plain') {
   material.onBeforeCompile = (s, r) => {
     compile(s, r); const put = (part, a, b) => { if (!s[part].includes(a)) throw new Error(`worked: no ${a}`); s[part] = s[part].replace(a, b); };
     put('vertexShader', 'vClayPos = position;', `vClayPos = position;\n#ifdef USE_INSTANCING\n${sort === 'wall' ? 'vClayPos = (instanceMatrix * vec4(position, 1.0)).xyz;' : 'vClayPos += instanceMatrix[3].xyz * 1.7;'}\n${look ? 'vMap = (instanceMatrix * vec4(position, 1.0)).xyz; vFace = normalize(mat3(instanceMatrix) * normal);\n' : ''}#endif`);
-    if (!look) return; Object.assign(s.uniforms, worked);
+    if (!look) return; Object.assign(s.uniforms, worked, real);
     put('vertexShader', 'void main() {', `${SHARED}\nvoid main() {\nvMap = position; vFace = normal;`);
     // The sides of a tile give less the further down they are. Any steeper than this, and a deep dent would fold them over themselves and leave holes.
     if (sort === 'floor') put('vertexShader', '#include <project_vertex>', 'transformed.y += uneven(texture2D(uDents, onMap(vMap)).rg) * smoothstep(0.03, 0.2, position.y);\n#include <project_vertex>');

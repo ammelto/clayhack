@@ -47,7 +47,7 @@ export function wanderer(commands, rand = Math.random) {
   return (ask) => {
     switch (ask.kind) {
       case 'command': if (left-- <= 0) return null; return { key: rand() < 0.75 ? pick('hjklyubn') : rand() < 0.5 ? pick('HJKLYUBN') : pick('sssi,:o><ezr@') };
-      case 'key': return { key: ask.choices ? (/really|sure|attack/i.test(ask.query || '') ? 'n' : pick(ask.choices)) : pick('hjklyubnab\x1b') };
+      case 'key': return { key: ask.choices ? (/really|sure|attack|practice mode/i.test(ask.query || '') ? 'n' : pick(ask.choices)) : pick('hjklyubnab\x1b') };
       case 'position': return { key: '\x1b' };
       case 'line': return { text: null };
       case 'extended': return { name: null };

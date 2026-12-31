@@ -12,6 +12,13 @@ export const stepKey = (step, run, facing) => { const k = RING[ahead(step, facin
 // Which of the eight a push or a distance points to: x to the right, y down.
 export const sector = (x, y) => (Math.round(Math.atan2(x, -y) / (Math.PI / 4)) + 8) % 8;
 export const asksWay = (ask) => ask?.kind === 'key' && /direction/i.test(ask.query || '');
+// What NetHack says it can be, where it does: "In what direction do you want to dig? [hjk>]". Which of the eight ways, and which of up and down; all of them where it says nothing.
+export function waysIn(query) {
+  const list = /\[([^\]]+)\]\s*$/.exec(query || '')?.[1]; if (!list) return { ways: RING.map((_, i) => i), more: ['.', '<', '>'] };
+  return { ways: RING.map((_, i) => i).filter((i) => list.includes(RING[i]) || list.includes(DIGITS[i])), more: ['.', '<', '>'].filter((k) => list.includes(k)) };
+}
+// The key for each of the eight steps, from straight on, as it is written on the keyboard. A slanting one is two keys at once as well, but one is easier to hit.
+export const wayKeys = (scheme) => RING.map((_, i) => (scheme === 'clayhack' && 'WDSA'[i / 2]) || walk(RING[i]).toUpperCase());
 
 // The letter on a key, whatever Alt or the keyboard's language makes of it.
 const letter = (e) => (/^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : '');

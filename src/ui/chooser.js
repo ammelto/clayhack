@@ -1,8 +1,8 @@
 // Choosing who to be. The model on the stand is the same one that will walk the dungeon.
 // There are two steps. First the shelf itself is what one picks from: every hero on it is a button (Cast), and so are the cat and the dog. Then that hero is close by, with a tag to fill in, as there is on whatever is made in the class, on which what is chosen has a ring
-// drawn round it, and a swipe leads to the next. On a small screen (`small`) what few ever change is on the back of it.
+// drawn round it, and a swipe leads to the next. On a small screen (`small`) the name is on the back of it.
 import { ROLES, alignsFor, anyone, gendersFor, roleOf, settle } from '../game/roles.js';
-import { settings } from '../settings.js';
+import { settings, teaching } from '../settings.js';
 import { picker } from './picker.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -24,19 +24,18 @@ export class Cast {
 
 export class Chooser {
   constructor(root, { onPlay, onBack, onLook, onCast, onPet = () => {}, small }) {
-    this.root = root; this.onLook = onLook; this.onCast = onCast; this.small = small; this.who = settle(settings.get('hero') || {}); this.mode = '';
+    this.root = root; this.onLook = onLook; this.onCast = onCast; this.small = small; this.who = settle(settings.get('hero') || {});
     this.name = el('input'); this.name.id = 'heroName'; this.name.maxLength = 20; this.name.autocomplete = 'off'; this.name.value = settings.get('name');
     const label = el('label', '', 'Name'); label.htmlFor = 'heroName'; const named = el('div', 'field'); named.append(label, this.name);
     this.about = el('p', 'about'); this.more = el('div', 'more');
     const pet = picker('Pet', [['', 'Any'], ['cat', 'Cat'], ['dog', 'Dog'], ['none', 'None']], (v) => { this.pet = v; onPet(v); }); this.pet = ''; this.petRow = pet; this.onPet = onPet;
-    const mode = picker('Game', [['', 'Real'], ['tutorial', 'Tutorial first'], ['explore', 'Practice']], (v) => { this.mode = v; this.tell(); }); this.note = el('p', 'about');
     const go = el('button', 'btn main', 'Into the dungeon'), dice = el('button', 'btn', 'Surprise me'), back = el('button', 'btn', 'Back'), foot = el('div', 'foot'); go.type = dice.type = back.type = 'button';
-    go.onclick = () => { const name = this.name.value.replace(/[^A-Za-z ']/g, '').trim() || 'Clay'; settings.set('name', name); settings.set('hero', this.who); onPlay({ ...this.who, name, pettype: this.pet || undefined, tutorial: this.mode === 'tutorial', lessons: this.mode === 'tutorial' && this.ours ? 'clayhack' : undefined, playmode: this.mode === 'explore' ? 'explore' : undefined }); };
+    go.onclick = () => { const name = this.name.value.replace(/[^A-Za-z ']/g, '').trim() || 'Clay'; settings.set('name', name); settings.set('hero', this.who); onPlay({ ...this.who, name, pettype: this.pet || undefined, ...teaching() }); };
     dice.onclick = () => { this.root.dataset.step = 'hero'; this.set(anyone()); }; back.onclick = () => this.back(); foot.append(go, dice, back); this.go = go; this.leave = onBack; this.dice = dice; dice.classList.add('dice'); back.classList.add('back');
-    const opts = this.opts = el('button', 'btn opts', 'More'); opts.type = 'button'; opts.onclick = () => this.unfold(this.root.dataset.more !== 'true'); foot.append(opts);
+    const opts = this.opts = el('button', 'btn opts', 'Name'); opts.type = 'button'; opts.onclick = () => this.unfold(this.root.dataset.more !== 'true'); foot.append(opts);
     const turn = el('div', 'turn'), step = (by, text, label) => { const b = el('button', 'btn', text); b.type = 'button'; b.setAttribute('aria-label', label); b.onclick = () => this.next(by); return b; }; this.title = el('h2'); this.title.setAttribute('aria-live', 'polite'); turn.append(step(-1, '‹', 'The one before'), this.title, step(1, '›', 'The next one'));
-    pet.classList.add('first'); mode.classList.add('later'); this.note.classList.add('later'); named.classList.add('later');
-    this.root.append(el('h1', '', 'Who are you?'), turn, this.about, this.more, pet, mode, this.note, named, foot);
+    pet.classList.add('first'); named.classList.add('later');
+    this.root.append(el('h1', '', 'Who are you?'), turn, this.about, this.more, pet, named, foot);
     (root.closest('#choosing') || root).addEventListener('keydown', (e) => { if (e.key === 'Escape') this.back(); if (e.key === 'Enter' && e.target === this.name) go.click(); });
   }
   set(change) {
@@ -55,11 +54,8 @@ export class Chooser {
   back() { if (this.root.dataset.more === 'true') this.unfold(false); else if (this.root.dataset.step === 'hero') this.cast(); else this.leave(); }
   // Pulled away, on a small screen: from a hero to the shelf, and from the shelf to the title.
   shut() { if (this.root.dataset.step === 'hero') this.cast(); else this.leave(); }
-  // What few ever change is out of the way on a small screen.
-  unfold(on) { this.root.dataset.more = on; this.opts.textContent = on ? 'Done' : 'More'; this.root.scrollTop = 0; }
-  // Which tutorial it is goes by the controls, which are chosen in the settings: ours, or NetHack's own for the classic ones.
-  get ours() { return settings.get('controls') !== 'classic'; }
-  tell() { this.note.textContent = { explore: 'In practice you may refuse to die. It does not count for the high scores.', tutorial: this.ours ? 'Two short levels that show you how to play. Leave whenever you like.' : 'The two classic levels, which teach the classic keys. Leave whenever you like.' }[this.mode] || ''; }
+  // The name is out of the way on a small screen.
+  unfold(on) { this.root.dataset.more = on; this.opts.textContent = on ? 'Done' : 'Name'; this.root.scrollTop = 0; }
   // n: whom to begin with, if somebody has been picked already.
-  open(n = null) { this.unfold(false); this.root.dataset.step = 'hero'; if (n !== null) this.pick(n); else { this.root.dataset.step = 'cast'; this.set({}); this.cast(); } this.tell(); (n === null ? this.dice : this.go).focus({ preventScroll: true }); }
+  open(n = null) { this.unfold(false); this.root.dataset.step = 'hero'; if (n !== null) this.pick(n); else { this.root.dataset.step = 'cast'; this.set({}); this.cast(); } (n === null ? this.dice : this.go).focus({ preventScroll: true }); }
 }

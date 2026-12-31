@@ -5,15 +5,15 @@ import { wideOf } from '../view/strokes.js';
 import { WiringPanel } from './wiring.js';
 
 const $ = (id) => document.getElementById(id), TURN = 1.5 * Math.PI, INK = { ink: '#1d1a26', rim: '#e6edf4' }, SIZE = 0.44;      // TURN: how far the dial goes round.
-// Where things are, in squares, on a box that is high and on one that is wide. dial, knobs, levers, latch, low: where the middle of each is, all in two columns. low: the button, the plate and the card.
-const HIGH = { w: 10.4, h: 13.9, dial: [2.95, 3.1], knobs: [[7.55, 1.85], [7.55, 5.0]], levers: [[2.95, 8.4]], latch: [7.55, 8.4], low: [[2.35, 12.0], [5.3, 12.2], [8.3, 12.35]] };
-const WIDE = { w: 17.4, h: 8.4, dial: [2.95, 3.6], knobs: [[7.4, 2.1], [7.4, 5.2]], levers: [[11.9, 2.75]], latch: [14.9, 2.75], low: [[10.6, 6.45], [13.2, 6.5], [15.65, 6.45]] };
+// Where things are, in squares, on a box that is high and on one that is wide. dial, knobs, levers, latch, low: where the middle of each is. low: the button, the plate and the card. pair: how far along the last two are while there is no button.
+const HIGH = { w: 10.4, h: 13.9, dial: [2.95, 3.1], knobs: [[7.55, 1.85], [7.55, 5.0]], levers: [[2.15, 8.4], [5.2, 8.4]], latch: [8.25, 8.4], low: [[2.35, 12.0], [5.3, 12.2], [8.3, 12.35]], pair: [2.95, 7.55] };
+const WIDE = { w: 17.4, h: 8.4, dial: [2.95, 3.6], knobs: [[7.4, 2.1], [7.4, 5.2]], levers: [[10.6, 2.75], [13.15, 2.75]], latch: [15.65, 2.75], low: [[10.6, 6.45], [13.2, 6.5], [15.65, 6.45]], pair: [11.9, 14.9] };
 
 export class KilnBox {
   // root: what lies over the whole window, and has the buttons in it. turned(): the dial has been turned. wiring: what the inside of the box needs (wiring.js).
   constructor(root, { turned, wiring }) {
     this.inside = new WiringPanel(root, { ...wiring, left: (over) => { root.dataset.open = false; this.view?.stir(0.8); if (this.showing) $('moreOptions').focus({ preventScroll: true }); wiring.left(over); } }); this.ajar = 0; $('moreOptions').onclick = () => { root.dataset.open = true; this.inside.open(); this.view?.stir(0.9); };
-    this.root = root; this.dial = $('volume'); this.levers = [['showStairs', ['Stairs', 'animation']]].map(([id, words]) => ({ input: $(id), words })); this.low = [[$('saveStop'), ['Save and stop']], [$('about'), ['About']], [$('howTo'), ['How to play']]]; this.over = null;
+    this.root = root; this.dial = $('volume'); this.levers = [['showTutorial', ['Tutorial']], ['showStairs', ['Stairs', 'animation']]].map(([id, words]) => ({ input: $(id), words })); this.low = [[$('saveStop'), ['Save and stop']], [$('about'), ['About']], [$('howTo'), ['How to play']]]; this.over = null;
     const face = this.grip = document.createElement('div'); face.className = 'grip'; root.append(face); let from = null;
     // The dial goes the way a finger goes round it.
     const at = (e) => { const r = face.getBoundingClientRect(); return Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY); }, set = (v) => { const now = String(Math.max(0, Math.min(1, v))); if (now !== this.dial.value) { this.dial.value = now; turned(); } };
@@ -43,7 +43,7 @@ export class KilnBox {
     });
     { const [x, y] = p.latch, b = $('moreOptions'); v.put('kiln-latch', { x, y: y - 0.45, s: 1.05 }); part(b, v.put('kiln-latch-wing', { x, y: y - 0.45, s: 1.05 }), { wing: true }); cut(['More', 'options'], x, y + 1.65, { size: 0.36, w: 2.6 }); v.over(b, x - 1.3, y - 1.8, 2.6, 4.2); }
     const [[stop, w1], [about, w2], [how, w3]] = this.low, there = !stop.hidden && getComputedStyle(stop).display !== 'none'; if (there) { const [x, y] = p.low[0]; v.put('kiln-stop', { x, y: y - 0.3, s: 0.85 }); part(stop, v.put('kiln-stop-button', { x, y: y - 0.3, s: 0.85 }), { sinks: true }); cut(w1, x, y + 1.02, { size: 0.36, w: 2.9 }); v.over(stop, x - 1.35, y - 1.35, 2.7, 2.7); }
-    const [[mx, my], [cx, cy]] = there ? p.low.slice(1) : [[p.levers[0][0], p.low[1][1]], [p.latch[0], p.low[2][1]]];
+    const [[mx, my], [cx, cy]] = there ? p.low.slice(1) : [[p.pair[0], p.low[1][1]], [p.pair[1], p.low[2][1]]];
     { const [x, y] = [mx, my], g = v.put({ kind: 'prop', name: 'kiln-plate', cols: 2.6 }, { x, y: y - 0.2 }); part(about, g, { lifts: true }); v.cut(w2, { x: 0, y: 0, z: 0.14, w: 2.1, size: 0.42, into: g, ink: '#4a2c10', rim: '#ffe9b0' }); v.over(about, x - 1.35, y - 1, 2.7, 1.6); }
     { const [x, y] = [cx, cy], g = v.put('kiln-card', { x, y: y - 0.05, s: 0.94 }); g.rotation.z = -0.04; part(how, g, { lifts: true, lean: -0.04 }); v.cut(w3, { x: 0, y: -0.52, z: 0.14, w: 2.1, size: 0.34, into: g, ink: '#54301d', rim: '#fffdf4' }); v.over(how, x - 1.3, y - 1.5, 2.6, 2.8); }
     v.put('spellbook-shut', { x: p.w - 0.35, y: 0.35, z: 0.2, s: 1.35 }); v.over(this.root.querySelector('.close'), p.w - 1, -0.3, 1.3, 1.3); this.inside.lay(); this.pose(0, true); v.stir(0.2);

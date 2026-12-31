@@ -5,7 +5,8 @@
 //   end: what is said by whoever does not want to answer. first: the key that Enter stands for before anything was picked. keyed: what a key says, or null
 //   typing: { number, most, first, say(text) }      there is something to write
 //   through: the dungeon is where one answers, by pointing at it. point(square): what that says, where main.js does not know it already
-const WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' }, SIDE = { r: 'Right', l: 'Left' }, KEPT = { '?': 'Show me', '*': 'Everything', '-': 'Nothing' }, NONE = '\x1b';
+import { waysIn } from '../controls/schemes.js';
+const WORD = { y: 'Yes', n: 'No', a: 'All', q: 'Never mind', '#': 'Some' }, SIDE = { r: 'Right', l: 'Left' }, STRAIGHT = { '.': 'Myself', '<': 'Ceiling', '>': 'Floor' }, KEPT = { '?': 'Show me', '*': 'Everything', '-': 'Nothing' }, NONE = '\x1b';
 export const bare = (query) => (query || '').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
 // "What do you want to wield? [a-d or ?*]": which keys that offers.
 export function offered(query) {
@@ -17,9 +18,15 @@ const key = (k, text, letter = false) => ({ key: k, text, say: { key: k }, lette
 // Only some of a stack. How many goes along with the #.
 const some = (first = '') => ({ title: 'How many?', answers: [{ key: '\r', text: 'That many', done: true }, { ...never, say: { key: 'q' } }], end: { key: 'q' }, keyed: (k) => (k === NONE ? { key: 'q' } : null), typing: { number: true, most: 9, first, say: (t) => (+t > 0 ? { key: '#', count: Math.floor(+t) } : { key: 'n' }) } });
 
+// The hero has died, and may go on in practice mode (end.c). Neither Escape nor Enter answers this by itself: whoever is still pressing keys from the fight would end the game by it, or spoil its score.
+export const fateful = (ask) => ask.kind === 'key' && /^You died\. +Keep playing/.test(ask.query || '');
+// The same in debug mode, where NetHack asks it its own way.
+export const dies = (ask) => fateful(ask) || (ask.kind === 'key' && /^Die\?/.test(ask.query || '')), lives = (ask, a) => dies(ask) && (a.key === 'y') === fateful(ask);
 function question(ask, touch) {
   const title = bare(ask.query) || 'Press a key to go on', c = ask.choices || '';
-  if (/direction/i.test(title)) return { title: `${title} ${touch ? 'Push and let go, or tap.' : 'Click beside you.'}`, answers: [key('.', 'Here'), key('<', 'Above'), key('>', 'Below'), never], end: { key: NONE }, through: true, keyed: (k) => ({ key: k }) };
+  // There are arrows round the hero for it (view/ways.js). Only what is not one of those is written here.
+  if (/direction/i.test(title)) return { title: `${/^In what direction\?$/.test(title) ? 'Which way?' : title} ${touch ? 'Tap an arrow, or push and let go.' : 'Click an arrow, or press its key.'}`, answers: [...waysIn(ask.query).more.map((k) => key(k, STRAIGHT[k])), never], end: { key: NONE }, through: true, keyed: (k) => ({ key: k }) };
+  if (fateful(ask)) return { title, answers: [key('y', 'Keep playing'), key('n', 'The end')], end: null, first: null, keyed: (k) => (/^[yn]$/.test(k) ? { key: k } : null) };
   const words = c.includes('y') ? WORD : c === 'rl' ? SIDE : {}, count = c.includes('#') && c.includes('y');
   const answers = c ? [...c.replace(/[^\x21-\x7e]/g, '')].map((k) => ({ ...key(k, words[k] || k), ...(k === '#' && count && { say: { next: some() } }) })) : offered(ask.query).map((k) => key(k, KEPT[k] || k, !KEPT[k])); if (!c.includes('n')) answers.push(never);
   return { title, answers, end: { key: NONE }, first: ask.initial || null, keyed: (k) => (/^\d$/.test(k) && count ? { next: some(k) } : k !== '\r' && (!c || c.includes(k) || k === NONE) ? { key: k } : null) };

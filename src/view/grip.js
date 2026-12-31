@@ -14,7 +14,8 @@ const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math, unit = (t) => max(0, 
 // ---- What the clay is like, p of the way through (0 to 1). No three.js in it, so it can be tested alone. At the end of each there is nothing left of it but what `rest` says.
 //   raw: how much of a lump it still is, 1 to 0      tall: how it is drawn out or pushed down, and wide: how wide it is then      hold: how deep the fingers are in it, 0 to 1      turn: from which side
 //   twist: how far its top is turned against its foot      run: how far it runs, up: how high it floats, lit: how much it glows      into: how much of it has the colour of the clay round it
-const still = { raw: 0, tall: 1, hold: 0, turn: 0, twist: 0, run: 0, up: 0, lit: 0 };
+//   wilt, side: how far it hangs over, in radians, and which way: 0 is forwards, a quarter turn to its left (slump.js)
+export const still = { raw: 0, tall: 1, hold: 0, turn: 0, twist: 0, run: 0, up: 0, lit: 0, wilt: 0, side: 0 };
 // Squeezed up out of a lump, in so many squeezes. Clay only changes while it is held.
 export function kneaded(p, times = 2) {
   if (p >= 1) return { ...still }; const at = max(0, p) * times, n = min(times - 1, Math.floor(at)), q = at - n, hold = sin(PI * unit(q * 0.92 + 0.08)), done = (n + soft(q * 1.25)) / times;
@@ -86,14 +87,14 @@ export class Grip {
     this.clays = [...clays].map(([was, own_]) => ({ own: own_, glow: was.emissive.clone(), much: was.emissiveIntensity })); this.b = b; const L = this.lump = lumpOf(this.box, FINGER / size); if (this.parts.length) { this.goals = this.parts.map(({ P, n }) => { const Q = new Float32Array(n * 3), q = [0, 0, 0]; for (let i = 0; i < n; i++) { inLump(L, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], q); Q.set(q, i * 3); } return Q; }); }
   }
   // Puts it in one state, as above. t: how long it has been running.
-  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0 }, t = 0) {
+  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0, wilt = 0, side = 0 }, t = 0) {
     const L = this.lump, gx = cos(this.seed + turn), gz = sin(this.seed + turn), dull = unit(raw * 1.6), clear = raw < 0.45;
     this.parts.forEach(({ g, P, C, A, B, K, n, back }, j) => {
       const Q = this.goals[j], to = g.attributes.position.array, tint = C && g.attributes.color.array, e = back.elements;
       for (let i = 0; i < n * 3; i += 3) {
         let x = P[i] + (Q[i] - P[i]) * raw, y = P[i + 1] + (Q[i + 1] - P[i + 1]) * raw - L.y0, z = P[i + 2] + (Q[i + 2] - P[i + 2]) * raw; let k = hold ? 1 - pressed(L, hold, gx, gz, x, z, y) : 1; const h = y / L.h; x -= L.x; z -= L.z;
         if (run) k += run * (0.1 * sin(y * 11 - t * 14 + 2 * sin(x * 7 + z * 5)) + 0.05 * sin(y * 23 + t * 9));
-        if (twist) { const w = twist * (h - 0.4), c = cos(w), s = sin(w), u = x * c - z * s; z = x * s + z * c; x = u; } x = L.x + x * k * wide; z = L.z + z * k * wide; y = L.y0 + y * tall + up;
+        if (twist) { const w = twist * (h - 0.4), c = cos(w), s = sin(w), u = x * c - z * s; z = x * s + z * c; x = u; } x *= k * wide; z *= k * wide; y *= tall; if (wilt) { const R = (L.h * tall) / wilt, w = max(0, y) / R, cs = cos(side), sn = sin(side), f = z * cs + x * sn, l = x * cs - z * sn, r = R - f, g = R - r * cos(w); y = max(0.02 * L.h * tall, r * sin(w)) + min(0, y); x = g * sn + l * cs; z = g * cs - l * sn; } x += L.x; z += L.z; y += L.y0 + up;
         to[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; to[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; to[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
         // Two clays that have not been kneaded together yet lie in streaks.
         if (tint) { const q = dull ? 0.5 + 0.5 * sin(9 * h + 5 * (Q[i] - L.x) + 3 * sin(6 * (Q[i + 2] - L.z) + 5 * h) + (run ? t * 6 : 0)) : 0, m = q * q * (3 - 2 * q), v = 1 + 0.25 * lit; tint[i] = (C[i] + (A[0] + (B[0] - A[0]) * m - C[i]) * dull) * v; tint[i + 1] = (C[i + 1] + (A[1] + (B[1] - A[1]) * m - C[i + 1]) * dull) * v; tint[i + 2] = (C[i + 2] + (A[2] + (B[2] - A[2]) * m - C[i + 2]) * dull) * v; if (K && into) for (let k = 0; k < 3; k++) tint[i + k] += (K[k] - tint[i + k]) * into; }
