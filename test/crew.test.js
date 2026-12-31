@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PUSHES, STICKS, pinched, pinches, pushed, stuck } from '../src/view/grip.js';
+import { PUSHES, STICKS, made, makes, wayOf, pinched, pinches, pushed, stuck } from '../src/view/grip.js';
 import { MOST, TOOLS, leftAt, stepOf } from '../src/view/table.js';
 import { ROUND, thinking } from '../src/view/thinker.js';
 
@@ -16,6 +16,10 @@ describe('what is built in the dungeon', () => {
       for (let k = 0; k < times; k++) { const [grab, draw, rest] = all.slice(k * 3); expect(draw.tall).toBeGreaterThan(grab.tall); expect(draw.tall).toBeGreaterThan(rest.tall); expect(draw.wide).toBeLessThan(1); expect(draw.hold).toBe(1); if (k) { expect(rest.tall).toBeGreaterThan(all[k * 3 - 1].tall); expect(draw.turn).not.toBe(all[k * 3 - 2].turn); } }
       for (let n = 1; n < all.length; n++) expect(all[n].raw).toBeLessThanOrEqual(all[n - 1].raw);
     }
+  });
+  it('is made by what shape it is if it is small: rolled and pinched, drawn up until it is too long, or pressed flat, and never pops into being', () => {
+    expect([wayOf(0.45, 0.45), wayOf(0.8, 0.38), wayOf(0.18, 0.4)]).toEqual(['rolled', 'drawn', 'pressed']); expect(Math.max(...poses((n) => made('drawn', n), makes('drawn')).map((s) => s.tall))).toBeGreaterThan(1.1); expect(made('pressed', 0).tall).toBeGreaterThan(made('pressed', 2).tall);
+    for (const way of ['rolled', 'drawn', 'pressed']) { const all = poses((n) => made(way, n), makes(way)); expect(made(way, -1)).toBeUndefined(); expect(made(way, makes(way))).toBeNull(); expect(all[0].raw).toBe(1); expect(all.at(-1).raw).toBeLessThanOrEqual(0.1); expect(Math.abs(all.at(-1).tall - 1)).toBeLessThan(0.11); for (let n = 0; n < all.length; n++) { expect(all[n].wide).toBeLessThan(1.15); if (n) { expect(all[n].raw).toBeLessThan(all[n - 1].raw); expect(Math.abs(all[n].tall - all[n - 1].tall)).toBeLessThan(0.55); } } }
   });
   it('has its roof stuck on and worked in, and its pebbles pushed in with a thumb, and is never much wider than it will be, since there may be a floor beside it', () => {
     const roof = poses(stuck, STICKS), stone = poses(pushed, PUSHES); expect(stuck(-1)).toBeUndefined(); expect(stuck(STICKS)).toBeNull(); expect(pushed(PUSHES)).toBeNull(); expect(roof[1].tall).toBeLessThan(roof[0].tall); expect(roof.at(-1).raw).toBeLessThan(0.2); expect(roof.some((s) => s.hold > 0.5)).toBe(true); expect(stone[1].tall).toBeLessThan(stone[0].tall);

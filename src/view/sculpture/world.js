@@ -16,12 +16,15 @@ import { swellOf } from './storey.js';
 import { toppedBy, wildsOf } from './wilds.js';
 
 const WHITE = new Color(0xf2ece0), TIP = 0.1286;      // how high the skin of a slab is over its floors (tablet.js)
-// What was built on a level, all of it: { plots, steps }, as garnish.js has it. squares, items: as the atlas keeps them. world: { kind, seed, game, claim }, where claim says what of it the class of the hero has made their own (claim.js)
+// What was built on a level, all of it: { plots, steps }, as garnish.js has it, and `lies`: where the ground was changed when small things were pressed together (heaps.js). squares, items: as the atlas keeps them. world: { kind, seed, game, claim }, where claim says what of it the class of the hero has made their own (claim.js)
 export function worldOf({ squares, items, world }) {
-  const w = finish(emptyWorld(), seenWith(squares, items), world, world.game); return dressed({ plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) }, world, world.game, world.claim);
+  const w = finish(emptyWorld(), seenWith(squares, items), world, world.game); return { ...dressed({ plots: [...w.plots.values()], steps: [...w.roads.values()].flatMap((r) => r.steps) }, world, world.game, world.claim), lies: [...w.roads.values()].flatMap((r) => (r.lie ? [r.lie] : [])) };
 }
 // Half a level has what stands on that half of the world of the whole.
 const kept = new Map(), mine = (job) => { let w = kept.get(job.id); if (!w || w.of !== job.squares) { w = { of: job.squares, ...worldOf(job.half ? { ...job, squares: job.whole } : job) }; kept.set(job.id, w); if (kept.size > 24) kept.delete(kept.keys().next().value); } return w; };
+
+// A floor with that ground. It takes working out its world, so it is for what is looked at from near by.
+export const lain = (job) => (job.world && job.squares && !job.what ? { ...job, lies: mine(job).lies } : job);
 
 // Whether something that goes out so far, in units of the sculpture, has room at u, v: clear of the lanes, the posts and the walls that are there now.
 function roomOn(job) {
@@ -32,7 +35,8 @@ function roomOn(job) {
   };
 }
 // The world of a floor, less what is in the way of the sculpture there, and how high the clay is anywhere on it.
-export function settled(job) {
+export function settled(floor) {
+  const job = lain(floor);
   const { plots, steps } = mine(job), room = roomOn(job), keep = new Map(), { on } = job, c = Math.cos(on.turn), s = Math.sin(on.turn), here = (x) => !job.half || within(job.half, x), flat = (x, z) => { if (job.half) [x, z] = ontoHalf(job.half, x, z); return [px(x), pz(z)]; };
   const top = (u, v) => { const own = floorAt(job, u, v); if (!job.open) return job.F - UNDER + TIP + swellOf(job, u, v); if (!job.land) return own + TIP; const [X, Z] = bend(job.k, u, v), g = ground(job.land, on.x + X * c + Z * s, on.z - X * s + Z * c, keep); return g.wet || (g.road && g.road.off < g.road.wide) || g.fall > 0.02 ? null : Math.max(own + SKIN - 0.01 + swellOf(job, u, v), g.y); };
   // As low as the lowest clay under it, so that nothing shows below it.

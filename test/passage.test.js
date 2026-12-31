@@ -51,6 +51,12 @@ describe('two levels at once', () => {
     // Out of sight what is large is kept for a while, for somebody to watch, and is there in the end. What is small is just there.
     const far = house(60), bit = small(60, 7); crew.out = () => true; crew.later(bit); expect(bit.go).toMatchObject({ wait: false, now: true }); crew.later(far); crew.now += 40; crew.later(far); expect(far.go.wait).toBe(true); crew.now += 120; crew.later(far); expect(far.go).toMatchObject({ wait: false, now: true });
   });
+  it('fills in what is beside the hero first, small things and large ones each by themselves, and much sooner where all round it has been explored', () => {
+    const all = [large(52, 7), large(41, 7), small(53, 8), small(42, 8)], crew = waiting(all, { x: 40, y: 5 }, [[40, 5]]), order = () => crew.inTurn().map((o) => o.x); expect(order()).toEqual([41, 42, 52, 53]);
+    for (const o of all) o.go.due = 0; for (const o of crew.inTurn()) crew.later(o); expect(all.filter((o) => !o.go.wait).map((o) => o.x)).toEqual([41, 42]);
+    const takes = (known) => { const some = Array.from({ length: 6 }, (_, i) => large(40 + i * 2, 7)), crew = waiting(some, { x: 40, y: 5 }, [[40, 5]]); crew.land = { open: true, share: new Float32Array(COLS * 21).fill(known) }; const from = crew.now; while (some.some((o) => o.go.wait) && crew.now < 300) { crew.now += 0.25; for (const o of crew.inTurn()) if (o.go.wait) crew.later(o); } return crew.now - from; };
+    expect(takes(1)).toBeLessThan(takes(0.5) / 2); expect(takes(1)).toBeGreaterThan(8);
+  });
   it('lets nobody see what is being built while the hero is on the way to another level', () => {
     const { stage, terrain } = both(), { crew } = terrain; terrain.drop(); stage.renderer = {}; stage.shot = {}; let grown = 0; crew.grow = () => { grown++; }; crew.root.visible = true; crew.pose(1); expect(crew.root.visible).toBe(false); expect(grown).toBe(0);
   });

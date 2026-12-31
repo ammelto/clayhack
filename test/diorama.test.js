@@ -122,12 +122,12 @@ describe('how much of it there is by now', () => {
   it('has more of it along the way the player walked, none where the way on may be, and is whole all the same where it was whole', () => {
     const share = new Float32Array(COLS * ROWS).fill(0.2); share[cell(41, 10)] = 0; share[cell(39, 10)] = 1; const by = nearer({ share }, [cell(40, 10)]).share; expect(by[cell(41, 10)]).toBe(0); expect(by[cell(39, 10)]).toBe(1); expect(by[cell(40, 12)]).toBeGreaterThan(0.6); expect(by[cell(40, 14)]).toBeLessThan(by[cell(40, 12)]); expect(by[cell(40, 14)]).toBeGreaterThan(0.2); expect(by[cell(60, 10)]).toBeCloseTo(0.2, 5); expect(share[cell(40, 12)]).toBeCloseTo(0.2, 5);
   });
-  it('takes nothing away that came up while the player explored: hardly ever for a floor, and never for a building', () => {
+  it('takes nothing away that came up while the player explored but what is pressed together: hardly ever for a floor, and never for a building', () => {
     const t = themeFor('main', 'Dlvl:3'), world = emptyWorld(), walked = new Set(); let gone = 0, pushed = 0, n = 0;
     const small = () => [...world.roads.values()].flatMap((r) => r.steps.filter((q) => isSmall(r, q)));
     for (const s of explore(MAPS['3'], { cols: COLS })) {
       if (n++ > 200) break; walked.add(cell(s.x, s.y)); const land = nearer(survey(s.at), walked), was = small().length; for (const r of world.roads.values()) r.steps = r.steps.filter((q) => stepClear(r, q, land.real, s.at)); for (const p of [...world.plots.values()]) { const w = workOf(p, t); if (!clear(p.x, p.z, w.r, w.tall, land.real)) world.plots.delete(p.id); }
-      const left = small(); gone += was - left.length; grow(s.at, t, 0, { world, land }); const now = new Set(small()); pushed += left.filter((q) => !now.has(q)).length;
+      const left = small(); gone += was - left.length; grow(s.at, t, 0, { world, land }); const now = new Set([...small(), ...[...world.roads.values()].flatMap((r) => r.from || [])]); pushed += left.filter((q) => !now.has(q)).length;
     }
     expect(pushed).toBe(0); expect(small().length).toBeGreaterThan(60); expect(gone).toBeLessThan(small().length * 0.05); expect(world.plots.size).toBeGreaterThan(5);
   }, 30000);
