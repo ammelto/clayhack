@@ -340,6 +340,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
   bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+  A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
+  dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
+  What somebody waits for is made before what is only made ahead of time.
 - `src/models/bodies/outfit.js` dresses the hero: worn things change the options of the two-legged body, so they fit everyone who
   has one. Where nothing is worn heroes keep their own clothes, except what they really start with and can take off (`real` in
   `heroes.js`), and what NetHack starts them in looks as their sculptor made it (`cloak`, `helm` and `shirt` there). Amulets and rings show in the bag only. `gallery.html?show=outfits` and `?show=worn&hero=knight` show it all.
@@ -399,6 +402,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+- `test/browser-perf.js` says how long every frame takes, in play, on the stairs, at the end of a game and on the title, and what made a slow one slow. `test/browser-same.js` says how far two pictures of the same moment are apart.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-pocket.js` shows the hero picking things up, pose by pose: `await p.start(); await p.sheet(['apple'], ['long sword', 'gold piece'])`.
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
