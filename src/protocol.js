@@ -9,7 +9,7 @@
 //             { items: [{ key, text, heading, thing, pick?, level? }] }   pick, level: for the list of levels, as in #overview
 //   { type: 'checkpoint', files, keep }      the game so far, asked for with 'checkpoint'
 //       files hold this game; keep holds what outlives it: high scores, bones and options
-//   { type: 'crash', error: string }
+//   { type: 'crash', error: string, lost?: 'empty' | 'unread' }      lost: a kept game that could not be taken up again, because there was nothing in it or NetHack would not have it
 //
 // Event (in the order things happened; `t` says which):
 //   cell     { x, y, terrain, thing, who, text, aim }   what one map square now shows; aim: it is one of the squares that will do
