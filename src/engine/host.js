@@ -15,9 +15,13 @@ import { pageIn, withPages } from './pages.js';
 // Fixed for this game, and passed as NETHACKOPTIONS.
 const DEFAULTS = {
   name: 'Clay', role: 'Valkyrie', race: 'human', gender: 'female', align: 'neutral', legacy: false, tutorial: false, splash_screen: false,
-  color: true, mouse_support: true, number_pad: 0, news: false, hilite_pet: true, sounds: true,
+  news: false,
 };
-// The player's own to change with O, and to keep with #saveoptions. These start out in .nethackrc.
+// The player's own to change with O, or in the settings, and to keep with #saveoptions. These start out in .nethackrc, for what is in NETHACKOPTIONS wins over that.
+const WRITTEN = /^# NetHack config, saved/;      // by #saveoptions, which leaves out a switch that stands as NetHack itself has it
+// What is about one game only, and which #saveoptions writes down too.
+const ONCE = /^OPTIONS=!?(name|role|race|gender|align(ment)?|pettype|playmode|legacy|tutorial|splash_screen|news|windowtype|soundlib)\b.*\n/gm;
+const OURS = { color: true, mouse_support: true, number_pad: 0, hilite_pet: true, sounds: true };
 const CHOICES = { perm_invent: false, autopickup: true, pickup_types: '$', time: true, showexp: true, runmode: 'walk', disclose: '+i +a +v +g +c +o', bones: false };
 export const GEAR = ['weapon', 'shield', 'cloak', 'body', 'shirt', 'helmet', 'gloves', 'boots', 'alt', 'eyes'];
 const FLAGS = { 1: 'invisible', 2: 'floating', 4: 'flying', 8: 'underwater', 16: 'blind', 32: 'hallucinating', 64: 'trapped', 128: 'changed' };
@@ -25,7 +29,7 @@ const HOW = { 1: 'readied', 2: 'wielded', 4: 'other', 8: 'ammo', 16: 'launcher',
 const optionString = (o) => Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => (v === true ? k : v === false ? '!' + k : `${k}:${v}`)).join(',');
 // A left click walks there, or does the obvious thing with what is next to or under the hero. A right click looks, or
 // lists what can be done there: shim_nh_poskey sets which before each one, whatever kept options say.
-const RC = (choices) => `OPTIONS=${optionString({ ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
+const RC = (choices) => `OPTIONS=${optionString({ ...OURS, ...CHOICES, ...choices })}\n` + 'BIND=mouse1:mouseaction\nBIND=mouse2:clicklook\n';
 // How the player's own hilite_status rules want something shown. 8 is no colour; the bits are NetHack's HL_ ones.
 const look = (c, bits) => { const l = {}; if (c !== 8 && c < 16) l.color = c; ['bold', 'dim', 'italic', 'underline', 'blink', 'inverse'].forEach((k, i) => { if (bits & (2 << i)) l[k] = true; }); return Object.keys(l).length ? l : null; };
 const own = (g) => (g.tint != null ? { tint: g.tint } : null);
@@ -61,6 +65,7 @@ export class Host {
     const p = this.pending;
     if (msg.type === 'rebuild') { if (p?.ask.kind === 'command') this.rebuild(msg); return; }
     if (msg.type === 'checkpoint') { if (p?.ask.kind === 'command') this.checkpoint(); return; }
+    if (msg.type === 'keep') { if (p?.ask.kind === 'command') this.post({ type: 'kept', keep: this.keepsakes() }); return; }
     if (msg.type === 'save') {
       if (p?.ask.kind !== 'command') return;
       this.saving = true; this.pending = null; p.resolve({ key: 'S' });
@@ -89,7 +94,7 @@ export class Host {
         this.wizard = options.playmode === 'debug'; if (this.wizard) M.FS.writeFile('/sysconf', M.FS.readFile('/sysconf', { encoding: 'utf8' }).replace(/^WIZARDS=.*$/m, 'WIZARDS=*'));
         try { M.FS.mkdir('/save'); } catch { /* it is there already */ }
         for (const [path, bytes] of Object.entries(files)) M.FS.writeFile(path, bytes);
-        const rc = M.FS.readFile('/.nethackrc', { encoding: 'utf8' }); if (!/perm_?invent/i.test(rc)) M.FS.writeFile('/.nethackrc', `OPTIONS=!perm_invent\n${rc}`);      // options kept before there was such a list
+        const rc = M.FS.readFile('/.nethackrc', { encoding: 'utf8' }); const none = Object.entries({ perm_invent: false, ...(WRITTEN.test(rc) ? {} : OURS) }).filter(([k]) => !new RegExp(k.replace('_', '_?'), 'i').test(rc)); if (none.length) M.FS.writeFile('/.nethackrc', `OPTIONS=${optionString(Object.fromEntries(none))}\n${rc}`);      // options kept before these were among them
         M.ccall('shim_graphics_set_callback', null, ['string'], ['clayCallback'], { async: true });
       },
     };
@@ -162,7 +167,7 @@ export class Host {
   // Files worth keeping whatever becomes of this game: high scores, bones and options.
   keepsakes() {
     const FS = this.M.FS, files = {};
-    for (const f of FS.readdir('/')) if (/^(record|logfile|\.nethackrc|bon.+)$/.test(f)) try { const b = FS.readFile(`/${f}`); if (b.length) files[`/${f}`] = b; } catch { /* not a file */ }
+    for (const f of FS.readdir('/')) if (/^(record|logfile|\.nethackrc|bon.+)$/.test(f)) try { let b = FS.readFile(`/${f}`); if (f === '.nethackrc') b = new TextEncoder().encode(new TextDecoder().decode(b).replace(ONCE, '')); if (b.length) files[`/${f}`] = b; } catch { /* not a file */ }
     return files;
   }
   // The game so far, in case the tab is closed. NetHack puts it together again itself, as after a crash.

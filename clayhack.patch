@@ -47,6 +47,17 @@
 +#endif
 +
 +#endif /* CLAYEVENT_H */
+--- a/include/config.h
++++ b/include/config.h
+@@ -406,7 +406,7 @@
+  *      Do not enable this option on a NetHack installation that
+  *      requires setgid/setuid at this time.
+  */
+-/* #define SAVECONFIG */     /* Be aware of security implications */
++#define SAVECONFIG     /* ClayHack: the file is the player's own, in their browser */
+ 
+ /*
+  *      Data librarian.  Defining DLB places most of the support files into
 --- a/include/sndprocs.h
 +++ b/include/sndprocs.h
 @@ -40,6 +40,9 @@

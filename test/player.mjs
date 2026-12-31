@@ -29,6 +29,7 @@ export function play(decide, { options, choices, files, pages, said, seed, numbe
       if (m.watched) log.watched.push(...m.watched);
       if (m.type === 'rebuilt') { log.rebuilt = m.levels; return end(); }
       if (m.type === 'checkpoint') { onOther?.(m); w.postMessage({ type: 'answer', n: log.turns.at(-1).ask.n, key: '\x1b' }); return; }
+      if (m.type === 'kept') { onOther?.(m); return end(); }
       for (const e of m.events || []) log.events.push(e);
       if (m.type === 'over') { log.over = m; return end(); }
       log.turns.push(m); log.asks[m.ask.kind] = (log.asks[m.ask.kind] || 0) + 1;

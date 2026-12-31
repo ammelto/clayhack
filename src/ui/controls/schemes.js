@@ -71,6 +71,6 @@ export function keysFor(scheme, view, touch) {
     ['Walk', modern ? `W A S D${first ? '' : ' or arrows'}, two at once for a diagonal` : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
     ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle'], ['Step back out', 'The wheel']] : [['Go round the hero', 'Drag'], ['Closer, further', 'The wheel']]),
     [modern ? 'What can I do there?' : 'Look', 'Right-click'], ...(modern ? [['What can I do here?', 'Enter']] : []),
-    ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, Map, or as far out as it goes'], ['Any command', '#, or More'], ...(modern ? [['NetHack\'s own w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
+    ['Wait and search', modern ? 'Space' : 's'], ['Bag', modern ? 'Tab or i' : 'i'], ['The whole dungeon', 'Ctrl+O, Map, or as far out as it goes'], ['Any command', modern ? '/ or #, and its name' : '#, and its name'], ...(modern ? [['The commands w a s d', 'Alt and the letter']] : []), ['Settings', 'Esc'],
   ];
 }

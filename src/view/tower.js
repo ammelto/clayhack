@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { clay, claySet, setupRenderer } from 'claymation/kit';
 import { ITEMS, KINDS, roomAt } from '../game/atlas.js';
+import { namesOf } from '../game/rooms.js';
 import { hourOf } from '../game/clock.js';
 import { meadow } from '../game/meadow.js';
 import { turf } from '../models/bodies/lawn.js';
@@ -15,7 +16,7 @@ import { onTable } from './daylight.js';
 import { Journey } from './journey.js';
 import { dressed } from './claim.js';
 import { SHAPES, all, garnish, pieces } from './garnish.js';
-import { plaque } from './plaque.js';
+import { Flags } from './flags.js';
 import { interior } from './interior.js';
 import { FRONT, STOREY, WING, airy, frame, placeOf, rackOf } from './rack.js';
 import { FPS } from './stage.js';
@@ -34,6 +35,7 @@ export const WORK = 4.9;      // how far in front of the tower the slab lies tha
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
+const NAMED = 12.5;      // from how near the flags on a slab can be read, on the rack
 const BLANK = new Uint8Array(COLS * ROWS);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0), PALE = new THREE.Color(0xffffff);
@@ -112,14 +114,6 @@ class Place {
   show() {} is() { return true; } bend(much) { this.much = much; } drop() { this.g.removeFromParent(); }
 }
 
-// What a potter puts by a piece that is not to be touched yet: a paper flag on a skewer, stuck in the clay. It says where the hero is, who stands as still there as any other figure.
-const FLAG = [0.085, 0, -0.045];
-function wip(changed) {
-  const g = new THREE.Group(), put = (m) => { const o = m.clone(); o.traverse((c) => { c.castShadow = false; }); g.add(o); }, stick = shelf.get({ kind: 'prop', name: 'skewer' }, (m) => { put(m); changed(); }); if (stick) put(stick);      // its shadow would look like a crack in the clay
-  g.scale.setScalar(SQUARE * 3);
-  if (typeof document !== 'undefined') { const p = plaque([{ text: 'WIP', head: true }], 1.15, 0.62, { paper: '#fff3c4', size: 0.44, align: 'center', middle: true, fine: 150 }); p.position.set(0.6, 1.62, 0.02); p.rotation.set(-0.35, 0, 0.05); g.add(p); } return g;
-}
-
 export class TowerView {
   // Without a picture of its own it only makes the clay, in `tower`, for somebody else to show, with the workshop around it or not (passage.js).
   // real(f): whether they show the level of floor f themselves. changed() is called when something more has been put in.
@@ -133,7 +127,7 @@ export class TowerView {
     this.tower = new THREE.Group(); this.holder = new THREE.Group(); this.tower.add(this.holder); this.scene.add(this.tower);
     this.hero = new THREE.Group(); this.slabs = new Map(); this.journey = null; this.open = false; this.on = false; this.time = 0; this.frame = -1; this.dirty = true;      // slabs: kept from one time to the next, as most of them are as they were
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.span = this.spanGoal = 6; this.yaw = this.turn = TURN; this.tilt = this.lean = TILT; this.w = this.h = 0; this.cx = this.cy = 0;
-    this.over = false; this.eye = new THREE.Vector3(); this.eased = new THREE.Vector3(); this.game = null; this.home = this.homing = 1; this.leaving = false; this.later = []; this.flag = wip(this.changed); this.shift = null;      // over: looking down on the slab on the table, at eye. lean: what the tilt is on its way to, as turn is for the yaw. shift: where the middle of the picture is on its way to cx, cy
+    this.over = false; this.eye = new THREE.Vector3(); this.eased = new THREE.Vector3(); this.game = null; this.home = this.homing = 1; this.leaving = false; this.later = []; this.flags = new Flags(this.changed); this.shift = null;      // over: looking down on the slab on the table, at eye. lean: what the tilt is on its way to, as turn is for the yaw. shift: where the middle of the picture is on its way to cx, cy
     this.table = null; if (shop) { this.shop = new Shop(this.changed); (picture ? this.scene : this.tower).add(this.shop.g); if (picture) this.scene.add(this.shop.fire); }
   }
   frameUp() {
@@ -299,12 +293,20 @@ export class TowerView {
       if (s.mesh && s.level) s.settle(s.level, s.theme, fine(i) >= 5);
       s.g.visible = !!s.mesh; s.g.position.copy(this.spotOf(f)); if (s.g.parent !== this.tower) this.tower.add(s.g); s.pips.visible = s.marks.visible = this.span < 45; if (s.world) s.world.visible = this.span < 90;
     }
-    this.fresh = false; if (!this.journey) this.sit(); if (late) this.dirty = true; return late;
+    this.fresh = false; if (!this.journey) { this.sit(); this.name(); } if (late) this.dirty = true; return late;
   }
   // Put the hero on their slab.
-  sit() { const i = this.plan.floors.findIndex((f) => f.here); if (i < 0 || !this.spot) return; const s = this.slab(i); if (this.hero.parent !== s.g) s.g.add(this.hero, this.flag); this.hero.position.copy(this.spot.at); this.plant(); }
-  // The flag of whoever is working on that slab stands beside the hero.
-  plant() { const [x, y, z] = FLAG; this.flag.position.copy(this.spot.at).add(P.set(x, y, z)); }
+  sit() { const i = this.plan.floors.findIndex((f) => f.here); if (i < 0 || !this.spot) return; const s = this.slab(i); if (this.hero.parent !== s.g) s.g.add(this.hero); this.hero.position.copy(this.spot.at); }
+  // The flags with the names of the rooms are on the slab that is looked at, if it is near enough for them to be read.
+  // What is near is larger than from far off, so the picture is taken to end a little sooner than it does.
+  name() {
+    const i = this.chosen, f = this.plan.floors[i], level = this.mapOf(f), s = this.slab(i), near = this.over ? this.isOut(i) : this.span < NAMED, { g } = this.flags; g.visible = !!level && !!s.mesh && near; if (!g.visible) return; if (g.parent !== s.g) s.g.add(g);
+    this.flags.show(namesOf(level, this.atlas.rooms?.get(level.level) || [], { roomAt, kinds: KINDS, floor: f, ways: this.plan.joins.filter((j) => j.from === i || j.to === i).map((j) => ({ kind: j.kind, home: j.to === i, name: this.plan.floors[j.to === i ? j.from : j.to].dungeon })) }), (x, y) => standing(KINDS[level.squares[y * COLS + x]]));
+    const { yaw, tilt, at } = this.between(), unit = this.room[0] / this.span, right = this.axes(yaw, tilt)[0], mid = P.copy(at).sub(this.spotOf(f)).dot(right); this.flags.lay({ unit, yaw, tilt, ends: [mid - (this.cx / unit) * 0.95, mid + ((this.w - this.cx) / unit) * 0.95], hero: f.here && this.spot && this.hero.visible ? this.spot.at : null });
+  }
+  // Where the flags are that the hero can be sent to, in pixels: those on the slab they are on themselves.
+  get posts() { const f = this.plan?.floors[this.chosen]; return f?.here && this.spot && this.flags.g.visible && this.flags.g.parent ? this.flags.spots(this.camera, this.w, this.h).filter((p) => p.x !== this.spot.x || p.y !== this.spot.y) : []; }
+  light(post) { if (this.flags.light(post)) { this.dirty = true; this.wake(); } }
   // Show the way from one level to another. `trip` is from game/stairs.js, and `more` is for journey.js. Returns whether there is anything to see.
   travel(plan, atlas, trip, more) { const j = calm.matches ? null : Journey.of(this, plan, atlas, trip); if (!j) return false; this.journey = j; j.start(more); this.wake(); return true; }
   // Where floor i is in the picture: a box in its pixels, and in x, y the place for its number, at the left end of the slab. null when it is out of sight.

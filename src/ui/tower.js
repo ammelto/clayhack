@@ -9,6 +9,7 @@ import { NEAREST, PIPS, TowerView } from '../view/tower.js';
 import { FORGET, HEAD, HOLD, NUDGE, OUT, SLAB, STIFF, part } from '../view/zoom.js';
 import { touch } from '../settings.js';
 import { hot } from './hot.js';
+import { HOLE_AT, Strings } from './string.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 // PAUSE: a wheel that has been still for so long is turned anew. RUNS: how long it may run on by itself. THROUGH: how much of a pinch it takes to get from one view to the next. SPIN: how much a finger turns the rack.
@@ -47,9 +48,9 @@ export class TowerMap {
 
   // ---- the tower ----
   show(ask, answer) {
-    this.clear(); if (this.leaving) this.finish(); this.ask = ask; this.answer = answer; this.plan = this.atlas.tower = build(ask.items, this.atlas.tower);
+    this.clear(); if (this.leaving) this.finish(); this.view.light(null); this.posted = null; this.ask = ask; this.answer = answer; this.plan = this.atlas.tower = build(ask.items, this.atlas.tower);
     this.box = el('div', 'towerbox'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', 'The dungeon so far');
-    this.floors = el('div', 'floors'); this.floors.append(this.hint = el('p', 'hint')); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.card.addEventListener('click', () => { if (this.box?.classList.contains('folded')) this.fold(false); }); this.box.append(this.view.canvas, this.floors, this.card); this.hands();
+    this.floors = el('div', 'floors'); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.card.addEventListener('click', () => { if (this.box?.classList.contains('folded')) this.fold(false); }); this.ways = el('div', 'ways'); this.posts = []; this.box.append(this.view.canvas, this.floors, this.ways, this.card); this.string = new Strings(this.card); this.hands();
     this.buttons = this.plan.floors.map((f, i) => { const b = el('button', `floor${f.blank ? ' blank' : ''}${f.here ? ' here' : ''}`); b.type = 'button'; b.setAttribute('aria-label', `${nameOf(f)}${f.here ? ', you are here' : ''}`); b.append(el('b', '', f.title.replace('Level ', ''))); if (f.note) b.append(el('i', '', f.note)); b.onclick = () => this.visit(i); this.floors.append(b); return b; });
     // Each wing has its name above it.
     this.names = [...new Map(this.plan.floors.filter((f) => !SIDE.includes(f.dungeon)).map((f) => [f.dungeon, f])).keys()].map((name) => { const own = this.plan.floors.map((f, i) => [f, i]).filter(([f]) => f.dungeon === name), top = own.reduce((a, b) => (b[0].row < a[0].row ? b : a))[1], e = el('span', 'wing', name); this.floors.append(e); return [e, top]; });
@@ -91,16 +92,30 @@ export class TowerMap {
   usual() { return innerWidth < 700 ? 8.9 : 10.4; }
   // Over the slab the card is below it, as a slab is wide and not deep.
   lay() {
-    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = touch.matches ? (this.over ? 'Drag to move about. Pinch to come closer, twist to turn.' : 'Drag to turn it. Pinch to come closer.') : this.over ? 'Drag to look around. Scroll in on the hero to go back to the game, or out to the Slab Rack. Right-drag to move. Double-click to straighten.' : 'Drag to turn it. Scroll to come closer. The arrow keys go from slab to slab.';
+    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over);
     if (this.over) this.view.fit(w, h, w / 2, (h - this.card.offsetHeight - 10) / 2); else this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3);
   }
   // On a small screen the card can be put away, all but its name, and the map has the room. It is still the map: a tap on the name, or a pull, brings the card back.
   fold(on) { if (!this.box) return; this.box.classList.toggle('folded', on); this.refit(); }
+  // The flags on the hero's own level are a way to send them there. Each has a button lying on it, unseen, for the keyboard and whoever has the page read out to them; a click or a tap goes through to the map, which finds the flag itself (flagAt), so that one can still take hold of the map anywhere.
+  post() {
+    const all = this.view.posts, key = all.map((p) => `${p.name} ${p.x} ${p.y}`).join('|');
+    if (key !== this.posted) { this.posted = key; this.posts = all.map((p) => { const b = el('button', 'way', `Walk to: ${p.name}`); b.type = 'button'; b.onclick = () => this.go(p); b.onfocus = () => this.view.light(p); b.onblur = () => this.view.light(null); return b; }); this.ways.replaceChildren(...this.posts); }
+    all.forEach((p, i) => Object.assign(this.posts[i].style, { left: `${p.left}px`, top: `${p.top}px`, width: `${p.right - p.left}px`, height: `${p.bottom - p.top}px` }));
+  }
+  // The flag at a place in the window, or the nearest one that a finger may have meant.
+  flagAt(x, y, slack = 4) { let best = null, least = slack; for (const p of this.view.posts) { const far = Math.hypot(Math.max(p.left - x, 0, x - p.right), Math.max(p.top - y, 0, y - p.bottom)); if (far <= least) { least = far; best = p; } } return best; }
   // Keep the buttons over their floors.
   follow() {
-    if (!this.box) return; const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
+    if (!this.box) return; this.tied(); this.post(); const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
     this.buttons.forEach((b, i) => { const r = this.view.rect(i); b.hidden = !r; if (r) { b.style.left = `${r.x}px`; b.style.top = `${r.y}px`; } });
     for (const [e, top] of this.names) { const r = this.view.rect(top, true); e.hidden = !r; if (r) { e.style.left = `${(r.left + r.right) / 2}px`; e.style.top = `${r.top}px`; } }
+  }
+  // What there is to say of a level is on a tag, which is tied to its slab, or to the hero if that is where they are.
+  tied() {
+    const r = this.chosen === undefined ? null : this.view.rect(this.chosen), c = this.card.getBoundingClientRect(), beside = this.box.classList.contains('beside'), to = [c.left + HOLE_AT, c.top + HOLE_AT];
+    if (r && this.plan.floors[this.chosen].here && this.view.heroAt()) { const [x, y] = this.view.heroAt(); this.string.draw([this.sees() && (beside ? x < c.left : y < c.top - 6) ? [x, y + 13, ...to, !beside] : null]); return; }
+    this.string.draw([!r ? null : beside ? [Math.min(r.right - 8, to[0] - 40), (r.top + r.bottom * 2) / 3, ...to] : [Math.max(24, Math.min(innerWidth - 24, this.over ? to[0] - 26 : (r.left + r.right) / 2)), Math.min(r.bottom - 5, to[1] - 20), ...to]]);
   }
   // Pick a floor and come closer to it.
   visit(i) { if (this.plan.floors[i].here) { if (!this.over) this.study(); return; } if (this.over) { this.tower(); return; } this.choose(i); if (!this.near) this.zoom(this.usual()); }
@@ -113,17 +128,12 @@ export class TowerMap {
       const n = new Map(); for (const k of level.items) if (k) n.set(ITEMS[k], (n.get(ITEMS[k]) || 0) + 1);
       if (n.size) { add('p', 'seen', f.here ? 'Lying about, that you have seen:' : 'Lying about when you left:'); const row = add('div', 'pips'); for (const [kind, many] of n) { const s = el('span', '', `${MANY[kind] ?? (many > 1 ? kind.replace(/([^s])$/, '$1s') : kind)}${many > 1 ? ` ×${many}` : ''}`); s.style.setProperty('--pip', `#${(PIPS[kind] ?? 0xb4733a).toString(16).padStart(6, '0')}`); row.append(s); } }
     }
-    const foot = add('div', 'foot'), button = (text, go, key, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(hot(b, key)); return b; }, ways = new Set();
-    if (f.here) for (const s of this.stairs()) { button(s.text, () => this.go(s), ways.has(s.way) ? '' : s.way === 'up' ? '<' : '>'); ways.add(s.way); }
-    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.over) button('Slab Rack', () => this.tower(), 'r'); else if (f.here) button('Look closer', () => this.study(), '+'); else button(this.near ? 'Slab Rack' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); button('Close', () => this.cancel(), '\x1b', 'btn main'); this.card.replaceChildren(...say);
+    const foot = add('div', 'foot'), button = (text, go, key, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(hot(b, key)); return b; };
+    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.over) button('Slab Rack', () => this.tower(), 'r'); else if (f.here) button('Look closer', () => this.study(), '+'); else button(this.near ? 'Slab Rack' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); const shut = el('button', 'shut'); shut.type = 'button'; shut.setAttribute('aria-label', 'Close the map'); shut.onclick = () => this.cancel(); this.card.replaceChildren(...say, shut); if (this.view.camera) this.tied();
   }
-  // The stairs on this level that the hero could walk to.
+  // The stairs on this level that the hero could walk to: < and > go there, as a click on their flags does.
   stairs() {
-    const h = this.hero(), i = this.plan.floors.findIndex((f) => f.here), all = find(this.now, ...STAIRS), join = this.plan.joins.find((j) => j.from === i || j.to === i), other = join && this.plan.floors[join.from === i ? join.to : join.from].dungeon.replace(/^The /, '');
-    return all.filter((s) => s.x !== h?.x || s.y !== h?.y).map((s) => {
-      const way = s.kind.replace('branch ', ''), twins = all.filter((o) => o.kind === s.kind), west = twins.length > 1 && s.x === Math.min(...twins.map((o) => o.x));
-      return { ...s, way, text: /branch/.test(s.kind) && other ? `Walk to the ${other} stairs` : `Walk to the ${twins.length > 1 ? (west ? 'left ' : 'right ') : ''}stairs ${way}` };
-    });
+    const h = this.hero(); return find(this.now, ...STAIRS).filter((s) => s.x !== h?.x || s.y !== h?.y).map((s) => ({ ...s, way: s.kind.replace('branch ', '') }));
   }
   go(s) { this.answer({ picks: null }); this.walk(s.x, s.y); }
   write() { const f = this.plan.floors[this.chosen]; if (f.index === null) return; this.focus = f.level; this.noting = true; this.answer({ picks: [{ index: f.index, count: -1 }] }); }
@@ -177,11 +187,12 @@ export class TowerMap {
     this.floors.addEventListener('wheel', (e) => { e.preventDefault(); if (this.over) { this.nearer(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY); return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.view.spin(e.deltaX * 0.004); return; } this.climb(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.003))); }, { passive: false });
     this.floors.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; this.floors.setPointerCapture?.(e.pointerId); if (!at.size) { far = 0; still = e.pointerType === 'touch' ? 10 : 5; slide = e.button === 2 || e.shiftKey || e.pointerType === 'touch'; } at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size > 1) { apart = gap(); angle = aim(); turned = 0; far = 99; this.hold(); } });
     this.floors.addEventListener('pointermove', (e) => {
+      if (!at.size && e.pointerType === 'mouse') { const p = this.flagAt(e.clientX, e.clientY); this.view.light(p); this.floors.style.cursor = p ? 'pointer' : ''; }
       const was = at.get(e.pointerId); if (!was) return; const dx = e.clientX - was[0], dy = e.clientY - was[1]; at.set(e.pointerId, [e.clientX, e.clientY]); far += Math.hypot(dx, dy);
       if (at.size > 1) {
         const now = gap(), to = aim(), by = to - angle - 2 * Math.PI * Math.round((to - angle) / (2 * Math.PI)); angle = to; turned += by; if (apart > 24 && now > 24) { const [a, b] = [...at.values()], was = this.over; this.squeeze(apart / now, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (this.box && this.grip && was) this.view.pan(-dx / 2, -dy / 2); if (this.box && this.grip && Math.abs(turned) > 0.16) this.view.spin(by); } apart = now;
       } else if (far <= still || !lone) return; else if (this.over && slide) { this.view.free(); this.view.pan(-dx, -dy); } else if (e.pointerType === 'touch') this.view.spin(-dx * SPIN, dy * 0.003); else this.view.spin(-dx * 0.008, dy * 0.005);
     });
-    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; this.grip = null; lone = !at.size; if (e.type === 'pointerup' && far <= still && e.button !== 2 && !e.shiftKey) { const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
+    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; this.grip = null; lone = !at.size; if (e.type === 'pointerup' && far <= still && e.button !== 2 && !e.shiftKey) { const p = this.flagAt(e.clientX, e.clientY, e.pointerType === 'touch' ? 14 : 4); if (p) { this.go(p); return; } const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
   }
 }

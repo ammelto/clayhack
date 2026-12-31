@@ -42,7 +42,14 @@ const slab = (color, more) => ({ shape: 'slab', color, side: 0.22, top: 0.2, foo
 export const LOOKS = {
   dust: slab(0xcf9c62), frost: slab(0xc3e0ec, { ink: '#4b7f9c', shine: 0.8 }), stone: slab(0xb3a8b8), burnt: slab(0xbda58f, { ink: '#231512' }), paint: slab(0xb3a8b8, { ink: '#246f78' }), blood: slab(0xb3a8b8, { ink: '#8c1c22' }),
   grave: { shape: 'grave', color: 0xaaa5b0, side: 0.24, top: 0.42, foot: 0.3, middle: true, wide: 1.75 }, paper: { shape: 'paper', color: 0xf6e8c8, side: 0.18, top: 0.14, foot: 0.16, middle: true },
-  page: { shape: 'page', color: 0xf0dcae, trim: 0x9a5f3c, side: 0.36, top: 0.36, foot: 0.36 }, book: { shape: 'book', color: 0xf6e8c8, trim: 0x8e3b3f, side: 0.32, top: 0.28, foot: 0.28 }, oracle: { shape: 'oracle', color: 0xdfe4ea, trim: 0xf2eee6, side: 0.42, top: 0.28, foot: 0.28 },
+  page: { shape: 'page', color: 0xf0dcae, trim: 0x9a5f3c, side: 0.36, top: 0.36, foot: 0.36, lip: 0.23 }, book: { shape: 'book', color: 0xf6e8c8, trim: 0x8e3b3f, side: 0.32, top: 0.28, foot: 0.28 }, oracle: { shape: 'oracle', color: 0xdfe4ea, trim: 0xf2eee6, side: 0.42, top: 0.28, foot: 0.28 },
 };
 // How big all of it is for so much room for words, and where the middle of the words is.
 export function tabletShape(on, cols, rows) { const l = LOOKS[on]; return { w: cols * STEP + l.side * 2, h: rows * STEP + l.top + l.foot, y: (l.foot - l.top) / 2, words: { w: cols * STEP, h: rows * STEP } }; }
+// A page that may be only so many squares high: what there is no room for is found by scrolling, and the sheet with its rolls stays where it is. at: where the words are seen, from the top left of the picture, which
+// goes RIM past the sheet all round, and how much of the sheet is above the first of them and below the last, all in squares. lip: how far in from its end the sheet is flat.
+export const RIM = 0.12;
+export function opened(on, cols, rows, high) {
+  const l = LOOKS[on], lip = l.lip ?? 0.14, seen = Math.min(rows, Math.max(4, Math.floor((high - RIM * 2 - l.top - l.foot) / STEP + 1e-6))), s = tabletShape(on, cols, seen);
+  return { ...s, rows: seen, at: { x: RIM + l.side, y: RIM + lip, w: s.words.w, h: s.h - lip * 2, above: l.top - lip, below: l.foot - lip } };
+}

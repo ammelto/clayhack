@@ -10,6 +10,7 @@ import { Carvings } from './carvings.js';
 import { Deeds } from './deeds.js';
 import { GREAT } from './feats.js';
 import { roleOf } from './roles.js';
+import { Rooms } from './rooms.js';
 
 // Add new kinds at the end: saved games hold places in this list.
 export const KINDS = ['none', 'wall', 'floor', 'hall', 'door', 'doorway', 'water', 'lava', 'ice', 'tree', 'bars', 'bridge', 'air', 'cloud', 'up', 'down', 'branch up', 'branch down', 'altar', 'fountain', 'throne', 'sink', 'grave', 'trap', 'portal'];
@@ -31,12 +32,12 @@ export class Atlas {
   // `saved` is what save() gave.
   // carvings: the words on the floors (carvings.js). tower: the last one built (tower.js). seed: this game's own number, for the land above the dungeon (meadow.js).
   // The dungeon is made out of it too. born: what else each level was made of, by its number, and begun: the game itself (clay_arrive in winshim.c), so
-  // that it can all be built again (rebuild.js). Neither is there for what was made before these were noted. deeds: what the hero did, and where (deeds.js).
+  // that it can all be built again (rebuild.js). Neither is there for what was made before these were noted. deeds: what the hero did, and where (deeds.js). rooms: what the rooms are called (rooms.js).
   // built: the world on the clay of each level: its places and its roads, as view/diorama.js has them, and the number the next place gets.
   // won: which of the great deeds have been done. What was saved before they were noted has none.
   constructor(saved) {
     this.levels = new Map((saved?.levels || []).map((l) => [l.level, l])); this.tower = saved?.tower || null; this.seed = saved?.seed ?? Math.floor(Math.random() * 1e9); this.carvings = new Carvings(saved?.carvings);
-    this.deeds = new Deeds(saved?.deeds); this.begun = saved?.begun || null; this.won = new Set(saved?.won || []); this.born = new Map((saved?.born || []).map((f) => [f.level, f]));
+    this.deeds = new Deeds(saved?.deeds); this.rooms = new Rooms(saved?.rooms); this.begun = saved?.begun || null; this.won = new Set(saved?.won || []); this.born = new Map((saved?.born || []).map((f) => [f.level, f]));
     this.built = new Map((saved?.built || []).map(([level, { plots, roads, next }]) => [level, { plots: new Map(plots.map((p) => [p.id, p])), roads: new Map(roads.map((r) => [r.id, r])), next }]));
   }
   get(level) { return this.levels.get(level); }
@@ -45,10 +46,11 @@ export class Atlas {
   get claim() { return this.won.size && this.begun?.role ? { who: roleOf(this.begun.role).model, deeds: this.won.size } : null; }
   // The numbers of the levels in the order the hero first came to them.
   get order() { return [...this.levels.keys()]; }
-  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save(), deeds: this.deeds.save(), begun: this.begun, won: [...this.won], born: [...this.born.values()], built: [...this.built].filter(([, w]) => w.plots.size || w.roads.size).map(([level, { plots, roads, next }]) => [level, { plots: [...plots.values()], roads: [...roads.values()], next }]) }; }
+  save() { return { levels: [...this.levels.values()], tower: this.tower, seed: this.seed, carvings: this.carvings.save(), deeds: this.deeds.save(), rooms: this.rooms.save(), begun: this.begun, won: [...this.won], born: [...this.born.values()], built: [...this.built].filter(([, w]) => w.plots.size || w.roads.size).map(([level, { plots, roads, next }]) => [level, { plots: [...plots.values()], roads: [...roads.values()], next }]) }; }
 
   // Everything that happens, just before `state` knows of it.
   hear(e, state) {
+    this.rooms.hear(e);
     if (e.t === 'achievement' && GREAT.has(Math.abs(e.id))) this.won.add(Math.abs(e.id));
     if (e.t === 'begun') { const { t, ...begun } = e; this.begun = begun; } else if (e.t === 'built') { const { t, ...facts } = e; this.born.set(e.level, facts); }
     else if (e.t === 'pickup') this.deeds.pick(e.x, e.y, Math.max(0, ITEMS.indexOf(itemOf(e.thing)))); else this.deeds.hear(e, state);
@@ -56,7 +58,7 @@ export class Atlas {
 
   // Notes down the level the hero is on. Returns it if that changed anything, or null.
   note(state) {
-    const { here } = state; this.deeds.settle(here?.level, state); if (!here || here.hidden) return null;
+    const { here } = state; this.deeds.settle(here?.level, state); if (!here || here.hidden) return null; this.rooms.settle(here.level, state);
     const squares = new Uint8Array(COLS * ROWS), items = new Uint8Array(COLS * ROWS), was = this.levels.get(here.level); let style = state.style || was?.style || 'main';
     const sure = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const n = state.cell(x + i, y + j)?.terrain; if (n && !n.guess && n.sym !== 'S_stone') return true; } return false; };
     for (const { x, y, terrain, thing, under } of state.cells.values()) {

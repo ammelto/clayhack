@@ -1,5 +1,5 @@
 // Looking at the finished sculpture (trophy.js). It has a scene of its own, and the stage lends it the picture. One can turn it, come closer and go along it, and there are stops: the whole of it in
-// the middle, on one side the building of the hero's class and every treasure in it, on the other every level from the top down. A treasure that is looked at is lifted a little, and what it has to tell is
+// the middle, on one side the building of the hero's class and every treasure in it, on the other every level from the top down. What there is to tell about a level is on a sign that stands beside it (signs.js), which one can go up to. A treasure that is looked at is lifted a little, and what it has to tell is
 // cut into a tablet, which is held up beside it. It is evening or night in the class by then (game/clock.js, daylight.js), and three lamps are on it, like on anything in a gallery (lamps.js). The end of a game (ending.js) shows it in here, and sets the hero in it.
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
@@ -18,10 +18,12 @@ import { FORGET, HOLD } from '../zoom.js';
 import { hallOf } from './halls/index.js';
 import { Path } from './path.js';
 import { portrait, slabOf } from './portrait.js';
+import { Signs } from './signs.js';
+import { ground } from './land.js';
 import { Trophy } from './trophy.js';
 
 const FOV = 24, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, RUNS = 700, BESIDE = 10, V = new THREE.Vector3();      // RUNS: how long a wheel that runs on by itself, in milliseconds, is stopped at each stop. BESIDE: how many dots beside a treasure still are a click on it
-const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1, UNLIT = 0.2, SEEN = { turn: 0.2, tilt: 0.44, off: 0.9, up: 0.01, part: 0.3 };      // SEEN: from where the picture for others is taken, and how much of it is the hero's. the tablet: how many lines go on it, how long they are, how far from the camera it is held at the least, and how much more it glows beside a level, where the lamps of the treasure do not fall on it
+const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1, SEEN = { turn: 0.2, tilt: 0.44, off: 0.9, up: 0.01, part: 0.3 };      // SEEN: from where the picture for others is taken, and how much of it is the hero's. the tablet: how many lines go on it, how long they are, how far from the camera it is held at the least
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // What is still to be painted is the colour of its clay.
 const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
@@ -55,12 +57,18 @@ export class View {
   // Things in the room as they are at this hour: what is not painted yet, and the clock.
   placed(o, t) { dry(o, t); if (t.name === 'class-clock') setClock(o, this.day.hour); }
   // Also when it broke off half way.
-  close() { if (!this.on) return; this.on = false; this.putDown(true); this.class?.clear(); this.trophy?.done(); this.trio?.done(); this.class = this.trophy = this.trio = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
+  close() { if (!this.on) return; this.on = false; this.putDown(true); this.signs?.done(); this.signs = null; this.class?.clear(); this.trophy?.done(); this.trio?.done(); this.class = this.trophy = this.trio = null; this.scene.traverse((o) => { if (o.isLight) o.dispose?.(); }); this.stage.lend(null); }
   // Everything can be walked round now.
   begin(index = this.home) { this.over = true; this.visit(index, true); }
   stopsOf() {
     const { layout, room, plan } = this.trophy, levels = (layout?.storeys || []).filter((s) => !s.raw && !s.twin).map((s) => ({ kind: 'level', s, name: s.floors.map(nameOf).join(', ') || `${s.level}`, lines: s.floors.flatMap((f) => about(f, [s, s.other].flatMap((half) => (half?.marks?.firsts || []).map((o) => o.name)))).map((text) => ({ text })), depth: s.floors[0]?.depth ?? 0 })), keys = [...room.treasures.keys()].sort((a, b) => (b === 'hero') - (a === 'hero'));
-    this.stops = [...levels.reverse(), { kind: 'whole', name: 'The whole dungeon' }, { kind: 'room', name: hallOf(plan.who)[plan.deeds ? 'title' : 'ruin'] }, ...keys.map((key) => { const { title, lines } = room.treasures.get(key), one = lines.length === 1 && lines[0].text; return { kind: 'treasure', key, name: one && one.length < 64 && !one.includes(title) && !/^(urn|gold|score|hourglass)/.test(key) ? `${title}: ${one}` : title }; })]; this.home = levels.length; this.index = this.home; this.plan = plan;
+    this.stops = [...levels.reverse(), { kind: 'whole', name: 'The whole dungeon' }, { kind: 'room', name: hallOf(plan.who)[plan.deeds ? 'title' : 'ruin'] }, ...keys.map((key) => { const { title, lines } = room.treasures.get(key), one = lines.length === 1 && lines[0].text; return { kind: 'treasure', key, name: one && one.length < 64 && !one.includes(title) && !/^(urn|gold|score|hourglass)/.test(key) ? `${title}: ${one}` : title }; })]; this.home = levels.length; this.index = this.home; this.plan = plan; this.putUp();
+  }
+
+  putUp() {
+    const { cave, layout } = this.trophy; if (!cave || !this.home) return; const seen = new Map(), soil = (x, z) => { const g = ground(layout.land, x, z, seen); return g.wet > 0.05 || g.hot ? 'wet' : g.road && g.road.off < g.road.wide ? 'road' : null; };
+    const signs = (this.signs = new Signs({ ground: (ray) => cave.at(ray), soil, table: this.whole.min.y + 0.1, taken: [this.room], glow: 0.12 + this.day.page * 0.5 })); this.scene.add(signs.root);
+    signs.plan(this.stops.slice(0, this.home).map((stop, index) => ({ index, title: stop.name, leaves: leavesOf(stop.lines), box: this.boxOf(stop), turn: this.viewOf(stop, null, 0).turn, tilt: this.viewOf(stop, null, 0).tilt })));
   }
 
   // ---- where the camera goes ----
@@ -74,29 +82,29 @@ export class View {
   far(turn = 0.2, tilt = 0.42) { const f = this.fit(this.whole, turn, tilt); return { ...f, far: f.far * 0.84 }; }
   fly(to, pace = 3.2) { this.goal = { ...this.goal, ...to, turn: near(this.at.turn, to.turn ?? this.goal.turn) }; this.pace = pace; if (this.stage.calm) this.at = { ...this.goal }; this.stage.dirty = true; }
   get wide() { return this.camera.aspect > 1.05; }
-  boxOf(stop) { if (stop.kind === 'whole') return this.whole; if (stop.kind === 'room') return this.room; if (stop.kind === 'level') { const b = new THREE.Box3(); for (const p of this.trophy.cave.pieces) if (p.storey && (p.storey === stop.s || p.storey.twin === stop.s)) b.union(p.box); return b; } const g = this.trophy.room.things.get(stop.key), b = g ? g.userData.box.clone() : this.room.clone(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(0.42, Math.min(1.5, Math.max(s.x, s.y, s.z) * 0.8)); return new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(r * 2, r * 2, r * 0.6)); }
+  boxOf(stop) { if (stop.kind === 'whole') return this.whole; if (stop.kind === 'room') return this.room; if (stop.kind === 'level') { const b = new THREE.Box3(); for (const p of this.trophy.cave.pieces) if (p.storey && (p.storey === stop.s || p.storey.twin === stop.s)) b.union(p.box); const sign = this.signs?.all.get(this.stops.indexOf(stop)); if (sign?.g) b.union(sign.seen); return b; } const g = this.trophy.room.things.get(stop.key), b = g ? g.userData.box.clone() : this.room.clone(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(0.42, Math.min(1.5, Math.max(s.x, s.y, s.z) * 0.8)); return new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(r * 2, r * 2, r * 0.6)); }
   // From where one looks at a stop. from: { turn, tilt }, if it is to be seen from there. aside: whether there is a tablet beside it.
   viewOf(stop, from = null, aside = this.asideGoal) {
     const [turn, tilt] = from ? [from.turn, clamp(from.tilt, 0.16, 1.2)] : stop.kind === 'whole' ? [0.2, 0.42] : stop.kind === 'level' ? [stop.s.half ? stop.s.part.turn : stop.s.at.turn, stop.s.open ? 0.75 : 0.32] : stop.kind === 'room' ? [0.06, 0.16] : [clamp((V.copy(this.trophy.room.spot(stop.key)).x || 0) * -0.05, -0.25, 0.25), 0.24]; return stop.kind === 'whole' ? this.far(turn, tilt) : this.fit(this.boxOf(stop), turn, tilt, undefined, aside);
   }
   // Go to a stop.
   visit(index, quick = false) {
-    const stop = this.stops[(this.index = clamp(index, 0, this.stops.length - 1))]; if (!stop) return; const { room } = this.trophy; this.path = null; this.turned = this.strayed = false; this.key = stop.kind === 'treasure' ? stop.key : null; room.lift(this.key); this.tablets(stop, this.held);
-    this.fly(this.viewOf(stop)); if (quick) this.at = { ...this.goal }; this.tell();
+    const was = this.stops[this.index], stop = this.stops[(this.index = clamp(index, 0, this.stops.length - 1))]; if (!stop) return; const { room } = this.trophy, goes = this.held && was?.kind === stop.kind; this.path = null; this.turned = this.strayed = false; this.key = stop.kind === 'treasure' ? stop.key : null; room.lift(this.key); this.tablets(stop, goes);
+    this.fly((this.held && stop.kind === 'level' && this.signs?.view(this.index, this.camera.aspect, tan)) || this.viewOf(stop)); if (quick) this.at = { ...this.goal }; this.tell();
   }
-  // The tablet that belongs to a stop. A level always has its own held up, however one came there, and a treasure when it is asked for (by).
-  tablets(stop, by) { const want = stop.kind === 'level' || (by && stop.kind === 'treasure'); if (!want) { if (this.held) this.putDown(); } else if (!this.held || this.shows !== this.index) this.holdUp(); }
+  // What there is to read about a stop: the tablet of a treasure, or the sign of a level. Only when it is asked for (by), and from one to the next.
+  tablets(stop, by) { const want = by && /level|treasure/.test(stop.kind); if (!want) { if (this.held) this.putDown(); } else if (!this.held || this.shows !== this.index) this.holdUp(); }
   taleOf(stop) { return stop.kind === 'treasure' ? this.trophy.room.treasures.get(stop.key) : { title: stop.name, lines: stop.lines || [] }; }
   // One is at another stop now, because of where the camera went, which goes on as it does. What was held up to read belongs to the last one.
   be(index) { if (index === this.index || !this.stops[index]) return; this.index = index; const stop = this.stops[index]; this.key = stop.kind === 'treasure' ? stop.key : null; this.tablets(stop, false); this.trophy.room.lift(this.key); this.tell(); this.stage.dirty = true; }
   // The first and the last of those that are beside a stop: every level, or every treasure. All of it, and the trophy room, are by themselves.
   row(index = this.index) { const { kind } = this.stops[index]; return kind === 'level' ? [0, this.home - 1] : kind === 'treasure' ? [this.home + 2, this.stops.length - 1] : [index, index]; }
-  tell() { const stop = this.stops[this.index]; if (!stop) return; this.onMove({ ...stop, open: this.held, lines: this.held ? this.taleOf(stop).lines : [] }); }
+  tell() { const stop = this.stops[this.index]; if (!stop) return; this.onMove({ ...stop, open: this.held, lines: this.held || stop.kind === 'level' ? this.taleOf(stop).lines : [] }); }
   // To the one beside it. From all of it, and from the trophy room, that is the first of what is there on that side.
   go(by) { if (!this.over) return; const [a, b] = this.row(); this.visit(a === b && !/level|treasure/.test(this.stops[a].kind) ? this.index + by : clamp(this.index + by, a, b)); }
   // Nearer: into the room, and then the words. Back: the other way.
-  closer() { const { kind } = this.stops[this.index]; if (kind === 'treasure') this.read(); else if (kind === 'whole') this.visit(this.home + 1); else if (kind === 'room') this.visit(this.index + 1); else if (this.held && this.leaf < this.leaves.length - 1) this.read(); }
-  back() { const { kind } = this.stops[this.index]; this.visit(kind === 'treasure' ? this.home + 1 : this.home); }
+  closer() { const { kind } = this.stops[this.index]; if (kind === 'whole') this.visit(this.home + 1); else if (kind === 'room') this.visit(this.index + 1); else this.read(); }
+  back() { const { kind } = this.stops[this.index]; if (kind === 'level' && this.held) { this.putDown(); this.visit(this.index); return; } this.visit(kind === 'treasure' ? this.home + 1 : this.home); }
 
   // ---- by hand ----
   turn(dx, dy) { const g = this.goal; g.turn -= dx * 0.006; g.tilt = clamp(g.tilt + dy * 0.005, ...TILT); this.path = null; this.turned = true; this.pace = 14; if (this.stage.calm) this.at = { ...g }; this.stage.dirty = true; }
@@ -119,11 +127,11 @@ export class View {
   }
   // The way from here to the next stop, or null if there is none. Whoever is close to something first comes back to where all of it is seen.
   route(way, x, y, now) {
-    const { goal: g, stops, index, home } = this, { kind } = stops[index], to = (i, stiff) => { const v = this.viewOf(stops[i], way > 0 && this.turned ? g : null, stops[i].kind === 'level' ? 1 : stops[i].key && i === index ? this.asideGoal : 0); v.turn = near(g.turn, v.turn); return new Path(g, v, { index: i, was: index, stiff, brief: way > 0 && kind === 'treasure', now }); };
+    const { goal: g, stops, index, home } = this, { kind } = stops[index], to = (i, stiff) => { const v = this.viewOf(stops[i], way > 0 && this.turned ? g : null, stops[i].key && i === index ? this.asideGoal : 0); v.turn = near(g.turn, v.turn); return new Path(g, v, { index: i, was: index, stiff, brief: way > 0 && kind === 'treasure', now }); };
     if (way > 0) { if (kind === 'whole') return g.far < this.far().far * 0.95 ? to(home, false) : null; if (g.far < this.viewOf(stops[index]).far * 0.98) return to(index, false); const p = to(kind === 'treasure' ? home + 1 : home, true); return p.to.far > g.far * 1.05 ? p : kind === 'treasure' ? to(home, true) : null; }
     const it = x === null ? this.under(...this.middle) : this.under(x, y); let i = it && stops[it.index] ? it.index : kind === 'whole' ? home + 1 : index; if (stops[i].kind === 'treasure' && !/room|treasure/.test(kind)) i = home + 1; if (kind === 'treasure' && it?.bare) i = index; const p = to(i, false); return p.to.far < g.far * (i === index ? 0.95 : 0.8) ? p : null;
   }
-  land(now) { const { index, way } = this.path; this.path = null; this.landed = now; if (way < 0) this.turned = false; this.be(index); }
+  land(now) { const { index, way } = this.path; this.path = null; this.landed = now; if (way < 0) this.turned = false; else if (this.held && index === this.index && this.stops[index].kind === 'level') { this.putDown(); this.tell(); } this.be(index); }
   // Nobody turns it any more. still: the camera has got to where it was going.
   settle(still, now = performance.now()) {
     const p = this.path, how = p?.rest(now); if (how) { const to = how === 'on' ? p.to : p.from; if (this.goal.far !== to.far) { this.goal = { ...to }; this.pace = 5; if (this.stage.calm) this.at = { ...this.goal }; this.stage.dirty = true; } if (how === 'on') this.land(now); }
@@ -141,30 +149,32 @@ export class View {
   // Which stop a point of the window belongs to. Whatever is seen there counts, and not what is hidden behind it: a treasure, the treasure room, or a level. The land between them, and all that stands
   // on it, belongs to whichever of those is nearest, so there is no clay that does nothing. In the treasure room it need not be quite on a treasure. Null: there is no clay there.
   under(x, y) {
-    if (!this.over || this.onTablet(x, y)) return null; const { ray } = this.stage.rayAt(x, y), { room, cave } = this.trophy, on = cave?.at(ray), stop = (f) => ({ index: this.stops.findIndex(f) });
-    const far = on?.far ?? Infinity, inside = room.before(ray, far), by = /room|treasure/.test(this.stops[this.index].kind), key = (inside && room.at(ray)) || (by && room.near(ray, (2 * tan * BESIDE) / this.stage.renderer.domElement.clientHeight, far)); if (key) return stop((s) => s.key === key); if (inside) return { index: this.home + 1, bare: true }; if (!on) return null;
+    if (!this.over || this.onTablet(x, y)) return null; const caster = this.stage.rayAt(x, y), { ray } = caster, { room, cave } = this.trophy, on = cave?.at(ray), sign = this.signs?.hit(caster), stop = (f) => ({ index: this.stops.findIndex(f) });
+    const far = on?.far ?? Infinity; if (sign && sign.far < far) return { index: sign.index, sign: sign.half }; const inside = room.before(ray, far), by = /room|treasure/.test(this.stops[this.index].kind), key = (inside && room.at(ray)) || (by && room.near(ray, (2 * tan * BESIDE) / this.stage.renderer.domElement.clientHeight, far)); if (key) return stop((s) => s.key === key); if (inside) return { index: this.home + 1, bare: true }; if (!on) return null;
     let { storey } = on; if (!storey || storey.raw) { storey = null; let far = this.room.distanceToPoint(on.at); for (const p of cave.pieces) if (p.storey && !p.storey.raw) { const d = p.box.distanceToPoint(on.at); if (d < far) { far = d; storey = p.storey; } } } return storey ? stop((s) => s.s === (storey.twin || storey)) : { index: this.home + 1 };
   }
   point(x, y) { if (!this.over) return null; const it = this.under(x, y), stop = it && this.stops[it.index]; this.trophy.room.lift(stop?.key || this.key); this.stage.dirty = true; return stop || null; }
   // A click goes to what is under it, wherever one is now, and also when one is there already but has looked away since. Beside the clay it goes one step back, and so it does by the bare clay of the room while a tablet is held up.
   pick(x, y) {
-    if (this.onTablet(x, y)) { const n = this.leafAt(x, y); if (n !== null) { this.holdUp(n); this.tell(); } return; } const it = this.under(x, y), stop = it && this.stops[it.index]; if (!stop || (this.held && it.bare && this.stops[this.index].kind === 'treasure')) { if (this.held || this.index !== this.home) this.back(); return; }
+    if (this.onTablet(x, y)) { const n = this.leafAt(x, y); if (n !== null) { this.holdUp(n); this.tell(); } return; } const it = this.under(x, y), stop = it && this.stops[it.index];
+    if (it?.sign) { if (this.held && this.shows === it.index) { const n = this.leaf + it.sign; if (n >= 0 && n < this.leaves.length) { this.holdUp(n); this.tell(); } return; } this.index = it.index; this.key = null; this.holdUp(); this.visit(it.index); return; } if (this.held && stop?.kind === 'level') this.putDown(true);
+    if (!stop || (this.held && it.bare && this.stops[this.index].kind === 'treasure')) { if (this.held || this.index !== this.home) this.back(); return; }
     if (stop.kind === 'treasure') { this.index = it.index; this.key = stop.key; if (!this.held || this.shows !== this.index) this.holdUp(); } this.visit(it.index);
   }
 
   // ---- the tablet ----
-  // The clay of it. unlit: the lamps of the treasure do not fall on it.
-  page(unlit) { this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); this.paper.emissive.set(PAPER); this.paper.emissiveIntensity = this.day.page + (unlit ? UNLIT * this.day.show : 0); return this.paper; }
+  // The clay of it.
+  page() { this.paper ||= clay(PAPER, { scale: 3, prints: 0.7, detail: 0.7, shine: 0.25, boil: 0 }); this.paper.emissive.set(PAPER); this.paper.emissiveIntensity = this.day.page; return this.paper; }
   // With the keys: the next page of what this treasure says, and after the last back to the room.
   read() { if (this.held && this.leaf < this.leaves.length - 1) { this.leaf++; this.holdUp(this.leaf); this.tell(); } else if (this.held) this.back(); else { this.holdUp(); this.visit(this.index); } }
   holdUp(leaf = 0) {
-    const t = this.taleOf(this.stops[this.index]); this.putDown(true); this.held = true; this.asideGoal = 1; this.shows = this.index; this.leaf = leaf; this.leaves = leavesOf(t.lines);
+    const t = this.taleOf(this.stops[this.index]); this.putDown(true); this.held = true; this.shows = this.index; this.leaf = leaf; this.leaves = leavesOf(t.lines); this.stage.dirty = true; if (this.stops[this.index].kind === 'level') { this.signs?.read(this.index, leaf); return; } this.asideGoal = 1;
     const g = (this.tablet = new THREE.Group()), rows = this.leaves[leaf], many = this.leaves.length, w = 3.2, h = 0.62 + Math.max(4, many > 1 ? ROWS : rows.length) * 0.19 + (many > 1 ? 0.3 : 0);
-    g.add(slabOf(w, h, this.page(!this.key))); g.userData = { w: w + 0.1, h: h + 0.1 };
+    g.add(slabOf(w, h, this.page())); g.userData = { w: w + 0.1, h: h + 0.1 };
     const put = (list, y, high, how) => { const p = plaque(list, w - 0.24, high, { size: 0.15, ...how }); p.receiveShadow = false; p.position.set(0, y, 0.004); p.renderOrder = 2; g.add(p); }; put(fold(t.title, 24), h / 2 - 0.26, 0.36, { size: 0.25, align: 'center', middle: true, bold: true }); if (rows.length) put(rows, h / 2 - 0.5 - (rows.length * 0.19) / 2, rows.length * 0.19 + 0.03, { size: 0.142, middle: true }); if (many > 1) { put([{ text: `${leaf + 1} of ${many}` }], -h / 2 + 0.17, 0.2, { size: 0.15, align: 'center', middle: true, ink: '#8a6a50' }); if (leaf) put([{ text: '<' }], -h / 2 + 0.17, 0.3, { size: 0.26, bold: true, middle: true }); if (leaf < many - 1) put([{ text: '>' }], -h / 2 + 0.17, 0.3, { size: 0.26, align: 'right', bold: true, middle: true }); }
     this.camera.add(g); this.stage.dirty = true;
   }
-  putDown(now = false) { if (this.tablet) { wipe(this.tablet); this.tablet.children[0].geometry.dispose(); this.tablet.removeFromParent(); this.tablet = null; } this.leaves = null; this.held = false; this.asideGoal = 0; if (now) return; this.stage.dirty = true; }
+  putDown(now = false) { if (this.held && this.stops[this.shows]?.kind === 'level') this.signs?.leave(this.shows); if (this.tablet) { wipe(this.tablet); this.tablet.children[0].geometry.dispose(); this.tablet.removeFromParent(); this.tablet = null; } this.leaves = null; this.held = false; this.asideGoal = 0; if (now) return; this.stage.dirty = true; }
   // The page that a click there turns to: its right half leads on, and the left one back. Null: none.
   leafAt(x, y) { if (!this.onTablet(x, y)) return null; const [l, , w] = this.frame, n = this.leaf + (x - this.stage.renderer.domElement.getBoundingClientRect().left - l < w / 2 ? -1 : 1); return n >= 0 && n < this.leaves.length ? n : null; }
   // Where it is in the window: [left, top, wide, high] in dots.
@@ -185,7 +195,7 @@ export class View {
   // ---- for the stage ----
   // It says whether there is anything new to see.
   step(dt) {
-    if (!this.trophy) return false; let moved = this.act?.(dt) || false; const k = 1 - Math.exp(-dt * this.pace), { at, goal } = this; let off = 0; for (const n of ['x', 'y', 'z', 'far', 'turn', 'tilt']) { const d = goal[n] - at[n], small = n === 'turn' || n === 'tilt' ? 0.0004 : 0.0006 * at.far; off = Math.max(off, Math.abs(d) / small); at[n] = Math.abs(d) < small ? goal[n] : at[n] + d * k; } if (off > 0) moved = true; if (this.over && this.stops.length) this.settle(!off);
+    if (!this.trophy) return false; let moved = this.act?.(dt) || false; if (this.over && this.signs?.more()) moved = true; const k = 1 - Math.exp(-dt * this.pace), { at, goal } = this; let off = 0; for (const n of ['x', 'y', 'z', 'far', 'turn', 'tilt']) { const d = goal[n] - at[n], small = n === 'turn' || n === 'tilt' ? 0.0004 : 0.0006 * at.far; off = Math.max(off, Math.abs(d) / small); at[n] = Math.abs(d) < small ? goal[n] : at[n] + d * k; } if (off > 0) moved = true; if (this.over && this.stops.length) this.settle(!off);
     const da = this.asideGoal - this.aside; if (da) { this.aside = this.stage.calm || Math.abs(da) < 0.004 ? this.asideGoal : this.aside + da * (1 - Math.exp(-dt * 7)); moved = true; } if (this.over && this.trophy.room.move(dt, this.stage.calm)) moved = true; return moved;
   }
   pose(t) { return this.posed?.(t) || false; }

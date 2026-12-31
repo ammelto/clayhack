@@ -1,5 +1,5 @@
 // The few things that belong to this browser rather than to NetHack. NetHack's own options are under O.
-const KEY = 'clayhack', START = { volume: 0.6, arrows: false, walked: false, text: false, stairs: true, name: 'Clay', hero: null, controls: 'clayhack', asked: true, view: 'third', lookSpeed: 1 };
+const KEY = 'clayhack', START = { volume: 0.6, walked: false, text: false, stairs: true, name: 'Clay', hero: null, controls: 'clayhack', asked: true, view: 'third', lookSpeed: 1, bar: 'large' };
 // asked: the controls are what somebody chose in the settings. Before there was such a mark, the tutorial left everybody who took it with the classic ones, so those are not kept.
 export function kept(text) { try { const was = JSON.parse(text || '{}'); if (!was.asked) delete was.controls; return { ...START, ...was, asked: true }; } catch { return { ...START }; } }
 let now; try { now = kept(localStorage.getItem(KEY)); } catch { now = { ...START }; }

@@ -67,7 +67,7 @@ export function modelKey(s) {
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': case 'scenery': return `${s.kind}:${s.name}`;
-    case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}${s.by ? `:${s.by}` : ''}`;
+    case 'prop': return `prop:${s.name}:${s.cols || ''}:${s.rows || ''}${s.by ? `:${s.by}` : ''}${s.w ? `:${s.w}x${s.h}` : ''}${s.on ? ':on' : ''}`;
     case 'effect': return `effect:${s.name}:${s.color}`;
     case 'sign': return `sign:${s.letter}:${s.color}`;
     default: return `mark:${s.letter}:${s.color}`;

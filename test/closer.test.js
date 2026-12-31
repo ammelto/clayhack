@@ -1,4 +1,4 @@
-// Zooming on the finished sculpture (view/sculpture/view.js, path.js): from all of it to a level or the trophy room, from there to a figure, and back out; and the tablet, whose pages are turned by clicks on it (ui/trophy.js).
+// Zooming on the finished sculpture (view/sculpture/view.js, path.js): from all of it to a level or the trophy room, from there to a figure, and back out; and the tablet of a treasure and the sign of a level, whose pages are turned by clicks on them (ui/trophy.js).
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Path, THERE } from '../src/view/sculpture/path.js';
@@ -41,7 +41,7 @@ describe('zooming on the finished sculpture', () => {
   it('goes back out one step after the other, and puts down what was held up to read', () => {
     const v = view(); v.visit(CUP, true); v.read(); expect(v.held).toBe(true); until(v, 1.15, ROOM); expect([v.held, v.key]).toEqual([false, null]); expect(v.told.at(-1)).toMatchObject({ kind: 'room', open: false }); while (v.path && !v.path.done) wheel(v, 1.15); rest(v); expect(v.index).toBe(ROOM); there(v); until(v, 1.15, WHOLE); wheel(v, 1.15, 12); rest(v); expect(v.index).toBe(WHOLE); expect(v.goal.far).toBeGreaterThanOrEqual(v.far().far * 0.99); expect(v.goal.far).toBeLessThanOrEqual(v.far().far * 1.4 + 1e-6);
     v.visit(ONE, true); until(v, 1.15, WHOLE); });
-  it('does not leave a stop for a nudge', () => { for (const i of [ONE, ROOM, HERO]) { const v = view(); v.visit(i, true); if (i === HERO) v.read(); const { far } = v.goal; wheel(v, 1.15); rest(v); expect(v.index).toBe(i); expect(v.held).toBe(i !== ROOM); expect(v.goal.far).toBeCloseTo(far, 5); } });
+  it('does not leave a stop for a nudge', () => { for (const i of [ONE, ROOM, HERO]) { const v = view(); v.visit(i, true); if (i === HERO) v.read(); const { far } = v.goal; wheel(v, 1.15); rest(v); expect(v.index).toBe(i); expect(v.held).toBe(i === HERO); expect(v.goal.far).toBeCloseTo(far, 5); } });
   it('stops at each stop when the wheel runs on by itself', () => { const v = view(); v.on = { index: ONE }; for (let i = 0; i < 30; i++) v.zoom(0.85, 800, 500, (clock += 16)); expect(v.index).toBe(ONE); rest(v); there(v); });
   it('comes back from close by first to where all of a level is seen', () => { const v = view(); v.visit(ONE, true); v.on = { index: ONE }; const { far } = v.goal; wheel(v, 0.88, 5); rest(v); expect(v.goal.far).toBeLessThan(far * 0.6); expect(v.index).toBe(ONE); wheel(v, 1.5, 2); expect([v.goal.far, v.index]).toEqual([far, ONE]); });
   it('goes out to the side one has turned it to, and into a level from its own', () => { const v = view(); v.visit(ONE, true); v.turn(-300, 0); const { turn } = v.goal; until(v, 1.15, WHOLE); wheel(v, 1.15, 12); rest(v); expect(v.at.turn).toBeCloseTo(turn, 3); v.on = { index: TWO }; until(v, 0.88, TWO); wheel(v, 0.88, 9); rest(v); expect(Math.sin(v.at.turn)).toBeCloseTo(Math.sin(-0.6), 2); });
@@ -57,11 +57,6 @@ describe('the tablet', () => {
   const sides = (v) => { const [l, t, w, h] = v.frame; return [[l + w * 0.1, t + h / 2], [l + w * 0.9, t + h / 2]]; };
   it('is held up by a click on its treasure, from anywhere, and another click there leaves it', () => { for (const from of [WHOLE, ONE, ROOM, HERO, CUP]) { const v = paged(view(), 3); v.visit(from, true); v.holdUp.mockClear(); v.on = { index: CUP }; v.pick(100, 900); expect([v.index, v.held, v.shows, v.leaf]).toEqual([CUP, true, CUP, 0]); expect(v.holdUp).toHaveBeenCalledTimes(1); v.pick(...sides(v)[1]); v.pick(100, 900); expect([v.held, v.leaf]).toEqual([true, 1]); v.on = { index: HERO }; v.pick(100, 900); expect([v.shows, v.leaf]).toEqual([HERO, 0]); } });
   it('turns its pages by a click on either half, as far as there are any, and stays up', () => { const v = paged(view(), 3), seen = []; v.on = { index: CUP }; v.pick(100, 900); const [back, on] = sides(v); for (const p of [back, on, on, on, back, back, back]) { v.pick(...p); seen.push(v.leaf); } expect(seen).toEqual([0, 1, 2, 2, 1, 0, 0]); expect([v.held, v.index]).toEqual([true, CUP]); expect([v.leafAt(...back), v.leafAt(...on), v.leafAt(100, 900)]).toEqual([null, 1, null]); });
-  it('is held up for a level however one gets there, and put down on the way out', () => {
-    const up = (v) => [v.index, v.held, v.shows]; for (const go of [(v) => { v.on = { index: ONE }; until(v, 0.88, ONE); }, (v) => { v.on = { index: ONE }; v.pick(100, 900); }, (v) => v.go(-1), (v) => { v.visit(CUP, true); v.on = { index: CUP }; v.pick(100, 900); v.on = { index: ONE }; v.pick(100, 900); }]) {
-      const v = paged(view(), 1); go(v); expect(up(v)).toEqual([ONE, true, ONE]); expect(v.told.at(-1)).toMatchObject({ name: 'One', open: true, lines: [{ text: 'Nothing of note.' }] }); rest(v); expect(v.index).toBe(ONE); v.go(-1); expect(up(v)).toEqual([TWO, true, TWO]); rest(v); until(v, 1.15, WHOLE); expect(v.held).toBe(false); }
-    const v = paged(view(), 1); v.on = { index: ONE }; until(v, 0.88, ONE); wheel(v, 0.88, 12); rest(v); there(v); v.on = { index: ROOM, bare: true }; v.pick(100, 900); expect([v.index, v.held]).toEqual([ROOM, false]);
-  });
   it('tells of a level what NetHack said of it, the note of the player, and whom the hero first slew there', () => {
     const f = (o) => ({ dungeon: 'The Dungeons of Doom', title: 'Level 5', note: '', here: false, lines: [], ...o }); expect(about(f({}))).toEqual(['Nothing of note.']);
     expect(about(f({ note: 'good shop', here: true, lines: ['Oracle of Delphi.', 'Many fountains.', 'Final resting place for', 'Fred, killed by a newt.'] }), ['newt', 'jackal', 'newt'])).toEqual(['"good shop"', 'You were here.', 'Oracle of Delphi.', 'Many fountains.', 'Final resting place for Fred, killed by a newt.', 'First of their kind slain here: newt, jackal.']);
@@ -73,6 +68,22 @@ describe('the tablet', () => {
     const endless = [{ text: 'word '.repeat(200).trim() }], c = leavesOf(endless); expect(c.length).toBeGreaterThan(1); expect(Math.max(...c.map((p) => p.length))).toBeLessThanOrEqual(13); expect(words(c)).toBe(endless[0].text);
   });
   it('has nothing to turn with one page, and does not go away for a click on it', () => { const v = paged(view(), 1); v.on = { index: CUP }; v.pick(100, 900); for (const p of sides(v)) { expect(v.leafAt(...p)).toBeNull(); v.pick(...p); expect(v.held).toBe(true); } });
+});
+
+describe('the sign of a level', () => {
+  // Beside each of the two levels, with so many pages. Nothing is held up here but by the real thing.
+  const signed = (many = 1) => { const v = view(); delete v.holdUp; v.signs = { all: new Map(), read: vi.fn(), leave: vi.fn(), more: () => false, view: (i) => ({ x: i ? -6 : 6, y: 0.5, z: 1, turn: 0, tilt: 0.3, far: 3 }) }; if (many > 1) v.stops[ONE].lines = Array.from({ length: many * 13 }, (_, i) => ({ text: `line ${i}` })); return v; };
+  const at = (v) => [v.index, v.held];
+  it('is only gone up to when somebody wants to read it, and never held up to the camera', () => {
+    const v = signed(); v.on = { index: ONE }; until(v, 0.88, ONE); expect(at(v)).toEqual([ONE, false]); expect(v.told.at(-1)).toMatchObject({ name: 'One', open: false, lines: [{ text: 'Nothing of note.' }] }); v.on = { index: ONE, sign: 1 }; v.pick(100, 900); rest(v);
+    expect(at(v)).toEqual([ONE, true]); expect([v.at.x, v.at.far]).toEqual([-6, 3]); expect([v.tablet, v.asideGoal]).toEqual([null, 0]); expect(v.signs.read).toHaveBeenCalledWith(ONE, 0);
+  });
+  it('can be gone to from anywhere', () => { for (const from of [WHOLE, TWO, ROOM, CUP]) { const v = signed(); v.visit(from, true); v.on = { index: ONE, sign: -1 }; v.pick(100, 900); rest(v); expect([from, ...at(v)]).toEqual([from, ONE, true]); expect(v.at.far).toBe(3); } });
+  it('is left for its level, and then for all of it', () => { const v = signed(); v.visit(ONE, true); v.closer(); expect(at(v)).toEqual([ONE, true]); v.back(); rest(v); expect(at(v)).toEqual([ONE, false]); there(v); expect(v.signs.leave).toHaveBeenCalledWith(ONE); v.back(); rest(v); expect(at(v)).toEqual([WHOLE, false]); });
+  it('is left by the wheel too', () => { const v = signed(); v.visit(ONE, true); v.read(); rest(v); v.on = { index: ONE, sign: 1 }; wheel(v, 1.15, 14); rest(v); expect(at(v)).toEqual([ONE, false]); there(v); });
+  it('leads on to the sign of the next level', () => { const v = signed(); v.visit(ONE, true); v.read(); v.go(-1); rest(v); expect(at(v)).toEqual([TWO, true]); expect(v.at.x).toBe(6); });
+  it('turns its pages by a click on either half', () => { const v = signed(3), seen = []; v.visit(ONE, true); for (const sign of [1, 1, 1, 1, -1, -1, -1]) { v.on = { index: ONE, sign }; v.pick(100, 900); seen.push(v.leaf); } expect(seen).toEqual([0, 1, 2, 2, 1, 0, 0]); });
+  it('is left by a click on a level', () => { const v = signed(); v.visit(ONE, true); v.read(); v.on = { index: ONE }; v.pick(100, 900); rest(v); expect(at(v)).toEqual([ONE, false]); there(v); });
 });
 
 describe('getting round it on the page', () => {

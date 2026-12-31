@@ -9,6 +9,7 @@
 //             { items: [{ key, text, heading, thing, pick?, level? }] }   pick, level: for the list of levels, as in #overview
 //   { type: 'checkpoint', files, keep }      the game so far, asked for with 'checkpoint'
 //       files hold this game; keep holds what outlives it: high scores, bones and options
+//   { type: 'kept', keep }                   what outlives this game, as it is now, asked for with 'keep'
 //   { type: 'crash', error: string, lost?: 'empty' | 'unread' }      lost: a kept game that could not be taken up again, because there was nothing in it or NetHack would not have it
 //
 // Event (in the order things happened; `t` says which):
@@ -79,6 +80,7 @@
 //       said is what was said before the game was put away, for ^P
 //   { type: 'answer', n, ...answer }         an answer to an old ask is ignored
 //   { type: 'checkpoint' }                   only while ask.kind is 'command'
+//   { type: 'keep' }                         only while ask.kind is 'command'
 //   { type: 'save' }                         only while ask.kind is 'command'
 
 export const HERO = 1;

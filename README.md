@@ -37,7 +37,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom to go from a view from above to the hero's own eyes.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
-- A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
+- A text map, for those who read letters better: `textmap`, among NetHack's own options (`O`, `/options` on the tablet, or More options in the settings). It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
 - Colours of your own: `glyph:G_newt/255-0-0` or `glyph:S_room/90-150-230` in NetHack's options colours the clay as well as the letters. NetHack only applies them when a named symbol set, such as `symset:Enhanced1`, is chosen. `menucolors` and status highlights work too.
 - An ending in clay: the hero goes into the kiln, and then into the middle of a finished diorama: every level they saw in one piece that belongs to that game alone, with the marks of their fights on it. It stands there in the evening, or at night if you got far, with three lamps on it.
 - A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
@@ -81,7 +81,7 @@ opens the belt and a letter or a click answers. What you have nothing to shoot w
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
 Step onto a pile and a copy of the tile slides in with what lies there. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
-chest. Walking on leaves it all there. `,` brings it back, with NetHack's letters and counts. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
+chest. Walking on leaves it all there. `,` brings it back, with NetHack's letters and counts. It comes up for five things and more too, where NetHack itself only says that there are several. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
 
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
@@ -141,7 +141,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/tower.js` is the map, which opens looking down on the slab that this level is dug into (zoom out past the end of the game, `Ctrl+O`, or the Map button). There is no small map in the corner: zooming out
   does its work. A drag goes round it. Zooming in on the hero goes back into the game. Zooming out past the whole slab, or the Slab Rack button, goes out to the rack (the tower, in the code), which has the slab of every
   level so far and which you can turn. Zooming in from there, or a click on the slab on the table, goes back to that slab. What is on the rack is NetHack's own `#overview`
-  menu, read by `src/game/tower.js`, so notes are NetHack's level annotations and walking to the stairs is its travel command.
+  menu, read by `src/game/tower.js`, so notes are NetHack's level annotations, and a click on the flag of a room sends the hero there with its travel command.
   `src/game/atlas.js` remembers what the hero has seen of each level and is saved with the game. It keeps what kind of thing
   lies where, never its name.
 - The game, the map and the rack all show the same slabs, and the diorama at the end is built from them. `src/view/tablet.js` makes the small ones by the same rules as the big
@@ -173,7 +173,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   - Nobody is ever seen but for their arms and the shadow they throw. `src/view/person.js` has what makes them people all the same: both arms come from one pair of shoulders, are three hands long, bend at the elbow, and whoever
     cannot reach something leans over or takes a step. A wide picture is cut out of the middle, so that those at the ends are not in it, and the camera looks up a little when the sculptor leans over.
   - `test/journey.test.js` goes through every pose, on every shape of screen, so that no slab, arm or hero goes through anything else, no slab is held up on one side only, and nobody is seen. `shoulders()` in `test/browser-tower.js` looks for them in the real page. Any key skips it,
-  and a box in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
+  and "Stairs animation" in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
   shown finished, and the hand drops them, or what is left of them, in front of the building of their class. Who gives up has no statue. Holding any key, button or finger down for two seconds skips the acting (`src/ui/hold.js`): a ring fills meanwhile, and a tap does nothing, as whoever has just died is often still pressing keys. With reduced motion there is no acting. `host.js` collects NetHack's last windows once
@@ -202,7 +202,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
   `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
   `path.js` is the zoom: one motion from all of it to the level or the trophy room under the pointer, on to a figure, and back out. There are no buttons for
-  it: a level has its tablet held up whenever one is there, a click on a figure holds up its own, one on the tablet turns its pages, and zooming out puts it down. `test/closer.test.js` checks it.
+  it: a click on a figure holds up its tablet, one on the tablet turns its pages, and zooming out puts it down. What there is to tell about a level is on a sign that stands in the ground beside it (`signs.js`), and
+  a click on that, or going closer, takes the camera up to it. `test/closer.test.js` checks it.
 - `src/view/sculpture/halls/` has the building of each class, a file to each, at nine stages: a ruin, and one for every great deed. `index.js` says what such a file gives: its shapes, and where the slain, the prizes,
   the hero and the name have their places. `raise.js` makes clay of it, and `places.js` finds room on its ledges. `test/browser-halls.js` shows any of them. How far the land of the class spreads is in `scenes.js`.
 - `src/view/sculpture/room/` is what stands there. `plan.js` says what goes where, `cut.js` cuts the clay, `furnish.js` and `hoard.js` put in the treasure, `vows.js` what each kept vow brings, and `pose.js` measures how a
@@ -230,6 +231,14 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
   Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
+- `src/ui/bench/` is the bottom row of the window: the bench with the heart, the star and the things to take up, and the clay tablet beside it, with what the game says and the line commands are written on. `places.js` says
+  where everything stands, `view.js` and `words.js` draw it, `commands.js` finds commands, and the real buttons lie unseen on top. Short questions are asked on the tablet too: `asking.js` says what there is to answer, and `questions.js` lays it out.
+  A choice between a few answers, such as yes or no, takes all of the tablet, with a pat of clay for each answer.
+- No menu is a panel: each is a thing one handles. `src/view/object.js` puts such a thing together out of models and carved words, and the plain buttons and inputs of the page lie unseen on top of it, so clicks, keys and screen readers work.
+  The settings are the box on the side of the kiln in the clay class (`src/view/kiln.js`, `src/ui/kilnbox.js`), and the camera goes there. The latch on it opens the box: inside are all of NetHack's own options, sorted by what they are about (`src/game/options.js`) and drawn by `src/ui/wiring.js`. `src/game/wiring.js` sets them, by
+  asking the game that is being played (`#optionsfull`) and having it write them down for the next ones (`#saveoptions`); on the title it asks a game that is begun only for that, which nobody sees. What there is to choose on the title is on cards on the rack itself (`cards` in `src/view/title.js`), and the real buttons lie unseen on top.
+  `src/game/extras.js` puts ClayHack's own options among NetHack's. A long list is strips on a ware board (`src/ui/board.js`), and a page to read is on a clipboard (`src/ui/clipboard.js`).
+  What is said about something is on a paper tag that is tied to it (`src/ui/string.js`): a creature, a level on the map. The tag of a hero on the shelf hangs by itself, without a string. `src/ui/clay.js` makes the font from the sculptor's strokes (`src/view/hand.js`) and the pictures of clay and paper that `clay.css` stretches behind words.
 - `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `fingers.js` tells a tap from a push from a pinch, and `thumb.js` walks; `src/game/footing.js` bends a push along walls and says when a walk has to stop. `test/browser-thumb.js` plays fingers in a browser. `src/ui/drawer.js` pulls away whatever comes up: `main.js` has the one list of what is a drawer, and what closing each of them means, so anything new that comes up belongs in it (`test/browser-drawer.js` pulls at them). `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
 - `src/view/zoom.js` is one dial, from inside the hero's head, through the game, to the slab on the table and the whole of it. How steeply the camera looks down (36° nearest, 44° as a rule, 66° furthest in the game, 70° on the
@@ -239,7 +248,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   camera: a key only makes it hurry, and with reduced motion it is there at once. `test/browser-moves.js` films it, frame by frame.
 - Dragging goes round the hero (`swing` in `stage.js`), with a finger, the mouse or the right stick. Up on the keys is always away from the camera, to the nearest of the eight ways. What stands between the camera and a floor sinks as
   one comes round to it, walls and clay alike (`nearOf` in `dig.js`). The small clay camera among the buttons puts the camera back, and is faint while it is where it belongs.
-- The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), beside the flag a sculptor puts by a piece that is not done: WIP. The rooms keep what is in them, there and in the
+- The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), and the tag that says "You are here" is tied to them. Paper flags on skewers
+  (`src/view/flags.js`) say what the rooms are: the entrance, the exit, a shop and what it sells, a temple. The names come from `src/game/rooms.js`: what NetHack says on the way in, a shopkeeper seen among the wares, and the stairs, so they never say more than the player knows (`test/rooms.test.js`). A click on one, on the hero's own level, walks there. The rooms keep what is in them, there and in the
   sculpture: `src/view/tiles.js` lays their floors with the same tiles, patterns and turns as in the game, and `src/view/interior.js` puts up the same decor, doors and furniture, only where the hero has seen it.
 - `src/view/rigs.js` has the two cameras. First person makes the walls two blocks high, so nobody sees over them, and puts a
   roof on them (`roofFor` in `themes.js`, `src/models/decor/roof.js`): over every square that has been seen, but not over the way up, nor on the planes that lie under a sky.
@@ -412,6 +422,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
 - `src/dungeon.c`: the list of levels shown at the end says which level each line is about, as the `#overview` menu does.
 - `src/mail.c`: a browser has no mailbox, so the mail daemon brings NetHack's own joke letters now and then, as it does
   under MS-DOS. The `mail` option turns it off.
+- `include/config.h`: `SAVECONFIG`, so that there is `#saveoptions`. What it writes about one game only (role, race, pet and the like) `src/engine/host.js` leaves out.
 - `sys/unix/hints/include/cross-pre2.501`: memory sizes, web worker support, the mail daemon and the `showscore` option.
 
 ## Before putting it online

@@ -1,6 +1,6 @@
 // Something to read, as a picture of the clay it is carved into. It is drawn once: words on a stone do not move.
 import * as THREE from 'three';
-import { FACE, LOOKS, STEP, paragraphs, tabletShape } from '../game/reading.js';
+import { FACE, LOOKS, RIM, STEP, opened, paragraphs, tabletShape } from '../game/reading.js';
 import * as shelf from '../models/shelf.js';
 import { still } from './icons.js';
 import { inscribe } from './inscribe.js';
@@ -16,11 +16,17 @@ export function layout({ on, words }, wide) {
   const text = all.flatMap((p, i) => [...(i && !look.middle ? [''] : []), ...lines(p, room / size)]), widest = Math.max(...text.map((t) => wideOf(t) * CAP * size)) + 0.04, cols = Math.max(4, Math.ceil(Math.min(room, widest) / STEP)), rows = Math.max(1, Math.ceil((text.length * LINE * size + 0.03) / STEP));
   return { on, size, text, cols, rows, ...tabletShape(on, cols, rows) };
 }
-// ready(canvas) once it has been sculpted, or null if it cannot be drawn. The canvas is `css` pixels wide.
+const picture = (g, w, h) => still(g, w, h, Math.round(w * UNIT), Math.round(h * UNIT));
+const blank = async (l, rows) => new THREE.Group().add((await shelf.want({ kind: 'prop', name: `tablet-${l.on}`, cols: l.cols, rows })).clone());
+const cutIn = (l) => { const look = LOOKS[l.on]; return plaque(l.text.map((text) => ({ text })), l.words.w, l.words.h, { size: l.size, align: look.middle ? 'center' : 'left', middle: true, bold: l.size > 0.2, ...(look.ink && { ink: look.ink }) }); };
+// ready(canvas) once it has been sculpted, or null if it cannot be drawn. The canvas is `wide` pixels of the page wide at most.
 export async function carve(reading, wide, ready) {
-  const l = layout(reading, wide), look = LOOKS[l.on], model = await shelf.want({ kind: 'prop', name: `tablet-${l.on}`, cols: l.cols, rows: l.rows }), g = new THREE.Group(); g.add(model.clone());
-  const p = plaque(l.text.map((text) => ({ text })), l.words.w, l.words.h, { size: l.size, align: look.middle ? 'center' : 'left', middle: true, bold: l.size > 0.2, ...(look.ink && { ink: look.ink }) }); p.position.set(0, l.y, FACE + 0.012); g.add(p);
-  const w = l.w + 0.24, h = l.h + 0.24, canvas = still(g, w, h, Math.round(w * UNIT), Math.round(h * UNIT)); wipe(p); ready(canvas);
+  const l = layout(reading, wide), g = await blank(l, l.rows), p = cutIn(l); p.position.set(0, l.y, FACE + 0.012); g.add(p); const canvas = picture(g, l.w + RIM * 2, l.h + RIM * 2); wipe(p); ready(canvas);
+}
+// The same in two pictures, for a page that may be longer than the window: { sheet, words, at, w, h }. The sheet is no higher than `high` pixels, and the words go over it at `at` (opened() in game/reading.js).
+export async function unroll(reading, wide, high) {
+  const l = layout(reading, wide), o = opened(l.on, l.cols, l.rows, high / UNIT), g = await blank(l, o.rows), w = o.w + RIM * 2, h = o.h + RIM * 2, sheet = picture(g, w, h), p = cutIn(l), words = sheet && picture(new THREE.Group().add(p), l.words.w, l.words.h); wipe(p);
+  return words ? { sheet, words, at: o.at, w, h } : null;
 }
 const LAMP = new THREE.Color(1.14, 0.98, 0.76);      // the dungeon is lit by torches, and the light for pictures is whiter
 // A tile of the floor, broken out of it: that very tile, with its joints, its pattern and its colour, and the words in it if there are any. It is where
