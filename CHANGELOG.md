@@ -1,0 +1,9 @@
+# Changelog
+
+## 1.3.8 (2026-12-31)
+
+- **Death:** When the hero dies, they slump over and the dream blows away from them, until only still clay is left on the table. Then you are asked whether to keep playing.
+- **Death:** Keep playing, and the dream comes back in as a fog and lifts the hero up again. From then on it is practice mode, and the game no longer counts for the high scores. End it, and the sculptor's hand takes the figure to the kiln.
+- **Death:** Practice mode is no longer chosen when a game begins. It is offered only when the hero dies.
+- **Death:** When the game asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way.
+- **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
