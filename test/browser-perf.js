@@ -12,6 +12,12 @@
 //   ending   60 ms at the most, 4 frames over 33 ms; it is laid out in 240 ms while the last picture of the dungeon stands still
 //   stairs   75 ms at the most on the way down, 26 ms a frame; on the way up 100 to 120 ms at the most, 38 ms a frame, all of it triangles
 //   begin    no stall for the workshop; the first pictures of a game still take 180 ms
+// With the lens smoothing only the scene, and every model thinned out (src/models/form/thin.js), against the version before all this, one right after the other, at 750 by 907:
+//   stairs   down 26 to 20 ms a frame, 30 to 3 frames over 33 ms; up 34 to 27 ms, 67 to 15 frames over 33 ms, 39 to 12 million triangles with the shadows
+//   ending   170 to 57 ms at the most, 9 to 4 frames over 33 ms. The card keeps its programs from one run to the next, so the 980 ms above are only seen the first time
+//   begin    the first two pictures of a game still take 170 ms; 14 to 12 ms a frame after that
+//   title    built, not from the dev server: all there after 2.2 seconds on a first visit where it was 2.9, and 0.6 to 0.9 on the next
+// If a small picture takes 60 ms all of a sudden, something else is using the card: measure again.
 import * as d from './browser-debug.js';
 import * as h from './browser-ending.js';
 import { KINDS } from '../src/game/atlas.js';
