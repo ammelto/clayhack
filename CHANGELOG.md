@@ -7,3 +7,5 @@
 - **Death:** Practice mode is no longer chosen when a game begins. It is offered only when the hero dies.
 - **Death:** When the game asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way.
 - **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
+- **Shadows:** Two students are at work on the slab whenever the map is open. You see only their shadows, which move as real people did, from motion capture recorded at Carnegie Mellon.
+- **Shadows:** The map's camera never shows the places where they sit, and it goes to the Slab Rack and back over the table in one smooth move.
