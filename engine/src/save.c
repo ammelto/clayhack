@@ -23,7 +23,6 @@ staticfn void save_bubbles(NHFILE *, xint8);
 staticfn void save_stairs(NHFILE *);
 staticfn void save_bc(NHFILE *);
 staticfn void saveobj(NHFILE *, struct obj *);
-staticfn void saveobjchn(NHFILE *, struct obj **) NO_NNARGS;
 staticfn void savemon(NHFILE *, struct monst *);
 staticfn void savemonchn(NHFILE *, struct monst *) NO_NNARGS;
 staticfn void savetrapchn(NHFILE *, struct trap *) NO_NNARGS;
@@ -801,7 +800,7 @@ saveobj(NHFILE *nhfp, struct obj *otmp)
 
 /* save an object chain; sets head of list to Null when done;
    handles release_data() for each object in the list */
-staticfn void
+void
 saveobjchn(NHFILE *nhfp, struct obj **obj_p)
 {
     struct obj *otmp = *obj_p;

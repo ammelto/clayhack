@@ -254,6 +254,16 @@ extern void drop_upon_death(struct monst *, struct obj *, coordxy, coordxy);
 extern boolean can_make_bones(void);
 extern void savebones(int, time_t, struct obj *);
 extern int getbones(void);
+/* ClayHack: whoever dies is a ghost in the next dungeon */
+extern void clay_leave_ghost(int, time_t);
+extern void clay_ghosts(boolean);
+extern NHFILE *clay_ghostfile(const char *, int);
+extern void clay_bonesname(char *, d_level *);
+extern void saveobjchn(NHFILE *, struct obj **);
+extern struct obj *restobjchn(NHFILE *, boolean);
+extern struct fruit *loadfruitchn(NHFILE *);
+extern void freefruitchn(struct fruit *);
+extern void clear_id_mapping(void);
 extern boolean bones_include_name(const char *) NONNULLARG1;
 extern void fix_ghostly_obj(struct obj *) NONNULLARG1;
 extern void newebones(struct monst *) NONNULLARG1;

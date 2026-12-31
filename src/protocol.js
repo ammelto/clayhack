@@ -8,7 +8,7 @@
 //             { lines: [string], who?: [null | { name, letter, color, size, count }] }   who: the creature each line is about
 //             { items: [{ key, text, heading, thing, pick?, level? }] }   pick, level: for the list of levels, as in #overview
 //   { type: 'checkpoint', files, keep }      the game so far, asked for with 'checkpoint'
-//       files hold this game; keep holds what outlives it: high scores, bones and options
+//       files hold this game; keep holds what outlives it: high scores, bones, ghosts and options
 //   { type: 'kept', keep }                   what outlives this game, as it is now, asked for with 'keep'
 //   { type: 'crash', error: string, lost?: 'empty' | 'unread' }      lost: a kept game that could not be taken up again, because there was nothing in it or NetHack would not have it
 //
