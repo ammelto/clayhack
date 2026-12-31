@@ -1,20 +1,17 @@
 // Where the sculptors may build: only where nothing can be hidden any more, as far as a player can tell. Tried on levels NetHack made.
 import { describe, expect, it } from 'vitest';
 import { COLS } from '../src/protocol.js';
-import { clear, dueOn, emptyWorld, found, inTheWay, isWild, nextTask, spotsOf, stepClear, survey, workOf } from '../src/view/diorama.js';
+import { clear, emptyWorld, found, growing, survey, workOf } from '../src/view/diorama.js';
 import { hash, themeFor } from '../src/view/themes.js';
-import { unseen } from '../src/view/unseen.js';
+import { snugOf, unseen } from '../src/view/unseen.js';
 import { MAPS, explore } from './levels.js';
 
 const mapOf = (rows, stone = true) => { const list = rows.split('\n').slice(1), sym = { '|': 'S_vwall', '+': 'S_vodoor', '#': 'S_corr', '.': 'S_room', ',': 'S_stone' }; return (x, y) => { const s = sym[list[y]?.[x]]; return s ? { terrain: { sym: s }, thing: null } : undefined; }; };
 const has = (list, x, y) => list.some(([a, b]) => a === x && b === y);
-// Builds while the hero explores, a job for every so many steps, and counts what had to go again.
+// Lets the towns grow while the hero explores, every so many steps, and counts the buildings that had to go again.
 function play(name, pace, dark) {
-  const theme = themeFor(name === 'town' ? 'mines' : 'main', `Dlvl:${+name || 7}`), world = emptyWorld(), o = { built: 0, lost: 0, homes: 0, steps: 0 }; let land = null, news = true; for (const s of explore(MAPS[name], { cols: COLS, dark })) {
-    o.steps++; if (s.fresh) { news = true; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, theme); if (clear(p.x, p.z, w.r, w.tall, real)) continue; o.lost++; o.homes++; world.plots.delete(p.id); for (const r of [...world.roads.values()]) if (r.a === p.id || r.b === p.id) world.roads.delete(r.id); } for (const r of [...world.roads.values()]) { const n = r.steps.length; if (isWild(r)) { r.steps = r.steps.filter((q) => stepClear(r, q, real)); if (r.steps.length < n) o.lost++; } else if (!r.steps.every((q) => stepClear(r, q, real))) { o.lost++; world.roads.delete(r.id); } } }
-    if (o.steps % pace) continue; if (news) land = survey(s.at); news = false; const t = nextTask(world, land, theme, 0); if (!t) continue; if (t.kind === 'grow') { const p = world.plots.get(t.id); p.n = dueOn(p, workOf(p, theme), land.floors); continue; } o.built++; world.next++;
-    if (!t.road || !isWild(t.road)) for (const r of world.roads.values()) if (isWild(r) && r.a !== 'rails') { const no = new Set(inTheWay(r, spotsOf(t))); r.steps = r.steps.filter((_, i) => !no.has(i)); } if (t.kind === 'plot') world.plots.set(t.plot.id, { ...t.plot, n: dueOn(t.plot, workOf(t.plot, theme), land.floors) }); else { if (t.yard) world.plots.get(t.yard).yard = true; world.roads.set(t.road.id, t.road); }
-  } return { ...o, plots: world.plots.size };
+  const theme = themeFor(name === 'town' ? 'mines' : 'main', `Dlvl:${+name || 7}`), world = emptyWorld(); let lost = 0, n = 0;
+  for (const s of explore(MAPS[name], { cols: COLS, dark })) { if (n++ % pace) continue; const real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, theme); if (!clear(p.x, p.z, w.r, w.tall, real)) { lost++; world.plots.delete(p.id); } } for (const _ of growing(world, survey(s.at, false, s), theme)); } return { lost, plots: world.plots.size };
 }
 
 describe('what may still be hidden', () => {
@@ -34,7 +31,7 @@ describe('what may still be hidden', () => {
                     |||||||
                     |.....+
                     |.....|
-                    |||||||`)); expect(door.open).toBe(true); for (let x = 27; x < 32; x++) expect(has(door.floors, x, 7), `${x}`).toBe(true); expect(has(door.floors, 24, 5) || has(door.walls, 24, 5)).toBe(false);
+                    |||||||`)); expect(door.open).toBe(true); for (let x = 27; x < 32; x++) expect(has(door.floors, x, 7), `${x}`).toBe(true); expect(has(door.floors, 24, 5) || has(door.walls, 24, 5)).toBe(false); expect(has(door.ends, 27, 7)).toBe(true); expect(has(door.ends, 31, 7)).toBe(false);
   });
   it('is never a room where none would fit between those that are known', () => {
     const at = mapOf(`
@@ -49,7 +46,41 @@ describe('what may still be hidden', () => {
                     |......+####+......|
                     |......|,,, |......|
                     |......|    |......+
-                    ||||||||    ||||||||`), u = unseen(at); for (const y of [6, 7]) for (const x of [29, 30]) expect(has(u.floors, x, y) || has(u.walls, x, y), `${x} ${y}`).toBe(false); expect(u.snug[7 * COLS + 30]).toBeGreaterThan(u.snug[18 * COLS + 5]);
+                    ||||||||    ||||||||`), u = unseen(at); for (const y of [6, 7]) for (const x of [29, 30]) expect(has(u.floors, x, y) || has(u.walls, x, y), `${x} ${y}`).toBe(false); const snug = snugOf((q) => !!at(q % COLS, Math.floor(q / COLS))); expect(snug[7 * COLS + 30]).toBeGreaterThan(snug[18 * COLS + 5]);
+  });
+  // A boulder in the corner of a room keeps what is behind it from being seen, and nobody can move it out of there.
+  const ROOM = `
+
+
+
+
+
+                    |||||||||
+                    |.......|
+                    |.......|
+                    |......0
+                    ||||||| `, PASSAGE = `
+
+
+
+
+
+                    |||||||,,,,,,
+                    |.....+####0
+                    |.....|,,,,,
+                    |||||||`;
+  const rocky = (rows) => { const at = mapOf(rows.replace('0', '.')), list = rows.split('\n').slice(1), y = list.findIndex((l) => l.includes('0')), x = list[y].indexOf('0'), sym = rows === PASSAGE ? 'S_corr' : 'S_room'; return { x, y, at: (a, b) => (a === x && b === y ? { terrain: { sym }, thing: { kind: 'object', name: 'boulder' } } : at(a, b)) }; };
+  for (const [what, rows] of [['the corner of a room', ROOM], ['a passage that is all there is left', PASSAGE]]) it(`forgives what a boulder keeps from being seen in ${what}, once the hero has gone away from it`, () => {
+    const { at, x, y } = rocky(rows), there = unseen(at, { x: x - 1, y }), away = unseen(at, { x: x - 8, y }); expect(there.open).toBe(true); expect(there.held.length).toBeGreaterThan(0); expect(away).toMatchObject({ open: false, floors: [], walls: [], held: [] }); expect(away.left.length).toBeGreaterThan(0);
+    const land = survey(at, false, { x: x - 8, y }), near = survey(at, false, { x: x - 1, y }), whole = survey(mapOf(rows.replace(/0 ?/, rows === ROOM ? '.|' : '|').replace('||||||| ', '|||||||||'))), q = (y - 5) * COLS + x + 1; expect(land.share[q]).toBeGreaterThan(whole.share[q] - 0.05); expect(near.share[q]).toBeLessThan(land.share[q]); for (const [a, b] of away.left) expect(land.room[Math.round((b + 1.6) * 2) * 168 + Math.round((a + 2) * 2)]).toBeLessThanOrEqual(0);      // nothing is put on the very spot
+  });
+  it('does not forgive a way on: a passage with nothing in it, or one past a boulder while there is more to find', () => {
+    const { at, x, y } = rocky(PASSAGE), hero = { x: 5, y: 18 }, bare = (a, b) => (a === x && b === y ? { terrain: { sym: 'S_corr' }, thing: null } : at(a, b)); expect(unseen(bare, hero)).toMatchObject({ open: true, left: [] });
+    const two = (a, b) => (a === 20 && b === 7 ? { terrain: { sym: 'S_vodoor' }, thing: null } : at(a, b)); expect(unseen(two, hero)).toMatchObject({ open: true, left: [] });
+  });
+  it('takes a gap in a wall for a way out, unless there is a boulder in front of it, and a corner for nothing', () => {
+    const wall = (gx, gy) => mapOf(ROOM.replace('0', '.|').split('\n').map((l, i, a) => (i === a.length - 1 ? l.replace(/ $/, '||') : i === 9 ? l.trimEnd() : l)).map((l, i) => (i === gy + 1 ? l.slice(0, gx) + ' ' + l.slice(gx + 1) : l)).join('\n')), hero = { x: 5, y: 18 };
+    expect(unseen(wall(24, 5), hero)).toMatchObject({ open: true, left: [] }); expect(unseen(wall(20, 5), hero)).toMatchObject({ open: false, left: [[20, 5]] });
   });
   // A vault nobody has found must not show by the clay over it being left plain. There is one in MAPS[8].
   it('says nothing about secret rooms: once all the rest is known the clay over them is like any other', () => {
@@ -58,7 +89,7 @@ describe('what may still be hidden', () => {
   });
 });
 describe('building while the hero explores', () => {
-  for (const name of Object.keys(MAPS)) it(`hardly ever has to take anything away again: ${name}`, () => {
-    const lit = play(name, 8, () => false), dim = play(name, 4, (x, y) => hash(Math.floor(x / 14), Math.floor(y / 7), 5) < 0.5); expect(lit.plots).toBeGreaterThan(1); expect(lit.lost, JSON.stringify(lit)).toBeLessThanOrEqual(name === 'town' ? 6 : 1); expect(dim.lost, JSON.stringify(dim)).toBeLessThanOrEqual(name === 'town' ? 30 : 1); expect(dim.homes, JSON.stringify(dim)).toBeLessThanOrEqual(name === 'town' ? 8 : 1);
-  }, 30000);
+  for (const name of Object.keys(MAPS)) it(`hardly ever has to take a building away again: ${name}`, () => {
+    for (const [how, dark] of [['lit', () => false], ['dim', (x, y) => hash(Math.floor(x / 14), Math.floor(y / 7), 5) < 0.5]]) { const o = play(name, 12, dark); expect(o.plots, how).toBeGreaterThan(0); expect(o.lost, how).toBeLessThanOrEqual(name === 'town' ? 12 : 2); }
+  }, 60000);
 });

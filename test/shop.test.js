@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { build, propNamed } from '../src/models/registry.js';
 import { WING, placeOf, rackOf } from '../src/view/rack.js';
+import { EDGE } from '../src/view/dig.js';
 import { SIZE, SQUARE, flat } from '../src/view/tablet.js';
-import { DESK, TOOLS, table } from '../src/view/table.js';
+import { DESK, MOST, TOOLS, leftAt, table } from '../src/view/table.js';
 import { boxer, called, together } from './placed.js';
 
 let WORK, GAP, shopOf, deskAt, boxOf;
@@ -31,6 +32,12 @@ describe('the workshop', () => {
     const [d0, d1, d2, d3] = deskAt(new THREE.Vector3(0, 0, WORK)), near = WORK + SIZE.z1 - SIZE.z0 + GAP; expect(d0).toBeLessThan(SIZE.x0 - 1); expect(d1).toBeGreaterThan(SIZE.x1 + 1); expect(d2).toBeLessThan(WORK + SIZE.z0 - 1); expect(d3).toBeGreaterThan(near + SIZE.z1);
     const [x] = flat(0, 0), square = (v) => (v - x) / SQUARE;
     for (const [name, px, pz, turn, big] of TOOLS) { const o = build({ kind: 'prop', name }); o.position.set(px, 0, pz); o.rotation.y = turn; o.scale.multiplyScalar(big); const b = new THREE.Box3().setFromObject(o, true); expect(b.min.x, name).toBeGreaterThan(DESK.x0); expect(b.max.x, name).toBeLessThan(DESK.x1); expect(b.min.z, name).toBeGreaterThan(DESK.z0); expect(b.max.z, name).toBeLessThan(DESK.z1); if (name !== 'table-loop-tool') expect(b.max.x < square(SIZE.x0) || b.min.x > square(SIZE.x1), name).toBe(true); }
+  });
+  it('has whatever the work needs next on that table, beside the slab, and none of it on anything else', () => {
+    for (let step = 1; step <= MOST; step++) {
+      const all = leftAt(step).map(([name, x, z, turn, big]) => { expect(propNamed(name), name).toBeTruthy(); const o = build({ kind: 'prop', name }); o.position.set(x, 0, z); o.rotation.y = turn; o.scale.multiplyScalar(big); return [name, new THREE.Box3().setFromObject(o, true)]; });
+      all.forEach(([name, b], i) => { expect(b.min.x > DESK.x0 && b.max.x < DESK.x1 && b.min.z > DESK.z0 && b.max.z < DESK.z1, name).toBe(true); expect(b.max.x < EDGE.x0 || b.min.x > EDGE.x1 || b.max.z < EDGE.z0 || b.min.z > EDGE.z1, `${name} at ${step}`).toBe(true); for (const [other, c] of all.slice(i + 1)) expect(b.intersectsBox(c), `${name} and ${other} at ${step}`).toBe(false); });
+    }
   });
   it('has a table that is dead level where the slab lies', () => { const top = table().children[0].geometry.attributes.position; let high = -Infinity; for (let i = 0; i < top.count; i++) high = Math.max(high, top.getY(i)); let level = 0; for (let i = 0; i < top.count; i++) { const y = top.getY(i); if (y > high - 1e-6) level++; } expect(high).toBeCloseTo(SIZE.y0 / SQUARE, 5); expect(level).toBeGreaterThan(400); expect(WING).toBeGreaterThan(SIZE.x1 - SIZE.x0); });
 });

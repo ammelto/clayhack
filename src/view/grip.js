@@ -20,11 +20,20 @@ export function kneaded(p, times = 2) {
   if (p >= 1) return { ...still }; const at = max(0, p) * times, n = min(times - 1, Math.floor(at)), q = at - n, hold = sin(PI * unit(q * 0.92 + 0.08)), done = (n + soft(q * 1.25)) / times;
   return { ...still, raw: (1 - done) ** 1.4, tall: 1 + 0.16 * hold * (1 - done * 0.6) - 0.34 * (1 - done) ** 2, hold: hold * (1 - 0.45 * done), turn: n * 2.2, twist: 0.5 * (1 - done) * (n % 2 ? -1 : 1) };
 }
-// Pinched up out of the clay that is there already, as the parts of a building are and what stands on the land. It never gets wider than it will be, for there may be a floor beside it.
-export function raised(p, times = 3) {
-  if (p >= 1) return { ...still }; const at = max(0, p) * times, n = min(times - 1, Math.floor(at)), q = at - n, hold = sin(PI * unit(q * 0.92 + 0.08)), up = (n + soft(q * 1.25)) / times;
-  return { ...still, raw: (1 - up) ** 1.2, tall: max(0.05, up * (1 + 0.12 * hold)), wide: 1, hold: hold * (1 - 0.5 * up), turn: n * 2.2, twist: 0.4 * (1 - up) * (n % 2 ? -1 : 1) };
+// What stands on the land is made the way the walls are (stir.js), pose by pose and fast, as if by hands you can't see. n: which pose it is, twelve to a second. undefined: there is nothing of it yet, and null: it is done.
+//   pinched: pulled up out of the slab in so many pinches of three poses each: taken hold of, drawn up too high, let go of, so that it settles. Each comes from another side, and more of what it is shows after it.
+//   stuck: a lump of clay set on top of that, pressed down until it holds, and worked into shape.
+//   swelled: what is small comes up softly while the hero explores: a lump that grows into what it is, with nothing sudden about it.
+//   pushed: a pebble, pushed into the clay with a thumb.
+const PINCH = 3, GRAB = [[0.9, 1.07, 0.8], [1.13, 0.93, 1], [0.95, 1.03, 0.5]], STUCK = [[1.3, 0.88, 1, 0.5], [0.6, 1.08, 0.75, 1], [0.92, 1, 0.4, 0.8], [1.08, 0.96, 0.12, 0.4]], PUSHED = [[1.9, 0.6], [0.55, 1.14], [1.15, 0.96]], SWELLED = [[0.22, 0.6, 0.95], [0.42, 0.78, 0.7], [0.64, 0.9, 0.42], [0.83, 0.97, 0.2], [0.96, 1, 0.06], [1.02, 1, 0]];
+export const pinches = (times) => times * PINCH, STICKS = STUCK.length, PUSHES = PUSHED.length, SWELLS = SWELLED.length;
+export function pinched(n, times = 2) {
+  if (n < 0) return undefined; if (n >= times * PINCH) return null; const k = Math.floor(n / PINCH), [tall, wide, hold] = GRAB[n % PINCH], up = (i) => (i / times) ** 0.8, done = n % PINCH ? up(k + 1) : max(0.22, up(k));
+  return { ...still, raw: (1 - (k + (n % PINCH ? 0.8 : 0)) / times) ** 1.2 * 0.95, tall: tall * done, wide, hold, turn: k * 2.2, twist: n % PINCH === 1 ? 0.3 * (1 - k / times) * (k % 2 ? -1 : 1) : 0 };
 }
+export function stuck(n) { if (n < 0) return undefined; if (n >= STUCK.length) return null; const [tall, wide, raw, hold] = STUCK[n]; return { ...still, tall, wide, raw, hold, turn: n * 1.7 }; }
+export function swelled(n) { if (n < 0) return undefined; if (n >= SWELLED.length) return null; const [tall, wide, raw] = SWELLED[n]; return { ...still, tall, wide, raw }; }
+export function pushed(n) { if (n < 0) return undefined; if (n >= PUSHED.length) return null; const [tall, wide] = PUSHED[n]; return { ...still, tall, wide }; }
 // Pressed down flat until nothing is left of it.
 export function flattened(p) { p = unit(p); const k = soft(p * 1.15); return { ...still, raw: k, tall: max(0.03, 1 - 0.97 * k), hold: sin(PI * min(1, p * 1.1)) * 0.8, twist: 0.4 * k }; }
 // Magic: it comes loose from the floor and runs into something else. `out` is the first half, with the old body, and not `out` the second, with the new one.
@@ -48,12 +57,12 @@ export function pressed(L, hold, gx, gz, x, z, h) {
 }
 
 // ---- A body in that state.
-let busy = 0;
+let busy = 0, making = 0; const LAND = { small: 4, big: 10 };      // LAND: how many pieces of what stands on the land are formed at once, besides: a building comes before what lies by the way
 const V = new THREE.Vector3(), HELD = /^(weapon|shield|off)$/;
 export class Grip {
   // root: the body. frame: how it stands in the space it is formed in, if that is not its own, for one that lies there. seed: from which side it is held first. colour: what the lump is coloured, if not as the body
-  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. Null if there are too many already.
-  static on(root, o) { if (busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; busy++; return g; }
+  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. land: 'big' or 'small', for a piece of a building or of what lies by the way (crew.js). Null if there are too many already.
+  static on(root, o) { const land = o?.land; if (land ? making >= LAND[land] : busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; g.land = land; if (land) making++; else busy++; return g; }
   constructor(root, { frame = null, seed = 0, colour = null, other = null, magic = false, size = 1 } = {}) {
     this.root = root; this.seed = seed; this.size = size; this.held = []; const own = new THREE.Color(colorOf(root)), a = colour === null ? own : new THREE.Color(colour), b = other === null ? a.clone().offsetHSL(0, 0, 0.05) : new THREE.Color(other); this.box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     const list = clayOf(root), clays = new Map(); this.eyes = list.eyes.map(({ o }) => ({ o, was: o.visible })); root.traverse((o) => { if (o !== root && HELD.test(o.name)) this.held.push({ o, was: o.visible }); });
@@ -86,5 +95,5 @@ export class Grip {
   meets(other) { const heft = (g) => Math.cbrt(g.lump.r * g.lump.r * g.lump.high) * g.size, a = heft(this), b = heft(other), mid = sqrt(a * b); this.swell(mid / a); other.swell(mid / b); }
   swell(k) { const { x, y0, z } = this.lump; for (const Q of this.goals) for (let i = 0; i < Q.length; i += 3) { Q[i] = x + (Q[i] - x) * k; Q[i + 1] = y0 + (Q[i + 1] - y0) * k; Q[i + 2] = z + (Q[i + 2] - z) * k; } }
   // It is over: the body has its own clay again, and nobody can tell.
-  end() { if (this.over) return; this.over = true; busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
+  end() { if (this.over) return; this.over = true; if (this.land) making--; else busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
 }

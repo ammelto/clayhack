@@ -10,7 +10,7 @@ import { play } from './player.mjs';
 
 // What is in `bench` is still being sculpted: it is asked for, and handed over later.
 const bench = vi.hoisted(() => ({ slow: null, waiting: [] }));
-vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec, ready) => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()), g = spec.kind === 'terrain' ? m : new THREE.Group().add(m); g.userData.spec = spec; if (spec.sym && spec.sym === bench.slow) { bench.waiting.push(() => ready(g)); return null; } return g; }, want: async () => {} }));
+vi.mock('../src/models/shelf.js', () => ({ keyOf: JSON.stringify, get: (spec, ready) => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()), g = spec.kind === 'terrain' ? m : new THREE.Group().add(m); g.userData.spec = spec; if (spec.sym && spec.sym === bench.slow) { bench.waiting.push(() => ready(g)); return null; } return g; }, want: async () => {}, busy: () => false }));
 
 const floor = { sym: 'S_room', color: 7 }, me = { id: 1, name: 'valkyrie', letter: '@', color: 15, size: 2, hero: true, key: 1 }, dog = { id: 9, name: 'little dog', letter: 'd', color: 15, size: 1, key: 9 };
 const cell = (x, y, who = null, thing = null) => ({ do: 'cell', cell: { x, y, terrain: floor, thing, who } }), room = (x0, sort) => { const out = []; for (let x = x0; x < x0 + 5; x++) for (let y = 3; y < 7; y++) out.push(cell(x, y)); return [{ do: 'reset', place: sort === 'mines' ? 52 : 3 }, { do: 'level', name: 'Dlvl:3', style: sort }, ...out]; };
@@ -29,6 +29,30 @@ describe('two levels at once', () => {
   it('leaves nothing of it behind once it has been put away, and uses its place for the next', () => {
     const { terrain, take, old } = both(); terrain.drop(); expect(terrain.kept).toBeNull(); expect(count(old)).toBe(0); expect(old.group.visible).toBe(false); expect(old.group.children.filter((o) => o.userData.alive)).toEqual([]);
     const now = terrain.ground; terrain.keeping = true; take(room(5, 'main')); expect(terrain.ground).toBe(old); expect(terrain.kept.ground).toBe(now); expect(old.group.visible).toBe(true); terrain.drop();
+  });
+  it('lets nothing more come up on the clay while somebody looks at the map, and goes on from there after it', () => {
+    const { stage, terrain: { crew } } = both(); stage.renderer = {}; let open = false, grown = 0; crew.paused = () => open; crew.grow = () => { grown++; }; crew.pose(1); const { now } = crew, n = grown; open = true; for (let t = 1; t < 9; t += 0.5) crew.pose(t); expect(crew.now).toBe(now); expect(grown).toBe(n);
+    open = false; crew.pose(9); crew.pose(9.25); expect(crew.now).toBeGreaterThan(now); expect(crew.now).toBeLessThan(now + 1);
+  });
+  const at = (x, y) => y * COLS + x, small = (x, z) => ({ x, z, r: 0.3, step: true, small: true, road: { a: 'trim', b: null }, go: { at: 0, now: false, wait: true } }), large = (x, z) => ({ ...small(x, z), small: false }), house = (x, z = 7) => ({ x, z, r: 1, kept: {}, go: { at: 0, now: false, wait: true } }), up = (all) => all.filter((o) => !o.go.wait).length;
+  const waiting = (all, me, squares) => { const { terrain: { crew } } = both(); crew.hero = () => me; crew.now = 10; crew.halt = 0; crew.seen = new Map(squares.map(([x, y]) => [at(x, y), 'floors'])); crew.land = { open: true }; crew.out = () => false; crew.things = new Map(all.map((o, i) => [i, o])); return crew; };
+  it('brings a small thing now and then in a passage, right after the wall it is behind, and nothing large', () => {
+    const hall = [[40, 5], [41, 5], [42, 5], [60, 5]], near = [38, 39, 40, 41, 42].map((x) => small(x, 7)), far = small(60, 7), big = large(41, 8), crew = waiting([...near, far, big], { x: 41, y: 5 }, hall); crew.first(); expect(up([...near, far, big])).toBe(0);
+    crew.opened = new Map([[at(42, 5), 10.2]]); crew.discover([[42, 5]], []); crew.first(); expect(up(near)).toBe(0); crew.discover([[42, 5]], []); crew.first(); expect(up(near)).toBe(1); for (let n = 0; n < 9; n++) crew.discover([[42, 5]], []); crew.first(); expect(up(near)).toBe(3); expect(up([far, big])).toBe(0); crew.first(); expect(up(near)).toBe(3);
+  });
+  it('brings the more at once the larger the room is that was found, the nearest first, and a building only with a large one', () => {
+    const came = (wide) => { const floors = []; for (let y = 4; y < 8; y++) for (let x = 40; x < 40 + wide; x++) floors.push([x, y]); const all = []; for (let n = 0; n < 40; n++) all.push(small(40 + n * wide / 40, 9 + (n % 3) / 3), large(40 + n * wide / 40, 10)); all.push(house(41, 2), house(44, 2)); const crew = waiting(all, { x: 40, y: 5 }, floors); crew.discover(floors, []); crew.first(); const on = all.filter((o) => !o.go.wait); expect(Math.max(...on.map((o) => o.go.at))).toBeLessThan(13); return [on.filter((o) => o.small).length, on.filter((o) => o.step && !o.small).length, on.filter((o) => !o.step).length]; };
+    const closet = came(3), room = came(7), hall = came(15); expect(closet[0]).toBeLessThan(room[0]); expect(room[0]).toBeLessThan(hall[0]); expect(closet[1]).toBeLessThan(room[1]); expect(room[1]).toBeLessThan(hall[1]); expect(closet[2]).toBe(0); expect(hall[2]).toBe(1); expect(hall[0]).toBeLessThanOrEqual(12); expect(hall[1]).toBeLessThanOrEqual(6);
+  });
+  it('lets all the rest come up over time, one after another, for whoever stays to watch, and never during a fight', () => {
+    const all = [40, 44, 48, 52].map((x) => house(x)), crew = waiting(all, { x: 40, y: 5 }, [[40, 5]]), go = () => { for (const o of all) if (o.go.wait) crew.later(o); };
+    go(); expect(up(all)).toBe(0); crew.now = 15; go(); expect(up(all)).toBe(0); crew.now = 60; crew.hold(); go(); expect(up(all)).toBe(0);
+    crew.halt = 0; for (let n = 1; n <= 4; n++) { go(); expect(up(all)).toBe(n); crew.now += 1; go(); expect(up(all)).toBe(n); crew.now += 7; }
+    // Out of sight what is large is kept for a while, for somebody to watch, and is there in the end. What is small is just there.
+    const far = house(60), bit = small(60, 7); crew.out = () => true; crew.later(bit); expect(bit.go).toMatchObject({ wait: false, now: true }); crew.later(far); crew.now += 40; crew.later(far); expect(far.go.wait).toBe(true); crew.now += 120; crew.later(far); expect(far.go).toMatchObject({ wait: false, now: true });
+  });
+  it('lets nobody see what is being built while the hero is on the way to another level', () => {
+    const { stage, terrain } = both(), { crew } = terrain; terrain.drop(); stage.renderer = {}; stage.shot = {}; let grown = 0; crew.grow = () => { grown++; }; crew.root.visible = true; crew.pose(1); expect(crew.root.visible).toBe(false); expect(grown).toBe(0);
   });
   it('keeps nothing unless it is asked to', () => { const s = scene(); s.take(room(5, 'main')); const g = s.terrain.ground; s.take(room(40, 'mines')); expect(s.terrain.kept).toBeNull(); expect(s.terrain.ground).toBe(g); });
   it('lets a slab hang by its ends, and lie flat again', () => {

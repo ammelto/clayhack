@@ -6,9 +6,9 @@ import { COLS } from '../src/protocol.js';
 import { dungeonOf } from '../src/game/whole.js';
 import { landmark } from '../src/models/form/landmark.js';
 import { sceneryNamed } from '../src/models/registry.js';
-import { CENTERS, SPREAD, centersOf, isCenter, needOf, partsBy, postsBy, stageOf } from '../src/view/centers.js';
+import { BEGUN, CENTERS, DONE, SPREAD, centersOf, isCenter, partsBy, postsBy, stageOf } from '../src/view/centers.js';
 import { theirs } from '../src/view/claim.js';
-import { LOTS, STYLES, WORLDS, centersAt, cityOf, clear, dueOn, emptyWorld, finish, found, modelsOf, nextTask, planOf, sitesOf, styleOf, survey, workOf } from '../src/view/diorama.js';
+import { LOTS, STYLES, WORLDS, centersAt, cityOf, clear, dueOn, emptyWorld, finish, found, growing, modelsOf, planOf, sitesOf, styleOf, survey, workOf } from '../src/view/diorama.js';
 import { HIGH, SQUARE } from '../src/view/sculpture/measures.js';
 import { layoutOf } from '../src/view/sculpture/layout.js';
 import { jobOf } from '../src/view/sculpture/storey.js';
@@ -44,14 +44,16 @@ describe('on the slab', () => {
     const has = [...new Map(rooms.map((s) => [s.level, s])).values()].map((s) => new Set(centersAt(seenWith(s.whole || s.squares, s.items), s.world, 991).map((c) => CENTERS[c.name].what)));
     expect(has.filter((h) => h.size).length / has.length).toBeGreaterThan(0.9); expect(has.filter((h) => h.size === 3).length / has.length).toBeGreaterThan(0.5);
   }, 60000);
-  it('they come up part by part as the level is found, none before it is due, and none ever loses one', () => {
-    for (const name of Object.keys(CENTERS)) { const c = { name, x: 31.25, z: 6.5 }, need = needOf(name, c.x, c.z), all = partsBy(name, 'mines', 0).length - 1; let was = 0; const steps = new Set(); for (let n = need; n < 500; n++) { const s = stageOf(c, n); expect(s).toBeGreaterThanOrEqual(was); was = s; steps.add(s); } expect(stageOf(c, need)).toBe(0); expect([...steps]).toEqual(Array.from({ length: all + 1 }, (_, i) => i)); expect(dueOn(c, workOf(c, theme), 9999)).toBe(all); }
-    const land = survey(walk('3').at(-1).at); for (const paid of [40, 90, 150, land.floors]) { const world = emptyWorld(); for (let i = 0; i < 60; i++) { const t = nextTask(world, land, theme, 7, { paid, tame: true }); if (!t) break; world.next++; if (t.kind === 'plot') { world.plots.set(t.plot.id, { ...t.plot, n: 0, yard: true }); if (isCenter(t.plot.name)) expect(needOf(t.plot.name, t.plot.x, t.plot.z)).toBeLessThanOrEqual(paid); } else break; } expect(planOf(land, theme, 7, paid).sure.some((c) => c.slot)).toBe(true); }
+  it('they come up part by part as what lies round them is explored, and are whole only once all of that is known', () => {
+    for (const name of Object.keys(CENTERS)) { const all = partsBy(name, 'mines', 0).length - 1, steps = new Set(); let was = -1; for (let n = 0; n <= 100; n++) { const s = stageOf({ name }, n / 100); expect(s).toBeGreaterThanOrEqual(was); was = s; steps.add(s); } expect([...steps]).toEqual(Array.from({ length: all + 2 }, (_, i) => i - 1)); expect(stageOf({ name }, BEGUN - 0.01)).toBe(-1); expect(stageOf({ name }, BEGUN)).toBe(0); expect(stageOf({ name }, DONE - 0.02)).toBeLessThan(all); expect(stageOf({ name }, 1)).toBe(all); }
   });
-  it('one that is as far as it may be is left alone, and goes on when more is found', () => {
-    const land = survey(walk('3').at(-1).at), c = centersAt(walk('3').at(-1).at, theme, 7)[0], world = emptyWorld(), at = needOf(c.name, c.x, c.z); world.plots.set(1, { ...c, id: 1, n: 0, yard: true }); world.next = 2;
-    const tasks = (paid) => nextTask(world, land, theme, 7, { paid, tame: true }); expect(tasks(at)?.kind).not.toBe('grow'); expect(tasks(at + 80)).toMatchObject({ kind: 'grow', id: 1 });
-  });
+  it('one goes on when more is known round it, never loses a part, and there is never a second one of it', () => {
+    let stood = 0; for (const name of ['8', '6']) { const t = themeFor('main', `Dlvl:${name}`), world = emptyWorld(), had = new Map(); let n = 0; for (const s of walk(name)) {
+      if (n++ % 6) continue; const land = survey(s.at), real = found(s.at); for (const p of [...world.plots.values()]) { const w = workOf(p, t); if (!clear(p.x, p.z, w.r, w.tall, real)) { world.plots.delete(p.id); had.delete(p.id); } } for (const _ of growing(world, land, t));
+      const all = [...world.plots.values()].filter((p) => isCenter(p.name)); for (const p of all) { expect(p.n).toBeGreaterThanOrEqual(had.get(p.id) ?? 0); had.set(p.id, p.n); expect(p.n).toBeGreaterThanOrEqual(dueOn(p, t, 0, land)); } stood = Math.max(stood, all.length); for (const what of ['stair', 'tower']) expect(all.filter((p) => CENTERS[p.name].what === what).length).toBeLessThanOrEqual(1); expect(all.filter((p) => CENTERS[p.name].what === 'column').length).toBeLessThanOrEqual(5);
+      if (n % 5 === 0 && all.length) { all[0].n = 0; for (const _ of growing(world, land, t)); expect(all[0].n).toBe(had.get(all[0].id)); }      // one that was only begun goes on
+    } } expect(stood).toBeGreaterThan(3);
+  }, 60000);
   it('they stay whatever class has come, and there are seven places for them on every slab', () => {
     for (const name of Object.keys(CENTERS)) { expect(isCenter(name)).toBe(true); expect(theirs(name, 'mines', 'wizard', 0.5)).toBe(null); } expect(isCenter('hut-red')).toBe(false);
     for (const t of [theme, themeFor('mines', 'Dlvl:4')]) { const list = centersOf(t.seed, cityOf(t, 7)); expect(new Set(list.map((c) => c.slot)).size).toBe(7); expect(sitesOf(t, 7).filter((c) => c.slot).length).toBe(list.length); }
@@ -61,8 +63,8 @@ describe('on the slab', () => {
 describe('in the sculpture', () => {
   it('a level has the very same ones, as far as they had come', () => {
     for (const s of rooms.filter((r) => !r.half).slice(0, 4)) {
-      const at = seenWith(s.squares, s.items), world = finish(emptyWorld(), at, s.world, s.world.game), stood = centersAt(at, s.world, s.world.game), plots = [...world.plots.values()].filter((p) => isCenter(p.name)), { floors } = survey(at); expect(plots.length).toBeGreaterThan(0); expect(plots.length).toBeLessThanOrEqual(stood.length);
-      for (const p of plots) { expect(stood.some((c) => c.name === p.name && c.x === p.x && c.z === p.z), p.name).toBe(true); expect(p.n).toBe(stageOf(p, floors)); } const job = jobOf(laid, s); expect(worldOf(job).plots.filter((p) => isCenter(p.name)).length).toBe(plots.length);
+      const at = seenWith(s.squares, s.items), world = finish(emptyWorld(), at, s.world, s.world.game), stood = centersAt(at, s.world, s.world.game), plots = [...world.plots.values()].filter((p) => isCenter(p.name)), land = survey(at, true); expect(plots.length).toBeGreaterThan(0); expect(plots.length).toBeLessThanOrEqual(stood.length);
+      for (const p of plots) { expect(stood.some((c) => c.name === p.name && c.x === p.x && c.z === p.z), p.name).toBe(true); expect(p.n).toBe(dueOn(p, s.world, s.world.game, land)); } const job = jobOf(laid, s); expect(worldOf(job).plots.filter((p) => isCenter(p.name)).length).toBe(plots.length);
     }
   }, 60000);
   it('the roofs rest on the columns of play, which stand where they stood', () => {
