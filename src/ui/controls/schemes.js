@@ -63,7 +63,10 @@ export const stepLabel = (step, scheme) => (scheme === 'clayhack' && 'WDSA'[step
 // The short list in the settings: [what, how].
 export function keysFor(scheme, view, touch) {
   const modern = scheme === 'clayhack', first = view === 'first';
-  if (touch) return [['Walk, fight, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ...(first ? [['Look around', 'Drag'], ['Step back out', 'Two fingers']] : [['Go round the hero', 'Drag'], ['Closer, further, the map', 'Two fingers']])];
+  if (touch) return [
+    ['Walk, fight, push', first ? 'Push with a thumb, at the left' : 'Push with a thumb, anywhere'], ['Go there, open', 'Tap'], [modern ? 'What can I do there?' : 'Look', 'Touch and hold'], ['Use what is at my feet', 'Tap the hero'], ['Search for ten turns', 'Hold Search'],
+    ...(first ? [['Look around', 'Drag, at the right'], ['Step back out', 'Pinch']] : [['Closer, further, the map', 'Pinch'], ['Go round the hero', 'Twist or slide two fingers']]), ['All of the messages', 'Tap your health'],
+  ];
   return [
     ['Walk', modern ? `W A S D${first ? '' : ' or arrows'}, two at once for a diagonal` : 'Arrows, number pad, or h j k l y u b n'], ['Run', 'Shift and a walk key'], ['Fight, push, open', 'Walk into it, or click it'],
     ...(first ? [['Look around', 'Move the mouse. \u2190 and \u2192 turn too'], ['What is that?', '; looks at what is in the middle'], ['Step back out', 'The wheel']] : [['Go round the hero', 'Drag'], ['Closer, further', 'The wheel']]),

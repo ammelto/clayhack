@@ -16,7 +16,7 @@
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
     <div id="pack" tabindex="-1" role="region" aria-label="What you carry" hidden></div>
-    <div id="hud" title="Click for the rest">
+    <div id="hud" title="The rest">
       <div class="top"><strong id="who"></strong><span id="place"></span></div>
       <div class="bar" id="hp"><span>Health</span><b id="hpText"></b></div><div class="bar" id="pw"><span>Power</span><b id="pwText"></b></div>
       <dl id="facts"></dl><div id="moods"></div>
@@ -27,6 +27,8 @@
       <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Your belt: what you can fire and throw (f fires what is readied)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
       <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" data-hot="map" title="The dungeon so far (Ctrl+O)">Map</button><button id="cameraButton" title="Put the camera back where it was" aria-label="Put the camera back where it was"><img alt=""></button><button data-key="#" title="Every other command (#)">More</button><button class="settings" data-hot="esc" title="Settings (Esc)">Settings</button><button id="save" data-hot="save" title="Save and stop">Save</button>
     </nav>
+    <div id="corner"><button data-key="i" aria-label="Bag"><img alt=""></button><button id="trayButton" aria-label="Everything else" aria-expanded="false"><i></i><i></i><i></i></button></div>
+    <div id="quick" role="group" aria-label="Here"></div><p id="coach" hidden>Push anywhere to walk. Tap to go there.<br>Two fingers move the camera.</p><div id="thumb" aria-hidden="true" hidden><i></i></div>
     <div id="pad" role="group" aria-label="Walk"><button data-key="y" aria-label="Up left">↖</button><button data-key="k" aria-label="Up">↑</button><button data-key="u" aria-label="Up right">↗</button><button data-key="h" aria-label="Left">←</button><button data-key="s" aria-label="Wait and search">•</button><button data-key="l" aria-label="Right">→</button><button data-key="b" aria-label="Down left">↙</button><button data-key="j" aria-label="Down">↓</button><button data-key="n" aria-label="Down right">↘</button></div>
     <div id="dialog"></div>
   </main>

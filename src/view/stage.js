@@ -14,7 +14,7 @@ export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
 const EXPOSURE = 1, SET = 14, HASTE = 0.9;      // SET: how big it is. HASTE: how many hours go by in a second when it has become later (tell)
 
-const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows
+const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.21, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
 export class Stage {
   constructor(canvas) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -25,7 +25,7 @@ export class Stage {
     this.torch = new THREE.PointLight(0xffcf9c, 8, 9, 1.6); this.scene.add(this.torch);
     // Every flame on the map (square -> [{ x, y, z, power }]). Only the few nearest really light anything: the number of lamps never changes.
     this.fires = new Map(); this.lamps = Array.from({ length: 5 }, () => { const l = new THREE.PointLight(0xff9a4c, 0, 4.6, 1.5); this.scene.add(l); return l; });
-    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.dial = new Dial(); this.play = 1; this.lead = null; this.covered = false; this.wide = 1.05; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
+    this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.dial = new Dial(); this.play = 1; this.lead = null; this.covered = false; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.rig = RIGS.third; this.heading = false; this.deep = 0; this.yaw = this.yawGoal = 0; this.pitch = -0.28; this.floor = this.floorGoal = this.lunge = this.jabIn = 0; this.angle = this.angleGoal = this.tip = this.tipGoal = 0; this.swung = false; this.onView = []; this.onDeep = [];      // play: where the dial was last at rest in the game. lead(dt): the map, while it has the dial. covered: it hides all there is. onDeep: told how much of the way in from the door is behind us. angle, tip: how far the player has gone round the hero, and up or down, from where the camera is as a rule. swung: they have, since they were last inside
     this.lens = clayLens(r, this.scene, this.camera, { focus: 0.5, band: 0.24, blur: 1.6, vignette: 0.42 });
     this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.awake = false;      // awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
@@ -82,17 +82,23 @@ export class Stage {
   fit() { const c = this.camera, r = this.rig; c.near = r.near; c.far = r.far; c.fov = r.fov(c.aspect); c.updateProjectionMatrix(); this.lens.set(r.lens); this.dirty = true; }
   // The world as it is from inside, or from above.
   enter(first) { this.rig = first ? RIGS.first : RIGS.third; this.fit(); this.heat.solid = first; this.mood(this.flags || []); for (const f of this.onView) f(first); }
+  // How much of a tall, narrow window it is, from 0 to 1. There is little room to the sides on a phone, and plenty up and down: looking down more steeply fills it with floor instead of the fronts of walls, and leaves every square big enough for a finger.
+  get narrow() { return clamp((1 - this.camera.aspect) / 0.25, 0, 1); }
+  get wide() { return 1.05 * (1 + (NARROW - 1) * this.narrow); }
+  tilt(z) { return tiltAt(z) + UPRIGHT * this.narrow * (1 - part(z, 1, z < 1 ? IN : OUT)); }
   // For the map, which has the same camera (tower.js): how many squares there are from side to side with the dial at 1, and where in the window the hero is.
   get wideAt1() { const a = this.camera.aspect; return 2 * OFF * Math.tan(THREE.MathUtils.degToRad(RIGS.third.fov(a) / 2)) * a * Math.max(1, this.wide / a); }
   get middle() { const c = this.renderer.domElement; return [(c.clientWidth - this.room) / 2, c.clientHeight / 2]; }
   // A blow struck by the hero: in first person the view goes with it, as it lands.
   jab(wait) { if (this.first && !this.calm) this.jabIn = wait; }
+  // Which way is up in the picture, in radians clockwise from up the map.
+  get bearing() { return this.first ? this.yawGoal : -this.angleGoal; }
   // Which of the eight ways is straight ahead: where the hero looks, or, from above, up in the picture. null when that is up on the map too.
-  get facing() { const way = facingOf(this.first ? this.yawGoal : -this.angleGoal); return this.first || way ? way : null; }
+  get facing() { const way = facingOf(this.bearing); return this.first || way ? way : null; }
   // Round the hero, by so many radians to the right and up. It has no end.
-  swing(dx, dy) { this.angleGoal += dx; this.tipGoal = clamp(tiltAt(this.zoom) + this.tipGoal + dy, FLAT, STEEP) - tiltAt(this.zoom); this.swung = true; this.dirty = true; }
+  swing(dx, dy) { this.angleGoal += dx; this.tipGoal = clamp(this.tilt(this.zoom) + this.tipGoal + dy, FLAT, STEEP) - this.tilt(this.zoom); this.swung = true; this.dirty = true; }
   // How steeply one looks down at the hero.
-  get slope() { return clamp(tiltAt(this.zoom) + this.tip, FLAT, STEEP); }
+  get slope() { return clamp(this.tilt(this.zoom) + this.tip, FLAT, STEEP); }
   // Whether the camera is anywhere else than it is as a rule.
   get astray() { return this.first || Math.abs(this.angleGoal) > 0.01 || Math.abs(this.tipGoal) > 0.01 || Math.abs(this.dial.goal - 1) > 0.02; }
   // Back to that, the short way round. now: it is there at once.

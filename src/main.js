@@ -17,7 +17,7 @@ import { kinOf, roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
 import { Belt } from './game/belt.js';
 import { Spells, signOf } from './game/spells.js';
-import { settings } from './settings.js';
+import { settings, touch } from './settings.js';
 import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
@@ -35,10 +35,14 @@ import { Reading } from './ui/reading.js';
 import { SpellBook } from './ui/spellbook.js';
 import { SettingsCard } from './ui/settings-card.js';
 import { inWords, tour } from './ui/trophy.js';
-import { useDigits, walk } from './ui/input.js';
+import { digitsOn, useDigits, walk } from './ui/input.js';
 import { share } from './ui/share.js';
 import { Keyboard } from './ui/controls/keyboard.js';
 import { Pointer } from './ui/controls/pointer.js';
+import { Fingers } from './ui/controls/fingers.js';
+import { Thumb } from './ui/controls/thumb.js';
+import { bend, stops, watch } from './game/footing.js';
+import { Quick } from './ui/quick.js';
 import { Gamepad } from './ui/controls/gamepad.js';
 import { move, reachable } from './ui/focus.js';
 import { Wheel } from './ui/wheel.js';
@@ -66,7 +70,7 @@ const bag = new Bag({ hero, health: () => +director.state.status.hp, aside: (px)
 const box = new Box({ hero, bag, act: (what) => session?.answer(loot.do(what)), refuses: (item, now) => loot.refuses(item, now), about: aboutThing, menus: bag.menus }), loot = new Loot({ can: () => box.warm() });
 // What lies at the hero's feet, on a copy of the tile. Not for a hero who cannot see it, or is somewhere else than on the map.
 const pile = new Pile({ can: () => !!heap?.warm() && !settings.get('text') && !!director.state.hero && !director.state.here?.hidden && !director.state.gear?.flags.includes('blind') });
-const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(false), hud: $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
+const spread = new PilePanel({ view: () => heap, at: () => director.state.hero, room: () => ({ ...clear(false), hud: touch.matches ? innerHeight - 8 : $('hud').getBoundingClientRect().top }), send: (f) => dialogs.answer(f(pile)), then: (f) => { later = f; } });
 const map = new TowerMap({ hero, walk: (x, y) => { going = { x, y }; } });
 // The spell book. What the player does while NetHack asks for a spell, other than picking one, happens `later`: as soon as that menu is out of the way.
 let later = null; const spells = new Spells(), book = new SpellBook({ dock: $('spells'), spells, power: () => +director.state.status.power || 0, press, then: (f) => { later = f; }, room: clear, opened: () => { if (belt.open && tight()) panel.close(); }, cast: (name) => { if (session?.ask?.kind === 'command') session.answer(spells.cast(name)); else if (!session?.ask) later = () => book.pick(name); } });
@@ -78,6 +82,8 @@ const pouch = new Pouch({ belt, view: () => (box.warm() ? box.view : null), room
 // there. Then the book goes beside it, or, where that would hide the hero in the middle of the window, at the left, between the messages and the hero's card.
 function clear(pads = true) {      // pads: whether the walking pad is in the way too
   const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('tools'), pack = box('pack'), pad = pads && box('pad'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
+  // On a touch screen the hero's card is a strip at the top, and at the bottom are only the corners.
+  if (touch.matches) return { top: Math.max($('hud').classList.contains('open') ? 0 : box('hud')?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 8, right: Math.max(8, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (box('corner')?.top ?? innerHeight) + 10 };
   if (pack && !small && innerWidth / 2 - beside(pack) < 350) return { left: 14, top: 176, bottom: innerHeight - (box('hud')?.top ?? innerHeight) + 12 };
   return { top: (small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, beside(pad), small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
 }
@@ -87,12 +93,12 @@ function clear(pads = true) {      // pads: whether the walking pad is in the wa
 // sideways, the pad takes the right side and the belt goes to the left, where its strap ends short of the hero.
 const tight = () => innerWidth <= 1000 || !$('pack').hidden;
 function beltRoom() {
-  const r = clear(), half = innerWidth / 2, pad = !$('pad').hidden && $('pad').getBoundingClientRect().width > 0;
+  const r = clear(), half = innerWidth / 2, low = touch.matches ? r.bottom : innerHeight - $('hud').getBoundingClientRect().top + 12, pad = !$('pad').hidden && $('pad').getBoundingClientRect().width > 0;
   if (innerWidth <= 700) return { left: 8, top: pad ? 60 : innerHeight / 2 + 34, bottom: pad ? innerHeight / 2 + 56 : r.bottom, width: innerWidth - 8, slides: true };
-  if (innerHeight <= 500) return pad || spells.open || r.left != null ? { left: 14, top: 60, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
-  if (spells.open || r.left != null) return { left: 14, top: 176, bottom: innerHeight - $('hud').getBoundingClientRect().top + 12, width: half - 84 }; return { ...r, width: half - r.right - 70 };
+  if (innerHeight <= 500) return pad || spells.open || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
+  if (spells.open || r.left != null) return { left: 14, top: 176, bottom: low, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
-{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
+{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'corner', 'pack', 'pad', 'hud', 'spells']) round.observe($(id)); }
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(a)), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
@@ -154,7 +160,8 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     turn(m) {
       if (document.body.dataset.screen === 'loading') show('play');
       for (const e of m.events) if (e.t === 'numberpad') useDigits(e.on); else if (e.t === 'pack') hud.pack(e.items, picture); else if (e.t === 'packfocus') $('pack').focus();
-      const { steps, messages: all } = director.take(m.events), messages = atlas.carvings.looking ? all.filter((t) => t !== 'You see no objects here.') : all;      // nobody asked about objects
+      const { steps, messages: all } = director.take(m.events); if (walked && m.ask.kind === 'command') { const why = stops(walked, director.state); walked = null; if (why) thumb.halt(why); }
+      const messages = atlas.carvings.looking ? all.filter((t) => t !== 'You see no objects here.') : all;      // nobody asked about objects
       if (said.length) { hud.recall(said.slice(-8)); director.state.messages.unshift(...said); said = []; }
       // Some stairs: what is on the stage now has to stay there, to be put away.
       if (m.ask.kind === 'command' && !trip) { const t = stairs.step(director.state, atlas); if (t && settings.get('stairs') && !waiting.length && !document.hidden && !stage.calm) { trip = t; map.clear(); map.passage.leave(); } }
@@ -167,7 +174,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       const b = belt.step(m.ask, director.state.shots); if (b) { session.answer(b.answer); return; }
       const c = spells.step(m.ask, { sign: signOf(director.state), messages, idle: !belt.job && !half && !waiting.length && !later && !loot.on && !dialogs.again && !map.noting }); if (c) { session.answer(c.answer); return; }
       const l = loot.step(m.ask, { hp: +director.state.status.hp, messages }); if (l?.answer) { session.answer(l.answer); return; }
-      if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || m.ask); if (loot.on && !l?.hold && box.el) $('dialog').prepend(box.behind()); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
+      if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || m.ask); if (loot.on && !l?.hold && box.el) $('dialog').prepend(box.behind()); view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); book.turn(m.ask); panel.turn(m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]);
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
       else if (waiting.length) press(waiting.shift());
@@ -212,7 +219,7 @@ function act(a) {
   if (map.away) { map.skip(); return; }
   const o = dialogs.open; if (o?.walks) { if (o.own?.(a)) return; if (o.book && a.key === '\x1b') book.close(); else o.keeps.leave(() => act(a)); return; }
   switch (a.do) {
-    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break; case 'view': settings.set('view', stage.first ? 'third' : 'first'); break;
+    case 'key': if (a.key === '\x0f' && !dialogs.open) openMap(); else if (a.key !== ';' || !lookAhead()) press(a.key); break; case 'walk': press(stepKey(a.step, a.run, stage.facing)); break; case 'go': press(walk(RING[a.way])); break; case 'turn': stage.turn(a.by); break; case 'bag': press('i'); break; case 'view': settings.set('view', stage.first ? 'third' : 'first'); break;
     case 'here': if (session?.ask?.kind === 'command') at(director.state.cursor, true); break; case 'settings': if (card.open) card.card.close(); else if (!document.querySelector('dialog[open]')) { card.show(); view(); } break; default:
   }
 }
@@ -233,8 +240,31 @@ function zoomed(f) {
   if (!stage || document.body.dataset.screen !== 'play' || map.away || map.box) return; const go = stage.zoomBy(f, session?.ask?.kind === 'command' && !dialogs.open && !half && !trip && !card.open);
   if (go === 'map') openMap(); else if (go) settings.set('view', go);
 }
+// A thumb that walks. Where it points is bent a little, along walls and through doorways, and it stops by itself when something happens (game/footing.js).
+let walked = null; const playable = () => !!session && document.body.dataset.screen === 'play' && !map.away && !trip && !card.open;
+const thumb = new Thumb({
+  now: () => { const ask = session?.ask; return { ready: !!ask, bearing: stage.bearing, does: !playable() || !ask ? null : asksWay(ask) ? 'aim' : ask.kind === 'position' ? 'spot' : dialogs.open ? (dialogs.open.walks ? 'walk' : null) : ask.kind === 'command' ? 'walk' : null }; },
+  go(way, lean) { const ask = session?.ask; if (!ask) return; const walks = !asksWay(ask) && ask.kind !== 'position', to = walks ? bend(director.state, way, lean) : way; walked = walks ? watch(director.state, to) : null; act({ do: 'go', way: to }); if (walks && !settings.get('walked')) { settings.set('walked', true); handy(); } },
+  aim: (way) => actors.point(way === null ? null : (way - (stage.facing ?? 0) + 8) % 8),
+  show(at) { const e = $('thumb'); e.hidden = !at; if (!at) return; e.dataset.state = at.state; e.style.translate = `${at.x}px ${at.y}px`; e.firstChild.style.translate = `${at.dx}px ${at.dy}px`; },
+});
+// A finger is wider than a creature: one that comes down right beside somebody, or on their head, means them.
+function touched(x, y) {
+  const sq = squareAt(x, y), { state } = director; if (stage.first || (sq && state.creatureAt(sq.x, sq.y)) || !state.hero) return sq; const { x: hx, y: hy } = state.hero, a = stage.pointOf(hx, hy), b = stage.pointOf(hx + 1, hy), size = Math.hypot(a.x - b.x, a.y - b.y) * 0.55; let best = sq, most = size;
+  for (const c of state.creatures.values()) { if (state.creatureAt(c.x, c.y) !== c) continue; const p = stage.pointOf(c.x, c.y), d = Math.hypot(p.x - x, p.y - y); if (d < most) { most = d; best = { x: c.x, y: c.y }; } } return best;
+}
+const tray = (on) => { document.body.dataset.tray = on; $('trayButton').setAttribute('aria-expanded', on); }, trayed = () => document.body.dataset.tray === 'true'; $('trayButton').onclick = () => tray(!trayed()); $('tools').addEventListener('click', () => tray(false));
+const fingers = new Fingers({
+  thumb, first: () => stage.first, part: (x) => { tray(false); return !playable() ? null : stage.first && x > innerWidth / 2 ? 'look' : 'walk'; }, zoom: zoomed, twist: (a) => { if (!stage.first && playable()) stage.swing(a, 0); },
+  look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
+});
+const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind === 'command' && !dialogs.open) press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
+// What is under the thumb follows where the hero stands.
+const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || session?.ask?.kind !== 'command' || !!dialogs.open; };
+if (stage) picture($('corner').querySelector('img'), { kind: 'object', name: 'sack', cls: 'tool', color: 3 });
+const looked = (dx, dy) => { const s = settings.get('lookSpeed'); if (stage.first) stage.gaze(dx * s, dy * s); else if (playable()) stage.swing(dx * s, dy * s); };
 const pointer = new Pointer($('view'), {
-  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, look: (dx, dy) => { const s = settings.get('lookSpeed'); if (stage.first) stage.gaze(dx * s, dy * s); else if (document.body.dataset.screen === 'play' && !map.away && !trip) stage.swing(dx * s, dy * s); },
+  act: (e, right) => { if (map.away) map.skip(); else at(squareAt(e.clientX, e.clientY), right); }, zoom: zoomed, look: looked, fingers,
   escaped: () => { if (document.body.dataset.screen !== 'play') return; if (dialogs.open) dialogs.key('\x1b'); else if (half) press('\x1b'); else card.show(); },
 });
 // What a point of the window shows. From inside, whoever stands in the way is what you see.
@@ -317,7 +347,7 @@ const card = new SettingsCard({ onClose: () => { view(); if (document.body.datas
 settings.onChange((k) => { if (k === 'view') view(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
+window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 
 if (stage) {
   // Sculpt what every game needs while the title is up.
