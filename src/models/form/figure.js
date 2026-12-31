@@ -36,6 +36,7 @@ export function unsculpted(run) { plain = true; try { return run(); } finally { 
 //       'small', for the first of its kind on the floor where it fell, has none, unless that is what one knows it by (face).
 const KILN = { statue: { fine: 1, eyes: 'blank' }, small: { fine: 0.8, eyes: null } }; let kiln = null;
 export function inKiln(size, face, run) { const was = kiln; kiln = { ...KILN[size], ...(face && { eyes: 'full' }) }; try { return run(); } finally { kiln = was; } }
+// made: the worker has already swept them. less: for each piece, the triangles that are enough from further off (thin.js), which then go along with its geometry.
 export function toned(work, run) { const was = book; book = work; work.tones = []; try { return run(); } finally { book = was; } }
 
 const swell = (d, e, k) => { const v = k - abs(d - e); return v > 0 ? (v * v * 0.25) / k : 0; }, near = 0.03;
@@ -46,7 +47,7 @@ let round = null; const beads = (color) => { round ||= new THREE.SphereGeometry(
 // The very tip of a horn can be thinner than a step of the sculpting, and then a crumb of it is left hanging in the air. Lumps of fewer points than this are swept away.
 const CRUMB = 30;
 function swept(geo) {
-  const ix = geo.index; if (!ix) return geo; const n = geo.attributes.position.count, up = new Uint32Array(n), many = new Uint32Array(n), a = ix.array; for (let i = 0; i < n; i++) up[i] = i;
+  const ix = geo.index; if (!ix || book?.made) return geo; const n = geo.attributes.position.count, up = new Uint32Array(n), many = new Uint32Array(n), a = ix.array; for (let i = 0; i < n; i++) up[i] = i;
   const root = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
   for (let i = 0; i < ix.count; i += 3) { const p = root(a[i]); up[root(a[i + 1])] = p; up[root(a[i + 2])] = p; } let small = false; for (let i = 0; i < n; i++) many[root(i)]++;
   for (let i = 0; i < ix.count && !small; i += 3) small = many[root(a[i])] < CRUMB; if (!small) return geo;
@@ -86,7 +87,7 @@ export function figure(make, { play = true, shine = 0.2, look = null, big = look
       if (!play || !fine) return d - up + dive; carved ||= fine(); return d - up + dive + carved(x, y, z) * (1 - edge);
     };
     if (plain) { const o = new THREE.Object3D(); o.clay = { f, bounds, color, as: me.as }; into.add(o); continue; }
-    const geo = swept(sculpt(f, bounds, { detail, ao, aoReach: 0.12, floor: sunk ? null : 0 })), C = geo.attributes.color, had = book?.from?.[book.tones.length];
+    const geo = swept(sculpt(f, bounds, { detail, ao, aoReach: 0.12, floor: sunk ? null : 0 })), C = geo.attributes.color, at = book?.tones.length, had = book?.from?.[at]; if (book?.less?.[at]) geo.userData.less = book.less[at]; if (book?.kept) book.kept.push(geo.index.array);
     if (had?.length === C.array.length) C.array.set(had);
     else {
       // The hollows are a little darker and the edges a little lighter, as on anything that was handled, and no two places took the colour quite the same.

@@ -58,6 +58,11 @@ describe('the tower', () => {
     const [r] = v.axes(); v.eye.copy(v.work); v.aim(); const from = v.goal.clone(); v.pan(50, 0); expect(v.goal.clone().sub(from).normalize().dot(r)).toBeCloseTo(1);      // across is across the picture, from any side
     v.spin(9); there(); v.study(true); expect(Math.abs(v.yaw)).toBeLessThanOrEqual(Math.PI);
   });
+  describe('made ready before anybody asks for the map', () => {
+    const ready = () => { const v = new TowerView({ picture: false }), drawn = []; Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300, now: { level: 1 }, look() {}, wake() {}, renderer: { compile() {}, properties: { get: () => ({}) }, getRenderTarget: () => null, setRenderTarget() {}, shadowMap: {}, render: () => drawn.push(1) } }); v.stand(who, 8, 6, 'floor'); return { v, drawn }; };
+    it('has all of it drawn once, and is shut again', async () => { const { v, drawn } = ready(); await v.prepare(atlas); expect(drawn.length).toBeGreaterThan(0); expect(v.open).toBe(false); expect(v.plan).toBeNull(); });
+    it('leaves the map alone if it is opened meanwhile', async () => { const { v } = ready(), done = v.prepare(atlas), p = plan(4, 2); v.build(p, atlas, 1, { quick: true }); await done; expect(v.open).toBe(true); expect(v.plan).toBe(p); });
+  });
   it('is made of the same slabs as the map', () => { const v = new TowerView({ picture: false }), p = plan(3, 1); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 300 }); v.build(p, atlas, 0, { quick: true }); while (v.stock(() => 2)); const own = v.slab(2).mesh.geometry.attributes, one = tablet(atlas.get(3).squares, v.themeAt(p.floors[2]), { n: 2 }).attributes; expect(own.position.array).toEqual(one.position.array); expect(own.color.array).toEqual(one.color.array); expect(themeFor('main', 'Dlvl:2').wall).toBe(v.themeAt(p.floors[2]).wall); });
 });
 

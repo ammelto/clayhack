@@ -183,9 +183,9 @@ export class TowerView {
   // The workshop is a lot to make and to draw for the first time, and that is not to be waited for on the way to the map: it is done once beforehand, out of sight, and a little at a time. Whoever opens the map meanwhile just goes on from there.
   async prepare(atlas) {
     const l = this.now; if (this.readied || this.open || !this.renderer || !this.w || !l || !this.spot) return; this.readied = true;
-    const floor = { level: l.level, index: null, n: 1, title: 'Level 1', note: '', lines: [], here: true, blank: false, old: false, dungeon: 'The Dungeons of Doom', col: 0, row: 1 }; plan = { floors: [floor], joins: [] }, over = () => this.plan !== plan, rest = async () => { this.open = false; await turn(); return over(); };
+    const floor = { level: l.level, index: null, n: 1, title: 'Level 1', note: '', lines: [], here: true, blank: false, old: false, dungeon: 'The Dungeons of Doom', col: 0, row: 1 }, plan = { floors: [floor], joins: [] }, over = () => this.plan !== plan, rest = async () => { this.open = false; await turn(); return over(); };
     this.build(plan, atlas, 0, { quick: true }); this.study(true, true); this.span = this.spanGoal; this.at.copy(this.goal); if (await rest()) return; this.stock(); this.look(); if (await rest()) return;
-    await warm(this.renderer, this.scene, { into: null, over }); if (!over()) this.close();
+    await warm(this.renderer, this.scene, { into: null, over, shadows: true }); if (!over()) this.close();
   }
   // The table is the one in the game, seen from further off: whatever lies on it is just as far from the slab that is being worked on. The workshop is around it.
   setTable(game = null) {

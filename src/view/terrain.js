@@ -19,6 +19,7 @@ import { COURSE, SOUTH, blank, courseOf, heightAt, leftOf, lowAt, nearOf, sunkOf
 import { Memory, MOST, liquid as runs } from './memory.js';
 import { roomTrims } from './rooms.js';
 import { Crew } from './crew.js';
+import { nth, seen as seenAs, shapesOf } from '../models/form/lighter.js';
 import { Slab, hang } from './slab.js';
 import { BURIED, STIRS, TAKES, delay, rise, shoving, stir, takeAt } from './stir.js';
 import { rollBy, seat } from './boulder.js';
@@ -55,7 +56,7 @@ class Tiles {
   constructor(ground, mesh, most = STRIP * ROWS, liquid = null, sort = 'plain') {
     if (liquid) flowing(mesh.material, liquid); this.ground = ground; this.most = most;
     this.mesh = new THREE.InstancedMesh(mesh.geometry, liquid ? mesh.material : elsewhere(mesh.material, sort, ground.u), most); this.mesh.count = 0; this.mesh.setColorAt(0, C.set(0xffffff));      // with a colour for each from the start: a shader without them would be made for nothing
-    this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.slots = new Map(); this.squares = [];
+    this.shapes = shapesOf(mesh.geometry); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.slots = new Map(); this.squares = [];
     if (liquid && liquid !== 'cloud') this.mesh.castShadow = false; ground.group.add(this.mesh);
   }
   put(sq, matrix, color) {
@@ -68,6 +69,8 @@ class Tiles {
     if (i !== last) { this.mesh.getMatrixAt(last, M); this.mesh.setMatrixAt(i, M); this.mesh.getColorAt(last, C); this.mesh.setColorAt(i, C); this.squares[i] = moved; this.slots.set(moved, i); }
     this.slots.delete(sq); this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
   }
+  // As it is seen with so many dots to a square.
+  seen(dots) { const { shapes } = this; this.mesh.geometry = shapes[Math.min(shapes.length - 1, nth(dots))]; }
   empty() { this.mesh.count = 0; this.slots.clear(); this.squares.length = 0; }
   bend(by) { const a = this.mesh.instanceMatrix.array; for (let i = 0; i < this.mesh.count; i++) a[i * 16 + 13] += by * hang(a[i * 16 + 12]); this.mesh.instanceMatrix.needsUpdate = true; }
 }
@@ -241,6 +244,14 @@ export class Terrain {
   cull() {
     const reach = this.stage.reach || 14, x = this.stage.at.x, seen = (key) => { const at = +key.slice(key.lastIndexOf('|') + 1) * STRIP; return at + STRIP > x - reach && at < x + reach; };
     for (const [key, t] of this.tiles) t.mesh.visible = t.mesh.count > 0 && seen(key); for (const [key, c] of this.crowds) for (const [t] of c.parts) t.mesh.visible = t.mesh.count > 0 && seen(key);
+    this.suit(this.ground); if (this.kept) this.suit(this.kept.ground);
+  }
+  // Nobody can tell one version of a tile from another as long as each strip has one that is fine enough for how near it is.
+  suit(ground) {
+    const { camera: c, renderer: r } = this.stage; if (!r || !c?.isPerspectiveCamera) return; const high = r.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov / 2))), p = P.copy(c.position).sub(ground.group.position), dots = new Map();
+    const at = (key) => { const k = +key.slice(key.lastIndexOf('|') + 1); let d = dots.get(k); if (d === undefined) dots.set(k, (d = high / Math.max(0.5, Math.hypot(p.x - Math.min(Math.max(p.x, k * STRIP - 1), (k + 1) * STRIP), p.y - Math.min(Math.max(p.y, -1), 2.5), p.z - Math.min(Math.max(p.z, -1), ROWS))))); return d; };
+    for (const [key, t] of ground.tiles) if (t.mesh.visible) t.seen(at(key)); for (const [key, c] of ground.crowds) for (const [t] of c.parts) if (t.mesh.visible) t.seen(at(key));
+    for (const o of ground.group.children) if (o.visible && !o.isInstancedMesh && o !== ground.slab.root) seenAs(o, at(`|${strip(Math.round(o.position.x))}`)); ground.slab.seen(at(`|${strip(Math.min(Math.max(p.x, 0), COLS - 1))}`));
   }
 
   // What lies where someone stands is nudged aside so that both can be seen, and slides back when they go.
@@ -357,7 +368,7 @@ export class Terrain {
   icy(x, y, on) { if (on) return on === 'frost'; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const s = i || j ? this.cell(x + i, y + j)?.terrain.sym : ''; n += s === 'S_ice' ? 1 : /room$|corr$/.test(s || '') ? -1 : 0; } return n > 0; }
   // The tile of a square, for a closer look at it (view/reading.js, view/pile.js), or null while it is being made. cut: the words in it. fixed: copies
   // of what is part of the place, like stairs or an altar, as it stands once it has come up out of the slab.
-  tile(x, y) { const have = this.squares.get(y * COLS + x), one = have?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.mesh.geometry, material: t.mesh.material, own: one.own, color: one.color, cut: have.cut, fixed: have.props.filter((o) => o.userData.fixed).map((o) => { const c = o.clone(); c.position.y = o.userData.rest; return c; }) } : null; }
+  tile(x, y) { const have = this.squares.get(y * COLS + x), one = have?.laid.find((l) => !l.up), t = one && this.tiles.get(one.key); return t ? { geometry: t.shapes[0], material: t.mesh.material, own: one.own, color: one.color, cut: have.cut, fixed: have.props.filter((o) => o.userData.fixed).map((o) => { const c = o.clone(); c.position.y = o.userData.rest; return c; }) } : null; }
 
   draw(cell, fly) {
     const { x, y, terrain, thing } = cell, sq = y * COLS + x, cut = this.words(cell), body = this.bodyOf(sq, thing) || this.bodyOf(sq, cell.under), sig = `${body ? `${body.id}!` : ''}${cut ? `${cut.on}:${cut.text}|` : ''}${fly ? `${fly.dx},${fly.dy}` : ''}|${terrain.sym}|${terrain.color}|${thing ? `${thing.kind}:${thing.name}:${thing.color}:${thing.pile}:${thing.part ?? ''}:${thing.tint}` : ''}|${terrain.tint}|${terrain.sym === 'S_ndoor' || terrainFor(terrain.sym).faces ? this.across(x, y) : ''}|${terrainFor(terrain.sym).raised ? `${this.low(x, y)}${this.course(x, y)}${JSON.stringify(this.joins(x, y))}` : ''}`;
@@ -388,7 +399,7 @@ export class Terrain {
       if (hole) E.set(0, 0, 0); else if (join) E.set(0, join.turn * Math.PI / 2, 0); else E.set((hash(x, y, 2) - 0.5) * 0.045, Math.floor(hash(x, y, up ? 13 : 3) * 4) * Math.PI / 2 + (hash(x, y, 4) - 0.5) * 0.05, (hash(x, y, 5) - 0.5) * 0.045);
       P.set(x, (def.raised ? (this.low(x, y) ? -0.5 : -0.08) : def.sunk ? -0.32 : -0.25) + (join ? 0 : (hash(x, y, 6) - 0.5) * (def.raised ? 0.07 : 0.02)) + up, y);
       put(M.compose(P, Q.setFromEuler(E), V.set(1, 1, 1)), C.setRGB(...(terrain.tint != null ? base(terrain.tint, def.forms === 'floors' ? 0xd6b48c : def.forms === 'walls' ? 0x8f82b0 : 0x84788c) : this.colours[def.forms || (def.sym[0] === 'S_corr' && 'halls')] || PLAIN)).multiplyScalar((join ? 0.98 : 0.92 + 0.12 * hash(x, y, 7)) * dim));
-      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).mesh.geometry, have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); this.ground.set(m, this.rising(sq, false)?.y || 0); m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
+      if (have.cut && !up) { const m = inscribe(this.tiles.get(key).shapes[0], have.laid.at(-1).own, have.cut, { u: this.ground.u }); Object.assign(m.userData, { rest: 0, perch: 0 }); this.ground.set(m, this.rising(sq, false)?.y || 0); m.renderOrder = 1; this.scene.add(m); have.props.push(m); }
     };
     if (this.tiles.has(key)) { place(); return; }
     const spec = { kind: 'terrain', sym: [].concat(def.sym)[0], color: 7, variant, form };

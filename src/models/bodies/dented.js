@@ -9,6 +9,7 @@
 //   - Eyes are hard beads. They go along with the clay they are set in.
 import * as THREE from 'three';
 import { handled } from '../form/finish.js';
+import { whole } from '../form/lighter.js';
 import { eyesOf } from './eyes.js';
 
 const HELD = /^(weapon|shield|off)$/, WIDE = 1.75, FINEST = 0.2, PASSES = 3, bell = (x) => Math.exp(-x * x), mine = new WeakSet();
@@ -73,7 +74,7 @@ export function dent(root, { at, way, along, kind = 'dent', r = 0.12, deep = 0.0
   // How far a point goes, along the way of the blow.
   const push = (v) => { q.subVectors(v, O); const u = q.dot(U) / r, w = q.dot(V) / r; if (Math.abs(u) > WIDE || Math.abs(w) > WIDE) return 0; const s = q.dot(W); return s > through ? 0 : deep * mark(u, w) * Math.min(1, 1 - Math.max(0, s) / through) * bell(Math.max(0, -s - r) / r); };
   for (const { o, to } of parts) {
-    const from = o.geometry, a = from.attributes, n = a.position.count; let close = false; for (let i = 0; i < n && !close; i++) close = p.fromBufferAttribute(a.position, i).applyMatrix4(to).distanceToSquared(O) < (r * WIDE * 1.5 + 0.05) ** 2; if (!close) continue;
+    const from = whole(o.geometry), a = from.attributes, n = a.position.count; let close = false; for (let i = 0; i < n && !close; i++) close = p.fromBufferAttribute(a.position, i).applyMatrix4(to).distanceToSquared(O) < (r * WIDE * 1.5 + 0.05) ** 2; if (!close) continue;
     const scale = Math.cbrt(Math.abs(to.determinant())) || 1, list = (k) => { const v = a[k]; if (!v) return null; if (v.itemSize === 3 && !v.normalized && !v.isInterleavedBufferAttribute) return Array.from(v.array); const l = []; for (let i = 0; i < n; i++) l.push(v.getX(i), v.getY(i), v.getZ(i)); return l; }, near = (x, y, z) => { q.set(x, y, z).applyMatrix4(to).sub(O); const s = q.dot(W); return s < through * 0.7 && Math.abs(q.dot(U)) < r * WIDE && Math.abs(q.dot(V)) < r * WIDE; };
     const { P, N, C, I } = finer({ P: list('position'), N: list('normal'), C: list('color'), I: from.index ? Array.from(from.index.array) : Array.from({ length: n }, (_, i) => i) }, near, (r * FINEST) / scale), back = to.clone().invert(), moved = new Uint8Array(P.length / 3); let any = false;
     for (let i = 0; i < moved.length; i++) {

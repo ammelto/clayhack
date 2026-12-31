@@ -5,4 +5,4 @@ see [engine/dat/license](engine/dat/license). There is no warranty.
 
 - **NetHack 5.0.1**: copyright Stichting Mathematisch Centrum and the NetHack DevTeam. Changed for ClayHack from
   2026-12-28; every change is in [clayhack.patch](clayhack.patch). Not made or endorsed by the DevTeam.
-- **claymation**, **three.js** and **Lua** (inside the engine) are used under the MIT licence: see [public/licenses](public/licenses).
+- **claymation**, **three.js**, **meshoptimizer** and **Lua** (inside the engine) are used under the MIT licence: see [public/licenses](public/licenses).
