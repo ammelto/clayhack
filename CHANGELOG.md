@@ -9,3 +9,7 @@
 - **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
 - **Shadows:** Two students are at work on the slab whenever the map is open. You see only their shadows, which move as real people did, from motion capture recorded at Carnegie Mellon.
 - **Shadows:** The map's camera never shows the places where they sit, and it goes to the Slab Rack and back over the table in one smooth move.
+- **Performance:** The title is there sooner, and at once for whoever comes back.
+- **Performance:** The stairs, the death scene and the start of a game run more smoothly.
+- **Performance:** Models have fewer points where nobody can tell the difference, and fewer still from far away.
+- **Performance:** The fire in the kiln keeps burning while the sculpture is made ready.
