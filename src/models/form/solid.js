@@ -71,7 +71,7 @@ export const gate = (x, y, w, h, top = 'round') => (top === 'flat' ? [[x - w, y]
 const fr = (v) => v - floor(v), groove = (v, w) => { const q = 1 - (v / w) ** 2; return q > 0 ? q * q : 0; }, joint = (v, every, w) => groove(min(fr(v / every), 1 - fr(v / every)) * every, w);
 // Along a wall that faces the front or a side, or round a drum: how far along it a place is.
 const run = (o) => (o ? (x, z) => atan2(x - o[0], z - o[1]) * o[2] : (x, z) => x + z);
-export const stones = (h = 0.34, w = 0.62, { round: o = null, deep = 0.045, cut = 0.045 } = {}) => { const u = run(o); return (x, y, z) => { const k = floor(y / h), a = u(x, z) + (k % 2 ? w / 2 : 0); return deep * max(joint(y, h, cut), joint(a, w, cut)); }; };
+export const stones = (h = 0.34, w = 0.62, { round: o = null, deep = 0.045, cut = 0.045 } = {}) => { const u = run(o), cut_ = (x, y, z) => { const k = floor(y / h), a = u(x, z) + (k % 2 ? w / 2 : 0); return deep * max(joint(y, h, cut), joint(a, w, cut)); }; cut_.laid = h; return cut_; };
 export const boards = (w = 0.3, { round: o = null, deep = 0.045, flat = false } = {}) => { const u = run(o); return flat ? (x, y) => deep * joint(y, w, 0.045) : (x, y, z) => deep * joint(u(x, z), w, 0.045); };
 // Rows that lap over the ones below them.
 export const lapped = (h = 0.26, w = 0.3, { round: o = null, deep = 0.06 } = {}) => { const u = run(o); return (x, y, z) => { const k = floor(y / h), t = y / h - k, a = u(x, z) + (k % 2 ? w / 2 : 0); return deep * max(t * 0.85, 0.7 * joint(a, w, 0.04)); }; };

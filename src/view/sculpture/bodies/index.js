@@ -12,6 +12,7 @@ import monastery from './monastery.js';
 import mountain from './mountain.js';
 import temple from './temple.js';
 import tree from './tree.js';
+import { faceOf, landOf } from '../worked.js';
 import { freeOf } from './tools.js';
 
 export const BODIES = { castle, citadel, city, graveyard, lump, monastery, mountain, temple, tree }, SHARES = 3;
@@ -21,5 +22,5 @@ export function bodyOf(job) { const r = dice(job.seed * 7919 + 17); r(); return 
 export const reachOf = (job) => boxOf(bodyOf(job));
 const CELLS = [0.18, 0.09, 0.055], part = (c, k) => ((c >> k) & 255) / 255;
 export function body(out, job, fine, q) {
-  const soil = [16, 8, 0].map((k) => part(job.rock, k) * 0.5 + part(job.top, k) * 0.5); raise(bodyOf(job), { cell: CELLS[q], first: job.share, of: SHARES, soil: () => soil, low: -0.3, up: job.up }, (g) => out.geometry(g)); return [];
+  const soil = [16, 8, 0].map((k) => part(job.rock, k) * 0.5 + part(job.top, k) * 0.5); raise(bodyOf(job), { cell: CELLS[q], first: job.share, of: SHARES, soil: () => soil, low: -0.3, up: job.up, faced: job.face !== undefined }, (g, { fine }) => out.geometry(g, { work: job.face !== undefined && fine?.laid ? [1, fine.laid / 0.36, faceOf(job.face), 0] : fine?.rock ? [1, job.way, landOf(job.floors[0]?.kind), 0] : null })); return [];
 }

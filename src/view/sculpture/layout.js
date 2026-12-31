@@ -23,7 +23,7 @@
 //   - Every lot stands on ground of its own that is level. The building with the treasure (room/) is in the middle, and the levels lie round its back and its sides. Nothing stands in front of it.
 //   - The roof of every room lies on the rock at its back, on the sides, and on three posts.
 //   - Stairs are solid down to the ground, or wind round a pillar in a turret. A bridge stands on piers. Nothing hangs in the air.
-import { KINDS } from '../../game/atlas.js';
+import { ITEMS, KINDS } from '../../game/atlas.js';
 import { COLS, ROWS } from '../../protocol.js';
 import { themeFor } from '../themes.js';
 import { BUILDS, choose } from './builds.js';
@@ -31,6 +31,7 @@ import { marksOf, underOf } from './fights.js';
 import { DOWN, UP, deedsOf, mapOf } from './halves.js';
 import { clear } from './land.js';
 import { BACK, BAND, FRONT, HALF, HIGH, REACH, SQUARE } from './measures.js';
+import { loreOf } from './lore.js';
 import { cl } from './relief.js';
 import { Router } from './route.js';
 import { SHELLS } from './shells.js';
@@ -203,5 +204,6 @@ export function layoutOf(whole, atlas, game = atlas.seed, room = null) {
   router ||= new Router(land, box); for (const { p, q, kind, link } of roads) { land.ways.push(router.find(p, q, kind)); if (link) link.way = land.ways.length - 1; }
   for (const w of land.ways.slice(cut)) for (const s of w.spans || []) { const [ax, ay, az] = w.pts[s.from], [bx, by, bz] = w.pts[s.to], long = Math.hypot(bx - ax, bz - az); if (bridges.some((b) => Math.hypot(b.x - (ax + bx) / 2, b.z - (az + bz) / 2) < 0.7 && Math.abs(b.long - long) < 1.5)) continue; bridges.push({ x: (ax + bx) / 2, z: (az + bz) / 2, turn: Math.atan2(-(bz - az), bx - ax), long, y0: s.foot, y1: (ay + by) / 2, lean: (by - ay) / (long || 1) }); }
   for (const o of land.lakes) for (const q of corner(o)) Object.assign(box, { x0: Math.min(box.x0, q.x - edge), x1: Math.max(box.x1, q.x + edge), z0: Math.min(box.z0, q.z - edge), z1: Math.max(box.z1, q.z + edge) });      // the last of them came after it was measured
+  land.lore = loreOf(land, parts.filter((p) => !p.sky && p.storeys.some((s) => s.theme)).map((p) => { const own = new Set(p.storeys.filter((s) => !s.raw).map((s) => s.level)), did = [...own].map((n) => atlas.deeds?.get(n)).filter(Boolean), all = (key, f) => did.flatMap((d) => (d[key] || []).map(f)); return { x: p.x, z: p.z, r: Math.max(p.box.w, p.box.d), kind: p.storeys.find((s) => s.theme).theme.kind, bare: p.tale?.leaves === null, firsts: all('firsts', (f) => ({ letter: f.letter })), scars: all('scars', (c) => c.how), taken: all('taken', (t) => ITEMS[t.item]) }; }));
   return { parts, storeys, joins, links, turrets, gates, bridges, flights, marks, land, box, start, home: home.part, top: Math.max(room?.high || 0, ...all.map((l) => l.part.y + (l.made.top || 1)), ...turrets.map((t) => t.y1)) };
 }

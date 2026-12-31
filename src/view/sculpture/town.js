@@ -6,7 +6,7 @@ import * as shelf from '../../models/shelf.js';
 import { fired, glazed } from './cave.js';
 import { isWet } from './glaze.js';
 
-const FROM = [0, 75, 230], MANY = [Infinity, 10, 3], CELLS = [0, 8, 17];      // from how many dots to a unit each sort of copy is drawn, on how many floors at once, and how many cells across a piece they are thinned out to
+const FROM = [0, 75, 230], MANY = [Infinity, 10, 3], CELLS = [0, 8, 17], LARGE = 2.1;      // from how many dots to a unit each sort of copy is drawn, on how many floors at once, how many cells across a piece they are thinned out to, and how many times as many a building of the land has (lore.js), which is that much larger
 const C = new THREE.Color(), M = new THREE.Matrix4(), V = new THREE.Vector3(), N = new THREE.Vector3(), NM = new THREE.Matrix3();
 
 // A copy of a model with less in it, in one mesh: all points in one cell of a grid become one. dye: 1 where it takes the colour that goes with each copy: what is of the clay of the slab, or its leaves.
@@ -43,7 +43,7 @@ export class Towns {
     const want = new Map(); for (const [p, q] of how) p.world.names.forEach((name, n) => { const id = `${name}/${q}`; if (!want.has(id)) want.set(id, { name, q, list: [] }); want.get(id).list.push([p, n]); });
     for (const [id, set] of this.sets) if (!want.has(id)) set.visible = false;
     for (const [id, { name, q, list }] of want) {
-      const total = list.reduce((a, [p, n]) => a + p.world.by[n].length, 0), m = this.model(name); let set = this.sets.get(id); if (!set || set.userData.room < total) { if (set) { set.removeFromParent(); set.dispose(); } const g = (m.cuts[q] ||= lighter(m.made, CELLS[q], m.dyed)), room = Math.ceil(total * 1.4) + 4; set = new THREE.InstancedMesh(g, g.groups.length ? [this.clay, this.glaze] : this.clay, room); set.userData.room = room; set.castShadow = q > 1; set.receiveShadow = true; set.frustumCulled = false; this.sets.set(id, set); cave.root.add(set); set.setColorAt(0, C.set(0xffffff)); }
+      const total = list.reduce((a, [p, n]) => a + p.world.by[n].length, 0), m = this.model(name); let set = this.sets.get(id); if (!set || set.userData.room < total) { if (set) { set.removeFromParent(); set.dispose(); } const g = (m.cuts[q] ||= lighter(m.made, CELLS[q] * (name.startsWith('own:') ? LARGE : 1), m.dyed)), room = Math.ceil(total * 1.4) + 4; set = new THREE.InstancedMesh(g, g.groups.length ? [this.clay, this.glaze] : this.clay, room); set.userData.room = room; set.castShadow = q > 1; set.receiveShadow = true; set.frustumCulled = false; this.sets.set(id, set); cave.root.add(set); set.setColorAt(0, C.set(0xffffff)); }
       let k = 0; for (const [p, n] of list) for (const i of p.world.by[n]) { set.instanceMatrix.array.set(p.world.at.subarray(i * 16, i * 16 + 16), k * 16); set.setColorAt(k++, C.fromArray(p.world.tint, i * 3)); } set.count = k; set.visible = true; set.instanceMatrix.needsUpdate = set.instanceColor.needsUpdate = true;
     } this.worn = waits ? '' : key; return true;
   }

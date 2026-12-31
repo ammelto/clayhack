@@ -7,12 +7,14 @@ import { Dough } from './dough.js';
 import { wear } from './fights.js';
 import { BACK, FRONT, HALF, HIGH, UNDER, cellOf, rockOf } from './layout.js';
 import { PI, cl, fr, hs, n3, sm } from './relief.js';
+import { PALER } from './press.js';
 import { SHELLS } from './shells.js';
 import { SKIN, bend, swayOf } from './slabs.js';
-import { FINE, HOT, PALE, carve, liquid, mossOf, pour, swellOf } from './storey.js';
+import { FINE, HOT, PALE, carve, layer, liquid, mossOf, pour, swellOf } from './storey.js';
+import { faceOf } from './worked.js';
 
 export function cutOpen(job, q = 0) {
-  const fine = FINE[q], clay = new Dough(), slab = new Dough(), glaze = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab, tiles: fine.tiles }), p = g.attributes.position, wet = liquid(job.squares, p), c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
+  const fine = FINE[q], clay = new Dough(), slab = new Dough(), glaze = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab, tiles: fine.tiles, laid: layer(job), pale: PALER }), p = g.attributes.position, wet = liquid(job.squares, p), c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
   // The skin is pressed about where nobody dug, and takes the colours of the ground the farther it is from what was dug.
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = job.near[cellOf(x, z)], [X, Z] = bend(k, x, z), free = y > 0.05 ? sm(1.2, 4, n) : 0; let v = y; if (KINDS[job.squares[cellOf(x, z)]] === 'wall' && y > 0) v = y * 0.85; else v += swellOf(job, x, z) + free * (0.02 + 0.025 * n3(x * 2.2, z * 2.6, job.id, 4) + 0.015 * n3(x * 6, z * 6, job.id, 2)); p.setXYZ(i, X, FL + swayOf(s, x, z) + v, Z);
@@ -42,10 +44,10 @@ function puffs(out, s, q) {
 // A wall on three sides, open to the front: inside W to each side, from z0 at the back to z1. high(u): how high it is, u along it from the left end.
 // It is bent by k as the slabs are, and goes up and down with `sway`, if there is one.
 export function walled(out, { W, z0, z1, y, thick, high, seed, k = 0, sway = null, teeth = false }, s, { ds }) {
-  const rc = 0.16, Ls = z1 - z0 - rc, Lb = 2 * (W - rc), q = (rc * PI) / 2, cum = [Ls, Ls + q, Ls + q + Lb, Ls + 2 * q + Lb, 2 * Ls + 2 * q + Lb], long = cum[4], N = Math.round(long / ds), top = Math.max(...Array.from({ length: 60 }, (_, k) => high((k / 59) * long))), M = Math.max(4, Math.round(top / ds / 1.2)), rows = 2 * M + 3, base = new Color(s.theme.wall), E = SHELLS[s.theme.kind][s.outside];
+  const rc = 0.16, Ls = z1 - z0 - rc, Lb = 2 * (W - rc), q = (rc * PI) / 2, cum = [Ls, Ls + q, Ls + q + Lb, Ls + 2 * q + Lb, 2 * Ls + 2 * q + Lb], long = cum[4], N = Math.round(long / ds), top = Math.max(...Array.from({ length: 60 }, (_, k) => high((k / 59) * long))), M = Math.max(4, Math.round(top / ds / 1.2)), rows = 2 * M + 3, base = new Color(s.theme.wall), E = SHELLS[s.theme.kind][s.outside], faced = s.face !== undefined;      // built of the blocks of the level's own walls, which are drawn on it (worked.js)
   const at = (u) => { if (u < cum[0]) return [-W, z1 - u, 1, 0]; if (u < cum[1]) { const t = (u - cum[0]) / rc; return [-(W - rc) - rc * Math.cos(t), z0 + rc - rc * Math.sin(t), Math.cos(t), Math.sin(t)]; } if (u < cum[2]) return [-(W - rc) + u - cum[1], z0, 0, 1]; if (u < cum[3]) { const t = (u - cum[2]) / rc; return [W - rc + rc * Math.sin(t), z0 + rc - rc * Math.cos(t), -Math.sin(t), Math.cos(t)]; } return [W, z0 + rc + u - cum[3], -1, 0]; };
   out.grid(N, rows, (a, b, p, c) => {
-    const u = (long * a) / N, [x, z, nx, nz] = at(u), brick = 0.21, h0 = high(u), h = teeth ? h0 + (fr(u / 0.42) < 0.55 && h0 > 0.5 ? 0.2 : 0) : h0 < 0.22 ? h0 : Math.max(0.1, Math.round(h0 / brick + 0.3 * (hs(Math.floor(u / 0.3), seed) - 0.5)) * brick), inside = b <= M, over = b > M && b < M + 3, t = inside ? b / M : over ? 1 : (rows - b) / M, v = h * t, w = inside ? carve(s.rock, s.i, u + 3, cl(v, 0.002, HIGH * 0.98), y + v) : over ? { d: 0 } : E.w(u + 11, 0.02 + (Math.max(0, v) % (HIGH - 0.05)), s.i, 9), e = Math.min(1, Math.min(u, long - u) / 0.05, Math.max(0, (h - v) / 0.05 + 0.35));
+    const u = (long * a) / N, [x, z, nx, nz] = at(u), brick = 0.21, h0 = high(u), h = teeth ? h0 + (fr(u / 0.42) < 0.55 && h0 > 0.5 ? 0.2 : 0) : h0 < 0.22 ? h0 : Math.max(0.1, Math.round(h0 / brick + 0.3 * (hs(Math.floor(u / 0.3), seed) - 0.5)) * brick), inside = b <= M, NONE = { d: 0 }, over = b > M && b < M + 3, t = inside ? b / M : over ? 1 : (rows - b) / M, v = h * t, w = faced ? NONE : inside ? carve(s.rock, s.i, u + 3, cl(v, 0.002, HIGH * 0.98), y + v) : over ? { d: 0 } : E.w(u + 11, 0.02 + (Math.max(0, v) % (HIGH - 0.05)), s.i, 9), e = Math.min(1, Math.min(u, long - u) / 0.05, Math.max(0, (h - v) / 0.05 + 0.35));
     const cap = a === 0 || a === N, off = cap ? -thick / 2 : inside ? cl(w.d, -0.05, 0.14) * e * sm(0, 0.1, v + 0.03) : over ? (b === M + 1 ? -0.02 : -thick + 0.02) : -thick - 0.6 * w.d * e; const px = x + nx * off, pz = z + nz * off, [bx, bz] = sway ? bend(k, px, pz) : [bend(k, px, 0)[0], pz + bend(k, px, 0)[1]]; p.set(bx, y + v + (over ? 0.02 : 0) + (sway ? swayOf(sway, px, pz) : 0), bz); c.copy(base).lerp(PALE, over ? 0.32 : 0.1 + (w.light || 0)).multiplyScalar(1 - (w.dark || 0) * (over ? 0 : 1)); if (w.moss || over) c.lerp(mossOf(s.theme), over ? 0.5 * sm(0.1, 0.4, n3(u * 0.9, seed, 3, 8)) : 0.6 * (w.moss || 0)); if (w.hot) c.lerp(HOT, 0.8 * w.hot);
-  });
+  }, null, faced ? [1, 0.62, faceOf(s.face), 0] : null);
 }

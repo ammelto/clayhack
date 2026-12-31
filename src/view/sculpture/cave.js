@@ -13,12 +13,15 @@ import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
 import { bisque, dip, kiln } from './glaze.js';
 import { BACK, FRONT, HALF, px, pz } from './layout.js';
+import { keysOf, numbered } from './press.js';
 import { restOf } from './rest.js';
 import { painted } from './room/tools.js';
 import { bend, floorAt } from './slabs.js';
 import { jobOf } from './storey.js';
 import { Towns } from './town.js';
+import { COPY, Stamps, worked } from './worked.js';
 
+const MANY = 256;      // how many stamps every graphics card can hold in one stack
 const FAR = /stair$|altar|fountain|throne|sink|grave|portal|tree/, WALLS = 0.85;      // what can be seen from far off, and how much lower the walls are here (storey.js)
 // What lay on a floor, by the squares of that floor: a half of a level (halves.js) has a map of its own.
 const lying = ({ items, half }) => { if (!half || !items) return items; const out = new Uint8Array(items.length); items.forEach((k, i) => { if (!k) return; const [x, y] = ontoHalf(half, i % COLS, Math.floor(i / COLS)); if (x >= 0 && x < COLS && Math.abs(x - (COLS - 1) / 2) <= half.many / 2) out[y * COLS + x] = k; }); return out; };
@@ -35,22 +38,30 @@ export function fired(options = {}) {
 // The same for what was a liquid: water, lava and spilled blood.
 export const glazed = (options = {}) => dip(fired({ prints: 0.1, detail: 0.25, ...options }), 'liquid');
 // What a worker cut, for the graphics card.
-export function geometry({ position, normal, color, index }) {
-  const g = new THREE.BufferGeometry(), tint = new THREE.InterleavedBuffer(color, 4); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(tint, 3, 0, true)); g.setAttribute('lamp', new THREE.InterleavedBufferAttribute(tint, 1, 3, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
+export function geometry({ position, normal, color, index, work }) {
+  const g = new THREE.BufferGeometry(), tint = new THREE.InterleavedBuffer(color, 4); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(tint, 3, 0, true)); g.setAttribute('lamp', new THREE.InterleavedBufferAttribute(tint, 1, 3, true)); if (work) g.setAttribute('work', new THREE.BufferAttribute(work, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
 }
 
 export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
-    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.clays = new Map(); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
+    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.clays = new Map(); this.pressed = { value: null }; this.skins = { slab: worked(fired({ scale: 7, prints: 0.6, detail: 0.6 }), this.pressed), clay: worked(fired(), this.pressed), glaze: glazed() }; this.towns = new Towns(this);
     const plain = ({ on, ...job }) => job, own = (s) => [s.wide + 0.2, (FRONT - BACK) / 2 + 0.3]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : own(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 }))];
     for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
-    this.furnish(); this.grow(); this.slay();
+    this.press(); this.furnish(); this.grow(); this.slay();
+  }
+  // The stamps of all its floors and walls (press.js), one stack for the whole sculpture. Those of the rows of each kind of wall come first, side by side, as whole castles are built of them.
+  press() {
+    const rows = (walls) => ['head', 'foot'].flatMap((part) => Array.from({ length: COPY }, (_, v) => `side/${walls}/${part}/${v}`)), levels = this.pieces.filter((p) => p.job.squares && !p.job.raw), built = ({ what, walls, theme }) => (what === 'body' ? walls : theme?.walls), wants = levels.map((p) => keysOf(p.job.squares, p.job.theme));
+    const { list, of } = numbered([...new Set(this.pieces.map((p) => built(p.job)).filter(Boolean))].flatMap(rows), wants, MANY); levels.forEach((p, i) => { p.job.stamps = Object.fromEntries([...wants[i]].filter((k) => of.has(k)).map((k) => [k, of.get(k) + 1])); }); for (const p of this.pieces) { const n = of.get(rows(built(p.job))[0]); if (n !== undefined) p.job.face = n; }
+    this.stamps = new Stamps(list.length); this.pressed.value = this.stamps.texture; this.keys = list; this.unpressed = 0;
   }
   // All of it, cut coarse. It is there when this is kept.
   start(first = 0) { this.left = this.pieces.length; return new Promise((ok) => { this.whole = ok; for (const p of this.pieces) this.want(p, 0, Math.abs((p.y0 + p.y1) / 2 - first)); if (!this.left) ok(); this.settle(); }); }
   // And as soon as that is done, what was built and what grows on it (town.js).
-  settle() { for (const p of this.pieces) if (p.job.world || ROOTED(p.job)) this.cutters.ask(`${p.id}/town`, p.job, 'town', 500 + (p.away ?? 0), (out, things) => { if (this.gone || !things) return; if (out.town) { p.town = this.mesh(p, 'clay', out.town); p.town.castShadow = false; } this.towns.add(p, things); this.shut(p); this.changed(); }); }
+  settle() {
+    for (let n = 0; n < this.keys.length; n += 10) { this.unpressed++; this.cutters.ask(`stamps/${n}`, { keys: this.keys.slice(n, n + 10) }, 'stamps', 400 + n, (_, list) => { if (this.gone) return; list?.forEach((b, i) => this.stamps.set(n + i, b)); if (!--this.unpressed || this.unpressed % 8 === 0) this.stamps.show(); this.changed(); }); }
+    for (const p of this.pieces) if (p.job.world || ROOTED(p.job)) this.cutters.ask(`${p.id}/town`, p.job, 'town', 500 + (p.away ?? 0), (out, things) => { if (this.gone || !things) return; if (out.town) { p.town = this.mesh(p, 'clay', out.town); p.town.castShadow = false; } this.towns.add(p, things); this.shut(p); this.changed(); }); }
   want(p, q, rank) {
     if (p.cuts[q]) return; const name = `${p.id}/${q}`; if (this.cutters.asked(name)) { const it = this.cutters.line.get(name); if (it) it.rank = rank; return; }
     this.cutters.ask(name, p.job, q, rank, (out) => { if (this.gone) return; p.cuts[q] = Object.entries(out || {}).map(([skin, g]) => this.mesh(p, skin, g)); this.show(p); if (!q && --this.left <= 0) this.whole?.(); this.changed(); });
@@ -74,7 +85,7 @@ export class Cave {
   raze(p, q) { for (const m of p.cuts[q] || []) { m.geometry.dispose(); m.removeFromParent(); } p.cuts[q] = null; }
   // Whether what was built on it is there too.
   get built() { return this.pieces.every((p) => p.world || !(p.job.world || ROOTED(p.job))); }
-  get fine() { return this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
+  get fine() { return !this.unpressed && this.pieces.every((p) => p.shown >= (p.goal ?? 0)); }
 
   // ---- what stands on the floors ----
   furnish() { this.sets = new Map(); for (const p of this.pieces) if (p.storey && !p.storey.raw) for (const o of interior({ squares: p.storey.squares, items: lying(p.storey) }, p.storey.theme)) { const s = p.storey, u = px(o.x), v = pz(o.z), [X, Z, turn] = bend(s.k, u, v), own = o.spec.kind === 'terrain' && FAR.test(o.spec.sym); this.put(o.spec, p, [X, floorAt(s, u, v) - 0.004 + o.y * WALLS * SQUARE, Z, SQUARE * o.size, o.color, turn + o.turn + (own && s.half?.turned ? Math.PI : 0)], !own); } }
@@ -107,5 +118,5 @@ export class Cave {
     let best = null, far = Infinity; caster.ray.copy(ray); const boxes = []; for (const p of this.pieces) { if (!p.cuts[0]) continue; const d = p.box.containsPoint(ray.origin) ? 0 : ray.intersectBox(p.box, P)?.distanceTo(ray.origin); if (d !== undefined) boxes.push([d, p]); }
     for (const [d, p] of boxes.sort((a, b) => a[0] - b[0])) { if (d > far) break; const hit = caster.intersectObjects(p.cuts[0], false)[0]; if (hit && hit.distance < far) { far = hit.distance; best = { storey: p.storey || null, at: hit.point, far }; } } return best;
   }
-  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); for (const s of [...Object.values(this.skins), ...this.clays.values()]) s.dispose(); this.root.removeFromParent(); }
+  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); this.stamps.dispose(); for (const s of [...Object.values(this.skins), ...this.clays.values()]) s.dispose(); this.root.removeFromParent(); }
 }

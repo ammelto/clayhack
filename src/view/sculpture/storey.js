@@ -7,11 +7,13 @@ import { SQUARE, standing, tablet } from '../tablet.js';
 import { Dough } from './dough.js';
 import { wear } from './fights.js';
 import { BACK, FRONT, HALF, HIGH, UNDER, cellOf, rockOf } from './layout.js';
-import { PI, cl, fr, laid, joint, n3, sm } from './relief.js';
+import { PI, cl, fr, joint, laid as course, n3, sm } from './relief.js';
 import { offHalf } from './halves.js';
 import { landBy } from './land.js';
 import { lanes } from './open.js';
+import { PALER, laid } from './press.js';
 import { cellAt, onLane } from './slabs.js';
+import { skinOf } from './worked.js';
 import { rise } from '../swell.js';
 
 // How fine it is cut. ds: along the outside, wall: along the back, rows: how many up one floor, slab: to a square of the map, tiles: to a floor tile, post: round a post and up it.
@@ -31,7 +33,7 @@ export const wallOf = (th) => (th.slab === false ? (th.kind === 'Water' ? 0x3f8f
 // What a worker is told of a floor: plain numbers, and no way back to the rest of the layout.
 export function jobOf(layout, s) {
   const theme = s.theme || s.part.storeys.find((o) => o.theme)?.theme;
-  return { id: s.id, wide: s.wide, half: s.half, whole: s.half ? s.whole : null, raw: s.raw, yard: s.yard, i: s.i, F: s.F, y1: s.y1, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, floors: theme.floors, motif: theme.motif, accent: theme.accent, seed: theme.seed, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], tower: !!s.part.turret, marks: s.marks, inside: s.inside, outside: s.outside, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, world: s.world, items: s.items, on: s.at, land: s.open && !s.part.sky ? landBy(layout.land, s.at.x - 7, s.at.z - 7, 14, 14) : null, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
+  return { id: s.id, wide: s.wide, half: s.half, whole: s.half ? s.whole : null, raw: s.raw, yard: s.yard, i: s.i, F: s.F, y1: s.y1, theme: { kind: theme.kind, wall: wallOf(theme), floor: theme.floor, accents: theme.accents, floors: theme.floors, walls: theme.walls, motif: theme.motif, accent: theme.accent, seed: theme.seed, moss: s.part.sky ? 0xd8dce8 : s.ground.top }, squares: s.squares, near: s.near, soft: s.soft, posts: s.posts, doors: s.doors || [], tower: !!s.part.turret, marks: s.marks, inside: s.inside, outside: s.outside, open: s.open, back: s.back, k: s.k, sway: s.sway, sky: s.part.sky, lanes: s.lanes, world: s.world, items: s.items, on: s.at, land: s.open && !s.part.sky ? landBy(layout.land, s.at.x - 7, s.at.z - 7, 14, 14) : null, ground: s.part.sky ? { rock: 0xb4b8cc, top: 0xd8dce8, cover: 0.8 } : { rock: s.ground.rock, top: s.ground.top, cover: s.ground.cover } };
 }
 
 export function cutStorey(job, q = 0) {
@@ -50,14 +52,16 @@ export function pour(slab, glaze, g, wet, how = {}) {
   slab.geometry({ attributes: a, index: { array: dry } }, how); if (!pool.length) return; const part = (from) => { const array = new Float32Array(to.size * 3); for (const [k, n] of to) array.set(from.array.subarray(k * 3, k * 3 + 3), n * 3); return { array, count: to.size }; };
   glaze.geometry({ attributes: { position: part(a.position), normal: part(a.normal), color: part(a.color) }, index: { array: pool } }, how);
 }
+// Its tiles and walls are laid as they were in play, and its skin is worked as it was there.
+export const layer = (s) => laid({ stamps: s.stamps, bed: (x, z) => { const c = cellOf(x, z); return [x / SQUARE + 40, z / SQUARE + 40, skinOf(s.theme.kind), s.squares[c] ? 0 : Math.min(9, s.near[c])]; } });
 export function floor(out, glaze, s, { slab: n, tiles }) {
-  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, half: s.half ? X1 : null }), p = g.attributes.position, wet = liquid(s.squares, p), b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
+  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, laid: layer(s), pale: PALER, half: s.half ? X1 : null }), p = g.attributes.position, wet = liquid(s.squares, p), b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -X1 + b || x > X1 - b || z < BACK + b || z > FRONT - b; let v = y; if (rim && y > 0 && sills.some((d) => d.side * x > 0 && Math.abs(z - (d.z ?? 0.2)) < 0.12)) v = 0; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += swellOf(s, x, z) + sm(1.4, 4, s.near[c]) * (0.012 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.014 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
   g.computeVertexNormals(); pour(out, glaze, g, wet, { y: y0 });
 }
 
 // How far the back wall stands out at a point of it (d), and how dark or light the clay is there.
-const BRICK = (x, y, i) => { const o = joint(laid(x, y, 0.1, 0.2, i, 0.06), (q) => 0.045 + 0.02 * q.id, 0.016, 0.4), gone = sm(0.02, -0.06, n3(x * 0.8, y * 1.1 + i * 4, i, 8) + 0.34 - 0.32 * Math.max(0, y / HIGH - 0.55)); return { d: o.d * (1 - gone) + 0.13 * (1 - gone), dark: o.dark * (1 - gone) + 0.14 * gone, light: 0.02 + o.light * (1 - gone) }; };
+const BRICK = (x, y, i) => { const o = joint(course(x, y, 0.1, 0.2, i, 0.06), (q) => 0.045 + 0.02 * q.id, 0.016, 0.4), gone = sm(0.02, -0.06, n3(x * 0.8, y * 1.1 + i * 4, i, 8) + 0.34 - 0.32 * Math.max(0, y / HIGH - 0.55)); return { d: o.d * (1 - gone) + 0.13 * (1 - gone), dark: o.dark * (1 - gone) + 0.14 * gone, light: 0.02 + o.light * (1 - gone) }; };
 export function carve({ S, kind }, i, x, y, Y) {
   if (S.w) return S.w(x + i * 2.3, Math.max(0.001, y), i); if (kind === 'works') return BRICK(x + 5, y, i);
   if (kind === 'halls') {      // two rows of small blind arches, one above the other, with a ledge over each. Shallow, with a back to them, so that none looks like a way out

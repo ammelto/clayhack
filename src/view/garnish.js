@@ -16,12 +16,14 @@ const PONDS = { slag: GLOW, green: 0x6fae9c };
 
 // What stands on a slab, as [shape, x, z, how wide, how tall, how far up, colour, how much of the colour of the slab is in it], in squares. A little larger than life, or it could not be seen, but never
 // so large that it would reach a room.
+// as, of a plot: [model, how large], and of the buildings only one game has (sculpture/lore.js) the colour of the roof and how far out they go, too.
 export function garnish({ plots, steps }, who = null) {
   const out = [];
   for (const { name, x, z, as } of plots) {
     const w = LOTS[name]; if (!w) continue; const pond = !as && /^pond-(\w+)/.exec(w.base), r = w.r * 1.12, tall = w.tall * 0.8;
     if (pond) { out.push(['drum', x, z, r, 0.14, 0, null, 0], ['drum', x, z, r * 0.8, 0.18, 0, PONDS[pond[1]] ?? WATER, 0.4]); continue; }
-    const roof = as ? THEIRS[who] ?? STRAW : roofOf(name), flat = w.tall < w.r * 1.1; if (flat) { out.push(['ball', x, z, r * 0.9, tall, 0, roof, 0.4]); continue; }
+    if (as?.[3]) { out.push(['drum', x, z, as[3] * 0.72, as[3] * 0.95, 0, null, 0], ['cone', x, z, as[3] * 0.95, as[3] * 1.05, as[3] * 0.9, as[2], 0.12]); continue; }
+    const roof = as ? as[2] ?? THEIRS[who] ?? STRAW : roofOf(name), flat = w.tall < w.r * 1.1; if (flat) { out.push(['ball', x, z, r * 0.9, tall, 0, roof, 0.4]); continue; }
     out.push(['drum', x, z, r * 0.78, tall * 0.55, 0, null, 0], ['cone', x, z, r, tall * 0.5, tall * 0.5, roof, 0.3]);
   }
   for (const s of steps) {

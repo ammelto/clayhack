@@ -1,4 +1,4 @@
-// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | lots | hands | sculptors | class | spells, or ?name=newt
+// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | own (&only=mines,crypt&game=7) | lots | hands | sculptors | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
 // ?show=fired has creatures next to what the sculptor really made of them, at both sizes. &who=newt,gnome
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
@@ -14,6 +14,7 @@ import { FLOORS } from './models/form/floor.js';
 import { WALLS } from './models/form/wall.js';
 import { wornOn } from './game/pack.js';
 import { everyone, roleOf } from './game/roles.js';
+import { ROLES, nameOf } from './models/form/bespoke.js';
 import { creatures, decor, effects, objects, props, scenery, terrain } from './models/registry.js';
 import * as shelf from './models/shelf.js';
 import { BITS, LOTS, STYLES, WILD, WORLDS, workOf } from './view/diorama.js';
@@ -54,6 +55,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'sculptors' ? Object.keys(SCULPTORS).map((by) => ({ kind: 'prop', name: q.get('hand') || 'hand-brush', by, label: by }))
   // What a class builds where it has taken the dungeon over: ?show=holds&who=wizard
   : show === 'holds' ? scenery.filter((d) => d.file === ({ 'cave dweller': 'caveman' }[q.get('who')] || q.get('who') || 'wizard')).map((d) => ({ kind: 'scenery', name: d.name }))
+  : show === 'own' ? (q.get('only') || 'mines,cellar,garden,crypt').split(',').flatMap((kind) => ROLES.map((role) => ({ kind: 'scenery', name: nameOf(kind, +(q.get('game') || 1), role) })))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'lots' ? lotsOf((q.get('kind') || 'mines').split(','))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^class-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))

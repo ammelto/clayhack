@@ -19,12 +19,12 @@ const trace = (all, at, from, to) => { let q = from; while (q > to) { let d = 0.
 export const faceOf = (all, x, y, from = 6, to = -6) => trace(all, (z) => [x, y, z], from, to), topOf = (all, x, z, from = 14, to = -0.2) => trace(all, (y) => [x, y, z], from, to);
 export const gapOf = (all, x, y, z) => { let d = 0.6; for (const p of all) { const b = p.box; if (x > b[0] - 0.6 && x < b[3] + 0.6 && y > b[1] - 0.6 && y < b[4] + 0.6 && z > b[2] - 0.6 && z < b[5] + 0.6) d = min(d, p.f(x, y, z)); } return d; };
 
-// Every piece as geometry, or only every one of `of` from the first on, so that several can share the work. soil(x, z): the colour of the ground there, [r, g, b] from 0 to 1 as they are written. take(geometry, piece).
-export function raise(all, { cell = CELL[1], first = 0, of = 1, soil = null, low = 0, up = 0 } = {}, take) {
+// Every piece as geometry, or only every one of `of` from the first on, so that several can share the work. soil(x, z): the colour of the ground there, [r, g, b] from 0 to 1 as they are written. take(geometry, piece). faced: the stones of its walls are drawn on them later (worked.js), so they are not carved.
+export function raise(all, { cell = CELL[1], first = 0, of = 1, soil = null, low = 0, up = 0, faced = false } = {}, take) {
   const c = new Color(), e = new Color(), tones = new Map(), size = (b) => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]), order = all.map((_, i) => i).sort((i, j) => size(all[j].box) - size(all[i].box));
   const ground = (x, z) => { const i = Math.round(x * 2), j = Math.round(z * 2), key = i * 4096 + j; let v = tones.get(key); if (!v) tones.set(key, (v = new Color().setRGB(...soil(i / 2, j / 2), SRGBColorSpace))); return v; };
   order.forEach((i, n) => {
-    if (n % of !== first) return; const me = all[i], { color, f: form, box, fine, rub } = me, rest = all.filter((q) => q !== me && q.rub && rub && over(box, q.box)).map((q) => ({ f: q.f, b: q.box, same: q.color === color, k: min(q.rub, rub) }));
+    if (n % of !== first) return; const me = all[i], { color, f: form, box, rub } = me, fine = faced && me.fine?.laid ? null : me.fine, rest = all.filter((q) => q !== me && q.rub && rub && over(box, q.box)).map((q) => ({ f: q.f, b: q.box, same: q.color === color, k: min(q.rub, rub) }));
     const f = (x, y, z) => {
       const d = form(x, y, z); if (d > 0.1 || d < -0.14) return d; let more = 0, dive = 0, edge = 0;
       for (let j = 0; j < rest.length; j++) { const { f: g, b, k, same } = rest[j]; if (!near(b, x, y, z)) continue; const e1 = g(x, y, z); more = max(more, swell(d, e1, k)); if (d > e1 && !same) dive = max(dive, 0.8 * min(d - e1, k) * sm(0.05, 0.012, e1)); if (!same) { const q = max(0, 1 - ((d - e1) / 0.09) ** 2); edge = max(edge, q * q); } }

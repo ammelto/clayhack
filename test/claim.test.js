@@ -65,7 +65,9 @@ describe('the finished sculpture', () => {
   }, 60000);
   it('has houses of theirs along the roads wherever their land has come to, and nowhere else', () => {
     const g = dungeon(PLAYED.middle), all = [0, 3, 8].map((deeds) => { const l = layoutOf(dungeonOf(g), g.atlas, g.atlas.seed, { who: 'tourist', deeds, high: 8, front: 5.8, back: -6, wide: 5.6, land: HALLS.tourist.land }); return restOf(l).filter((j) => j.what === 'hill').flatMap((j) => wildsOf(j)).filter((o) => o.plot && o.plot.name !== 'pillar'); });
-    const many = all.map((list) => { for (const o of list) expect(!!o.plot.as).toBe(!!o.who); return list.filter((o) => o.plot.as).length; }); expect(many[0]).toBe(0); expect(many[1]).toBeLessThan(all[1].length); expect(all[2].length).toBeGreaterThan(0); expect(many[2]).toBe(all[2].length);
+    // Wells, stones and ruins (sculpture/lore.js) are nobody's. Every house is somebody's: by its model, and by what is said of it.
+    const theirs = new Set([HOLDS.tourist.homes, HOLDS.tourist.more, HOLDS.tourist.flat, HOLDS.tourist.great, HOLDS.tourist.wonder].flat()), nobodys = ({ plot: { name, as } }) => as?.[0] === LOTS[name].base, held = ({ plot: { as } }) => !!as && (theirs.has(as[0]) || as[0].startsWith('own:tourist:')), houses = all.map((list) => list.filter((o) => !nobodys(o)));
+    const many = houses.map((list) => { for (const o of list) expect(held(o), `${o.plot.name} ${o.plot.as}`).toBe(!!o.who); return list.filter(held).length; }); expect(many[0]).toBe(0); expect(many[1]).toBeGreaterThan(0); expect(many[1]).toBeLessThan(houses[1].length); expect(houses[2].length).toBeGreaterThan(0); expect(many[2]).toBe(houses[2].length);
   }, 60000);
 });
 

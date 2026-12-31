@@ -30,7 +30,7 @@ const spans = new WeakMap(), least = (o, x, z) => { let r = spans.get(o); if (r 
 // What of the land matters to whatever lies between here and there.
 export function landBy(land, a0, b0, dx, dz) {
   const by = (o, far) => o.x > a0 - far && o.x < a0 + dx + far && o.z > b0 - far && o.z < b0 + dz + far, ways = land.ways.flatMap((w) => { if (w.kind === 'steps') return w.pts.some((p) => by({ x: p[0], z: p[2] }, 6)) ? [w] : []; const list = []; let run = null; for (const p of w.pts) { if (by({ x: p[0], z: p[2] }, 4.5)) (run ||= []).push(p); else if (run) { list.push(run); run = null; } } if (run) list.push(run); return list.filter((l) => l.length > 1).map((pts) => ({ kind: w.kind, hot: w.hot, wide: w.wide, pts })); });
-  return { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d) + (o.reach || 0)))), fronts: land.fronts.filter((o) => by(o, 20)) };
+  return { ...land, ways, spots: land.spots.filter((o) => by(o, 15)), lakes: land.lakes.filter((o) => by(o, 16)), regions: land.regions.filter((g) => g.from.some((o) => by(o, 9 + Math.max(o.w, o.d) + (o.reach || 0)))), fronts: land.fronts.filter((o) => by(o, 20)), lore: land.lore && { things: land.lore.things.filter((o) => by(o, 0.6)), fields: land.lore.fields.filter((o) => by(o, 1.2)) } };
 }
 export const clear = (land, x, z) => { let best = 99; for (const o of land.spots) if (least(o, x, z) < best) best = Math.min(best, away(o, x, z)); return best; };
 
