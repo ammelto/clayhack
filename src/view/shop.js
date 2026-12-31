@@ -36,7 +36,7 @@ export function shopOf(rack, work) {
   const cx = d1 + SCHOOL + DEEP / 2, cz = work.z + 2.2; more({ make: 'table', x: cx, y: 0, z: cz, turn: L, w: LONG, d: DEEP }); for (const [what, dx, dz, turn, size] of LEFT) more({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn: turn - L, size });
   STOOLS.forEach(([dx, dz, turn], i) => { const at = { x: cx + DEEP / 2 + dx, z: cz + dz, turn }; more({ name: 'shop-stool', y: 0, size: PUSHED, ...at }); if (i === 1) more({ name: 'class-cardigan', y: 2.28 * PUSHED, ...at }); });
   // The wheel, where whoever sits at it has the light from the window, and stools at it and at the table.
-  put('wheel', x1 - 6, 0, work.z + 2.6, -0.5, 1.15); put('stool', x1 - 7.8, 0, work.z + 6.3, 0.5, 1.05); put('stool', d0 + 3.4, 0, d3 + 1.9, 1.3, 1.05); put('bucket-slip', x1 - 1.6, 0, work.z + 5.4, 2, 0.8, 'right');
+  put('wheel', x1 - 6, 0, work.z + 2.6, -0.5, 1.15); put('stool', x1 - 7.8, 0, work.z + 6.3, 0.5, 1.05); more({ name: 'shop-stool', x: d0 + 3.4, y: 0, z: d3 + 1.9, turn: 1.3, size: 1.05, seat: true }); put('bucket-slip', x1 - 1.6, 0, work.z + 5.4, 2, 0.8, 'right');
   put('window', x0, 9.2, mid + 1, L, 1.35, 'left'); put('apron', x0, 6, mid + 8, L, 1.15, 'left'); put('broom', x0 + 0.1, 0, mid + 11.6, L, 1.15, 'left'); put('window', x1, 9.2, mid + 1, -L, 1.35, 'right'); put('shelf-bare', x1, 5.8, mid - 7.5, -L, 1, 'right'); more({ name: 'class-clock', x: right - 5.6, y: 14.4, z: z0, size: 1.3 }, 'back');
   put('door', -7, 0, z1 - 0.15, Math.PI, 1.15, 'front'); put('window', 4, 8.6, z1, Math.PI, 1.35, 'front'); put('shelf-raw', x1 - 7, 6.4, z1, Math.PI, 1, 'front'); put('bags', x1 - 7, 0, z1 - 1.8, Math.PI, 1.1, 'front');
   for (let y = 23; y < y1 - y0 - DUSK - 3; y += STOREY) for (const x of [hearth, right]) put('window', x, y, z0, 0, 1.35, 'back');      // the taller the tower, the more light it needs
@@ -50,9 +50,10 @@ export function shopOf(rack, work) {
 export function furnish(hour = 8) { prepare(paned(shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, boards: [0, 0] }, new THREE.Vector3()), daylight(hour).pane)); }
 
 export class Shop extends Room {
-  constructor(changed) { super(changed); this.key = null; this.fire = new THREE.PointLight(0xff8a3c, 0, 17, 1.4); }      // it is always somewhere: the number of lamps never changes
+  constructor(changed) { super(changed); this.key = null; this.seat = null;      // seat: the stool at the table, which is empty: on the map, where somebody works there, it must not be seen
+    this.fire = new THREE.PointLight(0xff8a3c, 0, 17, 1.4); }      // it is always somewhere: the number of lamps never changes
   // Around a tower and a table, at some hour. It stays as it is when they are no bigger or smaller, and there is nothing else to see in the windows.
-  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); this.by = work.clone(); this.g.position.set(0, 0, 0); if (this.hearth) this.fire.position.copy(this.hearth); if (key === this.key) return; this.dial = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); }); this.key = key; this.fire.position.copy(this.hearth = room.fire); }
+  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); this.by = work.clone(); this.g.position.set(0, 0, 0); if (this.hearth) this.fire.position.copy(this.hearth); if (key === this.key) return; this.dial = this.seat = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); if (t.seat) this.seat = o; }); this.key = key; this.fire.position.copy(this.hearth = room.fire); }
   // The table is somewhere else now, as the rack has another board: until there is time to fit all of it to that, it goes along as it is, so that its floor is never above the table.
   along(work) { if (!this.by) return; this.g.position.copy(work).sub(this.by); this.fire.position.copy(this.hearth).add(this.g.position); }
   // The fire in the kiln, at a pose of the clock.
