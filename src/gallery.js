@@ -1,5 +1,6 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | lots | hands | sculptors | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
+// ?show=fired has creatures next to what the sculptor really made of them, at both sizes. &who=newt,gnome
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
 // ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
@@ -44,6 +45,8 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'outfits' ? OUTFITS.flatMap((set) => HEROES.map((name) => ({ kind: 'creature', name, letter: '@', color: 15, ...(set && { wears: Object.fromEntries(set.map((t) => [t[2] || wornOn(object(...t)), object(...t)])) }) })))
   : show === 'worn' ? objects.filter((d) => d.file !== 'shields' || !/shield/.test(first(d.name))).flatMap((d) => (/^(armor|suits|shields)$/.test(d.file) && d.name && !/shield/.test(first(d.name)) ? [first(d.name)] : [])).map((n) => ({ kind: 'creature', name: q.get('hero') || 'valkyrie', letter: '@', color: 15, wears: { [wornOn(object(n))]: object(n) }, label: n }))
   : show === 'held' ? objects.filter((d) => new RegExp(q.get('only') || '^(blades|hafted|shot|shields|toolbox)$').test(d.file) && first(d.name)).map((d) => ({ kind: 'creature', name: q.get('hero') || 'valkyrie', letter: '@', color: 15, holds: { [d.file === 'shields' ? 'shield' : 'weapon']: { kind: 'object', name: first(d.name), cls: first(d.cls), color: 6 } }, label: first(d.name) }))
+  // Creatures as they are in play, as one of the slain in the trophy building, and as the first of its kind on a floor: ?show=fired&who=newt,gnome
+  : show === 'fired' ? (q.get('who') || 'newt,gnome,mind flayer,red dragon,blue dragon,floating eye').split(',').flatMap((name) => [{ kind: 'creature' }, { kind: 'figure', size: 'statue' }, { kind: 'figure', size: 'small' }].map((k) => ({ ...k, name, letter: '?', color: 7, label: `${name}${k.size ? `, ${k.size}` : ''}` })))
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.filter((d) => new RegExp(q.get('only') || '.').test(d.file)).map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? (/^(blades|hafted|shot)$/.test(d.file) ? 6 : 3) }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))

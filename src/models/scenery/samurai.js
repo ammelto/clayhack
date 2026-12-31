@@ -1,6 +1,6 @@
 // The Samurai's valley. Their one thing is the roof that curls up at its corners. There are never enough of them on one house.
 import { as1, at, ball, bit, disc, hoop, lathe, less, many, pair, point, put, rock, rod, round, slab, string } from '../form/bits.js';
-import { DARK, arch, footed, laid, leaves, luck, square, worn } from '../form/house.js';
+import { DARK, arch, footed, glazed, laid, leaves, luck, square, worn } from '../form/house.js';
 import { GOLD, LIT, hip, own } from '../form/village.js';
 import { PI, TAU, abs, atan2, cos, hypot, max, min, saw, sin, sm, smax } from '../form/shapes.js';
 
@@ -25,10 +25,10 @@ export default [
     put(P, RED, [...pair((s) => rod([s * 0.27, 0.03, 0], [s * 0.225, 0.66, 0], 0.046, 0.04)), slab(0, 0.52, 0, 0.32, 0.028, 0.032, 0.012), string([[-0.42, 0.74, 0, 0.046], [-0.2, 0.69, 0, 0.044], [0, 0.68, 0, 0.044], [0.2, 0.69, 0, 0.044], [0.42, 0.74, 0, 0.046]], 14)], { k: 0.014, detail: 44 }); put(P, TIMBER, [string([[-0.44, 0.8, 0, 0.034], [-0.2, 0.74, 0, 0.034], [0, 0.73, 0, 0.034], [0.2, 0.74, 0, 0.034], [0.44, 0.8, 0, 0.034]], 14), ...pair((s) => lathe([[0, 0.075], [0.08, 0.066]], { x: s * 0.27, k: 0.012 }))], { detail: 44 }); P.trim(GOLD, slab(0, 0.6, 0.02, 0.05, 0.05, 0.024, 0.01)); P.trim(WHITE, [string([[-0.2, 0.5, 0.045, 0.021], [0, 0.44, 0.05, 0.026], [0.2, 0.5, 0.045, 0.021]], 9), ...[-0.1, 0.1].map((x) => point([x, 0.47, 0.05], [x, 0.36, 0.055], 0.03))]);
   }),
   // A pond with a red bridge and three fish that are older than the house.
-  own('dojo-pond', (P) => {
+  glazed(own('dojo-pond', (P) => {
     const out = (x, z) => hypot(x / 1.25, z) - 0.42 - 0.03 * sin(atan2(x, z) * 3 + 1); put(P, WATER, bit((x, y, z) => 0.7 * smax(out(x, z), max(y - 0.05, -y), 0.01), -0.6, 0, -0.47, 0.6, 0.055, 0.47), { detail: 30, own: true, shine: 1 }); put(P, STONE, round(17, (c, s, i, a) => { const k = 0.42 + 0.03 * sin(a * -3 + 5.7); return footed(rock(c * k * 1.27, 0.045, s * k * 1.02, 0.08 + 0.02 * luck(i), i)); }), { k: 0.008, detail: 34 });
     put(P, RED, [...pair((s) => string([[-0.02 + s * 0.085, 0.09, 0.47, 0.03], [s * 0.085, 0.24, 0.2, 0.026], [s * 0.085, 0.27, 0, 0.026], [s * 0.085, 0.24, -0.2, 0.026], [-0.02 + s * 0.085, 0.09, -0.47, 0.03]], 16)), ...many(9, (i) => { const t = i / 4 - 1; return [slab(0, 0.055 + 0.145 * (1 - t * t), t * 0.44, 0.1, 0.018, 0.048, 0.01)]; }), ...pair((s) => many(3, (i) => rod([s * 0.085, 0.1, (i - 1) * 0.23], [s * 0.085, 0.25, (i - 1) * 0.22], 0.018)))], { k: 0.012, detail: 38 }); P.trim(0xe8752c, [[0.3, 0.12, 0.6], [-0.28, 0.16, -0.5], [-0.33, -0.12, 2.2]].map(([x, z, a]) => at(as1(0.014, ball(0, 0, 0, 0.032, 0.022, 0.065), point([0, 0, -0.05], [0, 0, -0.12], 0.034)), [x, 0.058, z], { y: a })));
-  }),
+  }), 0),
   // Three storeys in red, with a needle on top for the lightning.
   own('dojo-pagoda', (P) => {
     put(P, STONE, slab(0, 0.045, 0, 0.44, 0.06, 0.44, 0.025), { detail: 34 }); put(P, RED, [slab(0, 0.2, 0, 0.27, 0.14, 0.27, 0.014), slab(0, 0.51, 0, 0.215, 0.12, 0.215, 0.014), slab(0, 0.79, 0, 0.165, 0.11, 0.165, 0.014)], { detail: 36 }); put(P, TILE, [hip(0.46, 0.34, 0.12, 0.46, { lift: 0.09 }), hip(0.39, 0.64, 0.11, 0.39, { lift: 0.085 }), hip(0.32, 0.9, 0.17, 0.32, { lift: 0.08 })], { detail: 36, melt: 0.02 });

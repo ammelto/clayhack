@@ -21,7 +21,7 @@ export class Trophy {
   look(camera, high) { const a = this.cave?.look(camera, high), b = this.room.look(camera, high); return a || b; }
   // How bright the lamps are, on every floor and in the treasure room: they show in the dark (view/daylight.js).
   lamps(much) {
-    for (const m of [...Object.values(this.room.skins), ...(this.cave ? [...Object.values(this.cave.skins), this.cave.towns.clay] : [])]) { const { warm } = m.userData; warm.full ||= warm.value.clone(); warm.value.copy(warm.full).multiplyScalar(much); }
+    for (const m of [...Object.values(this.room.skins), ...(this.cave ? [...Object.values(this.cave.skins), this.cave.towns.clay, this.cave.towns.glaze] : [])]) { const { warm } = m.userData; warm.full ||= warm.value.clone(); warm.value.copy(warm.full).multiplyScalar(much); }
     this.room.root.traverse((l) => { if (l.isPointLight) l.intensity = (l.userData.full ??= l.intensity) * (0.55 + 0.45 * much); });
   }
   get fine() { return this.room.fine && (this.cave?.fine ?? true); }

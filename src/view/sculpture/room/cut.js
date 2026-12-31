@@ -14,15 +14,15 @@ const { PI, atan2, cos, hypot, max, min, round, sin } = Math, WHITE = new Color(
 export const PARTS = ['floor', 'stand', 'hoard', ...Array.from({ length: SHELLS }, (_, i) => `shell ${i}`)];
 
 export function cutRoom({ part, plan, land }, q = 0) {
-  const clay = new Dough(), [what, i] = part.split(' ');
+  const clay = new Dough(), glaze = new Dough(), [what, i] = part.split(' ');
   // The colour of the land at a place, as it is written: what stands on it takes it on at the foot.
   const soil = land ? (x, z) => { const g = groundAt(land, x, z), t = min(1, 0.55 * g.cover); return g.rock.map((c, j) => c + (g.top[j] - c) * t); } : null;
-  CUT[what](clay, { ...plan, ...shapeOf(plan), ...looksOf(plan), soil }, [0.3, 0.55, 1][q], q, +i); return { clay: clay.done() };
+  CUT[what](clay, { ...plan, ...shapeOf(plan), ...looksOf(plan), soil }, [0.3, 0.55, 1][q], q, +i, glaze); return { clay: clay.done(), ...(glaze.points && { glaze: glaze.done() }) };
 }
 const CUT = { floor: ground, stand, hoard, shell };
 
 // The building, one share of it.
-function shell(clay, { building, soil }, k, q, first) { raise(building.all, { cell: CELL[q], first, of: SHELLS, soil, low: -0.25 }, (g) => clay.geometry(g)); }
+function shell(clay, { building, soil }, k, q, first, glaze) { raise(building.all, { cell: CELL[q], first, of: SHELLS, soil, low: -0.25 }, (g, { wet }) => (wet ? glaze : clay).geometry(g)); }
 
 // What is laid on each of its courts, with a border of the stone they are cut from. Where nothing was won the floor has sunk, and is worn.
 function ground(clay, { building, hx, hz, trim, tone, inlay, ground: laid, deeds }, k) {

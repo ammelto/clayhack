@@ -16,6 +16,8 @@ import { laid, pale } from './bodies/laid.js';
 import { kinKey } from './bodies/kin.js';
 import { seen } from './bodies/outfit.js';
 import { STONE, clayColor } from './palette.js';
+import { inKiln } from './form/figure.js';
+import { identityOf } from './identity.js';
 
 const load = (files) => Object.entries(files).flatMap(([path, d]) => [].concat(d).map((x) => ({ file: path.replace(/^.*\/|\.js$/g, ''), ...x })));
 export const creatures = load(import.meta.glob('./creatures/*.js', { eager: true, import: 'default' }));
@@ -46,6 +48,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 // What a model depends on. Two things with the same key look the same, so they share one sculpt.
 //   { kind: 'creature' | 'corpse' | 'statue', name, letter, color }  { kind: 'object', name, cls, color }
 //   { kind: 'creature', ..., wears: { helmet: object, ... } }         the hero, in what is really worn (game/pack.js has the slots)
+//   { kind: 'figure', name, letter, color, size }                     a creature as the sculptor really made it, for the finished diorama: a 'statue' or a 'small' one (form/figure.js)
 //   { kind: 'creature', ..., level }                                  the hero, at that level of experience: those with `grows` have a shape for each rank title
 //   { kind: 'creature', ..., kin: { race, gender, align } }           the hero, as the player chose them (bodies/kin.js)
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
@@ -58,6 +61,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 export function modelKey(s) {
   switch (s.kind) {
     case 'creature': case 'corpse': case 'statue': return `${s.kind}:${creatureKey(s) || `${s.letter}:${s.color}`}${s.level && creatureNames.get(creatureKey(s))?.grows ? `^${rankOf(s.level)}` : ''}${s.kin && creatureNames.get(creatureKey(s))?.grows ? `~${kinKey(s.kin)}` : ''}${s.wears ? `+${outfit(s.wears).map(([slot, t]) => `${slot}=${t.name}:${t.color}:${t.tint ?? ''}`).join('+')}` : ''}`;
+    case 'figure': return `figure:${s.size}:${creatureKey(s) || `${s.letter}:${s.color}`}`;
     case 'object': { const d = objectNames.get(s.name); return d ? `object:${[].concat(d.name)[0]}:${s.color}` : `object:${s.cls}:${s.color}`; }
     case 'terrain': { const d = terrainFor(s.sym); return `terrain:${[].concat(d.sym)[0] === 'symbol' ? s.sym : [].concat(d.sym)[0]}:${d.tint ? s.color : ''}:${d.sides ? s.sym : ''}:${s.variant || 0}${s.form ? `:${s.form}` : ''}`; }
     case 'decor': case 'scenery': return `${s.kind}:${s.name}`;
@@ -78,6 +82,7 @@ export function build(s) {
       if (s.kind === 'corpse') o = corpse(o); else if (s.kind === 'statue') o = statue(o);
       break;
     }
+    case 'figure': { const d = creatureNames.get(creatureKey(s)); o = inKiln(s.size, identityOf(creatureKey(s))?.signature.kind === 'face', () => (d ? d.make(K, spec) : letterMonster(K, spec))); break; }
     case 'object': { const d = objectNames.get(s.name) || objectClasses.get(s.cls) || objectClasses.get('tool'); o = d.make(K, spec); o.userData.flat = !!d.flat; o.userData.yaw = d.yaw || 0; break; }
     case 'decor': o = decorNames.get(s.name).make(K); break;
     case 'scenery': o = sceneryNames.get(s.name).make(K); break;

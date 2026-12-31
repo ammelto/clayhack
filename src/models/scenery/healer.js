@@ -1,6 +1,6 @@
 // The Healer's gardens. Their one thing is the snake that winds up a staff. White marble, green tiles, and water that is good for you.
 import { as1, at, ball, bit, disc, hoop, lathe, less, many, pair, point, put, rock, rod, round, slab, string } from '../form/bits.js';
-import { DARK, arch, door, footed, leaves, luck, pane, shingles, spire, worn } from '../form/house.js';
+import { DARK, arch, door, footed, glazed, leaves, luck, pane, shingles, spire, worn } from '../form/house.js';
 import { GOLD, LIT, gable, own, pillar } from '../form/village.js';
 import { PI, TAU, abs, atan2, cos, hypot, max, min, saw, sin, sm, smax } from '../form/shapes.js';
 
@@ -36,11 +36,11 @@ export default [
     put(P, TILE, gable(0.47, 0.75, 0.25, 0.54, { flip: true, t: 0.03 }), { detail: 36, melt: 0.03 }); put(P, SHADE, bit((x, y, z) => 0.7 * smax(max(y - 0.92 + abs(x) * 0.46, 0.74 - y), abs(z - 0.455) - 0.03, 0.015), -0.42, 0.73, 0.42, 0.42, 0.94, 0.49), { detail: 42 }); put(P, GOLD, [snake(0, 0.5, 0.045, 0.77, 0.87, 1.5, 0.024), ball(0, 1.04, 0.45, 0.045), ...pair((s) => ball(s * 0.52, 0.8, 0.45, 0.038))], { detail: 54, shine: 0.6 }); door(P, [0, 0.12, 0.19], 0.1, 0.24, { color: TILE, frame: SHADE });
   }),
   // The spring under its dome. The water comes down over the steps.
-  own('cure-spring', (P) => {
+  glazed(own('cure-spring', (P) => {
     put(P, MARBLE, [lathe([[-0.02, 0.6], [0.06, 0.6], [0.08, 0.54], [0.14, 0.54], [0.16, 0.48], [0.22, 0.48]], { k: 0.014 })], { detail: 30 }); put(P, MARBLE, [...round(8, (c, s) => pillar(c * 0.38, s * 0.38, 0.2, 0.76, 0.048), PI / 8), lathe([[0.74, 0.44], [0.8, 0.46], [0.86, 0.46], [0.9, 0.42]], { k: 0.012 })], { k: 0.01, detail: 34 });
     put(P, TILE, dome(0.41, 0.88, 0.95), { detail: 36, melt: 0.02 }); put(P, MARBLE, [...round(6, (c, s) => pillar(c * 0.09, s * 0.09, 1.23, 1.36, 0.02)), disc(0, 1.24, 0, 0.13, 0.026), disc(0, 1.37, 0, 0.13, 0.024)], { detail: 46 }); put(P, GOLD, [lathe([[1.38, 0.115], [1.44, 0.09], [1.5, 0.03], [1.56, 0.018]], { k: 0.012 }), ball(0, 1.57, 0, 0.036), snake(0, 0, 0.07, 0.24, 0.62, 2, 0.028), rod([0, 0.2, 0], [0, 0.68, 0], 0.03)], { k: 0.008, detail: 48, shine: 0.6 });
     put(P, WATER, [disc(0, 0.225, 0, 0.29, 0.02), slab(0, 0.2, 0.42, 0.075, 0.035, 0.11, 0.02), slab(0, 0.13, 0.53, 0.08, 0.035, 0.05, 0.02), slab(0, 0.06, 0.6, 0.085, 0.035, 0.05, 0.02)], { k: 0.02, detail: 40, shine: 1 });
-  }),
+  }), 5),
   // A poplar: a flame of leaves.
   own('poplar', (P) => { put(P, 0x6fa35a, worn(lathe([[0.16, 0.05], [0.24, 0.13], [0.42, 0.165], [0.65, 0.13], [0.86, 0.065], [0.97, 0.012]], { k: 0.03 }), (x, y, z) => { const t = 2 * saw((atan2(x, z) / TAU) * 6 + y * 1.3) - 1; return 0.02 * (1 - t * t); }), { detail: 44, own: true }); put(P, STEM, footed(rod([0, -0.02, 0], [0, 0.24, 0], 0.055, 0.04)), { detail: 46 }); }),
   own('cure-pot', (P) => { put(P, CLAY, [lathe([[0, 0.12], [0.05, 0.13], [0.2, 0.18], [0.24, 0.2], [0.28, 0.2]], { k: 0.014 })], { detail: 48 }); put(P, HERB, leaves([[0, 0.37, 0, 0.17], [0.11, 0.31, 0.07, 0.11], [-0.11, 0.31, 0.06, 0.11]]), { detail: 46, own: true }); P.trim(0xd98aa8, [[-0.08, 0.44, 0.11], [0.05, 0.47, 0.09], [0.13, 0.37, 0.14], [-0.15, 0.35, 0.13]].map((p) => ball(...p, 0.034))); }),

@@ -2,7 +2,7 @@
 // is carved goes inwards. It is worked out from plain numbers, so a worker can do it (cutter.js), and the page can ask where a wall is without making any clay.
 //
 //   put(colour, form, o)   colour: a number, or a function of x, y, z that gives one.   o: { fine: how deep it is carved at a place, soil: how far up it takes the colour of the ground, rub: how
-//                          far its seams are rubbed, ao, grows: whether it is ground that things grow on }
+//                          far its seams are rubbed, ao, grows: whether it is ground that things grow on, wet: whether it is water, which is glazed }
 import { Color, SRGBColorSpace } from 'three';
 import { sculpt } from 'claymation/kit';
 import { cl, noise3 } from '../../../models/form/solid.js';
@@ -12,14 +12,14 @@ const swell = (d, e, k) => { const v = k - abs(d - e); return v > 0 ? (v * v * 0
 export const CELL = [0.17, 0.085, 0.05];
 
 // make(k): what puts the pieces down. k: what they are told (index.js).
-export function pieces(make, k) { const all = []; make({ ...k, put(color, form, { fine = null, soil = 0.55, rub = RUB, ao = 0.8, grows = false } = {}) { if (form) all.push({ color, f: form, box: form.box, fine, soil, rub, ao, grows }); } }); return all; }
+export function pieces(make, k) { const all = []; make({ ...k, put(color, form, { fine = null, soil = 0.55, rub = RUB, ao = 0.8, grows = false, wet = false } = {}) { if (form) all.push({ color, f: form, box: form.box, fine, soil, rub, ao, grows, wet }); } }); return all; }
 export const boxOf = (all) => all.reduce((b, { box }) => b.map((v, i) => (i < 3 ? min : max)(v, box[i])), [9, 9, 9, -9, -9, -9]);
 // Where a line meets it that comes from the front (faceOf: z) or from above (topOf: y), or null.
 const trace = (all, at, from, to) => { let q = from; while (q > to) { let d = 0.6; const [x, y, z] = at(q); for (const p of all) { const b = p.box; if (x > b[0] - 0.6 && x < b[3] + 0.6 && y > b[1] - 0.6 && y < b[4] + 0.6 && z > b[2] - 0.6 && z < b[5] + 0.6) d = min(d, p.f(x, y, z)); } if (d < 0.006) return q; q -= max(0.006, d * 0.7); } return null; };
 export const faceOf = (all, x, y, from = 6, to = -6) => trace(all, (z) => [x, y, z], from, to), topOf = (all, x, z, from = 14, to = -0.2) => trace(all, (y) => [x, y, z], from, to);
 export const gapOf = (all, x, y, z) => { let d = 0.6; for (const p of all) { const b = p.box; if (x > b[0] - 0.6 && x < b[3] + 0.6 && y > b[1] - 0.6 && y < b[4] + 0.6 && z > b[2] - 0.6 && z < b[5] + 0.6) d = min(d, p.f(x, y, z)); } return d; };
 
-// Every piece as geometry, or only every one of `of` from the first on, so that several can share the work. soil(x, z): the colour of the ground there, [r, g, b] from 0 to 1 as they are written.
+// Every piece as geometry, or only every one of `of` from the first on, so that several can share the work. soil(x, z): the colour of the ground there, [r, g, b] from 0 to 1 as they are written. take(geometry, piece).
 export function raise(all, { cell = CELL[1], first = 0, of = 1, soil = null, low = 0, up = 0 } = {}, take) {
   const c = new Color(), e = new Color(), tones = new Map(), size = (b) => (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]), order = all.map((_, i) => i).sort((i, j) => size(all[j].box) - size(all[i].box));
   const ground = (x, z) => { const i = Math.round(x * 2), j = Math.round(z * 2), key = i * 4096 + j; let v = tones.get(key); if (!v) tones.set(key, (v = new Color().setRGB(...soil(i / 2, j / 2), SRGBColorSpace))); return v; };
@@ -35,6 +35,6 @@ export function raise(all, { cell = CELL[1], first = 0, of = 1, soil = null, low
       const x = p.getX(j), y = p.getY(j), z = p.getZ(j), u = N.getX(j) * h, v = N.getY(j) * h, w = N.getZ(j) * h, s = (1 - 0.34 * cl((h - f(x + u, y + v, z + w)) / h) + 0.14 * cl((h + f(x - u, y - v, z - w)) / h)) * (1 + 0.07 * noise3(x * 1.7, y * 1.7, z * 1.7, 5)); if (typeof color === 'function') c.set(color(x, y, z)); e.copy(c);
       if (soil && me.soil) e.lerp(ground(x, z), 0.85 * sm(low + max(0.15, me.soil * (1 + 0.6 * noise3(x * 0.9, y * 0.9, z * 0.9, 2))), low + 0.1, y)); C.setXYZ(j, C.getX(j) * e.r * s, C.getY(j) * e.g * s, C.getZ(j) * e.b * s); p.setY(j, y + up);
     }
-    take(g); g.dispose();
+    take(g, me); g.dispose();
   });
 }

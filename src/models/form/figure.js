@@ -2,7 +2,7 @@
 //
 //   P.add(colour, bounds, form, o)   one piece of clay
 //     paint: (x, y, z) => colour     where it is not all of one colour
-//     fine: () => marks              what is carved into it (marks.js). It is only there in play: fired, a figure is its form alone, with the same outline
+//     fine: () => marks              what is carved into it (marks.js). It is only there in play: fired, a figure is its form alone, with the same outline (inKiln)
 //     shine: 0.2                     for metal and the like, more
 //     detail: 64                     how many steps to a square it is sculpted in
 //     melt: 0.036                    how far its seams are rubbed over; small things that are pressed on, like a tooth, take less. 0 for none
@@ -29,10 +29,16 @@ let book = null;
 // What a figure is before anybody sculpts it: every piece with its form, for tests that look for one thing coming out through another.
 let plain = false;
 export function unsculpted(run) { plain = true; try { return run(); } finally { plain = false; } }
+// What the sculptor really made of a creature, for the finished diorama: the same outline with nothing carved into it, sculpted no finer than anybody can see at that size.
+// size: 'statue', for one of the slain in the trophy building, has a hint of a face: its eyes are there, but of the clay they are pressed into.
+//       'small', for the first of its kind on the floor where it fell, has none, unless that is what one knows it by (face).
+const KILN = { statue: { fine: 1, eyes: 'blank' }, small: { fine: 0.8, eyes: null } }; let kiln = null;
+export function inKiln(size, face, run) { const was = kiln; kiln = { ...KILN[size], ...(face && { eyes: 'full' }) }; try { return run(); } finally { kiln = was; } }
 export function toned(work, run) { const was = book; book = work; work.tones = []; try { return run(); } finally { book = was; } }
 
 const swell = (d, e, k) => { const v = k - abs(d - e); return v > 0 ? (v * v * 0.25) / k : 0; }, near = 0.03;
 const over = (a, b) => [0, 1, 2].every((i) => a[i] - near < b[i + 3] && b[i] - near < a[i + 3]);
+const within = (b, x, y, z) => x > b[0] - near && y > b[1] - near && z > b[2] - near && x < b[3] + near && y < b[4] + near && z < b[5] + near;
 let round = null; const beads = (color) => { round ||= new THREE.SphereGeometry(1, 14, 10); return new THREE.Mesh(round, clay(color, { detail: 0, prints: 0, boil: 0, shine: 0.7 })); };
 
 // The very tip of a horn can be thinner than a step of the sculpting, and then a crumb of it is left hanging in the air. Lumps of fewer points than this are swept away.
@@ -46,20 +52,23 @@ function swept(geo) {
 }
 
 export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
-  const g = new THREE.Group(), all = [], skins = new Map(), skin = (s) => { if (!skins.has(s)) skins.set(s, clay(0xffffff, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: s, boil: 0.003, ...look })); return skins.get(s); }, c = new THREE.Color(); let here = g, room = null, space = null;
+  if (kiln) play = false;
+  const g = new THREE.Group(), all = [], blank = [], skins = new Map(), skin = (s) => { if (!skins.has(s)) skins.set(s, clay(0xffffff, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: s, boil: 0.003, ...look })); return skins.get(s); }, c = new THREE.Color(); let here = g, room = null, space = null;
   const out = (p) => (space ? p.map((v, i) => space.at[i] + space.by[i] * v) : p), fit = (f, in_ = space) => { if (!in_ || !f) return f; const { at: [X, Y, Z], by: [p, q, r] } = in_, m = min(p, q, r); return (x, y, z, most) => { const d = f((x - X) / p, (y - Y) / q, (z - Z) / r, most === undefined ? most : most / m); return typeof d === 'number' ? d * m : d; }; }, tint = (f) => { if (!space || !f) return f; const { at: [X, Y, Z], by: [p, q, r], tints } = space; if (!tints.has(f)) tints.set(f, (x, y, z) => f((x - X) / p, (y - Y) / q, (z - Z) / r)); return tints.get(f); };
   const P = {
     g, play,
-    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take, sunk = false, glow } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || !!glow || take !== undefined, take, glow, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: detail / big, melt, ao, sunk, into: here, room }); },
+    add(color, bounds, form, { fine = null, paint = null, shine: gloss = shine, detail = 64, melt = MELT, ao = 0.7, own = false, take, sunk = false, glow } = {}) { const big = space ? max(1, Math.cbrt(space.by[0] * space.by[1] * space.by[2])) : 1; all.push({ as: P.as, own: own || !!glow || take !== undefined, take, glow, color, paint: tint(paint), raw: paint, gloss, tight: space ? [...out(bounds.slice(0, 3)), ...out(bounds.slice(3))] : bounds, form: fit(form), fine: space && fine ? ((in_) => () => fit(fine(), in_))(space) : fine, detail: (detail / big) * (kiln?.fine ?? 1), melt, ao, sunk, into: here, room }); },
     hang(o) { if (space) o.position.set(...out(o.position.toArray())); here.add(o); return o; },
     enter({ at = [0, 0, 0], by = 1 }) { const was = space, b = typeof by === 'number' ? [by, by, by] : by; space = { at: out(at), by: was ? b.map((v, i) => v * was.by[i]) : b, tints: new Map() }; return () => { space = was; }; },
     in(o, run) { const leave = P.enter(o); run(); leave(); },
     apart(o, run) { const was = [here, room, space]; here = room = o; space = null; run(); [here, room, space] = was; },
     part(name, at, run) { const [x, y, z] = out(at), o = new THREE.Group(), in_ = new THREE.Group(), was = here; o.name = name; o.position.set(x, y, z); in_.position.set(-x, -y, -z); o.add(in_); was.add(o); here = in_; run(); here = was; return in_; },
-    eye(at, size, color) { const e = beads(color); e.position.set(...out(at)); e.scale.set(...(space ? size.map((v, i) => v * space.by[i]) : size)); e.userData.pupil = true; here.add(e); },
+    eye(at, size, color) { if (kiln && !kiln.eyes) return; const e = beads(color); if (kiln?.eyes === 'blank') blank.push([e, out(at), room]); e.position.set(...out(at)); e.scale.set(...(space ? size.map((v, i) => v * space.by[i]) : size)); e.userData.pupil = true; here.add(e); },
     eyes([x, y, z], size, color) { for (const s of [-1, 1]) P.eye([s * x, y, z], size, color); },
   };
   make(P);
+  // An eye that nobody painted is of the clay it was pressed into, a little darker for the hollow round it.
+  for (const [e, [x, y, z], room] of blank) { let best = null, near = Infinity; for (const q of all) { if (q.room !== room || !within(q.tight, x, y, z)) continue; const d = q.form(x, y, z); if (d < near) { near = d; best = q; } } if (best) e.material.color.set(best.paint ? best.paint(x, y, z) : best.color).multiplyScalar(0.8); }
   for (const me of all) {
     const { color, paint, gloss, tight, form, fine, detail, melt, ao, sunk, into } = me, bounds = melt ? tight.map((v, i) => (i < 3 ? (i === 1 && v <= 0 ? v : v - 0.014) : v + 0.014)) : tight;
     const rest = melt ? all.filter((q) => q !== me && q.room === me.room && q.melt && over(tight, q.tight)).map((q) => { const same = q.color === color && q.raw === me.raw && min(q.melt, melt) >= MELT, k = min(q.melt, melt); return { f: q.form, b: q.tight, same, k: same ? k * 1.4 : k, rub: k > 0.02 }; }) : [];

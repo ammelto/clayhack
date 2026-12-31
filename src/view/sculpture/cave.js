@@ -11,9 +11,10 @@ import { ontoHalf } from './halves.js';
 import { SQUARE, figureOf } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
+import { bisque, dip, kiln } from './glaze.js';
 import { BACK, FRONT, HALF, px, pz } from './layout.js';
 import { restOf } from './rest.js';
-import { joined } from './room/tools.js';
+import { painted } from './room/tools.js';
 import { bend, floorAt } from './slabs.js';
 import { jobOf } from './storey.js';
 import { Towns } from './town.js';
@@ -27,12 +28,12 @@ const WARM = new THREE.Color(0xffc080), M = new THREE.Matrix4(), Q = new THREE.Q
 
 // Fired clay with its own colours, and the light of the lamps on every floor, which was worked out as it was cut.
 export function fired(options = {}) {
-  const m = clay(0xffffff, { vertexColors: true, scale: 4, prints: 0.8, detail: 0.8, shine: 0.25, boil: 0, ...options }), was = m.onBeforeCompile, key = m.customProgramCacheKey(), warm = { value: WARM.clone().multiplyScalar(LAMP) }; m.userData.warm = warm;
+  const m = bisque(clay(0xffffff, { vertexColors: true, scale: 4, prints: 0.8, detail: 0.8, shine: 0.25, boil: 0, ...options })), was = m.onBeforeCompile, key = m.customProgramCacheKey(), warm = { value: WARM.clone().multiplyScalar(LAMP) }; m.userData.warm = warm;
   m.onBeforeCompile = (s) => { was(s); s.uniforms.uWarm = warm; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lamp; varying float vLamp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = lamp;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uWarm; varying float vLamp;').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nreflectedLight.directDiffuse += vLamp * uWarm * BRDF_Lambert(material.diffuseColor) * (0.75 + 0.5 * clamp(dot(normal, normalize(vNormal)) , 0.0, 1.0) - 0.25);'); };
   m.customProgramCacheKey = () => `${key}-lamps`; return m;
 }
-// Clay that has been dipped in glaze: it shines like glass.
-export function glazed(options = {}) { const m = fired({ prints: 0.1, detail: 0.25, shine: 1, ...options }); m.roughness = 0.2; m.clearcoat = 1; m.clearcoatRoughness = 0.07; return m; }
+// The same for what was a liquid: water, lava and spilled blood.
+export const glazed = (options = {}) => dip(fired({ prints: 0.1, detail: 0.25, ...options }), 'liquid');
 // What a worker cut, for the graphics card.
 export function geometry({ position, normal, color, index }) {
   const g = new THREE.BufferGeometry(), tint = new THREE.InterleavedBuffer(color, 4); g.setAttribute('position', new THREE.BufferAttribute(position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(normal, 4, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(tint, 3, 0, true)); g.setAttribute('lamp', new THREE.InterleavedBufferAttribute(tint, 1, 3, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g;
@@ -41,7 +42,7 @@ export function geometry({ position, normal, color, index }) {
 export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
-    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6, shine: 0.35 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
+    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.clays = new Map(); this.skins = { slab: fired({ scale: 7, prints: 0.6, detail: 0.6 }), clay: fired(), glaze: glazed() }; this.towns = new Towns(this);
     const plain = ({ on, ...job }) => job, own = (s) => [s.wide + 0.2, (FRONT - BACK) / 2 + 0.3]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : own(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 }))];
     for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
     this.furnish(); this.grow(); this.slay();
@@ -68,6 +69,8 @@ export class Cave {
     for (const q of [1, 2]) { const have = this.pieces.filter((p) => p.cuts[q] && p.shown !== q).sort((a, b) => a.used - b.used); for (let n = this.pieces.filter((p) => p.cuts[q]).length; n > KEEP[q] && have.length; n--) this.raze(have.shift(), q); }
     const built = this.towns.look(); return this.dress() || built || moved;
   }
+  // The clay of a model as it comes out of the kiln (glaze.js).
+  fire(m) { let c = this.clays.get(m); if (!c) this.clays.set(m, (c = kiln(m))); return c; }
   raze(p, q) { for (const m of p.cuts[q] || []) { m.geometry.dispose(); m.removeFromParent(); } p.cuts[q] = null; }
   // Whether what was built on it is there too.
   get built() { return this.pieces.every((p) => p.world || !(p.job.world || ROOTED(p.job))); }
@@ -81,18 +84,18 @@ export class Cave {
   dress() {
     const key = this.pieces.map((p) => (p.dots > SEEN ? 1 + (p.goal > 0) : 0)).join(''); if (key === this.worn) return false; this.worn = key; for (const f of this.slain) if (f.mesh) f.mesh.visible = f.piece.dots > SEEN;
     for (const set of this.sets.values()) {
-      if (!set.model) continue; if (!set.meshes) { set.meshes = []; set.model.updateMatrixWorld(true); set.model.traverse((m) => { if (!m.isMesh || !m.visible || m.userData.take) return; const many = new THREE.InstancedMesh(m.geometry, m.material, set.spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false; many.userData.was = m.matrixWorld.clone(); set.meshes.push(many); this.stuff.add(many); }); }
+      if (!set.model) continue; if (!set.meshes) { set.meshes = []; set.model.updateMatrixWorld(true); set.model.traverse((m) => { if (!m.isMesh || !m.visible || m.userData.take) return; const many = new THREE.InstancedMesh(m.geometry, this.fire(m.material), set.spots.length); many.castShadow = many.receiveShadow = true; many.frustumCulled = false; many.userData.was = m.matrixWorld.clone(); set.meshes.push(many); this.stuff.add(many); }); }
       let n = 0; for (const { piece, spot: [x, y, z, s, color, turn = 0] } of set.spots) { if (!(piece.dots > SEEN) || (set.small && !(piece.goal > 0))) continue; for (const [j, m] of set.meshes.entries()) { m.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, turn), S.setScalar(s)).premultiply(piece.at).multiply(m.userData.was)); if (!j && color != null) m.setColorAt(n, new THREE.Color(color)); } n++; }
       for (const m of set.meshes) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     } return true;
   }
-  // The first of each kind that the hero slew, where it fell: a little figure, glazed in its own colours.
+  // The first of each kind that the hero slew, where it fell: a little figure in its own colours, with no more to it than a sculptor puts into something that small (models/form/figure.js).
   slay() {
     this.slain = []; for (const p of this.pieces) for (const { x, y, name, letter, color } of p.storey?.marks?.firsts || []) {
       const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)), f = { piece: p, mesh: null }; this.slain.push(f); const add = (model) => {
-        if (this.gone) return; const o = model.clone(), list = []; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const g = joined(list, true), col = g.attributes.color; let v = 0; for (const { material: { color: c }, geometry: { attributes: { position: n } } } of list) for (let i = 0; i < n.count; i++, v++) col.setXYZ(v, col.getX(v) * c.r, col.getY(v) * c.g, col.getZ(v) * c.b);
-        g.computeBoundingBox(); const b = g.boundingBox, k = figureOf(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), m = (f.mesh = new THREE.Mesh(g, this.skins.glaze)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
-      }, spec = { kind: 'creature', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
+        if (this.gone) return; const o = model.clone(), list = []; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const g = painted(list);
+        g.computeBoundingBox(); const b = g.boundingBox, k = figureOf(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), m = (f.mesh = new THREE.Mesh(g, this.skins.clay)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
+      }, spec = { kind: 'figure', size: 'small', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
     }
   }
   // The way in from the surface, which looks as it did in the game (game/meadow.js).
@@ -104,5 +107,5 @@ export class Cave {
     let best = null, far = Infinity; caster.ray.copy(ray); const boxes = []; for (const p of this.pieces) { if (!p.cuts[0]) continue; const d = p.box.containsPoint(ray.origin) ? 0 : ray.intersectBox(p.box, P)?.distanceTo(ray.origin); if (d !== undefined) boxes.push([d, p]); }
     for (const [d, p] of boxes.sort((a, b) => a[0] - b[0])) { if (d > far) break; const hit = caster.intersectObjects(p.cuts[0], false)[0]; if (hit && hit.distance < far) { far = hit.distance; best = { storey: p.storey || null, at: hit.point, far }; } } return best;
   }
-  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); for (const s of Object.values(this.skins)) s.dispose(); this.root.removeFromParent(); }
+  done() { this.gone = true; this.cutters.stop(); this.towns.done(); for (const p of this.pieces) { for (const q of [0, 1, 2]) if (p.cuts[q]) this.raze(p, q); p.town?.geometry.dispose(); } for (const s of this.sets.values()) for (const m of s.meshes || []) m.dispose(); for (const f of this.slain) f.mesh?.geometry.dispose(); for (const s of [...Object.values(this.skins), ...this.clays.values()]) s.dispose(); this.root.removeFromParent(); }
 }

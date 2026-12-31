@@ -9,21 +9,21 @@ import { BACK, FRONT, HALF, HIGH, UNDER, cellOf, rockOf } from './layout.js';
 import { PI, cl, fr, hs, n3, sm } from './relief.js';
 import { SHELLS } from './shells.js';
 import { SKIN, bend, swayOf } from './slabs.js';
-import { FINE, HOT, PALE, carve, mossOf, swellOf } from './storey.js';
+import { FINE, HOT, PALE, carve, liquid, mossOf, pour, swellOf } from './storey.js';
 
 export function cutOpen(job, q = 0) {
-  const fine = FINE[q], clay = new Dough(), slab = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab, tiles: fine.tiles }), p = g.attributes.position, c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
+  const fine = FINE[q], clay = new Dough(), slab = new Dough(), glaze = new Dough(), s = { ...job, rock: rockOf(job) }, { F, k, back, sky } = job, FL = F - UNDER, g = tablet(job.squares, job.theme, { n: fine.slab, tiles: fine.tiles }), p = g.attributes.position, wet = liquid(job.squares, p), c = g.attributes.color, tone = new Color(), rock = new Color(job.ground.rock), top = new Color(job.ground.top), was = new Color();
   // The skin is pressed about where nobody dug, and takes the colours of the ground the farther it is from what was dug.
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = job.near[cellOf(x, z)], [X, Z] = bend(k, x, z), free = y > 0.05 ? sm(1.2, 4, n) : 0; let v = y; if (KINDS[job.squares[cellOf(x, z)]] === 'wall' && y > 0) v = y * 0.85; else v += swellOf(job, x, z) + free * (0.02 + 0.025 * n3(x * 2.2, z * 2.6, job.id, 4) + 0.015 * n3(x * 6, z * 6, job.id, 2)); p.setXYZ(i, X, FL + swayOf(s, x, z) + v, Z);
     if (free > 0) { const patch = n3(x * 0.9, z * 1.1, job.id % 29, 7) + 0.35 * n3(x * 3.3, z * 3.3, 4, job.id % 17); tone.copy(rock).lerp(top, sm(0.55 - job.ground.cover, 0.9 - job.ground.cover, patch + 0.2)); was.setRGB(c.getX(i), c.getY(i), c.getZ(i)).lerp(tone, sky ? 0.3 * free : 0.75 * sm(0.1, 0.8, free + 0.3 * patch)); c.setXYZ(i, was.r, was.g, was.b); }
   }
-  g.computeVertexNormals(); slab.geometry(g); lanes(clay, s, (x, z) => { const [X, Z, t] = bend(k, x, z); return [X, FL + swayOf(s, x, z), Z, t]; });
+  g.computeVertexNormals(); pour(slab, glaze, g, wet); lanes(clay, s, (x, z) => { const [X, Z, t] = bend(k, x, z); return [X, FL + swayOf(s, x, z), Z, t]; });
   if (back) {
     // Only pieces of the wall are left, and none where a lane goes through.
     const seed = job.id * 7 + 3, all = 2 * (FRONT - BACK) + 2 * HALF, side = FRONT - BACK, gone = job.lanes.filter((l) => l.side === 0).map((l) => l.pts.at(-1)[0]), low = -0.12; walled(clay, { W: HALF - 0.05, z0: BACK + 0.06, z1: FRONT, y: FL, k, thick: 0.19, seed, sway: s, high: (u) => { const x = u - side - HALF, e = Math.min(u, all - u), part = sm(-0.02, 0.24, n3(u * 0.42, seed, 2, 3) + 0.05); if (gone.some((v) => Math.abs(v - x) < 0.3)) return low; return low + (back - low + SKIN) * part * sm(side - 1.1 * hs(seed), side + 0.3, e) * cl(0.85 + 0.35 * n3(u * 1.9, seed, 5, 3), 0.4, 1.1); } }, s, fine);
   }
-  if (sky) puffs(clay, s, q); const glaze = new Dough(); wear(clay, glaze, s, q); return { slab: slab.done(), ...(glaze.points && { glaze: glaze.done() }), clay: clay.done(back ? [-2.6, 0, 2.6].map((x) => ({ x, y: F + 0.6, z: BACK + 0.5, power: 0.5, far: 2.2 })) : []) };
+  if (sky) puffs(clay, s, q); wear(clay, glaze, s, q); return { slab: slab.done(), ...(glaze.points && { glaze: glaze.done() }), clay: clay.done(back ? [-2.6, 0, 2.6].map((x) => ({ x, y: F + 0.6, z: BACK + 0.5, power: 0.5, far: 2.2 })) : []) };
 }
 // The lanes over a floor, from the holes in it to where one goes on: flat stones pressed into it, thin ones where the hero walked, and a step over each wall. at(x, z): where a place on the slab is
 const PATH = new Color(0xe6d2aa), WALLS = KINDS.indexOf('wall');

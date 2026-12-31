@@ -1,4 +1,4 @@
-// The marks of the fights on the floors of the finished dungeon (game/deeds.js has what happened where). Glaze ran over the squares where blows were struck. Where the hero's health fell into
+// The marks of the fights on the floors of the finished dungeon (game/deeds.js has what happened where). Blood was spilled where blows were struck, and is glaze now. Where the hero's health fell into
 // the yellow or the red there are claw marks, torn while the clay was wet, and the first of each kind that they slew stands where it fell. A bead is pressed in where something was picked up.
 // Plain numbers and clay; the figures are models, so whoever shows the floor puts them there (cave.js).
 import { Color } from 'three';
@@ -9,7 +9,7 @@ import { px, pz } from './layout.js';
 import { cl, hs, n3 } from './relief.js';
 import { bend, floorAt } from './slabs.js';
 
-const FLAT = new Set(['floor', 'hall', 'door', 'doorway', 'ice', 'bridge', 'air', 'cloud'].map((k) => KINDS.indexOf(k))), WET = new Set([...FLAT, KINDS.indexOf('grave'), KINDS.indexOf('sink')]), GLAZE = new Color(0x18a5b5);
+const FLAT = new Set(['floor', 'hall', 'door', 'doorway', 'ice', 'bridge', 'air', 'cloud'].map((k) => KINDS.indexOf(k))), WET = new Set([...FLAT, KINDS.indexOf('grave'), KINDS.indexOf('sink')]), BLOOD = new Color(0x9c1420);
 const SCAR = { yellow: { hot: new Color(0xffd21f), deep: new Color(0x6b3c08), many: 2, long: 0.27 }, red: { hot: new Color(0xd42a2a), deep: new Color(0x4a0d12), many: 3, long: 0.38 } }, BEADS = [0xf0b429, 0xd9483b, 0x4a90d9, 0x57ab5a, 0xa866c9, 0xf2f0ea, 0xe98a3a, 0x3fb8a8].map((c) => new Color(c));
 const cell = (x, y) => y * COLS + x, inside = (x, y) => x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1;
 
@@ -29,18 +29,18 @@ export function marksOf(squares, deeds, seed = 0, under = () => false) {
 // Where the posts of a room stand: on nobody's mark.
 export const underOf = ({ posts = [] }) => (x, y) => posts.some((o) => Math.hypot(o.x - px(x), o.z - pz(y)) < 0.17);
 
-// Cuts them, on a floor as it is cut (storey.js, open.js). clay: for what is torn. glaze: for what shines.
+// Cuts them, on a floor as it is cut (storey.js, open.js). clay: for what is torn or pressed in. glaze: for the blood.
 export function wear(clay, glaze, s, q) {
   const { marks } = s; if (!marks) return; pools(glaze, s, marks.glaze, [2, 4, 8][q]); for (const m of marks.scars) scar(clay, s, m, [12, 34, 90][q]);
-  for (const { x, y, item } of marks.taken) { const u = px(x), v = pz(y), n = [6, 10, 18][q], r = 0.021, [X, Z] = bend(s.k, u, v), Y = floorAt(s, u, v), c = BEADS[item % BEADS.length]; glaze.grid(n, n >> 1, (a, b, p, col) => { const t = -(a / n) * 2 * Math.PI, h = (b / (n >> 1)) * 0.5 * Math.PI; p.set(X + Math.cos(t) * Math.cos(h) * r, Y + Math.sin(h) * r * 0.8, Z + Math.sin(t) * Math.cos(h) * r); col.copy(c); }); }
+  for (const { x, y, item } of marks.taken) { const u = px(x), v = pz(y), n = [6, 10, 18][q], r = 0.021, [X, Z] = bend(s.k, u, v), Y = floorAt(s, u, v), c = BEADS[item % BEADS.length]; clay.grid(n, n >> 1, (a, b, p, col) => { const t = -(a / n) * 2 * Math.PI, h = (b / (n >> 1)) * 0.5 * Math.PI; p.set(X + Math.cos(t) * Math.cos(h) * r, Y + Math.sin(h) * r * 0.8, Z + Math.sin(t) * Math.cos(h) * r); col.copy(c); }); }
 }
-// Glaze that ran together: a drop on every square, and one skin over all that touch.
+// Blood that ran together: a drop on every square, and one skin over all that touch.
 function pools(out, s, list, fine) {
   if (!list.length) return; const step = SQUARE / fine, wet = new Set(list.map(([x, y]) => cell(x, y))), pos = [], index = [], seen = new Set(), known = new Map();
   const deep = (u, v) => { const x = Math.round(u / SQUARE + (COLS - 1) / 2), y = Math.round(v / SQUARE + (ROWS - 1) / 2); let f = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (wet.has(cell(x + a, y + b))) f += Math.exp(-((px(x + a) - u) ** 2 + (pz(y + b) - v) ** 2) / 0.0052); return f - 0.42 + 0.22 * n3(u * 9, v * 9, s.id % 31, 3); };
   const at = (i, j) => { const key = i * 4096 + j; let n = known.get(key); if (n === undefined) { const u = i * step, v = j * step, f = deep(u, v), [X, Z] = bend(s.k, u, v); n = pos.length / 3; pos.push(X, floorAt(s, u, v) + (f > 0 ? 0.004 + 0.012 * Math.sqrt(Math.min(1, f)) : 0.004 + 0.024 * Math.max(-1, f * 3)), Z); known.set(key, n); } return n; };
   for (const [x, y] of list) { const [u, v] = [px(x), pz(y)], i0 = Math.floor((u - 0.13) / step), i1 = Math.ceil((u + 0.13) / step), j0 = Math.floor((v - 0.13) / step), j1 = Math.ceil((v + 0.13) / step); for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) { const key = i * 4096 + j; if (seen.has(key)) continue; seen.add(key); const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j + 1), d = at(i + 1, j); index.push(a, b, c, a, c, d); } }
-  const col = new Float32Array(pos.length); for (let i = 0; i < col.length; i += 3) GLAZE.toArray(col, i); out.take(Float32Array.from(pos), col, Uint32Array.from(index));
+  const col = new Float32Array(pos.length); for (let i = 0; i < col.length; i += 3) BLOOD.toArray(col, i); out.take(Float32Array.from(pos), col, Uint32Array.from(index));
 }
 // Two or three claws, side by side, each with the clay it threw up on both sides.
 function scar(out, s, { x, y, how, turn, long }, n) {

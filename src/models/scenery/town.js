@@ -2,7 +2,7 @@
 // lent to other places too (WORLDS in view/diorama.js).
 import { IRON, WOOD } from '../form/ornament.js';
 import { at, ball, bit, disc, hoop, lathe, less, many, pair, point, put, rock, rod, round, slab, string } from '../form/bits.js';
-import { DARK, LIT, PALE, SHADE, TILE, arch, door, drawn, footed, hat, laid, luck, one, pane, plain, shingles, square, wall } from '../form/house.js';
+import { DARK, LIT, PALE, SHADE, TILE, arch, door, drawn, footed, glazed, hat, laid, luck, one, pane, plain, shingles, square, wall } from '../form/house.js';
 import { PI, TAU, abs, cos, max, min, saw, sin, sm, smax } from '../form/shapes.js';
 
 const RED = 0xc8503c, BLUE = 0x4a78b8, YELLOW = 0xe0a83a, GREEN = 0x5f8f42;
@@ -77,11 +77,11 @@ export default [
   }, plain)),
 
   // ---- what a town has besides, here and elsewhere ----
-  one('well', (P) => {
+  glazed(one('well', (P) => {
     put(P, PALE, less(0.02, wall(lathe([[-0.02, 0.215], [0.1, 0.225], [0.22, 0.21]], { k: 0.04 }), 0.21, 7, { h: 0.12, edge: 0.045, deep: 0.026, from: -0.01 }), disc(0, 0.2, 0, 0.135, 0.13)), { detail: 48 }); put(P, 0x3f7fb0, disc(0, 0.1, 0, 0.15, 0.03), { detail: 40, melt: 0.01, shine: 1 });
     put(P, WOOD, [...pair((s) => rod([s * 0.185, 0.1, 0], [s * 0.185, 0.46, 0], 0.031)), rod([-0.2, 0.37, 0], [0.2, 0.37, 0], 0.026)], { k: 0.014, detail: 48 }); put(P, 0x8a5a3c, [rod([0, 0.37, 0], [0, 0.29, 0], 0.018), lathe([[0.2, 0.04], [0.3, 0.056]], { k: 0.014 })], { detail: 54 });
     put(P, TILE, bit((x, y, z) => { const v = abs(z), t = 0.6 - 0.86 * v + shingles(v * 1.3 + 0.03, x + 0.07, 0.11, 0.14, 0.02) * min(1, v / 0.04); return 0.7 * smax(max(y - t, t - 0.075 - y), max(abs(x) - 0.26, v - 0.19), 0.015); }, -0.26, 0.38, -0.19, 0.26, 0.62, 0.19), { detail: 48 });
-  }),
+  }), 1),
   // A striped cloth over a counter, with its front edge hanging in tongues, and what is for sale lying out before it.
   one('market', (P) => {
     const cloth = (n) => bit((x, y, z) => { const v = z + 0.045, top = 0.455 - 0.3 * v, hang = 0.055 * cos(((x / 0.136 + 0.5) % 1) * TAU + PI) * sm(0.12, 0.19, v), mine = 0.068 - abs(saw(x / 0.272 + 0.5 * n) - 0.5) * 0.272; return 0.8 * smax(max(y - top, top - 0.05 - max(0, hang) - y), max(abs(x) - 0.34, abs(v) - 0.2, -mine), 0.014); }, -0.34, 0.3, -0.245, 0.34, 0.54, 0.155);

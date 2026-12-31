@@ -3,7 +3,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { KINDS } from '../../game/atlas.js';
 import { EDGE } from '../dig.js';
-import { SQUARE, tablet } from '../tablet.js';
+import { SQUARE, standing, tablet } from '../tablet.js';
 import { Dough } from './dough.js';
 import { wear } from './fights.js';
 import { BACK, FRONT, HALF, HIGH, UNDER, cellOf, rockOf } from './layout.js';
@@ -35,7 +35,7 @@ export function jobOf(layout, s) {
 }
 
 export function cutStorey(job, q = 0) {
-  if (job.raw) return {}; const fine = FINE[q], clay = new Dough(), slab = new Dough(), glaze = new Dough(), F = job.F, s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, s, fine); lanes(clay, s, (x, z) => [x, F - UNDER, z, 0]); wear(clay, glaze, s, q);
+  if (job.raw) return {}; const fine = FINE[q], clay = new Dough(), slab = new Dough(), glaze = new Dough(), F = job.F, s = { ...job, rock: rockOf(job), r: rnd(job.id * 131 + 911) }; floor(slab, glaze, s, fine); lanes(clay, s, (x, z) => [x, F - UNDER, z, 0]); wear(clay, glaze, s, q);
   if (!job.yard) { rock(clay, s, fine); for (const side of [-1, 1]) flank(clay, s, side, fine); for (const h of s.posts) post(clay, s, h, fine, q); if (q) rubble(clay, s, q); }
   const lamps = job.yard ? [-1, 1].map((x) => ({ x: x * job.wide * 0.6, y: F + 1.2, z: BACK + 0.4, power: 0.5, far: 2.6 })) : [...[-1.3, 1.3].map((x) => ({ x, y: F + HIGH - 0.4, z: FRONT - 0.3, power: 1.5, far: 4.4 })), { x: 0, y: F + HIGH - 0.45, z: BACK + 1.15, power: 1.5, far: 3.6 }];
   return { slab: slab.done(lamps), clay: clay.done(lamps), ...(glaze.points && { glaze: glaze.done(lamps) }) };
@@ -43,10 +43,17 @@ export function cutStorey(job, q = 0) {
 
 // How far the clay of a slab has been drawn up or pressed in, where nobody dug. Not where a lane goes over it.
 export const swellOf = (s, x, z) => { if (!s.world) return 0; const [a, b] = s.half ? offHalf(s.half, ...cellAt(x, z)) : cellAt(x, z), n = s.near[cellOf(x, z)]; return SQUARE * rise(a, b, s.world) * sm(1.4, 4.6, n) * sm(0, 0.2, Math.min(s.wide - Math.abs(x), z - BACK, FRONT - z)) * sm(0.1, 0.34, onLane(s.lanes, x, z)); };
-export function floor(out, s, { slab: n, tiles }) {
-  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, half: s.half ? X1 : null }), p = g.attributes.position, b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
+// Water and lava are glaze once a slab is fired, and lie in it apart from its clay. liquid: which points of it are theirs, found while it still lies flat. pour: each part to its own lump.
+export function liquid(squares, p) { const y = standing('water'), out = new Uint8Array(p.count); let any = false; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < 1e-5 && /water|lava/.test(KINDS[squares[cellOf(p.getX(i), p.getZ(i))]])) out[i] = any = 1; return any ? out : null; }
+export function pour(slab, glaze, g, wet, how = {}) {
+  if (!wet) { slab.geometry(g, how); return; } const a = g.attributes, ix = g.index.array, dry = [], pool = [], to = new Map(); for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (t.every((k) => wet[k])) pool.push(...t.map((k) => { if (!to.has(k)) to.set(k, to.size); return to.get(k); })); else dry.push(...t); }
+  slab.geometry({ attributes: a, index: { array: dry } }, how); if (!pool.length) return; const part = (from) => { const array = new Float32Array(to.size * 3); for (const [k, n] of to) array.set(from.array.subarray(k * 3, k * 3 + 3), n * 3); return { array, count: to.size }; };
+  glaze.geometry({ attributes: { position: part(a.position), normal: part(a.normal), color: part(a.color) }, index: { array: pool } }, how);
+}
+export function floor(out, glaze, s, { slab: n, tiles }) {
+  const X1 = s.wide, sills = s.half ? s.doors : [], g = tablet(s.squares, s.theme, { n, tiles, half: s.half ? X1 : null }), p = g.attributes.position, wet = liquid(s.squares, p), b = EDGE.bevel * SQUARE + 1e-4, y0 = s.F - UNDER;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = cellOf(x, z), rim = x < -X1 + b || x > X1 - b || z < BACK + b || z > FRONT - b; let v = y; if (rim && y > 0 && sills.some((d) => d.side * x > 0 && Math.abs(z - (d.z ?? 0.2)) < 0.12)) v = 0; if (!rim && KINDS[s.squares[c]] === 'wall' && y > 0) v = y * 0.85; if (!rim && y > 0.09) v += swellOf(s, x, z) + sm(1.4, 4, s.near[c]) * (0.012 * n3(x * 2.2, z * 2.6, s.i, 4) + 0.014 * n3(x * 6, z * 6, s.i, 2)); p.setY(i, v); }
-  g.computeVertexNormals(); out.geometry(g, { y: y0 });
+  g.computeVertexNormals(); pour(out, glaze, g, wet, { y: y0 });
 }
 
 // How far the back wall stands out at a point of it (d), and how dark or light the clay is there.

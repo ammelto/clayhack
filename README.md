@@ -190,6 +190,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   has another colour, and `marks.js` what stands in the
   middle of it. `styles.js` and `shells.js` have three insides and three outsides for each part of the dungeon. `storey.js`, `open.js`, `rest.js` and `land.js` cut the clay, in workers (`cutters.js`),
   coarse at first and finer where one looks. `test/sculpture.test.js` checks that it would stand, and could be fired.
+  Everything in it is fired and matt. `glaze.js` is the one place that makes clay shine, for one of two reasons: it was a liquid (water, lava, spilled blood), or it is the hero who got away, a statue now. `test/glaze.test.js` goes through all
+  there is and lets nothing else shine. The figures are the ones of the game with less on them, since nobody makes a fingernail as fine as they saw it: the hero keeps a full face, the slain in the building of the treasure a hint of one, and the
+  first of each kind, where they fell, only what tells them apart (`KILN` in `models/form/figure.js`). `test/fired.js` measures that each of the 383 creatures keeps its outline. `gallery.html?show=fired&who=newt,gnome` shows them side by side.
   The worlds the sculptors built are on it too: `world.js` works them out again from the game's number and what was explored, so a link need not hold them, `wilds.js` has the land between the levels, and
   `town.js` draws it all, plainer from far off. `test/browser-sculpture.js` shows the piece for a made-up game of any size. `view.js` is the camera, and `src/ui/trophy.js` the keys, mouse and touch for it.
   `path.js` is the zoom: one motion from all of it to the level or the trophy room under the pointer, on to a figure, and back out. There are no buttons for

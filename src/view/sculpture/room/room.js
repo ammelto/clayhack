@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { gather } from '../../../game/earned.js';
 import * as shelf from '../../../models/shelf.js';
-import { fired, geometry } from '../cave.js';
+import { fired, geometry, glazed } from '../cave.js';
 import { Cutters } from '../cutters.js';
 import { PARTS } from './cut.js';
 import { furnish, modelsOf } from './furnish.js';
@@ -16,7 +16,7 @@ export class Room {
   // plan: what planOf gives. land: the layout's, for the colour of the ground it stands on; without it, it stands by itself. changed: called when there is something new to see.
   constructor({ won, plan, land = null, cutters = null, changed = () => {} }) {
     Object.assign(this, { won, plan, changed, root: new THREE.Group(), cutters: cutters || new Cutters(), mine: !cutters, shape: shapeOf(plan), lifted: null, looks: looksOf(plan) });
-    this.skins = { clay: fired({ scale: 5, prints: 0.5, detail: 0.6, shine: 0.25 }) }; this.parts = PARTS.filter((part) => part !== 'hoard' || plan.deeds).map((part) => ({ part, job: { what: 'room', part, plan, land: land && { regions: land.regions, country: land.country } }, cuts: [], shown: -1 })); this.box = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
+    this.skins = { clay: fired({ scale: 5, prints: 0.5, detail: 0.6 }), glaze: glazed({ scale: 5 }) }; this.parts = PARTS.filter((part) => part !== 'hoard' || plan.deeds).map((part) => ({ part, job: { what: 'room', part, plan, land: land && { regions: land.regions, country: land.country } }, cuts: [], shown: -1 })); this.box = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     for (const [x, y, z] of this.shape.building.lamps) { const l = new THREE.PointLight(this.looks.glow, 1.3 + plan.rich, 5.5, 1.5); l.position.set(x, y, z); this.root.add(l); }
   }
   // All of it, cut coarse, and everything in it. It is there when this is kept.

@@ -1,7 +1,7 @@
 // Gehennom, where everything was somebody's bone or claw, and the Plane of Fire, where the kilns are.
 import { BONE, IRON } from '../form/ornament.js';
 import { as1, at, ball, bit, disc, hoop, lathe, less, many, pair, put, round, slab, string } from '../form/bits.js';
-import { DARK, LIT, PALE, SHADE, arch, drawn, footed, one, plain, rows, wall, worn } from '../form/house.js';
+import { DARK, LIT, PALE, SHADE, arch, drawn, footed, glazed, one, plain, rows, wall, worn } from '../form/house.js';
 import { TAU, abs, atan2, cos, hypot, max, mix, saw, sin, smax } from '../form/shapes.js';
 
 const HOT = 0xf0601e, EMBER = 0xb8402a, BRICK = { h: 0.092, edge: 0.03, deep: 0.02 };
@@ -48,9 +48,9 @@ export default [
   }),
   one('tongue', (P) => fire(P, [[EMBER, [0, -0.04, 0.2, 0.73, 0.07], [0.15, -0.05, 0.1, 0.42, 0.05], [-0.15, -0.03, 0.11, 0.5, -0.05]], [0xf08a30, [0.03, 0.12, 0.125, 0.46, -0.05], [-0.11, 0.1, 0.075, 0.3, -0.02]], [LIT, [0.0, 0.22, 0.075, 0.27, 0.035]]]), plain),
   // It has boiled over, more than once.
-  one('volcano', (P) => {
+  glazed(one('volcano', (P) => {
     const R = (y) => 0.66 * max(0, 1 - y / 1.32) ** 1.4 + 0.11, body = bit((x, y, z) => { const a = atan2(x, z), t = 2 * saw((a / TAU) * 9 + 0.12 * sin(y * 6)) - 1; return 0.6 * smax(hypot(x, z) - R(y) + 0.05 * (1 - t * t) * (1 - y * 0.75) - 0.02, max(-y - 0.02, y - 0.93), 0.03); }, -0.8, -0.02, -0.8, 0.8, 0.93, 0.8);
     put(P, 0x7a4638, less(0.03, body, ball(0, 0.97, 0, 0.17, 0.17, 0.17)), { detail: 36, melt: 0.03 }); const run = (a, end, r) => string(many(6, (i) => { const y = mix(0.95, end, i / 5), b = a + 0.1 * sin(i * 1.5 + a), q = R(max(0, y)) - 0.012 - (i ? 0 : 0.05); return [[sin(b) * q, y, cos(b) * q, r + 0.007 * i]]; }), 24);
     put(P, HOT, [disc(0, 0.875, 0, 0.16, 0.035, 0.02), run(0.35, 0.05, 0.05), run(1.75, 0.34, 0.042), run(-0.95, 0.2, 0.046), run(3.2, 0.12, 0.046)], { k: 0.02, detail: 42, shine: 1, melt: 0.01 }); put(P, LIT, ball(0, 0.9, 0, 0.09, 0.045, 0.09), { detail: 46, shine: 1 });
-  }, plain),
+  }, plain), 1),
 ];
