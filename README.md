@@ -20,7 +20,8 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 
 ## What is here
 
-- Every role, race, gender and alignment NetHack allows, plus its tutorial and its practice (explore) mode.
+- Every role, race, gender and alignment NetHack allows, plus its practice (explore) mode.
+- A tutorial of our own, two short levels that show how ClayHack is played, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
 - A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
@@ -33,7 +34,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Two control schemes: pick one for a new game, or press Esc at any time. Zoom to go from a view from above to the hero's own eyes.
+- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom to go from a view from above to the hero's own eyes.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: turn it on in Settings. It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -45,6 +46,8 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
+
+Everybody starts with the ClayHack controls. `Controls` in Settings changes them to Classic, which is NetHack's keys and nothing else.
 
 | | ClayHack | Classic |
 |---|---|---|
@@ -103,6 +106,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 
 - `src/protocol.js` describes every message, using names ("newt", "S_vwall"), never NetHack's numbers.
 - `src/engine/host.js` is the only file that touches the engine's memory.
+- `src/game/tutorial.js` holds the two levels of our tutorial, as maps, signs and NetHack's own level scripts. `src/engine/pages.js` puts them in the place of NetHack's in the engine's files as a game starts, so the engine is the same for both. `test/lessons.test.js` plays them from the first sign to the portal.
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
 - `src/models/bodies/kin.js` is what a race, a gender and an alignment do to a hero: the race makes the outline, the gender the hair, and the alignment a strip of cloth at the belt, in the colour NetHack gives the altars of that god. `kinOf()` in
   `src/game/roles.js` says what they are now. `gallery.html?show=kin` has everybody, and `&hero=`, `&race=`, `&level=` and `&wear=` choose from them. On the title's shelf and on the picture of a shared link a hero is only their role.
