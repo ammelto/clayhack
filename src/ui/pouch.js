@@ -6,7 +6,6 @@ import { boxShape } from '../game/loot.js';
 import { pack } from '../game/pack.js';
 import { arrows } from './focus.js';
 import { el, place } from './gather.js';
-import { hot } from './hot.js';
 import { paint } from './paint.js';
 
 const KIND = 'pouch', MOST = 54, LEAST = 40, EDGE = 8, HELD = / \((weapon in|tethered to|wielded|alternate weapon|in quiver|at the ready)[^()]*\)/;      // MOST, LEAST: how many pixels a square is, if there is room
@@ -32,7 +31,7 @@ export class Pouch {
     const cx = r.slides ? w / 2 : r.left != null ? r.left + (wide * unit) / 2 : w - r.right - (wide * unit) / 2, low = r.slides ? (h + tall * unit) / 2 : h - bottom; v.fit(w, h, cols, p.rows, false, { unit, cx, top: low - (s.height + 0.45) * unit }); v.show(p, still);
     const was = this.ui.contains(document.activeElement) && document.activeElement.dataset.key; if (still) this.ui.className = ''; this.ui.replaceChildren(); this.ui.append(place(el('div', 'cloth'), v.rect('hero', { x: -(s.width - cols) / 2, y: 0, w: s.width, h: s.height })));
     for (const l of p.loose) this.thing(l.item, v.rect('grid', l));
-    const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })), row = el('div', 'bagrow'), shut = el('button', 'btn', 'Close the pouch'); this.label = el('p', 'label'); this.label.setAttribute('aria-live', 'polite'); shut.type = 'button'; shut.onclick = () => this.leave(); row.append(hot(shut, '\x1b')); foot.append(this.label, row); this.ui.append(foot); this.tell();
+    const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })), row = el('div', 'bagrow'), shut = el('button', 'btn', 'Close the pouch'); this.label = el('p', 'label'); this.label.setAttribute('aria-live', 'polite'); shut.type = 'button'; shut.onclick = () => this.leave(); row.append(shut); foot.append(this.label, row); this.ui.append(foot); this.tell();
     if (was) ([...this.ui.querySelectorAll('.thing')].find((b) => b.dataset.key === was) || this.el).focus({ preventScroll: true });
   }
   thing({ key, it }, r) {

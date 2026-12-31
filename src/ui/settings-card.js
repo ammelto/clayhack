@@ -2,12 +2,10 @@
 import { settings, touch } from '../settings.js';
 import * as sound from '../sound/player.js';
 import { keysFor } from './controls/schemes.js';
-import { hot } from './hot.js';
 import { KilnBox } from './kilnbox.js';
 import { CONTROLS, picker } from './picker.js';
 
 const $ = (id) => document.getElementById(id);
-const KEYS = { 'ctrl-d': '\x04', map: '\x0f', esc: '\x1b', save: 'S' };      // for the buttons that do not just press one
 
 export class SettingsCard {
   // go(): the camera goes to the kiln. back(): and back to where it was.
@@ -29,11 +27,9 @@ export class SettingsCard {
   paper(on) { const p = $('howPaper'), was = !p.hidden; p.hidden = !on; $('howTo').setAttribute('aria-expanded', on); if (on) { p.scrollTop = 0; p.focus({ preventScroll: true }); } else if (was) $('howTo').focus({ preventScroll: true }); }
   // Everything on the page that depends on a setting.
   tell() {
-    const scheme = settings.get('controls'), view = settings.get('view'); this.controls.mark(scheme); this.bar.mark(settings.get('bar'));
+    const scheme = settings.get('controls'); this.controls.mark(scheme); this.bar.mark(settings.get('bar'));
     $('volume').value = settings.get('volume'); this.box.tell();
-    $('keyList').replaceChildren(...keysFor(scheme, view, touch.matches).flatMap(([what, how]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = what; d.textContent = how; return [t, d]; }));
-    document.body.dataset.hot = view === 'first' && !touch.matches;      // whether buttons say which key does the same (hot.js)
-    for (const b of document.querySelectorAll('#tools button')) hot(b, KEYS[b.dataset.hot || b.dataset.key] ?? b.dataset.key, false);
+    $('keyList').replaceChildren(...keysFor(scheme, touch.matches).flatMap(([what, how]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = what; d.textContent = how; return [t, d]; }));
     for (const b of document.querySelectorAll('#tools [data-key]')) { b.dataset.tip ||= b.title; b.title = scheme === 'clayhack' ? b.dataset.tip.replace('(i)', '(Tab)').replace('(s)', '(Space)') : b.dataset.tip; }
   }
 }

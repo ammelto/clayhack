@@ -6,7 +6,7 @@ import { layoutOf } from '../src/view/sculpture/layout.js';
 import { STAMP, keysOf, numbered, stamp } from '../src/view/sculpture/press.js';
 import { cut, restOf } from '../src/view/sculpture/rest.js';
 import { jobOf } from '../src/view/sculpture/storey.js';
-import { COPY, ROAD, faceOf, landOf, skinOf } from '../src/view/sculpture/worked.js';
+import { COPY, ROAD, faceOf, landOf, SKIN } from '../src/view/sculpture/worked.js';
 import { GAMES, dungeon } from './dungeon.js';
 
 const g = dungeon(GAMES.middle), layout = layoutOf(dungeonOf(g), g.atlas), levels = layout.storeys.filter((s) => !s.raw).map((s) => jobOf(layout, s)), keys = new Set(levels.flatMap((j) => [...keysOf(j.squares, j.theme)])), thirds = (p) => { const out = new Set(); for (let i = 2; i < p.work.length; i += 4) out.add(p.work[i]); return [...out]; };
@@ -19,8 +19,8 @@ describe('the stamps', () => {
 });
 describe('what was done to the clay', () => {
   const job = levels.find((j) => j.open) || levels[0]; job.stamps = Object.fromEntries([...keys].map((k, i) => [k, i + 1]));
-  it('is told apart by its number', () => { const all = [skinOf('mines'), skinOf('crypt'), ROAD, landOf('mines'), faceOf(0), faceOf(COPY * 2)]; expect(new Set(all).size).toBe(all.length); expect(all.every((n) => n < 0)).toBe(true); });
-  it('is on every level: its tiles and walls from the stamps, and its skin worked', () => { const p = cut(job, 1).slab, n = thirds(p); expect(p.work.length).toBe((p.position.length / 3) * 4); expect(n.filter((v) => v > 0).length).toBeGreaterThan(3); expect(Math.max(...n)).toBeLessThanOrEqual(keys.size); expect(n).toContain(skinOf(job.theme.kind)); });
+  it('is told apart by its number', () => { const all = [SKIN, ROAD, landOf('mines'), faceOf(0), faceOf(COPY * 2)]; expect(new Set(all).size).toBe(all.length); expect(all.every((n) => n < 0)).toBe(true); });
+  it('is on every level: its tiles and walls from the stamps, and its skin worked', () => { const p = cut(job, 1).slab, n = thirds(p); expect(p.work.length).toBe((p.position.length / 3) * 4); expect(n.filter((v) => v > 0).length).toBeGreaterThan(3); expect(Math.max(...n)).toBeLessThanOrEqual(keys.size); expect(n).toContain(SKIN); });
   it('is on the ground and its roads', () => { const all = new Set(restOf(layout).filter((j) => j.what === 'hill').flatMap((j) => thirds(cut(j, 0).clay))); expect(all.has(ROAD)).toBe(true); expect([...all].some((n) => n <= -10 && n > -20)).toBe(true); });
   it('goes through packing, and clay that was not worked has none', () => { const d = new Dough(); d.grid(1, 1, (a, b, p) => p.set(a, 0, -b), null, [0.5, 1.25, -11, 0]); const q = pack(d.done()); expect([...q.work.slice(0, 4)]).toEqual([128, 320, -11, 0]); const e = new Dough(); e.grid(1, 1, (a, b, p) => p.set(a, 0, -b)); expect(pack(e.done()).work).toBeUndefined(); });
 });

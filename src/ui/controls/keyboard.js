@@ -28,7 +28,7 @@ const name = (e) => e.code || e.key.toLowerCase();
 export class Keyboard {
   // now() is what read() wants to know, or null when keys are not for the game; `typing` in it leaves all but Escape alone.
   constructor({ now, act, arrow }) {
-    this.last = 0; this.steps = new Map();      // which step each walk key went down as: in first person the same arrow may be a turn instead
+    this.last = 0; this.steps = new Map();      // which step each walk key went down as
     // A key still held when a menu or a question comes up must not go on to answer it.
     const walks = (n) => n && ((n.kind === 'command' && !n.open) || n.kind === 'position');
     this.pair = new Pair((step, run) => { const n = now(); if (walks(n) || n?.way || (n && !n.ready)) act({ do: 'walk', step, run }); if (n?.ready && !walks(n)) this.pair.clear(); }, () => { const n = now(); if (!n || (n.ready && !walks(n))) this.pair.clear(); return n?.ready && walks(n); });

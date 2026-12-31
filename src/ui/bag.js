@@ -1,7 +1,6 @@
 // The Bag: NetHack's inventory menu, shown as a clay sack. Clicking a thing picks it from that menu, and NetHack
 // answers with its own list of what can be done with it. Dragging picks from both lists at once.
 import { arrows } from './focus.js';
-import { hot } from './hot.js';
 import { paint } from './paint.js';
 import { other } from './controls/pointer.js';
 import { HERO_ROWS, SLOTS, fits, handFor, inTheWay, intent, pack, sizeOf, slotBox, swapFor, taken } from '../game/pack.js';
@@ -42,10 +41,10 @@ export class Bag {
     for (const [id, item] of p.worn) this.thing(item, id, v.rect('hero', slotBox(id, cols)));
     for (const l of p.loose) this.thing(l.item, 'sack', v.rect('grid', l), l);
     const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })); this.label = el('p', 'label'); const row = el('div', 'bagrow');
-    for (const o of p.others) { const b = this.button(o.text.replace(/^\((.*)\)$/, '$1'), () => this.pick(o), o.key); row.append(b); }
-    if (this.title) row.append(this.button('Never mind', () => this.cancel(), '\x1b')); foot.append(this.label, ...(row.firstChild ? [row] : [])); this.ui.append(foot, bow(v, () => this.cancel(), (on) => { if (on) { this.label.textContent = 'Pull the bow to close it'; paint(this.label, null); } else this.say(); })); this.say();
+    for (const o of p.others) { const b = this.button(o.text.replace(/^\((.*)\)$/, '$1'), () => this.pick(o)); row.append(b); }
+    if (this.title) row.append(this.button('Never mind', () => this.cancel())); foot.append(this.label, ...(row.firstChild ? [row] : [])); this.ui.append(foot, bow(v, () => this.cancel(), (on) => { if (on) { this.label.textContent = 'Pull the bow to close it'; paint(this.label, null); } else this.say(); })); this.say();
   }
-  button(text, onClick, key) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return hot(b, key); }
+  button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }
   say(item) {
     const n = this.packed.worn.size + this.packed.loose.length;
     this.label.textContent = this.count ? `How many: ${this.count}` : item ? item.text : this.title || (n ? `${n} thing${n === 1 ? '' : 's'}. Pick one to use it${this.whole ? ', or drag it' : ''}.` : 'Nothing in here.'); paint(this.label, !this.count && item?.look);

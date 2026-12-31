@@ -10,12 +10,12 @@ import { SIZE, SQUARE, flat } from './tablet.js';
 import { hang } from './slab.js';
 import { TowerView } from './tower.js';
 import { handOf, matesOf } from './sculptor.js';
-import { OFF } from './rigs.js';
+import { FOV, OFF, fovAt, lensAt, viewOf } from './rigs.js';
 
 const BIG = 1 / SQUARE, LENS = Math.tan(THREE.MathUtils.degToRad(15));      // the tower is made of small slabs: BIG makes one of them as big as a level.
 const FIRE = 26 * BIG ** 1.4, GLOW = 17 * BIG, SOFT = { focus: 0.5, band: 0.5, blur: 0.5, vignette: 0.36 };      // the kiln, and the lens from far off
 const LAMP = [3.2, 4.4, 2.2].map((v) => v * 3.5);      // where the lamp is once the camera has drawn back, whatever the hour: the shadows of those who carry the slabs are to fall where they can be seen (person.js)
-const mix = (a, b, t) => a + (b - a) * t, V = () => new THREE.Vector3(), turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const mix = (a, b, t) => a + (b - a) * t, V = () => new THREE.Vector3(), AIM = V(), turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 export class Passage {
   constructor(stage, terrain, actors) { Object.assign(this, { stage, terrain, actors, on: false, waiting: false, run: 0, lit: V(), mid: V(), look: V(), night: new THREE.Color() }); }
@@ -27,7 +27,7 @@ export class Passage {
     const r = s.renderer, was = r.getRenderTarget(); v.tower.visible = true; r.setRenderTarget(s.lens.composer.readBuffer); r.compile(v.tower, s.camera, s.scene); r.setRenderTarget(was); v.tower.visible = false;
   }
   // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
-  leave() { this.end(); this.stage.see(false, true); this.terrain.keeping = true; }
+  leave() { this.end(); this.stage.follow(this.stage.following, true); this.terrain.keeping = true; }
 
   // Shows the way from one level to another. plan: from game/tower.js. trip: from game/stairs.js. done() is called when it is over, unless end() was.
   // Returns false when there is nothing to show.
@@ -40,14 +40,14 @@ export class Passage {
   }
   begin(plan, atlas, trip, kept, sound, done) {
     const { stage: s, terrain: T, actors: A, view: v } = this, c = s.renderer.domElement, w = c.clientWidth, h = c.clientHeight, a = kept.hero, b = A.all.get(HERO); if (!a || !b) return false;
-    Object.assign(this, { on: true, trip, kept, posed: null, back: s.back, dark: s.scene.fog.color.clone(), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });
+    Object.assign(this, { on: true, trip, kept, posed: null, dark: s.scene.fog.color.clone(), fog: [s.scene.fog.near, s.scene.fog.far], sees: viewOf(s), wideness: fovAt(s.close), lens: lensAt(s.close), far: 0 }); Object.assign(v, { w, h, cx: w / 2, cy: h / 2 });
     // Where the hero was on the one, and will be on the other, as they stand in the game.
     const at = (x, y, z) => { const [fx, fz] = flat(x, z); return new THREE.Vector3(fx, y * SQUARE, fz); }, spot = b.spot(T.under(b.to.x, b.to.y)), left = at(a.group.position.x, a.group.position.y, a.group.position.z), came = at(spot.x, A.footing(b), spot.z);
     v.spotOn = () => left; v.spot = { x: b.to.x, y: b.to.y, at: came }; v.table = T.slab.table; v.hero.clear(); v.hero.visible = true; this.dress(a, b); this.floor = v.table.getObjectByName('below'); if (this.floor) this.floor.visible = false;
     if (!v.travel(plan, atlas, trip, { sound, back: s.back, done })) { this.on = false; return false; } const j = this.journey = v.journey, o = at(0, 0, 0);
     // One square of the slab they are going to is where it is in the game, and all the rest is round about it.
     v.tower.scale.setScalar(BIG); v.tower.position.copy(j.near).add(o).multiplyScalar(-BIG); v.tower.visible = true; v.tower.updateMatrixWorld(true); v.shop.u.uHome.value.copy(v.tower.matrixWorld).invert();
-    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = s.slope; this.turn = s.angle - 2 * Math.PI * Math.round(s.angle / (2 * Math.PI)); this.close = OFF * s.back; this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see `third` in rigs.js
+    this.from = this.world(j.work.clone().add(at(kept.at.x, 0.2, kept.at.z))); this.to = this.world(j.near.clone().add(at(s.goal.x, 0.2, s.goal.z))); this.wide = this.world(j.mid.clone()); this.tilt = s.slope; this.turn = s.angle - 2 * Math.PI * Math.round(s.angle / (2 * Math.PI)); this.close = OFF * s.back; this.off = (BIG * j.span) / (w / h) / 2 / LENS; this.dist = this.close;      // see rigs.js
     for (const g of [kept.ground, T.ground]) g.slab.bare = true; A.hidden = new Set([HERO, ...this.train.map((f) => f.key)]); s.heat.strength = 0; s.reach = 99; s.shot = this; j.pose = -1; j.frame(0); this.move(); s.stale = true; return true;
   }
   world(p) { return p.applyMatrix4(this.view.tower.matrixWorld); }
@@ -82,9 +82,10 @@ export class Passage {
   // The dark of the one part of the dungeon turns into that of the other.
   shade() { const j = this.journey, c = this.night.copy(this.kept.night).lerp(this.dark, Math.min(1, j.t / j.end)); this.stage.scene.fog.color.copy(c); this.stage.scene.background.copy(c); }
   place(c) {
-    const { stage: s, journey: j, back } = this, far = this.far = j.o * (1 - j.i), tilt = mix(this.tilt, j.wideTilt, far), d = this.dist = Math.exp(mix(Math.log(this.close), Math.log(this.off), far)), at = this.look.copy(j.i > 0 ? this.to : this.from).lerp(this.wide, (d - this.close) / (this.off - this.close)); this.mid.copy(at); at.addScaledVector(j.rise, BIG * far);      // it looks aside only as fast as it draws back, so that the hero stays in the picture
-    const turn = this.turn * (1 - far), off = Math.cos(tilt) * d; c.position.set(at.x + Math.sin(turn) * off, at.y + Math.sin(tilt) * d, at.z + Math.cos(turn) * off); c.lookAt(at); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.zoom = mix(1, j.zoom, far); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    s.reach = 99; s.scene.fog.near = mix(13 * back + 3, d + 60, far); s.scene.fog.far = mix(13 * back + 15, d + 450, far); this.view.shop.face(this.view.tower.worldToLocal(c.position.clone())); const lens = s.rig.lens; s.lens.set(Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, mix(lens[k], v, far)])));
+    const { stage: s, journey: j, fog } = this, far = this.far = j.o * (1 - j.i), tilt = mix(this.tilt, j.wideTilt, far), d = this.dist = Math.exp(mix(Math.log(this.close), Math.log(this.off), far)), at = this.look.copy(j.i > 0 ? this.to : this.from).lerp(this.wide, (d - this.close) / (this.off - this.close)); this.mid.copy(at); at.addScaledVector(j.rise, BIG * far);      // it looks aside only as fast as it draws back, so that the hero stays in the picture
+    // From behind the hero it looks at what is before them (rigs.js), and the more it has drawn back the less it does.
+    const aim = AIM.copy(at), turn = this.turn * (1 - far), off = Math.cos(tilt) * d; c.position.set(at.x + Math.sin(turn) * off, at.y + Math.sin(tilt) * d, at.z + Math.cos(turn) * off); aim.x -= Math.sin(turn) * this.sees.ahead * (1 - far); aim.z -= Math.cos(turn) * this.sees.ahead * (1 - far); aim.y += (this.sees.up - 0.2) * (1 - far); c.lookAt(aim); c.fov = mix(this.wideness, FOV, far); c.near = Math.max(0.5, d * 0.08); c.far = Math.max(180, d + 900); c.zoom = mix(1, j.zoom, far); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    s.reach = 99; s.scene.fog.near = mix(fog[0], d + 60, far); s.scene.fog.far = mix(fog[1], d + 450, far); this.view.shop.face(this.view.tower.worldToLocal(c.position.clone())); s.lens.set(Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, mix(this.lens[k], v, far)])));
   }
 
   // It is over, or is cut short. What was last seen fades into the game, which has been waiting.
@@ -92,8 +93,8 @@ export class Passage {
     this.run++; this.waiting = false; const { stage: s, terrain: T, actors: A, view: v } = this; T.keeping = false; if (!this.on) { T.drop(); return; }
     if (fade) this.fade(); this.on = false; v.close(); v.hero.clear(); v.hero.removeFromParent(); v.tower.visible = false; v.table = null; if (this.floor) this.floor.visible = true; T.slab.table.scale.setScalar(1); T.slab.table.position.set(0, 0, 0); T.slab.root.add(T.slab.table);
     for (const g of [this.kept.ground, T.ground]) g.slab.bare = false; T.ground.bend(0); T.scene.position.set(0, 0, 0); T.scene.visible = true; T.drop(); A.hidden = null; this.train = []; this.kept = this.journey = null;
-    const key = s.set.key, cam = key.shadow.camera, r = s.rig, c = s.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
-    s.shot = null; s.heat.strength = 1; s.lens.set(r.lens); c.near = r.near; c.far = r.far; c.zoom = 1; c.updateProjectionMatrix(); s.mood(s.flags || []); s.stale = true;
+    const key = s.set.key, cam = key.shadow.camera; Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.lamps.at(-1).distance = 4.6;
+    s.shot = null; s.heat.strength = 1; s.fit(); s.mood(s.flags || []); s.stale = true;
   }
   // The dungeon is imagined, and the class is not: the light of the one goes as the camera draws back, and that of the other comes with the next level (dream.js).
   get dream() { return this.on ? 1 - Math.min(1, this.far * 1.6) : 1; }

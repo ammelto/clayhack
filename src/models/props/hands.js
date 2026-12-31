@@ -16,19 +16,19 @@ const finger = (v) => { const t = 2 * wave(v, 1) - 1; return 1 - t * t; };
 // What the sleeves are made of, as pressed into the clay: how deep, so far from the hem and so far round. Cloth falls in folds, wool is knitted in rings, mail is one dent beside the other, and fur is drawn out with the fingers.
 const CLOTH = { folds: (s, r) => 0.055 * finger(s * 0.8 + 0.28 * Math.sin(r * 1.047) + 0.1 * Math.sin(r * 2.094 + 1)) * Math.min(1, Math.max(0, s) * 2), wool: (s) => 0.04 * finger(s / 0.3), mail: (s, r) => 0.045 * finger(s / 0.26) * finger(r + (Math.floor(s / 0.26) % 2) / 2), fur: (s, r) => 0.07 * finger(r * 1.5 + 0.22 * Math.sin(s * 3)) };
 export const SCULPTORS = {
-  archeologist: { hand: 0xc98a5c, tips: 0xe0c496, bare: 2.1, sleeve: 0xb59a62, cuff: 0x94793f, bell: 1.45, on: (W) => W.watch(0.15, 0x5e3a28), tool: 'brush' },
-  barbarian: { hand: 0xdc9a74, tips: RAW, bare: 99, arm: (s) => (s > 0.15 && s < 1.05 ? (wave(s, 0.3) < 0.3 ? 0x4a2a1c : 0x74482c) : null), ink: (s, r) => ((s > 1.7 && s < 2.6 && Math.abs(s - 2.15 - (Math.abs(wave(r, 2) - 0.5) - 0.25) * 1.3) < 0.13) || (s > 2.95 && s < 3.15) ? 0x3a4a6a : null), thick: 1.15, tool: 'fork' },
-  'cave dweller': { hand: 0x8a5636, tips: SLIP, sleeve: (s, r) => (Math.sin(s * 3.1 + r * 1.3) + Math.sin(r * 2.09 - s * 2.3) > 0.75 ? 0x59381f : 0xa67746), cuff: 0x59381f, thick: 1.14, cloth: 'fur', tool: 'smooth' },
-  healer: { hand: 0x62b4d8, seam: 0x4a98bc, bare: 0.95, sleeve: (s) => (s < 0.3 ? 0x5cb8a6 : WHITE), cuff: 0x5cb8a6, tool: 'brush' },
-  knight: { hand: 0xe8dcc0, tips: 0xc8443a, seam: 0xc8443a, sleeve: (s, r) => (wave(r + (Math.floor(s / 0.26) % 2) / 2, 1) < 0.5 ? 0xa4aebf : 0x76819a), cuff: 0x3560a8, cloth: 'mail', tool: 'rib' },
-  monk: { hand: 0x9c6844, tips: SLIP, bare: 1.25, sleeve: (s) => (s < 0.22 ? 0xb85a1c : 0xee9434), cuff: 0xb85a1c, bell: 1.75, on: (W) => W.beads(0.2, 0x6a3420, GOLD), tool: 'smooth' },
-  cleric: { hand: 0xfbf7ee, seam: GOLD, sleeve: (s) => ((s > 0.3 && s < 0.5) || (s > 0.75 && s < 1.15) ? GOLD : 0xf4ead2), cuff: GOLD, bell: 1.4, tool: 'brush' },
-  rogue: { hand: 0x37313f, tips: 0xf0c09a, seam: 0x6a5f7a, sleeve: 0x57467a, cuff: 0x2c2734, cloth: 'wool', tool: 'pinch' },
-  ranger: { hand: 0xcf9a50, seam: 0x7a5228, sleeve: (s, r) => { const a = wave(s, 0.9) < 0.42, b = wave(r, 2) < 0.45; return a && b ? 0x1f3f2a : a || b ? 0x3a7048 : 0x79a860; }, cuff: 0x3a7048, tool: 'rib' },
-  samurai: { hand: 0xf0c8a4, tips: RAW, bare: 0.95, sleeve: dots(0x2b3a72, WHITE), cuff: 0xc8382e, on: (W) => W.cord(0.2, 0xc8382e), tool: 'brush' },
-  tourist: { hand: 0xf0a288, tips: SLIP, bare: 2.3, sleeve: dots(0x1fa5a0, 0xffd23c, 0xff6f61, WHITE), cuff: 0x1fa5a0, bell: 1.55, on: (W) => W.watch(0.2, 0xffd23c), tool: 'pinch' },
-  valkyrie: { hand: 0xfff1da, seam: 0xe6cfae, sleeve: (s, r) => (s > 0.3 && s < 1.5 ? (Math.abs(s - 0.9 - (Math.abs(wave(r, 1.5) - 0.5) - 0.25) * 1.5) < 0.15 ? WHITE : s < 0.45 || s > 1.35 ? 0xc8443a : 0x2f63a4) : wave(s + 0.3, 1.4) < 0.12 ? WHITE : 0x4583c4), cuff: 0xc8443a, cloth: 'wool', tool: 'fork' },
-  wizard: { hand: 0xf0d2bc, tips: SLIP, bare: 1.1, sleeve: (s, r) => (s < 0.24 ? GOLD : dots(0x5a3aa4, GOLD, 0x8a6ad0, 0x8a6ad0)(s, r)), cuff: GOLD, bell: 1.8, on: (W) => W.cord(0.15, GOLD), tool: 'smooth' },
+  archeologist: { hand: 0xc98a5c, tips: 0xe0c496, bare: 2.1, sleeve: 0xb59a62, cuff: 0x94793f, bell: 1.45, on: (W) => W.watch(0.15, 0x5e3a28), tool: 'brush', finish: 'coiled' },
+  barbarian: { hand: 0xdc9a74, tips: RAW, bare: 99, arm: (s) => (s > 0.15 && s < 1.05 ? (wave(s, 0.3) < 0.3 ? 0x4a2a1c : 0x74482c) : null), ink: (s, r) => ((s > 1.7 && s < 2.6 && Math.abs(s - 2.15 - (Math.abs(wave(r, 2) - 0.5) - 0.25) * 1.3) < 0.13) || (s > 2.95 && s < 3.15) ? 0x3a4a6a : null), thick: 1.15, tool: 'fork', finish: 'hacked' },
+  'cave dweller': { hand: 0x8a5636, tips: SLIP, sleeve: (s, r) => (Math.sin(s * 3.1 + r * 1.3) + Math.sin(r * 2.09 - s * 2.3) > 0.75 ? 0x59381f : 0xa67746), cuff: 0x59381f, thick: 1.14, cloth: 'fur', tool: 'smooth', finish: 'dragged' },
+  healer: { hand: 0x62b4d8, seam: 0x4a98bc, bare: 0.95, sleeve: (s) => (s < 0.3 ? 0x5cb8a6 : WHITE), cuff: 0x5cb8a6, tool: 'brush', finish: 'sponged' },
+  knight: { hand: 0xe8dcc0, tips: 0xc8443a, seam: 0xc8443a, sleeve: (s, r) => (wave(r + (Math.floor(s / 0.26) % 2) / 2, 1) < 0.5 ? 0xa4aebf : 0x76819a), cuff: 0x3560a8, cloth: 'mail', tool: 'rib', finish: 'paddled' },
+  monk: { hand: 0x9c6844, tips: SLIP, bare: 1.25, sleeve: (s) => (s < 0.22 ? 0xb85a1c : 0xee9434), cuff: 0xb85a1c, bell: 1.75, on: (W) => W.beads(0.2, 0x6a3420, GOLD), tool: 'smooth', finish: 'burnished' },
+  cleric: { hand: 0xfbf7ee, seam: GOLD, sleeve: (s) => ((s > 0.3 && s < 0.5) || (s > 0.75 && s < 1.15) ? GOLD : 0xf4ead2), cuff: GOLD, bell: 1.4, tool: 'brush', finish: 'brushed' },
+  rogue: { hand: 0x37313f, tips: 0xf0c09a, seam: 0x6a5f7a, sleeve: 0x57467a, cuff: 0x2c2734, cloth: 'wool', tool: 'pinch', finish: 'pinched' },
+  ranger: { hand: 0xcf9a50, seam: 0x7a5228, sleeve: (s, r) => { const a = wave(s, 0.9) < 0.42, b = wave(r, 2) < 0.45; return a && b ? 0x1f3f2a : a || b ? 0x3a7048 : 0x79a860; }, cuff: 0x3a7048, tool: 'rib', finish: 'fletched' },
+  samurai: { hand: 0xf0c8a4, tips: RAW, bare: 0.95, sleeve: dots(0x2b3a72, WHITE), cuff: 0xc8382e, on: (W) => W.cord(0.2, 0xc8382e), tool: 'brush', finish: 'combed' },
+  tourist: { hand: 0xf0a288, tips: SLIP, bare: 2.3, sleeve: dots(0x1fa5a0, 0xffd23c, 0xff6f61, WHITE), cuff: 0x1fa5a0, bell: 1.55, on: (W) => W.watch(0.2, 0xffd23c), tool: 'pinch', finish: 'thumbed' },
+  valkyrie: { hand: 0xfff1da, seam: 0xe6cfae, sleeve: (s, r) => (s > 0.3 && s < 1.5 ? (Math.abs(s - 0.9 - (Math.abs(wave(r, 1.5) - 0.5) - 0.25) * 1.5) < 0.15 ? WHITE : s < 0.45 || s > 1.35 ? 0xc8443a : 0x2f63a4) : wave(s + 0.3, 1.4) < 0.12 ? WHITE : 0x4583c4), cuff: 0xc8443a, cloth: 'wool', tool: 'fork', finish: 'scored' },
+  wizard: { hand: 0xf0d2bc, tips: SLIP, bare: 1.1, sleeve: (s, r) => (s < 0.24 ? GOLD : dots(0x5a3aa4, GOLD, 0x8a6ad0, 0x8a6ad0)(s, r)), cuff: GOLD, bell: 1.8, on: (W) => W.cord(0.15, GOLD), tool: 'smooth', finish: 'swirled' },
 };
 // Those of a game of which nobody knows any more who it was played as.
 const STRANGER = { hand: 0xfff1da, seam: 0xe6cfae, sleeve: (s) => (Math.sin((s + 1.1) * 7) > 0.35 ? 0xf3cd4b : 0xd8604c), cuff: 0xd8604c, cloth: 'wool' };

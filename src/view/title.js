@@ -1,5 +1,5 @@
 // The title: yesterday's work on the rack of the clay class (classroom.js), drying, with the name of the game over all the heroes there are to be. When it is time to choose who
-// to be, the camera comes nearer and goes along the boards from one to the next. They are clay here, and stand still: they come alive when they are played. It is early in the morning (game/clock.js),
+// to be, the camera comes nearer and goes along the boards from one to the next. Each was made by its own sculptor, and has their surface (models/form/finish.js). They are clay here, and stand still: they come alive when they are played. It is early in the morning (game/clock.js),
 // and the class is coming in. The people themselves are never seen: only their shadows on the wall (shadows.js), as they walk past the window and get ready for the day. Nobody touches anything on the rack yet.
 // The room stands off to the side of the dungeon, on the stage of the game (stage.js), which lends its camera and its lamps (`shot`).
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import { clay } from 'claymation/kit';
 import { ROLES } from '../game/roles.js';
 import { OPENING } from '../game/clock.js';
 import { RAWS, setClock } from '../models/props/classroom.js';
+import { madeBy } from '../models/form/finish.js';
 import * as shelf from '../models/shelf.js';
 import { KilnFace } from './kiln.js';
 import { Room } from './room.js';
@@ -14,6 +15,7 @@ import { STILL, narrowOf } from './arrivals.js';
 import { RACK, TALL, classOf, petAt, rackFor, seatOf } from './classroom.js';
 import { daylight, paned } from './daylight.js';
 import { plaque, wipe } from './plaque.js';
+import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
 import { tint } from './tint.js';
@@ -45,7 +47,7 @@ export class TitleSet {
     set.raise(paned(room, daylight(OPENING).pane), (o, t) => {
       if (t.name === 'class-clock') setClock(o, OPENING);
       if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]);
-      if (t.hero !== undefined) { const h = Object.assign(heroes[t.hero], { o, x: t.x, y: t.y, z: t.z, size: t.size }); if (h.kin && heroes === this.heroes) this.remake(t.hero, t.creature, h.kin); }
+      if (t.hero !== undefined) { madeBy(o, finishOf(t.creature)); const h = Object.assign(heroes[t.hero], { o, x: t.x, y: t.y, z: t.z, size: t.size }); if (h.kin && heroes === this.heroes) this.remake(t.hero, t.creature, h.kin); }
     });
   }
   stand(o, x, y, z, turn, size, into = this.root) { const g = new THREE.Group(); g.add(o); g.position.set(x, y, z); g.rotation.y = turn; g.scale.setScalar(size); into.add(g); return g; }
@@ -60,14 +62,14 @@ export class TitleSet {
   choose(name, who) { const n = ROLES.findIndex((r) => r.model === name); if (n < 0) return; const cold = !this.on; this.open(); if (this.seat !== n) this.go(n, cold); if (who) this.remake(n, name, who); }
   async remake(n, name, kin) {
     const { heroes, set } = this, h = heroes[n]; this.kin = [n, name, kin]; h.kin = kin; const m = (this.wanted = shelf.want({ kind: 'creature', name, letter: '@', color: 7, level: 1, kin })), now = (await m).clone(); if (this.wanted !== m || !h.o) return;
-    now.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); now.position.copy(h.o.position); now.rotation.copy(h.o.rotation); now.scale.multiplyScalar(h.size ?? 1); h.o.parent.add(now); h.o.removeFromParent(); const at = set.things.find((t) => t[0] === h.o); if (at) at[0] = now; h.o = now; this.stage.dirty = true;
+    madeBy(now, finishOf(name)); now.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); now.position.copy(h.o.position); now.rotation.copy(h.o.rotation); now.scale.multiplyScalar(h.size ?? 1); h.o.parent.add(now); h.o.removeFromParent(); const at = set.things.find((t) => t[0] === h.o); if (at) at[0] = now; h.o = now; this.stage.dirty = true;
   }
   // The side of the kiln, with all of its switches. From the rack the camera goes over to it. From anywhere else, as from a dungeon, it is simply there.
   kiln() { const cold = !this.on; this.open(); if (this.seat !== 'kiln') this.go('kiln', cold); return cold; }
   open() { if (this.on) return; this.on = true; this.since = null; this.furnish(); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack === TALL ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);
-    s.camera.fov = degrees(LENS); s.camera.updateProjectionMatrix(); Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.lens.set(s.rig.lens); s.zoom = 1; s.aside(0); s.mood(s.flags || []); s.stale = true;
+    Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.zoom = 1; s.nears(); s.fit(); s.aside(0); s.mood(s.flags || []); s.stale = true;
   }
   // Where the camera looks (x, y, z), from which side (yaw), how steeply (tilt) how far off, and through how wide a lens: for the rack, or for the hero of seat n.
   view(n) {

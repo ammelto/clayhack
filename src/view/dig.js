@@ -6,12 +6,11 @@
 // beside a floor is a finished wall: cut clean, with courses pressed into it and a rolled rim. Where nobody has looked the clay is raw (`rawAt`): the
 // skin of the slab, its rim still being pinched open by a thumb, press beside press, as a pot is. That says where to look, never what is there: NetHack shows a hidden
 // passage as rock, so it is finished too. Only against the walls of a room is the slab drawn up a little, and lapped over their edge, so that the room does not look cut out of it (slab.js).
-// From inside there is clay only where rock has been seen, and where nobody has looked it is dark.
 import { COLS, ROWS } from '../protocol.js';
 import { WELL } from '../models/form/way.js';
 import { terrainFor } from '../models/registry.js';
 
-export const TOP = 1.25, INSIDE = 1.5, BOTTOM = -0.95;      // how high the slab is, from above and from inside, and where the table is. Floors are at 0
+export const TOP = 1.25, BOTTOM = -0.95;      // how high the slab is, and where the table is. Floors are at 0
 export const EDGE = { x0: -2.2, x1: 81.2, z0: -1.8, z1: 22.6, round: 1, bevel: 0.42 };
 export const COURSE = 0.7, HALF = 0.38;      // how much higher walls are than one block, so that they stand clear of the clay; and those that must not hide the floor behind them
 // The clay on the near side of a floor starts low and climbs away from it, less steeply than the camera looks down: so it hides next to nothing.
@@ -24,11 +23,11 @@ const raised = (t) => !blank(t) && !!terrainFor(t.sym).raised, floor = (t) => !b
 
 // What the clay does at a square: null where it has not been touched, or { floor: whether it is dug for something to stand in, deep: how far down,
 // lip: how high the clay on its near side starts, or null when it need not duck }. `at(x, y)` is the square as the player knows it, as terrain.js keeps it.
-export function cutOf(x, y, at, inside = false) {
+export function cutOf(x, y, at) {
   const c = at(x, y), t = c?.terrain;
-  if (blank(t)) return c?.stood || (inside && (!t || t.unknown)) ? { floor: true, deep: c?.stood ? -0.02 : SEAM, lip: inside ? null : LIP } : null;      // somebody is in the rock: it gives way around them, or they would be lost to sight
-  if (raised(t)) return { floor: false, deep: FOOT, lip: !inside && lowAt(x, y, at) ? LOW_LIP : null };
-  const { sunk, liquid, hole } = terrainFor(t.sym); return { floor: true, deep: hole ? WELL : sunk || liquid ? BED : SEAM, lip: inside ? null : LIP };
+  if (blank(t)) return c?.stood ? { floor: true, deep: -0.02, lip: LIP } : null;      // somebody is in the rock: it gives way around them, or they would be lost to sight
+  if (raised(t)) return { floor: false, deep: FOOT, lip: lowAt(x, y, at) ? LOW_LIP : null };
+  const { sunk, liquid, hole } = terrainFor(t.sym); return { floor: true, deep: hole ? WELL : sunk || liquid ? BED : SEAM, lip: LIP };
 }
 // Whether the clay of this square is raw: nobody has looked at it yet, and there is a floor beside it that may lead there. A door only leads straight on.
 export function rawAt(x, y, at) {
@@ -55,7 +54,7 @@ export function courseOf(x, y, at) {
 
 // How high the clay stands at a place, leaving out what fingers did to it. slab.js has the same in its shader, and tablet.js makes the small slabs with it.
 // near: which sides are the near ones, if the camera is not where it is as a rule.
-export const heightAt = (x, z, at, inside = false, near = SOUTH) => heightFrom(x, z, (a, b) => cutOf(a, b, at, inside), inside ? INSIDE : TOP, near);
+export const heightAt = (x, z, at, near = SOUTH) => heightFrom(x, z, (a, b) => cutOf(a, b, at), TOP, near);
 // The same, where cut(x, y) is what cutOf says of a square, and `most` how high the slab is.
 export function heightFrom(x, z, cut, most, near = SOUTH) {
   const X = Math.round(x), Z = Math.round(z), me = cut(X, Z); if (me) return me.deep; let top = most, k, far = 9;

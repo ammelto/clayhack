@@ -126,7 +126,7 @@ float tooled(float u, float v){
   if (uTool < 1.5) return -0.032 * bowlAt(length(vec2((u / 0.2 - n - 0.5) * 0.2 / 0.105, (v - 0.1 - 0.02 * clayHash(vec3(n, 1.0, 2.0))) / 0.1)));
   if (uTool < 2.5) return 0.006 * sin(v * 62.0 + 1.4 * clayNoise(vec3(u * 1.6, 2.0, 3.0))) * smoothstep(0.26, 0.1, v + 0.05 * clayNoise(vec3(u * 3.0, 1.0, 5.0)));
   if (uTool < 3.5) { float k = floor(u / 0.125), h = 0.16 + 0.04 * clayHash(vec3(k, 4.0, 1.0)); return -0.02 * bowlAt((u / 0.125 - k - 0.5) / 0.4) * smoothstep(h, h - 0.1, v); }
-  if (uTool < 4.5) return -0.02 * bowlAt((v - 0.09) / 0.085) + 0.008 * bowlAt((v - 0.2) / 0.03);
+  if (uTool < 4.5) return -0.007 * bowlAt((v - 0.1) / 0.14) + 0.002 * bowlAt((v - 0.22) / 0.07);      // hardly more than a trace: it goes all along the wall, and a steep side of it would lie in the dark from end to end
   return -0.016 * bowlAt((v - 0.1) / 0.13);
 }
 `;

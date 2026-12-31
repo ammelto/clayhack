@@ -57,12 +57,18 @@ describe('a thumb', () => {
   it('turns without being lifted, even right round, and stands still in the middle', () => { t.down(0, 0); t.move(200, 0); expect(t.x).toBe(200 - REACH); wait(AGAIN); t.move(200 - REACH * 2, 0); expect(went).toEqual([E, W]); t.move(t.x + 3, t.y); wait(2000); expect(went).toEqual([E, W]); });
   it('waits for NetHack, and never answers what it asks meanwhile', () => { t.down(0, 0); now.ready = false; t.move(40, 0); wait(500); expect(went).toEqual([]); now.ready = true; wait(30); expect(went).toEqual([E]); now.does = null; wait(2000); now.does = 'walk'; wait(2000); t.move(0, 40); wait(2000); expect(went).toEqual([E]); });
   it('goes on another way after a bump, but has to be lifted after danger', () => { t.down(0, 0); t.move(40, 0); t.halt('bump'); wait(1000); expect(went).toEqual([E]); t.move(0, 40); expect(went).toEqual([E, S]); t.halt('danger'); wait(500); t.move(-40, 0); wait(1000); expect(went).toEqual([E, S]); t.up(); t.down(0, 0); t.move(-40, 0); expect(went).toEqual([E, S, W]); });
+  it('goes on along the wall when the camera comes round behind the hero, and straight on is always straight on', () => {
+    t.down(0, 0); t.move(46, 0); expect(went).toEqual([E]); now.bearing = Math.PI / 2; now.lags = true; wait(FIRST + 5); now.lags = false; wait(AGAIN * 4); expect(new Set(went)).toEqual(new Set([E]));      // a push to the right is not a walk in a circle
+    t.move(0, 0); t.move(46, 0); wait(AGAIN + 5); expect(went.at(-1)).toBe(S); t.up(); went.length = 0;      // but a new one goes by the picture as it is now
+    t.down(0, 0); t.move(0, -46); expect(went).toEqual([E]); now.bearing = Math.PI; wait(FIRST + 5); expect(went.at(-1)).toBe(S);
+  });
+  it('is not turned by a camera that is still on its way', () => { t.down(0, 0); t.move(46, 0); now.bearing = Math.PI / 2; now.lags = true; t.move(0, 40); expect(went.at(-1)).toBe(E); now.lags = false; });
   it('aims while it is down, and chooses when it is lifted', () => { now.does = 'aim'; t.down(0, 0); t.move(40, 0); t.move(0, 40); wait(1000); expect([went, aimed]).toEqual([[], [E, S]]); t.up(); expect([went, aimed.at(-1)]).toEqual([[S], null]); t.down(0, 0); t.move(40, 0); t.up(true); t.down(0, 0); t.move(40, 0); t.move(2, 0); t.up(); expect(went).toEqual([S]); });
 });
 
 describe('fingers', () => {
-  let f, log, first, thumb; const e = (pointerId, clientX, clientY) => ({ pointerId, clientX, clientY }), say = (n) => (...a) => log.push([n, ...a]), did = () => [...new Set(log.map((l) => l[0]))];
-  beforeEach(() => { vi.useFakeTimers(); log = []; first = false; thumb = { down: say('down'), move: say('push'), up: say('up') }; f = new Fingers({ thumb, first: () => first, part: (x) => (first && x > 100 ? 'look' : 'walk'), tap: say('tap'), hold: say('hold'), look: say('look'), zoom: say('zoom'), twist: say('twist') }); }); afterEach(() => vi.useRealTimers());
+  let f, log, walks, thumb; const e = (pointerId, clientX, clientY) => ({ pointerId, clientX, clientY }), say = (n) => (...a) => log.push([n, ...a]), did = () => [...new Set(log.map((l) => l[0]))];
+  beforeEach(() => { vi.useFakeTimers(); log = []; walks = true; thumb = { down: say('down'), move: say('push'), up: say('up') }; f = new Fingers({ thumb, walks: () => walks, tap: say('tap'), hold: say('hold'), look: say('look'), zoom: say('zoom'), twist: say('twist') }); }); afterEach(() => vi.useRealTimers());
   const two = (path) => { const [a, b] = path(0); f.down(e(1, ...a)); f.down(e(2, ...b)); for (let i = 1; i <= 20; i++) { const [c, d] = path(i / 20); f.move(e(1, ...c)); f.move(e(2, ...d)); } f.up(e(1, 0, 0)); f.move(e(2, 300, 300)); f.up(e(2, 0, 0)); };
   it('tap, hold and push, each only that', () => { f.down(e(1, 50, 50)); f.move(e(1, 54, 50)); f.up(e(1, 54, 50)); expect(did()).toEqual(['tap']); log = []; f.down(e(1, 50, 50)); vi.advanceTimersByTime(600); f.move(e(1, 90, 50)); f.up(e(1, 90, 50)); expect(did()).toEqual(['hold']); log = []; f.down(e(1, 50, 50)); f.move(e(1, 90, 50)); vi.advanceTimersByTime(900); f.up(e(1, 90, 50)); expect(did()).toEqual(['down', 'push', 'up']); });
   it('pinch without turning, twist, and slide without coming closer', () => {
@@ -70,7 +76,7 @@ describe('fingers', () => {
     log = []; two((k) => [[130 - 60 * Math.cos(k), 100 - 60 * Math.sin(k)], [130 + 60 * Math.cos(k), 100 + 60 * Math.sin(k)]]); expect(did()).toContain('twist'); expect(did()).not.toContain('look'); expect(log.filter((l) => l[0] === 'twist').reduce((n, l) => n + l[1], 0)).toBeCloseTo(1, 0);
   });
   it('take a walk back when the second one comes down, and nothing is tapped by the way', () => { f.down(e(1, 50, 50)); f.move(e(1, 90, 50)); f.down(e(2, 150, 50)); expect(log.at(-1)).toEqual(['up', true]); f.up(e(2, 150, 50)); f.up(e(1, 90, 50)); expect(did()).not.toContain('tap'); });
-  it('walk and look at the same time in first person', () => { first = true; f.down(e(1, 50, 50)); f.move(e(1, 50, 20)); f.down(e(2, 150, 50)); f.move(e(2, 180, 50)); f.move(e(1, 50, 10)); expect(did()).toEqual(['down', 'push', 'look']); f.up(e(2, 180, 50)); f.up(e(1, 50, 10)); expect(log.at(-1)).toEqual(['up', false]); });
+  it('do not walk where nobody is to walk', () => { walks = false; f.down(e(1, 50, 50)); f.move(e(1, 50, 10)); f.up(e(1, 50, 10)); expect(did()).toEqual([]); });
 });
 
 describe('the button under the other thumb', () => {

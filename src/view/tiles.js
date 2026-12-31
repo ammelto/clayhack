@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { KINDS } from '../game/atlas.js';
 import { marked } from '../models/bodies/marks.js';
-import { floorOf } from '../models/form/floor.js';
+import { floorOf, underOf } from '../models/form/floor.js';
 import { COLS } from '../protocol.js';
 import { hash, markFor } from './themes.js';
 
@@ -20,7 +20,7 @@ const cut = new Map();
 // One tile, `m` pieces each way: how high each of its points is, and its colour. The outermost row goes down between the tiles.
 function tile(name, mark, accent, v, base, m) {
   const key = `${name} ${mark} ${accent} ${v} ${base} ${m}`, had = cut.get(key); if (had) return had; if (cut.size > 400) cut.clear();
-  const own = PLAIN[name] ? plain(PLAIN[name]) : floorOf(name, v), under = !mark || mark === 'checker' ? own : floorOf('slab', v), it = mark ? marked({ THREE }, under.f, base, mark, accent, v) : own, at = (i) => (i === 0 ? -0.5 : i === m ? 0.5 : -0.468 + (0.936 * (i - 1)) / (m - 2));
+  const own = PLAIN[name] ? plain(PLAIN[name]) : floorOf(name, v), under = PLAIN[name] ? own : floorOf(underOf(name, mark), v), it = mark ? marked({ THREE }, under.f, base, mark, accent, v, name) : own, at = (i) => (i === 0 ? -0.5 : i === m ? 0.5 : -0.468 + (0.936 * (i - 1)) / (m - 2));
   const N = (m + 1) ** 2, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), c = new THREE.Color(), high = (x, z) => { let a = 0, b = 0.34; if (it.f(x, a, z) > 0) return SKIRT; for (let k = 0; k < 11; k++) { const y = (a + b) / 2; if (it.f(x, y, z) > 0) b = y; else a = y; } return Math.max(SKIRT, a - TOP); };
   for (let j = 0, i = 0; j <= m; j++) for (let k = 0; k <= m; k++, i++) {
     const x = at(k), z = at(j), edge = k === 0 || j === 0 || k === m || j === m, y = edge ? SKIRT : high(x, z); pos.set([x, y, z], i * 3); c.set(base);

@@ -8,6 +8,7 @@
 //
 // The rest have d(x, z), how far a point is from the pattern's edge (less than 0 is inside), how it is made (`cut`: pressed in,
 // `line`: only its outline is, neither: other clay mixed in), and `mix`, how much of its colour there is. No colour means the floor's own, darker.
+import { wayOf } from '../form/ways.js';
 const seg = (x, z, [ax, az], [bx, bz], w) => { const ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))); return Math.hypot(x - ax - ux * t, z - az - uz * t) - w; };
 const path = (x, z, pts, w) => Math.min(...pts.slice(1).map((p, i) => seg(x, z, pts[i], p, w))), box = (x, z, hx, hz) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
 const crack = (x, z) => Math.min(path(x, z, [[-0.5, -0.1], [-0.22, 0.05], [0.02, -0.04], [0.2, 0.14], [0.5, 0.08]], 0.017), path(x, z, [[0.02, -0.04], [0.1, -0.22], [0.05, -0.5]], 0.014), path(x, z, [[-0.22, 0.05], [-0.26, 0.26]], 0.011));
@@ -29,24 +30,27 @@ const PRESSED = {
   // Two clays, half kneaded together and sliced.
   marbled: { tint: (x, z, v) => { const w = x * 0.55 + z + 0.1 * sin(x * 6 + v * 2) + 0.06 * sin(z * 9 + x * 5 + v); return ease(-0.55, 0.65, sin(w * 15 + v)); }, mix: 0.65, accent: true, detail: 44 },
   // Hollows stamped in the corners and filled with another clay, scraped level.
-  inlaid: { press: (x, z) => bowl((hypot(abs(x) - 0.48, abs(z) - 0.48) - 0.34) / 0.045), tint: (x, z) => ease(0.355, 0.315, hypot(abs(x) - 0.48, abs(z) - 0.48)), deep: 0.02, mix: 0.7, accent: true, detail: 52 },
+  inlaid: { press: (x, z, v, off = hypot) => bowl((off(abs(abs(x) - 0.48), abs(abs(z) - 0.48)) - 0.34) / 0.045), tint: (x, z, v, off = hypot, blur = 1) => ease(0.335 + 0.02 * blur, 0.335 - 0.02 * blur, off(abs(abs(x) - 0.48), abs(abs(z) - 0.48))), deep: 0.02, mix: 0.7, accent: true, corner: true, detail: 52 },
 };
 export const MARKS = {
   ...PRESSED,
-  cracks: { d: crack, cut: true, mix: 0.45 },
-  embers: { d: (x, z) => crack(x, z) - 0.016, cut: true, mix: 1, color: 0xff6a24 },
+  cracks: { d: crack, runs: true, cut: true, mix: 0.45 },
+  embers: { d: (x, z) => crack(x, z) - 0.016, runs: true, cut: true, mix: 1, color: 0xff6a24 },
   moss: { d: (x, z) => 0.14 - 0.2 * (Math.sin(x * 7 + 1.2 * Math.sin(z * 6)) + Math.sin(z * 8 + 1.6 * Math.sin(x * 5 + 1))), mix: 0.6, soft: 0.12, color: 0x7fa658 },
   ripple: { d: (x, z) => { const r = Math.hypot(x + 0.45, z + 0.45); return Math.min(...[0.24, 0.45, 0.66, 0.87].map((R) => Math.abs(r - R))) - 0.02; }, cut: true, mix: 0.25 },
   flower: { d: (x, z) => { let d = Math.hypot(x, z) - 0.05; for (let i = 0; i < 5; i++) { const a = 0.3 + i * Math.PI * 0.4; d = Math.min(d, Math.hypot(x - Math.cos(a) * 0.19, z - Math.sin(a) * 0.19) - 0.088); } return d; }, cut: true, mix: 0.45, accent: true },
   corners: { d: (x, z) => { const a = Math.abs(x) - 0.27, b = Math.abs(z) - 0.27; return Math.max(Math.min(box(a, b - 0.09, 0.12, 0.03), box(a - 0.09, b, 0.03, 0.12)), -0.5); }, line: true, mix: 0.6, accent: true },
   checker: { d: () => -1, mix: 0.4, accent: true },
 };
-// The tile `f`, of clay coloured `base`, with a pattern in it: what to carve, and what to paint.
-export function marked({ THREE }, f, base, name, accent, v = 0) {
-  const m = MARKS[name], plain = new THREE.Color(base), other = new THREE.Color(m.accent ? accent : m.color ?? 0x3a2a2a), c = new THREE.Color(), soft = m.soft || 0.02;
+// The tile `f`, of clay coloured `base`, with a pattern in it: what to carve, and what to paint. form: the floor it is of. The hand that laid it (models/form/ways.js) made the pattern too: what came of itself and `runs` goes all the way
+// that its joints go, and what was pressed in or mixed in only a little, or it would be another pattern.
+const LITTLE = 0.45;
+export function marked({ THREE }, f, base, name, accent, v = 0, form = '') {
+  const W = wayOf(form), M = MARKS[name], at = M.runs ? (x, z) => W.bend(x, z, v, 0.75) : W.trace ? (x, z) => (M.corner ? [x, z, 1] : W.trace(x, z, v)) : (x, z) => W.bend(x, z, v, LITTLE), how = (g, far) => g && (W.own ? (x, z) => g(x, z, v, W.off, 1) : (x, z) => { const [a, b, s] = at(x, z), n = g(a, b, v, W.off, W.blur); return far ? n / s : n; });
+  const m = { ...M, press: how(M.press), tint: how(M.tint), d: how(M.d, true), mix: (M.mix ?? 0) * W.mix, ...(M.runs && !W.own && { detail: 46 }) }, plain = new THREE.Color(base), other = new THREE.Color(m.accent ? accent : m.color ?? 0x3a2a2a), c = new THREE.Color(), soft = (m.soft || 0.02) * W.blur;
   if (m.press || m.tint) return {
-    detail: m.detail || 30, f: m.press ? (x, y, z) => f(x, y + (y < 0.1 ? 0 : m.deep * m.press(x, z, v) * ease(0.1, 0.2, y)), z) : f,
-    paint: (x, y, z) => c.copy(plain).lerp(other, y < 0.12 ? 0 : m.tint ? m.mix * m.tint(x, z, v) : 0.22 * m.press(x, z, v)).getHex(),
+    detail: m.detail || 30, f: m.press ? (x, y, z) => f(x, y + (y < 0.1 ? 0 : m.deep * m.press(x, z) * ease(0.1, 0.2, y)), z) : f,
+    paint: (x, y, z) => c.copy(plain).lerp(other, y < 0.12 ? 0 : m.tint ? m.mix * m.tint(x, z) : 0.22 * m.press(x, z)).getHex(),
   };
   // Pressed in along a line, with a finger or the end of a stick: its sides slope, so that it is as smooth as the rest of the tile.
   const press = m.line ? (x, z) => ease(0.036, 0.004, abs(m.d(x, z))) : m.cut ? (x, z) => ease(0.026, -0.016, m.d(x, z)) : null;

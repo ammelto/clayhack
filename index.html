@@ -11,7 +11,6 @@
 </head>
 <body data-screen="wait">
   <main id="game"><canvas id="view" tabindex="0" aria-label="The dungeon"></canvas>
-    <div id="sight" aria-hidden="true"><p></p><div id="prompts"></div></div>
     <div id="text" role="region" aria-label="The dungeon in letters" hidden></div>
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
@@ -25,7 +24,7 @@
     <div id="belt" tabindex="-1" role="region" aria-label="Your belt" hidden></div>
     <nav id="tools" aria-label="Actions">
       <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Your belt: what you can fire and throw (f fires what is readied)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
-      <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" data-hot="map" title="The dungeon so far (Ctrl+O)">Map</button><button id="cameraButton" title="Put the camera back where it was" aria-label="Put the camera back where it was"><img alt=""></button><button data-key="#" title="Every other command (#)">More</button><button class="settings" data-hot="esc" title="Settings (Esc)">Settings</button><button id="save" data-hot="save" title="Save and stop">Save</button>
+      <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" title="The dungeon so far (Ctrl+O)">Map</button><button id="cameraButton" title="Put the camera back where it was" aria-label="Put the camera back where it was"><img alt=""></button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Settings (Esc)">Settings</button><button id="save" title="Save and stop">Save</button>
     </nav>
     <nav id="kit" aria-label="Actions" hidden></nav>
     <div id="corner"><button data-key="i" aria-label="Bag"><img alt=""></button><button id="trayButton" aria-label="Everything else" aria-expanded="false"><i></i><i></i><i></i></button></div>

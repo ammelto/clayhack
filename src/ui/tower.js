@@ -8,7 +8,6 @@ import { hourOf } from '../game/clock.js';
 import { NEAREST, PIPS, TowerView } from '../view/tower.js';
 import { FORGET, HEAD, HOLD, NUDGE, OUT, SLAB, STIFF, part } from '../view/zoom.js';
 import { touch } from '../settings.js';
-import { hot } from './hot.js';
 import { HOLE_AT, Strings } from './string.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -81,9 +80,9 @@ export class TowerMap {
   refit() { const part = this.view.spanGoal / this.view.slabSpan; this.lay(); this.view.zoom(this.over ? this.view.slabSpan * part : this.view.spanGoal); }
   // The game goes on at once. The camera is still on its way down, and the last there is to be seen of the map goes with it.
   close() {
-    const g = this.game, v = this.view, shared = !!v.game; this.over = false; if (!shared || g.calm) { this.box.remove(); this.box = null; this.finish(); if (shared) g.dial.set(g.heading ? HEAD : g.play); return; }
+    const g = this.game, v = this.view, shared = !!v.game; this.over = false; if (!shared || g.calm) { this.box.remove(); this.box = null; this.finish(); if (shared) g.dial.set(g.following ? HEAD : g.play); return; }
     this.leaving = this.noting ? 'held' : 'down'; const rest = this.rest = el('div', 'maprest'); rest.inert = true; rest.setAttribute('aria-hidden', 'true'); rest.append(v.canvas, this.card); g.renderer.domElement.after(rest); this.box.remove(); this.box = null; if (this.noting) return;
-    if (!v.over) v.study(true); v.homing = 1; v.leaving = true; if (!this.scrolled) g.dial.to(g.heading ? HEAD : g.play);
+    if (!v.over) v.study(true); v.homing = 1; v.leaving = true; if (!this.scrolled) g.dial.to(g.following ? HEAD : g.play);
   }
   // It is out of sight, or has to be at once.
   finish() { if (this.box) return; this.leaving = null; this.rest?.remove(); this.rest = null; this.view.canvas.style.opacity = ''; this.view.close(); if (this.game) { this.game.covered = false; this.game.dirty = true; } this.settle(); }
@@ -128,8 +127,8 @@ export class TowerMap {
       const n = new Map(); for (const k of level.items) if (k) n.set(ITEMS[k], (n.get(ITEMS[k]) || 0) + 1);
       if (n.size) { add('p', 'seen', f.here ? 'Lying about, that you have seen:' : 'Lying about when you left:'); const row = add('div', 'pips'); for (const [kind, many] of n) { const s = el('span', '', `${MANY[kind] ?? (many > 1 ? kind.replace(/([^s])$/, '$1s') : kind)}${many > 1 ? ` ×${many}` : ''}`); s.style.setProperty('--pip', `#${(PIPS[kind] ?? 0xb4733a).toString(16).padStart(6, '0')}`); row.append(s); } }
     }
-    const foot = add('div', 'foot'), button = (text, go, key, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(hot(b, key)); return b; };
-    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write(), 'n'); if (this.over) button('Slab Rack', () => this.tower(), 'r'); else if (f.here) button('Look closer', () => this.study(), '+'); else button(this.near ? 'Slab Rack' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual()), this.near ? '-' : '+'); const shut = el('button', 'shut'); shut.type = 'button'; shut.setAttribute('aria-label', 'Close the map'); shut.onclick = () => this.cancel(); this.card.replaceChildren(...say, shut); if (this.view.camera) this.tied();
+    const foot = add('div', 'foot'), button = (text, go, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.onclick = go; foot.append(b); return b; };
+    if (f.index !== null) button(f.note ? 'Change the note' : 'Write a note', () => this.write()); if (this.over) button('Slab Rack', () => this.tower()); else if (f.here) button('Look closer', () => this.study()); else button(this.near ? 'Slab Rack' : 'Look closer', () => this.zoom(this.near ? this.view.whole(MOST) : this.usual())); const shut = el('button', 'shut'); shut.type = 'button'; shut.setAttribute('aria-label', 'Close the map'); shut.onclick = () => this.cancel(); this.card.replaceChildren(...say, shut); if (this.view.camera) this.tied();
   }
   // The stairs on this level that the hero could walk to: < and > go there, as a click on their flags does.
   stairs() {

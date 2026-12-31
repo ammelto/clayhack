@@ -14,6 +14,7 @@
 //   P.hang(o)                         an empty joint, for the view to put things in
 //   P.apart(o, () => …)               what is added in there is made by itself, in the room of the joint o, like a thing in a hand: it touches nothing else
 //   look: { prints: 0.3 }           how the clay itself looks, if it is not to be as smooth as that of a figure
+//   big: 2.2                        how much bigger than a figure it is made than it is seen, for the marks of the sculptor's hand (finish.js). 0 for none, as on anything with a look of its own
 //   P.eyes([x, y, z], [w, h, d], colour)   two beads, each pushed into its hollow. P.eye is one
 //   P.in({ at, by }, () => …)        what is added in there is moved to `at` and made `by` times as big (a number, or one for each axis). P.enter(…) begins it, and what it returns ends it.
 //                                     Seams and steps stay in squares, so a giant is not rougher than a gnome, nor are its joins wider
@@ -21,6 +22,7 @@
 // Pieces that touch swell to meet each other in one smooth surface, as clay does when a seam is rubbed down, also when they hang from different joints.
 import * as THREE from 'three';
 import { clay, noise3, sculpt } from 'claymation/kit';
+import { finished, handled } from './finish.js';
 import { MELT } from './rules.js';
 import { abs, cl, max, min, sm } from './shapes.js';
 
@@ -51,9 +53,9 @@ function swept(geo) {
   const keep = []; for (let i = 0; i < ix.count; i += 3) if (many[root(a[i])] >= CRUMB) keep.push(a[i], a[i + 1], a[i + 2]); if (keep.length) geo.setIndex(keep); return geo;
 }
 
-export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
+export function figure(make, { play = true, shine = 0.2, look = null, big = look ? 0 : 1 } = {}) {
   if (kiln) play = false;
-  const g = new THREE.Group(), all = [], blank = [], skins = new Map(), skin = (s) => { if (!skins.has(s)) skins.set(s, clay(0xffffff, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: s, boil: 0.003, ...look })); return skins.get(s); }, c = new THREE.Color(); let here = g, room = null, space = null;
+  const by = (m) => (big ? finished(m, big) : m), g = new THREE.Group(), all = [], blank = [], seen = [], skins = new Map(), skin = (s) => { if (!skins.has(s)) skins.set(s, by(clay(0xffffff, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: s, boil: 0.003, ...look }))); return skins.get(s); }, c = new THREE.Color(); let here = g, room = null, space = null;
   const out = (p) => (space ? p.map((v, i) => space.at[i] + space.by[i] * v) : p), fit = (f, in_ = space) => { if (!in_ || !f) return f; const { at: [X, Y, Z], by: [p, q, r] } = in_, m = min(p, q, r); return (x, y, z, most) => { const d = f((x - X) / p, (y - Y) / q, (z - Z) / r, most === undefined ? most : most / m); return typeof d === 'number' ? d * m : d; }; }, tint = (f) => { if (!space || !f) return f; const { at: [X, Y, Z], by: [p, q, r], tints } = space; if (!tints.has(f)) tints.set(f, (x, y, z) => f((x - X) / p, (y - Y) / q, (z - Z) / r)); return tints.get(f); };
   const P = {
     g, play,
@@ -63,7 +65,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
     in(o, run) { const leave = P.enter(o); run(); leave(); },
     apart(o, run) { const was = [here, room, space]; here = room = o; space = null; run(); [here, room, space] = was; },
     part(name, at, run) { const [x, y, z] = out(at), o = new THREE.Group(), in_ = new THREE.Group(), was = here; o.name = name; o.position.set(x, y, z); in_.position.set(-x, -y, -z); o.add(in_); was.add(o); here = in_; run(); here = was; return in_; },
-    eye(at, size, color) { if (kiln && !kiln.eyes) return; const e = beads(color); if (kiln?.eyes === 'blank') blank.push([e, out(at), room]); e.position.set(...out(at)); e.scale.set(...(space ? size.map((v, i) => v * space.by[i]) : size)); e.userData.pupil = true; here.add(e); },
+    eye(at, size, color) { if (kiln && !kiln.eyes) return; const e = beads(color); if (kiln?.eyes === 'blank') blank.push([e, out(at), room]); e.position.set(...out(at)); e.scale.set(...(space ? size.map((v, i) => v * space.by[i]) : size)); e.userData.pupil = true; here.add(e); seen.push(out(at)); },
     eyes([x, y, z], size, color) { for (const s of [-1, 1]) P.eye([s * x, y, z], size, color); },
   };
   make(P);
@@ -91,7 +93,7 @@ export function figure(make, { play = true, shine = 0.2, look = null } = {}) {
       const p = geo.attributes.position, n = geo.attributes.normal, h = 0.011; c.set(me.own ? 0xffffff : color);
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), u = n.getX(i) * h, v = n.getY(i) * h, w = n.getZ(i) * h, s = (1 - 0.36 * cl((h - f(x + u, y + v, z + w)) / h) + 0.14 * cl((h + f(x - u, y - v, z - w)) / h)) * (1 + 0.09 * noise3(x * 7, y * 7, z * 7, 5)); if (paint) c.set(paint(x, y, z)); C.setXYZ(i, C.getX(i) * c.r * s, C.getY(i) * c.g * s, C.getZ(i) * c.b * s); }
     }
-    book?.tones.push(C.array.slice()); const mesh = new THREE.Mesh(geo, me.own ? clay(color, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: gloss, boil: 0, ...look }) : skin(gloss)); if (me.take !== undefined) mesh.userData.take = me.take; if (me.glow) { mesh.material.emissive.set(me.glow[0]); mesh.material.emissiveIntensity = me.glow[1]; mesh.name = 'ember'; } into.add(mesh);
+    if (big) handled(geo, seen, big); book?.tones.push(C.array.slice()); const mesh = new THREE.Mesh(geo, me.own ? by(clay(color, { vertexColors: true, detail: 0, prints: 0, tint: 0.25, shine: gloss, boil: 0, ...look })) : skin(gloss)); if (me.take !== undefined) mesh.userData.take = me.take; if (me.glow) { mesh.material.emissive.set(me.glow[0]); mesh.material.emissiveIntensity = me.glow[1]; mesh.name = 'ember'; } into.add(mesh);
   }
   return g;
 }

@@ -2,7 +2,6 @@
 // a click moves a thing across, and a right-click asks what else can be done with it. It is only a picture: game/loot.js picks each move from NetHack's own menus, and after each the
 // picture is drawn again from what NetHack says is where.
 import { arrows } from './focus.js';
-import { hot } from './hot.js';
 import { paint } from './paint.js';
 import { other } from './controls/pointer.js';
 import { SLOTS, pack, slotBox } from '../game/pack.js';
@@ -59,10 +58,10 @@ export class Box {
     for (const side of ['box', 'sack']) { const q = v[side]; this.cloth[side] = place(el('div', 'cloth'), q.rect('hero', { x: -(s[side].width - q.cols) / 2, y: -s[side].hero, w: s[side].width, h: s[side].height })); this.ui.append(this.cloth[side]); }
     if (full) for (const [id, i] of p.sack.worn) this.thing(i, 'sack', v.sack.rect('hero', slotBox(id, cols2)), SLOTS[id][4]);
     for (const side of ['box', 'sack']) for (const l of p[side].loose) this.thing(l.item, side, v[side].rect('grid', l));
-    for (const side of ['box', 'sack']) { const q = v[side], foot = place(el('div', 'bagfoot'), q.rect('grid', { x: 0, y: p[side].rows + 0.2, w: q.cols, h: s[side].label })); this.label[side] = el('p', 'label'); foot.append(this.label[side]); this.ui.append(foot); if (side === 'box') { const row = el('div', 'bagrow'); if (contents.length) row.append(this.button('Take everything', () => this.go({ all: true }), ',')); row.append(this.button('More ways', () => this.go({ list: true }), '#', 'Put in or take out many at once, from a list'), this.button('Close', () => this.go({ close: true }), '\x1b')); foot.append(row); } }
+    for (const side of ['box', 'sack']) { const q = v[side], foot = place(el('div', 'bagfoot'), q.rect('grid', { x: 0, y: p[side].rows + 0.2, w: q.cols, h: s[side].label })); this.label[side] = el('p', 'label'); foot.append(this.label[side]); this.ui.append(foot); if (side === 'box') { const row = el('div', 'bagrow'); if (contents.length) row.append(this.button('Take everything', () => this.go({ all: true }))); row.append(this.button('More ways', () => this.go({ list: true }), 'Put in or take out many at once, from a list'), this.button('Close', () => this.go({ close: true }))); foot.append(row); } }
     this.seen = { box: new Map(inside.map((i) => [i.key, i.text])), sack: new Map(own.map((i) => [i.key, i.it.text])) }; this.say(); if (was) (focus && (this.buttons.get(focus) || [...this.buttons].find(([k]) => k.startsWith(focus.split(':')[0]))?.[1]) || this.el).focus({ preventScroll: true });      // whoever uses the keys stays on the same side
   }
-  button(text, onClick, key, title) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; if (title) b.title = title; return hot(b, key); }
+  button(text, onClick, title) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; if (title) b.title = title; return b; }
   say(side, text, look) {
     const { contents, title, pack: mine } = this.now, n = contents.length, more = this.count ? `How many: ${this.count}` : null;
     for (const s of ['box', 'sack']) { this.label[s].textContent = s === side ? text : more || (s === 'box' ? (n ? `${title}: ${n} thing${n === 1 ? '' : 's'}. Drag one out, or click it.` : `${title} is empty.`) : mine.length ? 'What you have. Drag something over to put it in.' : 'You have nothing.'); paint(this.label[s], s === side && look); }

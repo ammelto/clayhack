@@ -5,7 +5,6 @@ import { paint } from './paint.js';
 import { isChoice } from '../game/spells.js';
 import { Board, canBoard } from './board.js';
 import { Clipboard, canClip } from './clipboard.js';
-import { hot } from './hot.js';
 
 // The commands most games need, first in the list. Everything else follows.
 export const COMMON = 'pray loot chat open close kick force sit offer engrave enhance ride turn monster untrap dip rub tip wipe invoke jump travel terrain overview attributes conduct chronicle vanquished known optionsfull saveoptions help'.split(' ');
@@ -98,7 +97,7 @@ export class Dialogs {
   }
   key(k) { return this.open?.key?.(k) ?? false; }
   // `key` is the one that does the same, for the label on it.
-  button(label, onClick, cls = 'btn', key = '', answering = true) { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return hot(b, key, answering); }
+  button(label, onClick, cls = 'btn') { const b = el('button', cls, label); b.type = 'button'; b.onclick = onClick; return b; }
 
   // made: it is a board with strips of clay on it (board.js), and not a tag.
   menu(ask, box, before = () => {}, made = false) {
@@ -124,8 +123,8 @@ export class Dialogs {
     if (made) {
       const bit = (say, go, main) => { const b = this.button(say, go, `bit${main ? ' main' : ''}`); b.dataset.say = say; return b; }, bits = many ? [bit('None', () => each(false)), bit('All', () => each(true)), bit('Done', done, true)] : [], shut = this.button('', () => say({ picks: null }), 'shut'); shut.setAttribute('aria-label', can ? 'Never mind' : 'Put it away');
       board = new Board({ box, title, list, foot: bits, find, shut, rows: ask.items.filter((i) => rows.has(i.index)).map((i) => ({ e: rows.get(i.index), text: i.text, key: i.pick && can ? i.key || '\u00b7' : '', thing: can && i.pick ? i.thing : null, look: i.look, heading: i.heading, plain: !i.pick || !can, on: () => picked.has(i.index), count: () => (picked.get(i.index) > 0 ? `${picked.get(i.index)} of them` : '') })) }); box.append(foot, shut); foot.append(...bits); board.lay();
-    } else if (many) foot.append(this.button('Done', done, 'btn main', '\r'), this.button('All', () => each(true), 'btn', '.'), this.button('None', () => each(false), 'btn', '-'));
-    if (!made) { foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }), 'btn', '\x1b')); box.append(foot); }
+    } else if (many) foot.append(this.button('Done', done, 'btn main'), this.button('All', () => each(true)), this.button('None', () => each(false)));
+    if (!made) { foot.append(this.button(can ? 'Never mind' : 'Close', () => say({ picks: null }))); box.append(foot); }
     // NetHack's own menu keys: . , all   - \ none   @ ~ the other ones   : find   < > pages   and an item's kind, such as " for amulets.
     const open = { gone: () => board?.gone(), click: made ? () => say({ picks: null }) : undefined, key: (k) => {
       if (document.activeElement === find) { if (k === '\x1b') { find.value = ''; find.oninput(); find.blur(); } return true; }
@@ -142,7 +141,7 @@ export class Dialogs {
   text(ask, box, _, made) {
     const all = ask.lines || ask.items.map((i) => i.text), pre = el('pre', '', ask.lines ? all.join('\n').replace(/^\n+|\s+$/g, '') : null); if (!ask.lines) for (const i of ask.items) pre.append(paint(el(i.heading ? 'b' : 'span', '', i.text), i.look), '\n'); pre.tabIndex = 0; const ok = () => this.answer(ask.lines ? {} : { picks: null });
     let clip = null; if (made) { const page = el('div', 'page'), shut = this.button('', ok, 'shut'), long = Math.max(20, ...all.map((l) => l.length)); shut.setAttribute('aria-label', 'Carry on'); if (ask.title) page.append(el('h2', '', ask.title)); page.append(pre); box.append(page, shut); clip = new Clipboard({ box, page, shut, wide: Math.max(420, Math.min(900, long * 9.2 + 110)), high: Math.min(860, all.length * 22 + (ask.title ? 50 : 0) + 130) }); clip.start(); }
-    else { if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main', ' ')); } const roll = made ? box.querySelector('.page') : pre;
+    else { if (ask.title) box.append(el('h2', '', ask.title)); box.append(pre, el('div', 'foot')); box.lastChild.append(this.button('Carry on', ok, 'btn main')); } const roll = made ? box.querySelector('.page') : pre;
     return { gone: () => clip?.gone(), click: made ? ok : undefined, key: (k) => { if (k === 'j' || k === 'k') roll.scrollBy(0, k === 'j' ? 60 : -60); else if (/^[\r\x1b ]$/.test(k)) ok(); return true; } };
   }
 }

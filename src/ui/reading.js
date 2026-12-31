@@ -4,7 +4,6 @@ import { pageOfWords } from '../game/reading.js';
 import { canDraw } from '../view/icons.js';
 import { ON_FLOOR } from '../game/carvings.js';
 import { breakout, carve, unroll } from '../view/reading.js';
-import { hot } from './hot.js';
 import { el } from './gather.js';
 
 export class Reading {
@@ -23,7 +22,7 @@ export class Reading {
   // A page in place of the plain card, or null if it is not one.
   page(ask, done) {
     const it = canDraw() && pageOfWords(ask); if (!it) return null; this.close();
-    const box = el('section', 'readpage'), leaf = el('div', 'leaf'), roll = el('div', 'roll'), words = el('p', 'unseen', it.words.join('\n').trim()), ok = hot(el('button', 'btn main', 'Carry on'), ' '); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', it.from || 'Something to read'); roll.tabIndex = 0; roll.append(words); ok.type = 'button'; ok.onclick = done;
+    const box = el('section', 'readpage'), leaf = el('div', 'leaf'), roll = el('div', 'roll'), words = el('p', 'unseen', it.words.join('\n').trim()), ok = el('button', 'btn main', 'Carry on'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', it.from || 'Something to read'); roll.tabIndex = 0; roll.append(words); ok.type = 'button'; ok.onclick = done;
     if (it.from) box.append(el('p', 'label', it.from)); leaf.append(roll); box.append(leaf, ok); const plain = (e) => { if (e) console.warn(e); if (!leaf.dataset.made) words.className = 'plain'; };
     // The sheet stays where it is, and only what is written on it goes up and down, under the rolls at its ends. It is made again for a window of another size.
     let turn = 0, size = ''; const make = async () => {
