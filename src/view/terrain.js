@@ -29,7 +29,6 @@ import { doughOf } from './tablet.js';
 import { Pictures, elsewhere, real, soak, useTool, wear, worked } from './worked.js';
 
 // How each of NetHack's passing symbols is shown: which model, and which way it is turned.
-const SOON = 0.12;      // seconds
 const Q8 = Math.PI / 4;
 function effect(t) {
   const s = t.sym, at = (name, turn = 0, more) => ({ spec: { kind: 'effect', name, color: t.color }, turn, ...more });
@@ -190,10 +189,10 @@ export class Terrain {
       if (!s || (r.done && !shoves)) { this.rolling.delete(sq); if (this.shoved.has(sq)) this.shove(sq); }
     }
   }
-  // The camera has gone round the hero: what is in front of a floor now sinks into the slab, and what no longer is comes up again. While it swings round by itself, what is about to be in front goes down already: the clay moves twelve times a second, and would be late.
+  // The camera has gone round the hero: what is in front of a floor now sinks into the slab, and what no longer is comes up again.
   goRound() {
     if (this.stage.stands) return;      // solid clay does not duck
-    const round = Math.abs(Math.sin(this.stage.angle / 2)) > 1e-3, was = this.round; if (!round && !was) return; const { angle, pace } = this.stage, next = pace ? nearOf(angle + pace * SOON) : null, near = round ? nearOf(angle).map((v, i) => Math.max(v, next ? next[i] : 0)) : SOUTH; if (round === was && near.every((v, i) => Math.abs(v - this.near[i]) < 0.004)) return;
+    const round = Math.abs(Math.sin(this.stage.angle / 2)) > 1e-3, was = this.round; if (!round && !was) return; const near = round ? nearOf(this.stage.angle) : SOUTH; if (round === was && near.every((v, i) => Math.abs(v - this.near[i]) < 0.004)) return;
     this.near = near; this.round = round; this.stage.dirty = true; this.slab.facing(near); for (const [sq, c] of this.known) if (!blank(c.terrain) && this.raised(sq)) { if (round !== was) { this.draw(c); this.dress(sq % COLS, Math.floor(sq / COLS)); } this.heave(sq); }
     if (this.perched.size) for (const sq of this.perched) this.perch(sq);
   }

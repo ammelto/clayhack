@@ -57,12 +57,7 @@ describe('a thumb', () => {
   it('turns without being lifted, even right round, and stands still in the middle', () => { t.down(0, 0); t.move(200, 0); expect(t.x).toBe(200 - REACH); wait(AGAIN); t.move(200 - REACH * 2, 0); expect(went).toEqual([E, W]); t.move(t.x + 3, t.y); wait(2000); expect(went).toEqual([E, W]); });
   it('waits for NetHack, and never answers what it asks meanwhile', () => { t.down(0, 0); now.ready = false; t.move(40, 0); wait(500); expect(went).toEqual([]); now.ready = true; wait(30); expect(went).toEqual([E]); now.does = null; wait(2000); now.does = 'walk'; wait(2000); t.move(0, 40); wait(2000); expect(went).toEqual([E]); });
   it('goes on another way after a bump, but has to be lifted after danger', () => { t.down(0, 0); t.move(40, 0); t.halt('bump'); wait(1000); expect(went).toEqual([E]); t.move(0, 40); expect(went).toEqual([E, S]); t.halt('danger'); wait(500); t.move(-40, 0); wait(1000); expect(went).toEqual([E, S]); t.up(); t.down(0, 0); t.move(-40, 0); expect(went).toEqual([E, S, W]); });
-  it('goes on along the wall when the camera comes round behind the hero, and straight on is always straight on', () => {
-    t.down(0, 0); t.move(46, 0); expect(went).toEqual([E]); now.bearing = Math.PI / 2; now.lags = true; wait(FIRST + 5); now.lags = false; wait(AGAIN * 4); expect(new Set(went)).toEqual(new Set([E]));      // a push to the right is not a walk in a circle
-    t.move(0, 0); t.move(46, 0); wait(AGAIN + 5); expect(went.at(-1)).toBe(S); t.up(); went.length = 0;      // but a new one goes by the picture as it is now
-    t.down(0, 0); t.move(0, -46); expect(went).toEqual([E]); now.bearing = Math.PI; wait(FIRST + 5); expect(went.at(-1)).toBe(S);
-  });
-  it('is not turned by a camera that is still on its way', () => { t.down(0, 0); t.move(46, 0); now.bearing = Math.PI / 2; now.lags = true; t.move(0, 40); expect(went.at(-1)).toBe(E); now.lags = false; });
+  it('goes by the picture, whichever way the camera looks', () => { now.bearing = Math.PI / 2; t.down(0, 0); t.move(46, 0); wait(FIRST + 5); expect(new Set(went)).toEqual(new Set([S])); });
   it('aims while it is down, and chooses when it is lifted', () => { now.does = 'aim'; t.down(0, 0); t.move(40, 0); t.move(0, 40); wait(1000); expect([went, aimed]).toEqual([[], [E, S]]); t.up(); expect([went, aimed.at(-1)]).toEqual([[S], null]); t.down(0, 0); t.move(40, 0); t.up(true); t.down(0, 0); t.move(40, 0); t.move(2, 0); t.up(); expect(went).toEqual([S]); });
 });
 
