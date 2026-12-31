@@ -167,6 +167,42 @@
          any.a_int = ledger_no(&(mptr->lev)) + 1;
      add_menu(win, &nul_glyphinfo, &any, 0, 0, ATR_NONE, NO_COLOR,
               buf, MENU_ITEMFLAGS_NONE);
+--- a/src/end.c
++++ b/src/end.c
+@@ -1104,6 +1104,9 @@
+             survive = TRUE;
+         }
+     }
++    /* ClayHack: whoever is asked below sees that nothing is left */
++    if (!survive && !wizard && how <= GENOCIDED && !program_state.panicking)
++        bot();
+     /* explore and wizard modes offer player the option to keep playing */
+     if (!survive && (wizard || discover) && how <= GENOCIDED
+ #ifdef HANGUPHANDLING
+@@ -1112,7 +1115,22 @@
+            accept it more than once if there's no user supplying it */
+         && !(program_state.done_hup && gd.done_seq++ == gh.hero_seq)
+ #endif
+-        && !paranoid_query(ParanoidDie, "Die?")) {
++        && !(wizard ? paranoid_query(ParanoidDie, "Die?")
++                    : y_n("You died.  Keep playing?") != 'y')) {
++        pline("OK, so you don't %s.", (how == CHOKING) ? "choke" : "die");
++        iflags.last_msg = PLNMSG_OK_DONT_DIE;
++        savelife(how);
++        survive = TRUE;
++    }
++
++    /* ClayHack: a normal game may go on in explore mode, for good */
++    if (!survive && !wizard && !discover && how <= GENOCIDED
++#ifdef HANGUPHANDLING
++        && !program_state.done_hup
++#endif
++        && y_n("You died.  Keep playing in practice mode?  This game will no longer"
++               " count for the high scores.") == 'y') {
++        discover = TRUE;
+         pline("OK, so you don't %s.", (how == CHOKING) ? "choke" : "die");
+         iflags.last_msg = PLNMSG_OK_DONT_DIE;
+         savelife(how);
 --- a/src/mail.c
 +++ b/src/mail.c
 @@ -48,11 +48,27 @@
@@ -577,7 +613,19 @@
      init_sound_disp_gamewindows();
  
      /*
-@@ -299,6 +311,11 @@
+@@ -289,7 +301,10 @@
+         if (dorecover(nhfp)) {
+             resuming = TRUE; /* not starting new game */
+             wd_message();
+-            if (discover || wizard) {
++            if (discover) {
++                /* ClayHack: the page keeps the game, as it does any other */
++                (void) delete_savefile();
++            } else if (wizard) {
+                 /* this seems like a candidate for paranoid_confirmation... */
+                 if (y_n("Do you want to keep the save file?") == 'n') {
+                     (void) delete_savefile();
+@@ -299,6 +314,11 @@
                  }
              }
          }
@@ -589,10 +637,11 @@
      }
  
      if (!resuming) {
-@@ -741,12 +758,27 @@
+@@ -740,6 +760,16 @@
+ 
      return buf;
  }
- 
++
 +#ifdef __EMSCRIPTEN__
 +/* ClayHack: the clock alone gives every game begun in the same second the
 +   same dungeon.  Ask the browser for real randomness; a test may set
@@ -602,10 +651,10 @@
 +    return globalThis.crypto.getRandomValues(new Int32Array(1))[0];
 +});
 +#endif
-+
+ 
  unsigned long
  sys_random_seed(void)
- {
+@@ -747,6 +777,11 @@
      unsigned long seed = 0L;
      unsigned long pid = (unsigned long) getpid();
      boolean no_seed = TRUE;
@@ -617,7 +666,7 @@
  #ifdef DEV_RANDOM
      FILE *fptr;
  
-@@ -1027,6 +1059,10 @@
+@@ -1027,6 +1062,10 @@
      SET_CONSTANT("STATUS_FIELD", BL_LEVELDESC)
      SET_CONSTANT("STATUS_FIELD", BL_EXP)
      SET_CONSTANT("STATUS_FIELD", BL_CONDITION)
@@ -628,7 +677,7 @@
      SET_CONSTANT("STATUS_FIELD", MAXBLSTATS)
  
      // text attributes
-@@ -1279,6 +1315,11 @@
+@@ -1279,6 +1318,11 @@
  
      /* instance flags */
      CREATE_GLOBAL(iflags.window_inited, "b");

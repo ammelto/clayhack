@@ -1,6 +1,6 @@
 // The short questions on the tablet: what there is to answer, and where it is written. And the font that the words of the page are in.
 import { describe, expect, it } from 'vitest';
-import { bare, decides, describe as about, offered, plan, spread } from '../src/ui/bench/asking.js';
+import { bare, decides, describe as about, dies, fateful, lives, offered, plan, spread } from '../src/ui/bench/asking.js';
 import { handFont } from '../src/view/hand.js';
 
 const texts = (q) => q.answers.map((a) => a.text), long = (t) => t.length * 0.5, lines = (t, room) => { const out = ['']; for (const w of t.split(' ')) if (long(`${out.at(-1)} ${w}`) > room && out.at(-1)) out.push(w); else out[out.length - 1] = `${out.at(-1)} ${w}`.trim(); return out; };
@@ -13,6 +13,15 @@ describe('a question', () => {
   });
   it('takes a number where there are many', () => { const { next } = about({ kind: 'key', query: 'Drop them?', choices: 'yn#aq' }).keyed('3'); expect(next.typing.first).toBe('3'); expect(next.typing.say('12')).toEqual({ key: '#', count: 12 }); expect(next.typing.say('0')).toEqual({ key: 'n' }); });
   it('is answered in the dungeon where that is what it is about', () => { expect(about({ kind: 'key', query: 'In what direction?' }).through).toBe(true); expect(about({ kind: 'position' }).keyed('\r')).toEqual({ key: '.' }); expect(about({ kind: 'menu' })).toBe(null); });
+  it('says how to point, and offers only the ways that no arrow shows', () => {
+    const q = about({ kind: 'key', query: 'In what direction?' }); expect(q.title).toMatch(/^Which way\?.*arrow/); expect(texts(q)).toEqual(['Myself', 'Ceiling', 'Floor', 'Never mind']);
+    const dig = about({ kind: 'key', query: 'In what direction do you want to dig? [hl> or .]' }); expect(dig.title).toMatch(/dig/); expect(texts(dig)).not.toContain('Ceiling'); expect(texts(dig)).toContain('Floor');
+  });
+  it('knows a death, and who goes on living', () => {
+    const first = { kind: 'key', query: 'You died.  Keep playing in practice mode?  This game will no longer count for the high scores.' }, again = { kind: 'key', query: 'You died.  Keep playing?' }, debug = { kind: 'key', query: 'Die? [yn]' };
+    for (const ask of [first, again]) { expect(fateful(ask)).toBe(true); expect(dies(ask)).toBe(true); expect(lives(ask, { key: 'y' })).toBe(true); expect(lives(ask, { key: 'n' })).toBe(false); expect(lives(ask, { key: '\x1b' })).toBe(false); }
+    expect(fateful(debug)).toBe(false); expect(dies(debug)).toBe(true); expect(lives(debug, { key: 'n' })).toBe(true); expect(lives(debug, { key: 'y' })).toBe(false); expect(dies({ kind: 'key', query: 'Really attack?' })).toBe(false); expect(lives({ kind: 'key', query: 'Really attack?' }, { key: 'y' })).toBe(false);
+  });
   it('fits on the tablet, and leaves out the letters of the bag before anything else', () => {
     const q = about({ kind: 'key', query: 'What do you want to wield? [a-zA-Z or ?*]' }); for (const room of [9, 14, 22]) { const p = plan(q, { room, rows: 3, long, lines }); for (const a of p.answers) { expect(a.x + a.w).toBeLessThanOrEqual(room + 1e-9); expect(a.letter).toBe(false); } expect(texts(p)).toContain('Never mind'); expect(new Set(p.answers.map((a) => `${a.x} ${a.row}`)).size).toBe(p.answers.length); }
     const short = plan(about({ kind: 'key', query: 'What do you want to read? [ab]' }), { room: 30, rows: 3, long, lines }); expect(texts(short)).toEqual(['a', 'b', 'Never mind']); expect(short.rows).toBeLessThanOrEqual(3);

@@ -13,9 +13,10 @@ import { HARD } from './sculpture/room/worth.js';
 import { View, near } from './sculpture/view.js';
 import { handOf } from './sculptor.js';
 import { knows, turn, warm } from './warm.js';
+import { SIDE, Slump, slumped } from './slump.js';
 
 const prop = (name) => (/^hand-/.test(name) ? handOf(name) : { kind: 'prop', name }), PROPS = { kiln: 'shop-kiln', door: 'shop-kiln-door', logs: 'shop-logs', pinch: 'hand-pinch' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
-const TAKE = 1.9, SHUT = 2.5, FIRE = 2.4, OPEN = 0.5, SHOW = 1.7, LOOK = 2, SET = 2.3, PLAIN = 1.4, SLOW = 9, FALL = 9;      // how long each part takes, in seconds: out of the dungeon, into the kiln, the fire at least, the door, a look at what came of it, a look at the whole sculpture, the hero, or without them the way in. SLOW: how long the fire waits for the towns on the floors. FALL: how fast things fall
+const TAKE = 1.9, DRAWN = 0.55, SHUT = 2.5, FIRE = 2.4, OPEN = 0.5, SHOW = 1.7, LOOK = 2, SET = 2.3, PLAIN = 1.4, SLOW = 9, FALL = 9;      // how long each part takes, in seconds: out of the dungeon, longer by DRAWN for whoever lies there and is drawn up straight first, into the kiln, the fire at least, the door, a look at what came of it, a look at the whole sculpture, the hero, or without them the way in. SLOW: how long the fire waits for the towns on the floors. FALL: how fast things fall
 const IN = [0, 1.02, 2.95], TALL = 0.95, DOOR = { off: [-3.6, 0, 2.2, 0.35, 0], on: [0, 0.62, 2.62, 0, 0.22] };      // where one stands in the kiln, and how high they are there; the door: x, y, z, how it is turned, and how it leans
 const FIRST = [0.42, 0.36];      // how the sculpture is first seen: how far round, and how far from above
 const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t - from) / long), ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k, over = (k) => (k >= 1 ? 1 : 1 - (1 - k) ** 3 * Math.cos(k * 7));      // over: up a little too far, and back
@@ -25,9 +26,9 @@ export class Ending extends View {
   warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`), 'shop-window', 'shop-window-night']) shelf.get(prop(n)); prepare(kilnCorner()); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
-  // the dungeon any more. done: called once the acting is over, or failed, with what went wrong.
-  play(game, { hero = null, at = { x: 0, z: 0 }, stood = {}, sound = () => {}, clear = () => {}, done = () => {}, failed = console.error } = {}) {
-    this.close(); this.bits = this.burst = null; Object.assign(this, { game, me: hero, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
+  // the dungeon any more. limp: they lie there, dead (slump.js). done: called once the acting is over, or failed, with what went wrong.
+  play(game, { hero = null, limp = false, at = { x: 0, z: 0 }, stood = {}, sound = () => {}, clear = () => {}, done = () => {}, failed = console.error } = {}) {
+    this.close(); this.bits = this.burst = null; Object.assign(this, { game, me: hero, limp, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
     all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (!hero || how === 'quit' || how === 'going') { this.start(false); return; } if (this.attempt(() => this.make(false))) this.out(); });
   }
   close() { this.run = null; this.playing = this.stage.awake = false; this.leave(); this.act = this.posed = this.made = null; if (!this.on) this.stage.lend(null); super.close(); }
@@ -38,13 +39,13 @@ export class Ending extends View {
 
   // ---- out of the dungeon, on the stage of the game ----
   out() {
-    this.stage.awake = true; const { me, spotAt: at, stood } = this, b = new THREE.Box3().setFromObject(me), g = (this.taking = new THREE.Group()); this.high = Math.max(0.2, b.max.y); this.born = null; g.position.set(at.x + (stood.x || 0), 0, at.z + (stood.z || 0)); this.body = new THREE.Group(); this.body.rotation.y = stood.turn || 0; this.body.add(me); g.add(this.body); this.grip = this.hand('pinch', 1, g, 0.8); this.stage.scene.add(g); this.stage.dirty = true;
+    this.stage.awake = true; const { me, spotAt: at, stood } = this, b = new THREE.Box3().setFromObject(me), g = (this.taking = new THREE.Group()); this.high = Math.max(0.2, b.max.y); this.born = null; g.position.set(at.x + (stood.x || 0), 0, at.z + (stood.z || 0)); this.body = new THREE.Group(); this.body.rotation.y = stood.turn || 0; this.body.add(me); g.add(this.body); this.grip = this.hand('pinch', 1, g, 0.8); this.stage.scene.add(g); this.slump = this.limp ? Slump.on(me, { seed: 1 }) : null; this.slump?.pose(slumped(1)); this.stage.dirty = true;
   }
   take() {
-    this.born ??= this.stage.time; const t = this.stage.time - this.born, come = ease(part(t, 0, 0.7)), up = part(t, 0.95, 0.85) ** 2, y = this.stood.y || 0, nip = part(t, 0.7, 0.12); this.grip.visible = true; this.grip.position.y = y + this.high * 0.97 + (1 - come) * 7 + up * 9; this.body.position.y = y + up * 9; this.body.scale.set(1 - 0.06 * nip, 1 + 0.08 * nip * (1 + 2 * up), 1 - 0.06 * nip); this.body.rotation.z = 0.1 * Math.sin(t * 9) * part(t, 0.95, 0.3) * (1 - up);
-    this.hear('squelch', 60, t, 0.72); this.hear('swoosh', 70, t, 1); this.stage.renderer.toneMappingExposure = 1 - part(t, 1.45, TAKE - 1.45); this.stage.stale = false; this.stage.dirty = true; if (t >= TAKE) { this.leave(); this.start(false); }
+    this.born ??= this.stage.time; const t = this.stage.time - this.born, come = ease(part(t, 0, 0.7)), more = this.slump ? DRAWN : 0, lies = this.slump ? 1 - ease(part(t, 0.85, 0.75)) : 0, reach = this.high * 0.97 * (1 - 0.5 * lies), ahead = 0.3 * this.high * lies, yaw = (this.stood.turn || 0) + SIDE, up = part(t, 0.95 + more, 0.85) ** 2, y = this.stood.y || 0, nip = part(t, 0.7, 0.12); this.grip.visible = true; this.slump?.pose(slumped(lies)); this.grip.position.set(Math.sin(yaw) * ahead, y + reach + (1 - come) * 7 + up * 9, Math.cos(yaw) * ahead); this.body.position.y = y + up * 9; this.body.scale.set(1 - 0.06 * nip, 1 + 0.08 * nip * (1 + 2 * up), 1 - 0.06 * nip); this.body.rotation.z = 0.1 * Math.sin(t * 9) * part(t, 0.95 + more, 0.3) * (1 - up);
+    this.hear('squelch', 60, t, 0.72); this.hear('swoosh', 70, t, 1 + more); this.stage.renderer.toneMappingExposure = 1 - part(t, 1.45 + more, TAKE - 1.45); this.stage.stale = false; this.stage.dirty = true; if (t >= TAKE + more) { this.leave(); this.start(false); }
   }
-  leave() { if (!this.taking) return; this.taking.removeFromParent(); this.body?.remove(this.me); this.taking = null; }
+  leave() { if (!this.taking) return; this.slump?.end(); this.slump = null; this.taking.removeFromParent(); this.body?.remove(this.me); this.taking = null; }
 
   // ---- in the clay class (plinth.js) ----
   // If the sculpture can't be made, the player must not be left with nothing to press.

@@ -1104,6 +1104,9 @@ done(int how)
             survive = TRUE;
         }
     }
+    /* ClayHack: whoever is asked below sees that nothing is left */
+    if (!survive && !wizard && how <= GENOCIDED && !program_state.panicking)
+        bot();
     /* explore and wizard modes offer player the option to keep playing */
     if (!survive && (wizard || discover) && how <= GENOCIDED
 #ifdef HANGUPHANDLING
@@ -1112,7 +1115,22 @@ done(int how)
            accept it more than once if there's no user supplying it */
         && !(program_state.done_hup && gd.done_seq++ == gh.hero_seq)
 #endif
-        && !paranoid_query(ParanoidDie, "Die?")) {
+        && !(wizard ? paranoid_query(ParanoidDie, "Die?")
+                    : y_n("You died.  Keep playing?") != 'y')) {
+        pline("OK, so you don't %s.", (how == CHOKING) ? "choke" : "die");
+        iflags.last_msg = PLNMSG_OK_DONT_DIE;
+        savelife(how);
+        survive = TRUE;
+    }
+
+    /* ClayHack: a normal game may go on in explore mode, for good */
+    if (!survive && !wizard && !discover && how <= GENOCIDED
+#ifdef HANGUPHANDLING
+        && !program_state.done_hup
+#endif
+        && y_n("You died.  Keep playing in practice mode?  This game will no longer"
+               " count for the high scores.") == 'y') {
+        discover = TRUE;
         pline("OK, so you don't %s.", (how == CHOKING) ? "choke" : "die");
         iflags.last_msg = PLNMSG_OK_DONT_DIE;
         savelife(how);

@@ -19,6 +19,8 @@ import { gaitOf } from './memory.js';
 import { Missiles, THROW } from './missiles.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 import { MOST, RUSH, lasts, pocket, trip } from './pocket.js';
+import { FALLS, LIES, RISES, Slump, raised, slumped } from './slump.js';
+import { Ways } from './ways.js';
 
 const LAST = { move: 0.25, attack: 0.5, die: 0.55, beat: 0.09, enter: 5 / 12 };      // seconds each kind of cue takes
 const GAP = { move: 0.17, attack: 0.36, die: 0.3, beat: 0.09, enter: 0.08 };        // and how long until the next step
@@ -41,6 +43,7 @@ class Actor {
   constructor(who, scene, blows = [], gear = null, level = 1, kin = null) {
     this.who = who; this.blows = blows; this.gear = gear; this.level = level; this.kin = kin; this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); scene.add(this.group); this.group.userData.alive = true;
     this.from = new THREE.Vector2(who.x, who.y); this.to = this.from.clone(); this.seen = this.from.clone(); this.facing = this.yaw = who.hero ? 0.35 : 0.2; this.acts = []; this.soles = []; this.lead = 1; this.aside = this.interest = 0; this.phase = Math.random() * 9;
+    this.high = 1; this.set = false;      // high: how much of the way up whoever flies is. set: they stand still, as solid clay
     this.dress(who);
   }
   // cause: why they have another shape now, if they have (director.js).
@@ -133,7 +136,7 @@ export class Actors {
   constructor(stage, terrain) {
     this.stage = stage; this.terrain = terrain; if (terrain.crew) terrain.crew.hero = () => this.all.get(HERO)?.to; if (terrain.crew) terrain.crew.others = () => [...this.all.values()].map((a) => a.to).filter((at) => terrain.clay(at.x, at.y) > 0); this.all = new Map(); this.leaving = new Set(); this.queue = []; this.wait = 0; this.now = 0;
     stage.onPose.push((t) => this.pose(t)); this.onStep = null;
-    this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker);
+    this.marker = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a })); this.marker.visible = false; stage.scene.add(this.marker); this.ways = new Ways(stage, terrain); this.ways.tall = (x, y) => this.tall(x, y);
     this.kin = () => null;      // the race, gender and alignment of the hero, as they are now (kinOf in game/roles.js)
     this.gear = null; this.level = 1; this.hidden = null; this.pockets = new Set(); this.bits = new Set(); for (const b of BITS) shelf.get(bit(b)); this.missiles = new Missiles(this); this.onCue = () => {};      // told about everything but the map as its moment comes, for sounds and announcements
   }
@@ -142,10 +145,13 @@ export class Actors {
   get scene() { return this.terrain.scene || this.stage.scene; }
 
   // Whoever was still being formed is done too: the player has gone on.
-  play(steps) { while (this.queue.length) this.step(this.queue.shift(), true); for (const a of this.all.values()) a.formed(); this.queue.push(...steps); this.wait = this.now; this.advance(); }
+  play(steps) { if (this.held) { this.queue.push(...steps); return; } while (this.queue.length) this.step(this.queue.shift(), true); for (const a of this.all.values()) a.formed(); this.queue.push(...steps); this.wait = this.now; this.advance(); }
+  // While the hero comes back to life nothing else happens yet: what the game has done meanwhile waits, and is then seen from the start.
+  get held() { return !!this.stage.returns || (!!this.death && !this.death.down); }
   finish() { while (this.queue.length) this.step(this.queue.shift(), true); this.missiles.finish(); }
 
   advance() {
+    if (this.held) { this.wait = this.now; return; }
     while (this.queue.length && this.now >= this.wait - 1e-6) {
       if (this.unmade(this.queue)) return;
       const step = this.queue.shift(), dur = this.step(step, false);
@@ -168,7 +174,7 @@ export class Actors {
       if (c.do !== 'cell') this.onCue(c, hurry);
       const a = this.all.get(c.key);
       switch (c.do) {
-        case 'reset': { this.missiles.finish(); const kept = this.terrain.leave(c.place); if (kept) { kept.actors = [...this.all.values()]; kept.hero = this.all.get(HERO) || null; for (const x of kept.actors) this.still(x); } else for (const x of this.all.values()) x.away(); this.all.clear(); for (const x of this.leaving) x.away(); this.leaving.clear(); for (const b of this.bits) this.scene.remove(b.o); this.bits.clear(); for (const p of this.pockets) this.empty(p); this.terrain.reset(c.place); this.fresh = true; break; }
+        case 'reset': { if (this.death) { this.death.body?.end(); this.death.body = this.death.me = null; } this.missiles.finish(); const kept = this.terrain.leave(c.place); if (kept) { kept.actors = [...this.all.values()]; kept.hero = this.all.get(HERO) || null; for (const x of kept.actors) this.still(x); } else for (const x of this.all.values()) x.away(); this.all.clear(); for (const x of this.leaving) x.away(); this.leaving.clear(); for (const b of this.bits) this.scene.remove(b.o); this.bits.clear(); for (const p of this.pockets) this.empty(p); this.terrain.reset(c.place); this.fresh = true; break; }
         case 'cell': if (this.missiles.passes(c) || this.missiles.keep(c)) break; this.missiles.clear(c.cell); this.terrain.set(c.cell, hurry ? null : c.fly, c.ends ? null : c.landed); break;      // ends: missiles.js has seen to its dent
         case 'throw': if (hurry) this.missiles.skip(c); else hold = Math.max(hold, this.missiles.start(c)); break;
         case 'level': this.terrain.enter(c.style ?? this.terrain.style, c.name); break;
@@ -177,6 +183,7 @@ export class Actors {
         case 'enter': { let n = this.all.get(c.who.key); if (n) { n.dress(c.who); this.put(n, c.who.x, c.who.y); } else { n = new Actor(c.who, this.scene, this.terrain.memory.blows(c.who.key), c.who.key === HERO ? this.gear : null, this.level, () => this.kin()); this.all.set(c.who.key, n); } if (c.who.key === HERO) { n.dress(c.who, this.gear); this.follow(n, this.fresh); } else this.meet(c.who); break; }
         case 'change': { const n = this.all.get(c.who.key); n?.dress(c.who, n.gear, c.cause); turns(c.who.key, c.cause); break; }
         case 'move': {
+          if (c.key === HERO && this.death && !this.death.down) { const { next } = this.death; this.revive(); next?.(); }
           const m = this.all.get(c.key) || new Actor({ ...c.who, x: c.from.x, y: c.from.y }, this.scene, this.terrain.memory.blows(c.key), null, this.level, () => this.kin()); this.all.set(c.key, m); m.dress(c.who, m.gear, c.cause); turns(c.key, c.cause);
           m.finish(this.terrain); this.rush(m, c.far); m.face(c.to.x - c.from.x, c.to.y - c.from.y);
           if (c.far) this.put(m, c.to.x, c.to.y); else { // Carry on from where it is seen, unless it has fallen behind: then from the last square, not through walls.
@@ -271,12 +278,14 @@ export class Actors {
   follow(a, jump) { this.stage.look(a.to.x, a.to.y, jump); }
   // The ring that shows where the hero is aiming. The camera goes along, and comes back when it is over.
   // Takes somebody off the map, just as they stand there, for a hand to carry away (view/ending.js). Nobody is left behind.
-  lift(key) { const a = this.all.get(key); if (!a) return null; a.formed(); this.all.delete(key); a.group.removeFromParent(); return a; }
+  lift(key) { const a = this.all.get(key); if (!a) return null; if (key === HERO) this.revive(); a.formed(); this.all.delete(key); a.group.removeFromParent(); return a; }
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // The ring on the square beside the hero where a step, a kick or a throw would go: a gamepad's stick, or a thumb, points there. step: 0 to 7, clockwise from straight on, or null. up: which way straight on is on the map, or it goes by the picture.
   point(step, up = null) { this.pointed = step === null ? null : { step, up }; if (step === null) { this.stage.kept = null; if (!this.aiming) this.marker.visible = false; } this.stage.dirty = true; }
-  ahead(a) { const { step, up } = this.pointed, [dx, dy] = DELTA[(step + (up ?? this.stage.hold(step) ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  ahead(a) { const { step, up } = this.pointed, [dx, dy] = DELTA[(step + (up ?? this.stage.hold(step) ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming && !this.ways.on; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  // The same as one of the eight ways on the map, for the arrows (ways.js).
+  get way() { const p = this.pointed; return p ? (p.step + (p.up ?? this.stage.hold(p.step) ?? 0)) % 8 : null; }
   // How high whoever stands on a square is, or 0, for a click on them.
   tall(x, y) { let most = 0; for (const a of this.all.values()) if (a.to.x === x && a.to.y === y && !this.hidden?.has(a.who.key)) most = Math.max(most, 0.95 * Math.min(1.35, SIZE[a.who.size] ?? 1) + (a.who.steed ? 0.35 : 0) + (a.aloft ? 0.32 : 0)); return most; }
 
@@ -290,10 +299,26 @@ export class Actors {
     }
   }
 
+  // The hero dies: once whatever did it has been seen, they sink down where they stand, and then done() is called, once. They stay down until they rise(), or are taken away. begun: called as they begin to. Whoever is still coming up from the last time is let up first.
+  slump(done, begun = () => {}) { const d = this.death; if (d && !d.down && !this.stage.calm) { d.next = () => this.slump(done, begun); return; } this.revive(); this.death = { begun, done, start: null, since: this.now, down: true, p: 0, body: null, me: null }; this.stage.dirty = true; }
+  // after: in how many seconds. Whoever goes somewhere before that is up at once.
+  rise(after = 0) { const d = this.death; if (!d) return; if (d.start === null) { this.revive(); return; } d.down = false; d.start = this.now + after; }
+  // At once: whoever lay there stands again.
+  revive() { const d = this.death; this.death = null; d?.body?.end(); this.stage.dirty = true; }
+  // The hero's body as it was sculpted, standing up, for whoever takes it away.
+  model() { const a = this.all.get(HERO), d = this.death; if (!a) return null; d?.body?.end(); a.settle(); const c = a.me?.clone() || null; if (d) { d.body = d.me = null; this.dying(a, this.now); } return c; }
+  dying(a, now) {
+    const d = this.death, { calm } = this.stage; if (d.start === null) { if (d.down && !calm && now - d.since < 3 && (this.queue.length || a.acts.length || this.missiles.busy)) return; d.start = now; if (d.down) d.begun(); }
+    if (d.me !== a.me) { d.body?.end(); a.formed(); a.settle(); d.me = a.me; d.body = a.me && !a.who.steed ? Slump.on(a.me, { seed: a.phase }) : null; }      // whoever rides has the horse to hold them
+    const t = now - d.start, p = calm ? 1 : Math.max(0, Math.min(1, t / (d.down ? FALLS : RISES))); if (!d.down && p >= 1) { this.revive(); d.next?.(); return; } if (!d.down || !a.set) d.body?.pose(d.down ? slumped(p) : raised(p), t);
+    if (d.down && d.done && (calm || t >= FALLS + LIES)) { const { done } = d; d.done = null; done(); }
+  }
+
   // Twelve times a second, put everyone in their next pose.
   pose(now) {
     this.now = now; this.advance(); this.giveWay(now); this.poseBits(now);
     for (const a of [...this.all.values(), ...this.leaving]) {
+      const set = this.sets(a, now); if (set && a.set) { if (a.who.key === HERO && this.death) this.dying(a, now); continue; }      // solid clay, and just as it was
       const swims = a.who.letter === ';', crawls = !a.aloft && gaitOf(a.who) === 'belly', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, aims = null, much = 0, going = null, unseen = false, thud = 1;
       a.acts = a.acts.filter((k) => {
         if (k.over) return false; k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
@@ -313,19 +338,21 @@ export class Actors {
         return false;
       });
       if (a.gone) { this.terrain.release(a.to.x, a.to.y, a); a.away(); this.leaving.delete(a); continue; }
-      a.seen.set(x, z); const hero = a.who.key === HERO, under = this.terrain.under(a.to.x, a.to.y), here = under || a.acts.find((k) => k.kind === 'pocket')?.p || null, look = hero && a.regard(now, under, this.stage.calm); a.share(here);
+      a.seen.set(x, z); const hero = a.who.key === HERO, under = this.terrain.under(a.to.x, a.to.y), here = under || a.acts.find((k) => k.kind === 'pocket')?.p || null, look = hero && !this.death && a.regard(now, under, this.stage.calm); a.share(here);
       if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
-      if (a.aloft) y += (0.32 + 0.05 * Math.sin(now * 2.4)) * (1 - (a.down || 0));
-      const still = a.fallen ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
+      if (a.aloft) { const to = set || (hero && this.death?.down && this.death.start !== null) ? 0 : 1; a.high = this.stage.calm ? to : a.high + Math.max(-0.34, Math.min(0.34, to - a.high)); base += (1 - a.high) * this.terrain.height(a.to.x, a.to.y, swims); y += (0.32 + 0.05 * Math.sin(now * 2.4)) * (1 - (a.down || 0)) * a.high; } a.set = set && (!a.aloft || !a.high);
+      if (hero && this.death) this.dying(a, now); const limp = hero && !!this.death?.body, still = a.fallen || limp ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0 || set, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
       if (hero && this.stage.following && !this.stage.wake.length) a.facing = Math.PI + this.stage.angleGoal;      // whoever has not gone anywhere yet looks the way the camera does behind them
       a.group.visible = !unseen && !this.hidden?.has(a.who.key);
       a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
-      this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
-      if (hero) { this.stage.torch.position.set(x, 2.1, z + 0.9); if (this.pointed) this.ahead(a); }
+      if (!limp) this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
+      if (hero) { this.stage.torch.position.set(x, 2.1, z + 0.9); this.ways.pose(a.to, this.way); if (this.pointed) this.ahead(a); }
     }
     this.posePockets(now); this.missiles.pose(now);
   }
+  // Whether somebody is only a figure of clay by now, which nobody imagines moving: whatever they were doing they have done. Whoever floats is set down, since clay does not stay up by itself. The hero falls first.
+  sets(a, now) { if (a.acts.length || a.fallen || !this.stage.solid?.(a.to.x, a.to.y)) return false; const d = this.death; return a.who.key !== HERO || !!(d?.down && d.start !== null && (this.stage.calm || now - d.start > FALLS)); }
   // Puts the feet where they belong, now that the body is in its pose. `going`: how far through a step it is, or null.
   stance(a, here, floor, going) {
     if (a.fallen || !a.me) return; if (a.aloft) { a.stands = null; a.legs?.rest(); return; }

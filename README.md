@@ -20,14 +20,15 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 
 ## What is here
 
-- Every role, race, gender and alignment NetHack allows, plus its practice (explore) mode.
-- A tutorial of our own, two short levels that show how ClayHack is played, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
+- Every role, race, gender and alignment NetHack allows. Whoever dies may keep playing in practice (explore) mode, but then the game does not count for the high scores.
+- A tutorial of our own at the start of every game, unless it is switched off in the settings: two short levels that show how ClayHack is played, with a portal beside the start that skips them, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
 - A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
+- When NetHack asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way with a thumb or a stick (`src/view/ways.js`).
 - Step onto a pile and a copy of that very tile slides in at the side, with everything on it: click what you want, or take everything at once. A chest in the pile opens from there too.
 - A shop counter in clay for paying: what you owe lies on it with its prices, and one click pays for all of it, or for what you picked.
 - What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
@@ -233,6 +234,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - A blow leaves a dent where it lands. `src/view/aim.js` picks a spot on the body and solves the arm backwards from it, so that the blade, fist or
   teeth are there as it lands. `src/models/bodies/dented.js` presses the clay in: a cut, a stab, a dent, claws or teeth. `memory.js` keeps the dents of each creature.
   Whoever dies falls into the very pose of their corpse (`src/models/bodies/laid.js`), which has the same dents. Whoever leaves no corpse sinks into the floor. The hero is not dented.
+  The hero slumps over instead (`src/view/slump.js`), and the dream blows away from where they lie, out past the edge of the map (`src/view/waking.js`). It leaves the clay as it is on the table: the daylight and the dough of the map (`doughOf` in
+  `src/view/tablet.js`), and no lamps. While the edge is on its way the place is drawn twice, once each way. What the dream has left is solid clay and stands still: creatures (`sets` in `src/view/actors.js`), traps and fountains, flames, water and the finger marks (`Halt` in `src/view/waking.js`), and the walls, which do not duck for the camera. All of it, and whatever the game does next (`held` in `src/view/actors.js`), waits until the dream is back and the hero stands. Only then comes the question whether to keep playing: if so, the dream comes in again from all sides as a fog, and the hero is pushed up as it
+  gets to them; if not, the sculptor's hand draws the figure up straight and takes it to the kiln (`src/view/ending.js`).
 - What is thrown, shot or kicked goes all the way from the hand to where it ends. `src/game/throws.js` finds it in what NetHack shows, one square after another, and tells it as one flight.
   `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
   Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
@@ -411,6 +415,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `test/browser-pile.js` does so for piles, shops and things to read: `await p.pile(['3 potions of healing', 'chest'])`, `await p.shop()`, `await p.grave()`, `await p.dust('Elbereth')`.
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
+- `test/browser-death.js` has the hero die, and `film()` lays a row of small pictures of it over the page. `test/browser-ways.js` starts a game that asks for a direction.
 - `test/browser-ending.js` ends such a game: `await h.start(); await h.tour('2', '3'); await h.quit()`, or `await h.shown('died', { xl: 4 })`, `'escaped'` or `'ascended'` for an ending with everything in it. The hands by themselves are in `gallery.html?show=hands`.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
@@ -441,6 +446,7 @@ No game rules. [clayhack.patch](clayhack.patch) has it all:
   alignment and luck, which artifacts exist, which creatures are gone) is told to the page, so that it can be made again for a shared link. `clay_arrive()` and `clay_build()` in `winshim.c` do that.
 - `sys/libnh/libnhmain.c`: messages go to the message window; expose the input state, and whether the game is over; seed from real randomness (the
   clock alone gave every game begun in the same second the same dungeon).
+- `src/end.c`: a hero who dies in a normal game may go on in explore mode, which was only offered to those who had begun in it. `sys/libnh/libnhmain.c` does not ask whether to keep the save file of such a game, as the page keeps it.
 - `src/dungeon.c`: the list of levels shown at the end says which level each line is about, as the `#overview` menu does.
 - `src/mail.c`: a browser has no mailbox, so the mail daemon brings NetHack's own joke letters now and then, as it does
   under MS-DOS. The `mail` option turns it off.

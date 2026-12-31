@@ -301,7 +301,10 @@ nhmain(int argc, char *argv[])
         if (dorecover(nhfp)) {
             resuming = TRUE; /* not starting new game */
             wd_message();
-            if (discover || wizard) {
+            if (discover) {
+                /* ClayHack: the page keeps the game, as it does any other */
+                (void) delete_savefile();
+            } else if (wizard) {
                 /* this seems like a candidate for paranoid_confirmation... */
                 if (y_n("Do you want to keep the save file?") == 'n') {
                     (void) delete_savefile();

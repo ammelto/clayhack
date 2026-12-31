@@ -8,6 +8,8 @@ import { Dream, LAMP } from './dream.js';
 import { Dial, HEAD, IN, NUDGE, OUT, SLAB, closeAt, dreamAt, part, tiltAt } from './zoom.js';
 import { FOV, GLIDE, OFF, facingOf, fovAt, lensAt, place } from './rigs.js';
 import { Heat } from './heat.js';
+import { edgeAt, Halt, INWARD, OUTWARD, TABLE, Waking, awake } from './waking.js';
+import { real } from './worked.js';
 
 export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
@@ -31,7 +33,7 @@ export class Stage {
     this.at = new THREE.Vector3(); this.goal = new THREE.Vector3(); this.dial = new Dial(); this.play = 1; this.lead = null; this.covered = false; this.room = this.roomGoal = 0; this.time = 0; this.frame = -1; this.onPose = []; this.onFrame = []; this.dirty = true; this.stale = false; this.dark = 1; this.shot = null;      // shot: whoever has taken the camera over for a while (passage.js), with step(dt) and place(camera). They may have lamps to see to as well: light(frame), what is in the middle of the picture (mid), and what the lamps are for (lit, fires)
     this.following = false; this.close = 0; this.angle = this.angleGoal = this.tip = this.tipGoal = this.pace = 0; this.trailing = false; this.wake = []; this.backs = 0; this.rest = this.kept = null;      // play: where the dial was last at rest in the game. lead(dt): the map, while it has the dial. covered: it hides all there is. following: the camera goes along right behind the hero, or is on its way there. close: how far on that way it is. angle, tip: how far it is round the hero, and up or down, from where it is as a rule. trailing: it is coming round by itself, and pace: how fast. wake: the last two ways the hero went, as where the camera would be for each. backs: how many steps they have just taken towards it. rest: where it was before it followed them. kept: the last step the player asked for
     this.lens = clayLens(r, this.scene, this.camera, lensAt(0));
-    this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.awake = false;      // awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
+    this.heat = new Heat(this.camera); this.lens.composer.insertPass(this.heat, 1); this.dream = new Dream(); this.lens.composer.insertPass(this.dream, 2); this.waking = new Waking(this.camera, (target) => this.really(() => { r.setRenderTarget(target); r.render(this.scene, this.camera); })); this.lens.composer.insertPass(this.waking, 3); this.halt = new Halt(); this.awake = this.spent = false; this.gone = 0; this.heart = new THREE.Vector3();      // spent: the hero is dead, and from their heart on the dream blows away, all over the map (waking.js); gone is how much of it has, from 0 to 1. awake: the sculptor has stopped imagining, though the dungeon is still there (ending.js)
     const calm = matchMedia('(prefers-reduced-motion: reduce)'), settle = () => { this.calm = calm.matches; this.heat.strength = this.calm ? 0.25 : 1; this.mood(this.flags || []); }; calm.addEventListener('change', settle); settle();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     this.stats = { ms: 0 };
@@ -63,6 +65,18 @@ export class Stage {
   air() { this.dream.air({ night: this.scene.background, wet: this.wet, blind: (this.flags || []).includes('blind'), dizzy: this.dizzy, day: this.day }); }
   // In the imagination the lamps are other ones too: the sun is lower, the hero's own light is stronger, and the light from behind draws the edges (dream.js).
   dim() { const { key, fill, rim } = this.set, k = this.dream.amount * (this.day ? 0.4 : 1), l = this.sun; key.intensity = this.bright * (1 - 0.2 * k); fill.intensity = l.soft * (1 - 0.18 * k); rim.intensity = l.rim * (1 + 0.3 * k); }
+  // The place as it is when nobody dreams it, for as long as draw() takes.
+  really(draw) { this.halt.hold(() => awake({ scene: this.scene, set: this.set, lamps: [this.torch, ...this.lamps], clay: real.uReal }, draw), this.shot?.dry ? 0 : this.frame, boil); }
+  // Whether the dream is on its way back. Until it is there nothing in the game goes on.
+  get returns() { return !this.spent && this.gone > 0; }
+  // Whether the dream has left a place, or is not all back yet: there everything is solid clay, and stands still.
+  solid(x, z) { return this.gone >= 1 || this.returns || (this.gone > 0 && Math.min(Math.hypot(x - this.heart.x, z - this.heart.z), this.far) < edgeAt(this.gone, this.far)); }
+  // Whether the walls stay as they are, wherever the camera goes: from when the hero falls until the dream is back.
+  get stands() { return this.spent || this.gone > 0; }
+  get far() { return Math.max(10, this.reach || 0); }
+  // The dream is there at once, or gone.
+  dreaming(on) { this.spent = !on; this.gone = on ? 0 : 1; if (on) this.halt.off(); else this.halt.on(this.frame); this.waking.set(this); this.glass(); this.dirty = true; }
+  glass() { const l = lensAt(this.close); this.lens.set({ ...l, vignette: l.vignette + (TABLE.vignette - l.vignette) * this.gone }); }
   // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
   tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.
@@ -90,7 +104,7 @@ export class Stage {
   }
   // How near the hero the dial has brought the camera.
   nears() { const was = this.close; this.close = closeAt(this.dial.z); if (this.close !== was && !this.shot && !this.guest) this.fit(); }      // whoever has the picture has the lens
-  fit() { const c = this.camera; c.near = 0.5; c.far = 180; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.lens.set(lensAt(this.close)); this.dirty = true; }
+  fit() { const c = this.camera; c.near = 0.5; c.far = 180; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.glass(); this.dirty = true; }
   // How much of a tall, narrow window it is, from 0 to 1. There is little room to the sides on a phone, and plenty up and down: looking down more steeply fills it with floor instead of the fronts of walls, and leaves every square big enough for a finger.
   get narrow() { return clamp((1 - this.camera.aspect) / 0.25, 0, 1); }
   get wide() { return 1.05 * (1 + (NARROW - 1) * this.narrow); }
@@ -147,8 +161,8 @@ export class Stage {
       // `stale`: the clay changed all at once (terrain.js), so what was posed before it is posed again. No picture is ever half one level and half the next.
       for (let n = 0; n < 2; n++) { this.stale = false; for (const f of this.onPose) f(frame / FPS, frame); if (!this.stale) break; }
       if (this.guest) return;      // the picture was just lent to somebody, who has yet to say where it is seen from
-      this.torch.intensity = (8 + Math.sin(frame * 2.1) * 0.5 + Math.sin(frame * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + LAMP * this.dream.amount);
-      this.light(frame); this.shot?.light?.(frame);
+      const lit = this.returns ? this.halt.frame : frame; this.torch.intensity = (8 + Math.sin(lit * 2.1) * 0.5 + Math.sin(lit * 0.7) * 0.5) * (this.dark < 0.5 ? 0.7 : 1) * (1 + LAMP * this.dream.amount);
+      this.light(lit); this.shot?.light?.(frame);
       if (this.dizzy) { this.set.key.color.setHSL((frame / 90) % 1, 0.75, 0.72); this.torch.color.setHSL((frame / 62 + 0.4) % 1, 0.8, 0.66); }
       const mid = this.shot?.mid || this.at; this.set.root.position.set(Math.round(mid.x), 0, Math.round(mid.z));
       this.renderer.shadowMap.needsUpdate = true;
@@ -156,13 +170,15 @@ export class Stage {
     const shift = this.roomGoal - this.room, sliding = Math.abs(shift) > 0.5; this.room = sliding ? this.room + shift * (1 - Math.exp(-dt * 9)) : this.roomGoal;
     // Playing is imagining. Whoever has the camera is in the real world, unless they say how much of a dream it is (passage.js).
     const { shot } = this, thin = shot ? 1 : dreamAt(this.dial.z); if (thin !== this.dream.far) { this.dream.fade(thin); this.dim(); this.dirty = true; }      // and the further off, the less of it
-    const much = this.guest ? 0 : shot ? (shot.dream ?? 0) : this.awake ? 0 : 1; if (this.dream.toward(much, dt, this.calm || !!this.guest || shot?.dream !== undefined)) { this.dirty = true; if (!shot || shot.dream !== undefined) this.dim(); }
+    const goal = this.spent ? 1 : 0, back = goal < this.gone; if (goal) this.halt.on(this.frame); else if (!this.gone) this.halt.off(); if (this.gone !== goal) { this.gone = this.calm || shot ? goal : back ? Math.max(0, this.gone - dt / INWARD) : Math.min(1, this.gone + dt / OUTWARD); this.glass(); this.dirty = true; }
+    const gone = this.gone > 0; this.waking.set({ gone: this.gone, back, heart: this.heart, far: this.far, time: this.time });
+    const much = this.guest ? 0 : shot ? (shot.dream ?? 0) : gone ? (this.gone < 1 ? 1 : 0) : this.awake ? 0 : 1; if (this.dream.toward(much, dt, this.calm || !!this.guest || gone || shot?.dream !== undefined)) { this.dirty = true; if (!shot || shot.dream !== undefined) this.dim(); }
     if (!pose && !moving && !sliding && !nearing && !orbiting && !this.dirty) return;       // nothing new to see: let the laptop rest
     if (this.covered) { this.dirty = true; return; }
     this.dirty = false;
     place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
-    this.heat.ready(this.time); const t = performance.now(); this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
+    this.heat.ready(this.time); const t = performance.now(), only = this.gone >= 1; if (only) { this.heat.enabled = false; this.really(() => this.lens.render(frame)); } else if (this.returns) this.halt.hold(() => this.lens.render(frame), frame, boil); else this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }
 
   // A copy of the picture as it is now.
