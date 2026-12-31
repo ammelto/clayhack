@@ -345,7 +345,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
-  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models. The title's are begun before the game has even been fetched: `src/start.js` is the first thing that runs, and `early.js` hires the workers for it.
   A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
   dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
   What somebody waits for is made before what is only made ahead of time.
@@ -393,7 +393,7 @@ pictures of the real clay in `server/art`: the building of each class at every s
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed.
+A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed. The same script prints the address that makes `src/first.webp` (`scripts/first-art.js`), the picture of the title that is there while the title itself is still being made. **Make it again whenever anything on the title looks different**, or players see it change. It is only shown in windows where it fits exactly; elsewhere, as on a phone, the class is dark until all of it is there, or for a little over a second at the most (`veil` in `src/view/title.js`).
 
 After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them, `?only=heroes,statues` those that show a hero or a creature, and `?only=halls&who=wizard,knight` only those of some classes. There are pictures of each hero early, midway and late, and a card takes the one for the level they got to.
 

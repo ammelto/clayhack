@@ -3,7 +3,7 @@
 // It is early in the morning, and they are just coming in: their shadows are on the wall (arrivals.js). What the room is built of is in room.js. Sizes are those of the
 // workshop: a figure is one high, a table 4.6. The floor is at y = 0, the back wall at z = 0, and the middle of the rack at x = 0.
 import { ROLES } from '../game/roles.js';
-import { BENCH } from './room.js';
+import { BENCH, specOf } from './specs.js';
 
 // cast: which of its boards have the heroes on them, and rows: how many there are on each. sign: which board has the name of the game on it, or the first word of it. name: what stands on which board. letter, pitch: how big the letters are, and how far it is from one to the next.
 export const RACK = { w: 15.6, d: 2.5, z: 1.55, high: 14.3, boards: [1.6, 4.3, 6.95, 9.6, 13], cast: [2, 1], rows: [7, 6], sign: 3, name: [[3, 'CLAYHACK']], letter: 1.62, pitch: 1.8 };
@@ -18,6 +18,14 @@ const APART = 2.05, BIG = 1.55, L = Math.PI / 2, INNER = 7.3, DEEP = 4.6, LONG =
 export function seatOf(n, rack = RACK) { let row = 0, i = n; while (i >= rack.rows[row]) i -= rack.rows[row++]; const mid = rack.rows[0] >> 1; if (rack.rows[row] < rack.rows[0] && i >= mid) i++; return { n, row, x: (i - mid) * APART, y: rack.boards[rack.cast[row]], z: rack.z - 0.25 }; }
 // The two pets one can begin with have the middle of the boards below: one each, or where there is only one such board, both.
 export function petAt(name, rack = RACK) { const two = rack.cast.length > 2, dog = name === 'dog'; return { x: two ? 0 : dog ? 0.52 : -0.52, y: rack.boards[rack.cast[two && dog ? 2 : 1]], z: rack.z }; }
+// The letters of the name: which board each is on, which of how many it is there, and its colour.
+const COLORS = [1, 9, 11, 10, 6, 12, 5, 13];
+export const lettersOf = (rack = RACK) => rack.name.flatMap(([board, word]) => [...word].map((letter, i) => ({ board, i, of: word.length, letter }))).map((l, k) => ({ ...l, k, spec: { kind: 'sign', letter: l.letter, color: COLORS[k] } }));
+// What there is to sculpt for it, each of it once. What takes by far the longest is begun first, or in the end everybody would wait for that alone. Then comes what is looked at first, the heroes and the name, and then the rest of the class, creatures before things, as they take longer.
+const LONGEST = 'red dragon';
+export function onRack(rack = RACK) {
+  const all = classOf(rack).things.filter((t) => !t.make && !t.sign), list = [...all.filter((t) => t.hero !== undefined).map(specOf), ...lettersOf(rack).map((l) => l.spec), ...all.filter((t) => t.hero === undefined && t.creature).map(specOf), ...all.filter((t) => !t.creature).map(specOf)]; list.sort((a, b) => (b.name === LONGEST) - (a.name === LONGEST)); return [...new Map(list.map((s) => [JSON.stringify(s), s])).values()];
+}
 // What stands half done on the tables, on either side.
 const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
 

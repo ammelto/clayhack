@@ -18,5 +18,9 @@ async function run(mode, f) {
 export const loadKeep = () => run('readonly', (s) => s.get('keep')).then((k) => k || {}, () => ({}));
 export const saveKeep = (files) => (files && Object.keys(files).length ? run('readwrite', (s) => s.put(files, 'keep')).catch(() => {}) : null);
 export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
+// The title wants both, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
+let asked = null;
+export const ask = () => { asked = [loadGame(), loadKeep()]; };
+export const both = () => { const was = asked || [loadGame(), loadKeep()]; asked = null; return Promise.all(was); };
 export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
 export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});
