@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.12 (2026-12-31)
+
+- **Title-load:** The title is there from the first moment, with everyone on it, instead of filling up figure by figure. On a phone it comes up all at once.
+
 ## 1.6.11 (2026-12-31)
 
 - **Camera:** At the closest zoom the camera keeps its direction, so the same key always goes the same way on the screen. Drag to turn it.
