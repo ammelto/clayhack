@@ -29,6 +29,7 @@ import { Box } from './ui/box.js';
 import { Cast, Chooser } from './ui/chooser.js';
 import { Drawers } from './ui/drawer.js';
 import { Dialogs } from './ui/dialogs.js';
+import { graphics } from './ui/graphics.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
 import { BeltPanel } from './ui/belt.js';
@@ -67,6 +68,7 @@ import { Terrain } from './view/terrain.js';
 import { hired } from './view/sculptor.js';
 import { TitleSet } from './view/title.js';
 
+const held = graphics('Play anyway'); if (held) await held;      // only when there is something to say, as ui/bench comes after this and counts on it
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
 let stage, terrain, actors, titleSet, finale, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null;      // ended: the last game, for its link
 sheets().catch(console.warn);      // first of all, as the title is written on it

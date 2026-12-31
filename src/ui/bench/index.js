@@ -3,6 +3,7 @@
 import './bench.css';
 import { CONDITION } from '../hud.js';
 import { COMMON } from '../dialogs.js';
+import { graphics } from '../graphics.js';
 import { quick } from '../prompts.js';
 import { bandOf } from '../../game/deeds.js';
 import * as shelf from '../../models/shelf.js';
@@ -14,6 +15,7 @@ import { Questions } from './questions.js';
 import { BenchView } from './view.js';
 import { WordsView, lines, roomOf, short } from './words.js';
 
+const held = graphics(); if (held) await held;      // main.js waits for it too, and goes first
 const game = window.clayhack, dock = document.getElementById('kit'), touch = matchMedia('(pointer: coarse)'), $ = (id) => document.getElementById(id), MOST = 40;      // MOST: pixels to a square
 const FROM = { bag: '#tools [data-key=i]', fire: '#tools [data-key=f]', cast: '#tools [data-key=Z]', search: '#tools [data-key=s]', kick: '#tools [data-key=ctrl-d]', map: '#mapButton', settings: '#tools .settings', camera: '#cameraButton' };
 const find = Object.fromEntries(Object.entries(FROM).map(([id, s]) => [id, document.querySelector(s)])), make = (id) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.part = id; return b; }, here = make('here'), kit = make('kit'); Object.assign(find, { health: make('health'), power: make('power') }); for (const [id, b] of Object.entries(find)) b.dataset.part = id;

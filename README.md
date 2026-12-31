@@ -109,6 +109,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/game/state.js` is what the hero knows; `director.js` turns a turn's events into acting cues.
 - `src/models/bodies/kin.js` is what a race, a gender and an alignment do to a hero: the race makes the outline, the gender the hair, and the alignment a strip of cloth at the belt, in the colour NetHack gives the altars of that god. `kinOf()` in
   `src/game/roles.js` says what they are now. `gallery.html?show=kin` has everybody, and `&hero=`, `&race=`, `&level=` and `&wear=` choose from them. On the title's shelf and on the picture of a shared link a hero is only their role.
+- `src/ui/graphics.js` looks, before anything is made, whether the browser draws with a graphics card. Without one the game would hardly move or not start at all, so the player is told where to switch on hardware acceleration. `main.js`, `visit.js` and `ui/bench` wait for their answer.
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
   that NetHack does not count, and what an item really is stays secret until NetHack names it.

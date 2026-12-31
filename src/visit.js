@@ -5,6 +5,7 @@ import { about } from './game/facts.js';
 import { open as read } from './game/run.js';
 import * as shelf from './models/shelf.js';
 import { sheets } from './ui/clay.js';
+import { graphics } from './ui/graphics.js';
 import { inWords, tour } from './ui/trophy.js';
 import { View } from './view/sculpture/view.js';
 import { Stage } from './view/stage.js';
@@ -17,4 +18,5 @@ async function visit() {
   document.title = about(run).title; inWords(treasures); tour(view); $('missing').textContent = run.left.length ? `Not in the link: ${run.left.join(', ')}.` : ''; window.clayhack = { stage, view, run, shelf };      // for tests and tinkering
   try { await view.open(run); } catch (e) { fail('Oh no', 'This dungeon could not be put together.', e); return; } show('over'); $('overScreen').focus({ preventScroll: true }); view.begin();
 }
+const held = graphics('Look anyway'); if (held) await held;
 visit(); sheets().catch((e) => console.warn('The page could not be made of clay.', e));
