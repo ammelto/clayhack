@@ -80,7 +80,7 @@ export class Ending extends View {
     this.bits = pieces.map((p, i) => { const a = i * 2.39996; g.add(p.o); return { o: p.o, from: [p.c.x, p.c.y - low, p.c.z].map((v) => (v * TALL) / tall), k: TALL / tall, size: Math.min(p.size.x, p.size.y, p.size.z) * 0.5 * (TALL / tall), v: p.head ? [-0.5, 3.6, 2.6] : [Math.cos(a) * (1.4 + (i % 3) * 0.7), 1.6 + 2.2 * ((i * 7) % 5) / 5, 1.3 + (i % 4) * 0.8], spin: p.head ? [1.5, 2, 1] : [a, a * 1.7, a * 0.6] }; });
   }
   enter(name) {
-    this.phase = name; this.away = name === 'kiln'; this.t = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
+    this.phase = name; this.away = name === 'kiln'; this.t = this.burnt = 0; this.heard.clear(); if (name === 'kiln') { this.at = { x: AWAY + 0.2, y: 2.5, z: 1.5, tilt: 0.16, turn: 0.12, far: 15 * (this.wide ? 1 : 1.6) }; this.goal = { ...this.at }; this.pace = 1.6; }
     this.show(name !== 'kiln');
     if (name === 'set') { this.shop.removeFromParent(); this.dim(); this.light = 1; this.stage.renderer.toneMappingExposure = 0; this.hero = this.trophy.room.things.get('hero') || null; if (this.hero) this.hero.visible = false; this.at = this.far(...FIRST); this.goal = this.far(); this.pace = 0.5; this.going = false; if (!this.trophy.cave) { this.t = LOOK - 0.4; this.goIn(); this.at = { ...this.goal }; } }
     this.stage.dirty = true;
@@ -92,9 +92,9 @@ export class Ending extends View {
   // All of it is there, and the card knows it.
   get built() { const { cave } = this.trophy; return this.isReady && (!cave || cave.built || this.waited > SLOW); }
   get whole_() { return this.built && (!this.strange || this.waited > SLOW + 2); }
-  // The clock of the acting. It waits at the fire until all of the sculpture is there.
+  // The clock of the acting. It waits at the fire until all of the sculpture is there. The fire has a clock of its own, as it goes on burning all that time.
   go_(dt) {
-    if (!this.playing) return false; if (this.hurry && this.isReady) { this.finish(); return true; } this.t += dt; if (this.isReady) this.waited += dt; const { phase, t } = this, ready = this.whole_;
+    if (!this.playing) return false; if (this.hurry && this.isReady) { this.finish(); return true; } this.t += dt; this.burnt += dt; if (this.isReady) this.waited += dt; const { phase, t } = this, ready = this.whole_;
     if (phase === 'wait') { this.stage.renderer.toneMappingExposure = 0; if (ready) this.enter('set'); }
     else if (phase === 'kiln') { if (this.t > SHUT + FIRE && !ready && t < SHUT + FIRE + OPEN) this.t = SHUT + FIRE; if (t > SHUT + FIRE + OPEN + SHOW) { this.enter(ready ? 'set' : 'wait'); } else this.stage.renderer.toneMappingExposure = Math.min(part(t, 0, 0.35), 1 - part(t, SHUT + FIRE + OPEN + SHOW - 0.35, 0.3)); }
     else if (phase === 'set') { this.stage.renderer.toneMappingExposure = this.exposure * part(t, 0, 0.6); if (t > LOOK && !this.going) this.goIn(); if (t > LOOK + (this.hero ? SET : PLAIN)) { this.finish(); return true; } } return phase === 'kiln' || phase === 'set';
@@ -102,13 +102,14 @@ export class Ending extends View {
   goIn() { this.going = true; this.goal = this.fit(this.room, 0.06, 0.16); this.goal.turn = near(this.at.turn, this.goal.turn); this.pace = 3.4; }
   dim() { this.lamp.intensity = this.glow.intensity = 0; this.scene.add(this.lamp, this.glow); }
   // How everything is at this moment, twelve times a second.
-  draw() { const { t, phase } = this; if (phase === 'kiln') this.kiln(t); else if (phase === 'set') this.put(t - LOOK); }
+  draw() { const { t, phase } = this; if (phase === 'kiln') this.kiln(t, this.burnt); else if (phase === 'set') this.put(t - LOOK); }
 
-  kiln(t) {
+  // t: how far the acting is. burnt: how long the kiln has been on the screen, which is longer if the fire had to wait.
+  kiln(t, burnt = t) {
     const down = ease(part(t, 0.1, 1)), gone = ease(part(t, 1.25, 0.6)), shut = ease(part(t, 1.55, 0.75)), hot = part(t, SHUT, 1.2), open = ease(part(t, SHUT + FIRE, OPEN)), after = t - SHUT - FIRE - OPEN * 0.6, d = shut * (1 - open), at = DOOR.off.map((v, i) => mix(v, DOOR.on[i], d)), lift = Math.sin(Math.PI * d) * 0.7;
     this.guest.position.set(IN[0], IN[1] + (1 - down) * 4.4 + 0.12 * (1 - part(t, 0.9, 0.25)), IN[2] + 0.5 * (1 - down)); this.guest.rotation.z = 0.1 * Math.sin(t * 9) * (1 - down); this.carry.visible = gone < 1; this.carry.position.set(gone * 0.5, this.guest.position.y + TALL * 1.0 + gone * 8, this.guest.position.z);
     this.door.position.set(at[0], at[1] + lift, at[2] + 1.5 * Math.sin(Math.PI * d)); this.door.rotation.set(at[4], at[3], 0); this.door.scale.setScalar(1.12); const holding = (t > 1.4 && t < 2.5) || (open > 0 && open < 1); this.carry2.visible = holding; this.carry2.position.set(this.door.position.x + 0.2, this.door.position.y + 3.1 + 5 * (part(t, 1.8, 0.7) > 0.8 && t < SHUT ? part(t, 2.3, 0.2) : 0), this.door.position.z + 0.75);
-    const f = 1 + 0.2 * Math.sin(t * 23) + 0.12 * Math.sin(t * 37), inside = 1 - open; this.light = mix(1, 0.4, hot * inside); this.lamp.intensity = 14 + 20 * hot * f; this.glow.intensity = 11 * hot * f * (0.35 + 0.65 * inside); this.shop.position.y = hot * inside && t < SHUT + FIRE ? 0.02 * Math.sin(t * 60) : 0;
+    const f = 1 + 0.2 * Math.sin(burnt * 23) + 0.12 * Math.sin(burnt * 37), inside = 1 - open; this.light = mix(1, 0.4, hot * inside); this.lamp.intensity = 14 + 20 * hot * f; this.glow.intensity = 11 * hot * f * (0.35 + 0.65 * inside); this.shop.position.y = hot * inside && t <= SHUT + FIRE ? 0.02 * Math.sin(burnt * 60) : 0;
     this.hear('squelch', 40, t, 1.12); this.hear('thud', 60, t, 2.25); this.hear('rumbling', 60, t, SHUT + 0.2); this.hear('rumbling', 80, t, SHUT + 1.6); this.hear('thud', 50, t, SHUT + FIRE); if (after >= 0) this.fate(after); const close = t > 0.9 && t < 1.7 ? 0.75 : t > SHUT + FIRE ? 0.62 : 1; this.goal.far = 15 * (this.wide ? 1 : 1.6) * close; this.goal.y = close < 1 ? 1.75 : 2.5;
   }
   // What the kiln made of them.

@@ -25,4 +25,10 @@ describe('the end of a game', () => {
       const e = new Ending(stage()), failed = vi.fn(), why = new Error('no clay'); Object.assign(e, { failed, begins: () => { if (!later) throw why; return { catch: (f) => f(why) }; }, close: () => { if (bad) throw new Error('nor a broom'); } }); e.start(false); expect(failed.mock.calls).toEqual([[why]]);
     }
   });
+  it('keeps the fire going for as long as it has to wait for the sculpture', () => {
+    const o = () => ({ visible: true, position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: new THREE.Vector3(1, 1, 1) }), e = new Ending(stage()); let ready = false; Object.defineProperties(e, { whole_: { get: () => ready }, wide: { get: () => true } });
+    Object.assign(e, { playing: true, isReady: false, waited: 0, heard: new Set(), sound: () => {}, show: () => {}, fate: () => {}, guest: o(), carry: o(), carry2: o(), door: o(), shop: o(), lamp: {}, glow: {} }); e.enter('kiln');
+    const seen = [], step = () => { e.go_(1 / 12); e.draw(); seen.push(`${e.lamp.intensity.toFixed(3)} ${e.shop.position.y.toFixed(4)}`); }; for (let i = 0; i < 60; i++) step(); const at = e.t; seen.length = 0; for (let i = 0; i < 60; i++) step(); expect(e.t).toBe(at);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]); expect(new Set(seen).size).toBeGreaterThan(20); ready = true; for (let i = 0; i < 5; i++) step(); expect(e.t).toBeGreaterThan(at);
+  });
 });
