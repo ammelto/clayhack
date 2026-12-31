@@ -37,6 +37,8 @@ const ESC = 27;
 const FLOOR = /^(Level -?\d+|Plane of \w+|Astral Plane|unknown plane #-?\d+):/;      // how a line of #overview that stands for a level begins
 const LAST_QUESTION = /^Do you want (your possessions identified|to see (what you had|your|the dungeon)|an account of|a list of)/;      // what NetHack offers to show when a game is over
 const LEVEL = /^\/\d+\D.*\.\d+$/;      // a level of a game in progress: /0Clay.0
+// The hero and everything but the levels is in the one that ends in .0. With no more than a number in it (4 bytes) there is no game to go back to.
+const hollow = (files) => Object.entries(files).some(([f, b]) => LEVEL.test(f) && f.endsWith('.0') && b.length <= 4);
 
 // What NetHack throws its dice with for a place in a game: `n` is the how many-eth time it asks. Links hold a game's number and not
 // its levels (game/run2.js), so this may never change.
@@ -70,6 +72,7 @@ export class Host {
     this.said = [...said];
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     const chance = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : () => globalThis.crypto.getRandomValues(new Int32Array(1))[0], fresh = !Object.keys(files).some((f) => f.startsWith('/save/') || LEVEL.test(f));
+    this.resuming = !fresh; this.empty = hollow(files);
     // It asks twice each time: once for the dice, and once for what is only shown. A game that is taken up again starts with other dice than it began with.
     this.making = { place: START, n: fresh ? 0 : 2 }; globalThis.claySeed = () => { const m = this.making; return Number.isInteger(number) && m.n < 2 ? seedOf(number, m.place, m.n++) : chance(); };
     this.begun = fresh && { number, ...Object.fromEntries(['role', 'race', 'gender', 'align'].map((k) => [k, options[k] ?? DEFAULTS[k]])), ...(options.playmode === 'debug' && { debug: true }) };
@@ -108,7 +111,7 @@ export class Host {
       else if (kind === 'n') this.emit('tune', { instrument: a, notes: '', volume: b });
       else if (kind === 'N') { const t = this.events.findLast((e) => e.t === 'tune'); if (t) t.notes += String.fromCharCode(a); }
       else if (kind === 'i') { if (!a) this.packIs(null); else if (b) this.emit('packfocus'); }
-      else if (kind === 'l') { this.making = { place: a, n: 0 }; this.emit('built', { level: a, artifacts: [], gone: [], left: [] }); this.facts = this.events.at(-1); }
+      else if (kind === 'l') { if (this.resuming) { this.lose(); return; } this.making = { place: a, n: 0 }; this.emit('built', { level: a, artifacts: [], gone: [], left: [] }); this.facts = this.events.at(-1); }
       else if (kind === 'f') this.factIs(FACTS[a], b);
       else if (kind === 'q' || kind === 't' || kind === 'T' || kind === 'C') this.look(kind, a & 127, a >> 7, b, c);
       else if (kind === 'v') this.emit('achievement', { id: a, moment: b, again: !!c });
@@ -139,6 +142,9 @@ export class Host {
     this.post({ type: 'crash', error: `${where}: ${e?.message || e?.stack || (e?.errno ? `file error ${e.errno}` : e)}${this.log ? ` (${this.log})` : ''}` });
   }
 
+  // A game that was to go on did not: NetHack gave up on its files, or was about to begin another in its place. Nobody died, and the files are still good to keep.
+  lose() { if (this.over) return; this.over = true; this.post({ type: 'crash', lost: this.empty ? 'empty' : 'unread', error: this.lastWords.join(' ').trim() || this.log || 'NetHack gave no reason.' }); }
+
   // What the hero wears arrives a slot at a time. Say so only when something changed.
   gearIs(slot, v, color) {
     if (slot === 23) { const now = `${v},${color}`; if (now !== this.hereWas) { this.hereWas = now; this.emit('here', { level: v, hidden: !!color }); } return; }
@@ -162,6 +168,7 @@ export class Host {
     try {
       if (!this.M._clay_checkpoint()) return;
       const FS = this.M.FS, files = {}; for (const f of FS.readdir('/')) if (LEVEL.test(`/${f}`)) files[`/${f}`] = FS.readFile(`/${f}`);
+      if (hollow(files)) { this.log = 'checkpoint: nothing in it'; return; }      // the last one is better than that
       this.post({ type: 'checkpoint', files, keep: this.keepsakes() });
     } catch (e) { this.log = `checkpoint: ${e?.message || e}`; }
   }
@@ -174,7 +181,7 @@ export class Host {
   // Stop and wait for the player. Everything that happened since the last ask goes along. The story a new game opens with is told while the hero
   // can be seen already, before NetHack wants a command: they are dressed by then.
   ask(kind, data = {}) {
-    if (this.met && !this.hereWas && !this.ended) this.tell();
+    if (this.met && !this.hereWas && !this.ended) this.tell(); if (kind === 'command') this.resuming = false;
     const ask = { n: ++this.asks, kind, ...data };
     return new Promise((resolve) => { this.pending = { ask, resolve }; this.post({ type: 'turn', events: this.takeEvents(), ask }); });
   }
@@ -226,7 +233,7 @@ export class Host {
   }
 
   async shim_exit_nhwindows(text) {
-    if (text) this.message(text);
+    if (text) this.message(text); if (this.resuming) { this.lose(); return; }
     // Let NetHack finish writing its files, then hand them over.
     setTimeout(() => {
       const files = {}, FS = this.M.FS;

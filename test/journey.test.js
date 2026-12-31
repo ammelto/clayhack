@@ -43,7 +43,9 @@ describe('the tower', () => {
   it('can be left for the slab on the table, seen whole from above, and come back to', () => {
     const v = new TowerView({ picture: false }), p = plan(4, 2); Object.assign(v, { w: 1000, h: 600, cx: 500, cy: 250 }); v.stand(who, 8, 6, 'floor'); v.build(p, atlas, 1, { quick: true }); const tower = v.whole(), turn = v.turn;
     v.study(true, true); v.zoom(1e3); expect(v.spanGoal).toBe(v.slabSpan); expect(v.spanGoal).toBeGreaterThan(SIZE.x1 - SIZE.x0); expect(v.spanGoal).toBeLessThan(tower); expect(v.goal.x).toBeCloseTo(v.work.x); expect(v.goal.z).toBeCloseTo(v.work.z + (SIZE.z0 + SIZE.z1) / 2); v.pan(500, 500); expect(v.goal.x).toBeCloseTo(v.work.x);
-    v.study(true, true); v.zoom(3); expect(v.goal.x).toBeCloseTo(v.work.x + v.spot.at.x); v.pan(1e5, 0); expect(v.goal.x).toBeCloseTo(v.work.x + SIZE.x1); v.pan(-1e5, 0); expect(v.goal.x).toBeCloseTo(v.work.x + SIZE.x0);
+    v.study(true, true); v.zoom(3); expect(v.goal.x).toBeCloseTo(v.work.x + v.spot.at.x);
+    // It stops before the edge, with the edge itself still well in the picture, and mostly clay in it.
+    for (const [way, edge] of [[1, SIZE.x1], [-1, SIZE.x0]]) { v.pan(way * 1e5, 0); const past = (v.goal.x - v.work.x - edge) * way; expect(past).toBeLessThan(-0.15 * v.spanGoal); expect(past).toBeGreaterThan(-0.4 * v.spanGoal); }
     v.study(false); expect(v.turn).toBe(turn); expect(v.whole()).toBeCloseTo(tower);
   });
   it('lets the camera go all the way round the slab on the table', () => {

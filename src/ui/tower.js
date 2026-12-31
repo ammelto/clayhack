@@ -7,11 +7,12 @@ import { COLS } from '../protocol.js';
 import { hourOf } from '../game/clock.js';
 import { NEAREST, PIPS, TowerView } from '../view/tower.js';
 import { FORGET, HEAD, HOLD, NUDGE, OUT, SLAB, STIFF, part } from '../view/zoom.js';
+import { touch } from '../settings.js';
 import { hot } from './hot.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-// PAUSE: a wheel that has been still for so long is turned anew. RUNS: how long it may run on by itself.
-const WIDE = 900, MOST = 13, PAUSE = 250, RUNS = 700, STAIRS = ['up', 'down', 'branch up', 'branch down'], SIDE = ['Gehennom', 'The Dungeons of Doom', 'The Elemental Planes'];
+// PAUSE: a wheel that has been still for so long is turned anew. RUNS: how long it may run on by itself. THROUGH: how much of a pinch it takes to get from one view to the next. SPIN: how much a finger turns the rack.
+const WIDE = 900, MOST = 13, PAUSE = 250, RUNS = 700, THROUGH = 0.3, SPIN = 0.0045, STAIRS = ['up', 'down', 'branch up', 'branch down'], SIDE = ['Gehennom', 'The Dungeons of Doom', 'The Elemental Planes'];
 const MANY = { armor: 'armour', food: 'food', coin: 'gold', weapon: 'weapons', ball: 'iron balls', chain: 'iron chains', statue: 'statues', illegal: 'odd things' };
 
 export class TowerMap {
@@ -48,7 +49,7 @@ export class TowerMap {
   show(ask, answer) {
     this.clear(); if (this.leaving) this.finish(); this.ask = ask; this.answer = answer; this.plan = this.atlas.tower = build(ask.items, this.atlas.tower);
     this.box = el('div', 'towerbox'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', 'The dungeon so far');
-    this.floors = el('div', 'floors'); this.floors.append(this.hint = el('p', 'hint')); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.box.append(this.view.canvas, this.floors, this.card); this.hands();
+    this.floors = el('div', 'floors'); this.floors.append(this.hint = el('p', 'hint')); this.card = el('section', 'card floorcard'); this.card.setAttribute('aria-live', 'polite'); this.card.addEventListener('click', () => { if (this.box?.classList.contains('folded')) this.fold(false); }); this.box.append(this.view.canvas, this.floors, this.card); this.hands();
     this.buttons = this.plan.floors.map((f, i) => { const b = el('button', `floor${f.blank ? ' blank' : ''}${f.here ? ' here' : ''}`); b.type = 'button'; b.setAttribute('aria-label', `${nameOf(f)}${f.here ? ', you are here' : ''}`); b.append(el('b', '', f.title.replace('Level ', ''))); if (f.note) b.append(el('i', '', f.note)); b.onclick = () => this.visit(i); this.floors.append(b); return b; });
     // Each wing has its name above it.
     this.names = [...new Map(this.plan.floors.filter((f) => !SIDE.includes(f.dungeon)).map((f) => [f.dungeon, f])).keys()].map((name) => { const own = this.plan.floors.map((f, i) => [f, i]).filter(([f]) => f.dungeon === name), top = own.reduce((a, b) => (b[0].row < a[0].row ? b : a))[1], e = el('span', 'wing', name); this.floors.append(e); return [e, top]; });
@@ -90,9 +91,11 @@ export class TowerMap {
   usual() { return innerWidth < 700 ? 8.9 : 10.4; }
   // Over the slab the card is below it, as a slab is wide and not deep.
   lay() {
-    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = this.over ? 'Drag to look around. Scroll in on the hero to go back to the game, or out to the Slab Rack. Right-drag to move. Double-click to straighten.' : 'Drag to turn it. Scroll to come closer. The arrow keys go from slab to slab.';
+    const w = innerWidth, h = innerHeight, beside = w >= WIDE && !this.over; this.box.classList.toggle('beside', beside); this.box.classList.toggle('over', this.over); this.hint.textContent = touch.matches ? (this.over ? 'Drag to move about. Pinch to come closer, twist to turn.' : 'Drag to turn it. Pinch to come closer.') : this.over ? 'Drag to look around. Scroll in on the hero to go back to the game, or out to the Slab Rack. Right-drag to move. Double-click to straighten.' : 'Drag to turn it. Scroll to come closer. The arrow keys go from slab to slab.';
     if (this.over) this.view.fit(w, h, w / 2, (h - this.card.offsetHeight - 10) / 2); else this.view.fit(w, h, beside ? (w - 350) / 2 : w / 2, beside ? h / 2 : h * 0.3);
   }
+  // On a small screen the card can be put away, all but its name, and the map has the room. It is still the map: a tap on the name, or a pull, brings the card back.
+  fold(on) { if (!this.box) return; this.box.classList.toggle('folded', on); this.refit(); }
   // Keep the buttons over their floors.
   follow() {
     if (!this.box) return; const tiny = this.view.storey < 34; this.floors.classList.toggle('tiny', tiny);
@@ -153,19 +156,32 @@ export class TowerMap {
     const now = performance.now(), again = now - this.wheeled > PAUSE, v = this.view; this.wheeled = now; if (this.held && !again && now - this.held < RUNS) return; this.held = 0;
     if (f < 1 && this.plan.floors[this.chosen].here && v.spanGoal * f < this.usual()) { this.held = now; this.study(); } else this.zoom(v.spanGoal * f);
   }
+  // Two fingers. One pinch stays in the view it began in, however long it is, so that nobody who only wants to see something better ends up somewhere else. Whoever is at the end of it already, and pinches once more, goes on: out to the
+  // Slab Rack, or in to the slab, and from there into the game.
+  hold() { const v = this.view, { dial } = this.game || {}; this.grip = this.over ? { far: dial.goal > v.most * 0.97, near: !v.homing && dial.goal * v.unit < NEAREST * 1.06, push: 0 } : { near: this.plan.floors[this.chosen].here && v.spanGoal < this.usual() * 1.06, push: 0 }; }
+  through(f, go) { const g = this.grip; g.push += Math.abs(Math.log(f)); if (g.push >= THROUGH) { this.grip = null; go(); } }
+  squeeze(f, x, y) {
+    const v = this.view, g = this.grip; if (!g || f === 1) return;
+    if (!this.over) { if (f < 1 && this.plan.floors[this.chosen].here && v.spanGoal * f < this.usual()) { if (g.near) this.through(f, () => this.study()); else this.zoom(this.usual()); } else this.zoom(v.spanGoal * f); return; }
+    const { dial } = this.game; if (f > 1 && dial.goal > v.most * 0.999) { if (g.far) this.through(f, () => this.tower()); return; } if (f < 1 && !v.homing && dial.goal * v.unit < NEAREST * 1.01) { if (g.near) this.through(f, () => this.cancel()); return; }
+    const was = v.spanGoal; v.free(); v.turned(f, performance.now()); const k = was / v.spanGoal - 1; if (k) v.pan((x - v.cx) * k, (y - v.cy) * k);
+  }
   // Whether the hero is in the picture.
   sees() { const p = this.view.heroAt(); return !!p && p[0] > 0 && p[0] < this.view.w && p[1] > 0 && p[1] < this.view.h; }
   // Back into the game, as the dial goes. It is seen from above then, wherever it was seen from before.
   back() { this.scrolled = true; this.onBack?.(); this.cancel(); this.scrolled = false; }
-  // Drag to turn, pinch to come closer, the wheel comes closer. Over the slab a drag goes round it, one with the right button, Shift or two fingers moves about on it. A press that goes nowhere picks what is under it.
+  // With fingers it is as with any map: one moves about on the slab, or turns the rack, and two come closer and turn it. With a mouse:
+  // Drag to turn, the wheel comes closer. Over the slab a drag goes round it, one with the right button or Shift moves about on it. A press that goes nowhere picks what is under it.
   hands() {
-    const at = new Map(); let apart = 0, far = 0, slide = false; this.floors.addEventListener('contextmenu', (e) => e.preventDefault()); this.floors.addEventListener('dblclick', (e) => { if (this.over && !e.target.closest('button')) this.study(); }); const gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    const at = new Map(); let apart = 0, angle = 0, turned = 0, far = 0, slide = false, still = 5, lone = true; this.floors.addEventListener('contextmenu', (e) => e.preventDefault()); this.floors.addEventListener('dblclick', (e) => { if (this.over && !e.target.closest('button')) this.study(); }); const gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }, aim = () => { const [a, b] = [...at.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
     this.floors.addEventListener('wheel', (e) => { e.preventDefault(); if (this.over) { this.nearer(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY); return; } if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.view.spin(e.deltaX * 0.004); return; } this.climb(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.003))); }, { passive: false });
-    this.floors.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; this.floors.setPointerCapture?.(e.pointerId); if (!at.size) { far = 0; slide = e.button === 2 || e.shiftKey; } at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size > 1) { apart = gap(); far = 99; } });
+    this.floors.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; this.floors.setPointerCapture?.(e.pointerId); if (!at.size) { far = 0; still = e.pointerType === 'touch' ? 10 : 5; slide = e.button === 2 || e.shiftKey || e.pointerType === 'touch'; } at.set(e.pointerId, [e.clientX, e.clientY]); if (at.size > 1) { apart = gap(); angle = aim(); turned = 0; far = 99; this.hold(); } });
     this.floors.addEventListener('pointermove', (e) => {
       const was = at.get(e.pointerId); if (!was) return; const dx = e.clientX - was[0], dy = e.clientY - was[1]; at.set(e.pointerId, [e.clientX, e.clientY]); far += Math.hypot(dx, dy);
-      if (at.size > 1) { const now = gap(); if (apart && now) { const f = apart / now, [a, b] = [...at.values()]; if (this.over) { this.nearer(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); this.view.pan(-dx / 2, -dy / 2); } else this.climb(f); } apart = now; } else if (far > 5 && this.over && slide) { this.view.free(); this.view.pan(-dx, -dy); } else if (far > 5) this.view.spin(-dx * 0.008, dy * 0.005);
+      if (at.size > 1) {
+        const now = gap(), to = aim(), by = to - angle - 2 * Math.PI * Math.round((to - angle) / (2 * Math.PI)); angle = to; turned += by; if (apart > 24 && now > 24) { const [a, b] = [...at.values()], was = this.over; this.squeeze(apart / now, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (this.box && this.grip && was) this.view.pan(-dx / 2, -dy / 2); if (this.box && this.grip && Math.abs(turned) > 0.16) this.view.spin(by); } apart = now;
+      } else if (far <= still || !lone) return; else if (this.over && slide) { this.view.free(); this.view.pan(-dx, -dy); } else if (e.pointerType === 'touch') this.view.spin(-dx * SPIN, dy * 0.003); else this.view.spin(-dx * 0.008, dy * 0.005);
     });
-    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; if (e.type === 'pointerup' && far <= 5 && !slide) { const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
+    const up = (e) => { if (!at.delete(e.pointerId)) return; apart = 0; this.grip = null; lone = !at.size; if (e.type === 'pointerup' && far <= still && e.button !== 2 && !e.shiftKey) { const i = this.view.pick(e.clientX, e.clientY); if (i >= 0) this.visit(i); } }; this.floors.addEventListener('pointerup', up); this.floors.addEventListener('pointercancel', up);
   }
 }

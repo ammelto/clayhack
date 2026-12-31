@@ -59,14 +59,15 @@ On a phone or a tablet the dungeon is the control pad:
 
 | | |
 |---|---|
-| Push with a thumb, anywhere | walk that way: one step for a flick, on and on while it is held. It slides along walls and into doorways, and stops when something hurts, turns up or comes close |
+| Push with a thumb, anywhere | walk that way: one step for a flick or a short push, on and on while it is held, quicker the further it is pushed. It slides along walls and into doorways, and stops when something hurts, turns up or comes close |
 | Tap | go there, fight, open. On the hero: use what is at their feet |
 | Touch and hold | what can be done there |
 | Pinch, twist, slide two fingers | closer or further, round the hero, more or less steeply |
+| Pull a drawer back to where it came from | puts it away: menus, the bag, the book, the belt, a pile, the dots, Settings, and the card of a hero. A flick will do, and a small pull springs back. The card under the map folds down to its name, and the map has the room; pull or tap it for the rest |
 | When NetHack asks which way | push, and let go when the ring is on the right square. Or tap |
 
 The big button at the right changes with where the hero stands: `Pick up`, `Eat`, `Open`, `Go down`, and `Search` when there is nothing (hold it for ten turns). The dots at the left hold everything else, and a tap on the hero's health shows
-all of their card and the messages so far. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
+all of their card and the messages so far. On the map one finger moves about on the slab, or turns the Slab Rack. A pinch stays in the view it began in, however long it is; pinch again at the end of it to go on, out to the rack or back into the game. In first person the left thumb walks and the right one looks round. Whoever misses the arrow buttons can switch them on in Settings.
 
 Every other key is NetHack's in both. Esc leaves whatever is open, and opens Settings when nothing is.
 
@@ -144,6 +145,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   level 1 at the top, and makes the posts that hold them. `src/view/tower.js` draws it. The slab of the level being played is not on the tower: its place is
   empty, and it lies in front on the sculptors' table (`src/view/table.js`), which is the one the game is played on.
 - The title is a clay class. Yesterday's work stands on a rack to dry, with every hero you can be on it: choose a role, and the camera goes along the boards to that one.
+  On a small screen the shelf itself is the menu: touch somebody, and they come close, with what there is to choose about them; a swipe leads to the next. Nothing on the page says so. An upright screen has a taller rack with fewer on each board (`TALL` in `classroom.js`).
   This is the real world, where clay is clay: nobody on the shelves moves or blinks, and they only come alive in play. The people of the class are never seen. A cardigan over a stool, tea, glasses, a drawing and half-made figures tell of them.
   It is early in the morning, and they are just coming in: all there is of them are their shadows on the wall, two friends saying hello, somebody with a hot coffee in both hands, somebody tying an apron. It is quiet: half of the time there is only the sun on the wall. Nobody touches the figures yet.
   `src/view/classroom.js` says where everything is, `src/view/title.js` moves the camera, and `src/models/props/classroom.js` has what lies around. `src/view/arrivals.js` says who comes in when, and how they move;
@@ -224,7 +226,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
   Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
 - `src/view/actors.js` acts them out. The game never waits for the art: a new key hurries the old scene to its end.
-- `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `fingers.js` tells a tap from a push from a pinch, and `thumb.js` walks; `src/game/footing.js` bends a push along walls and says when a walk has to stop. `test/browser-thumb.js` plays fingers in a browser. `schemes.js` says what each key means and
+- `src/ui/controls/` turns keys, mouse, touch and gamepad into the same few actions. `fingers.js` tells a tap from a push from a pinch, and `thumb.js` walks; `src/game/footing.js` bends a push along walls and says when a walk has to stop. `test/browser-thumb.js` plays fingers in a browser. `src/ui/drawer.js` pulls away whatever comes up: `main.js` has the one list of what is a drawer, and what closing each of them means, so anything new that comes up belongs in it (`test/browser-drawer.js` pulls at them). `schemes.js` says what each key means and
   needs no page, so `test/controls.test.js` can check that Classic is NetHack's keys exactly.
 - `src/view/zoom.js` is one dial, from inside the hero's head, through the game, to the slab on the table and the whole of it. How steeply the camera looks down (36° nearest, 44° as a rule, 66° furthest in the game, 70° on the
   map), how much of the map lies over the game and how much is left of the light of the imagination (`dream.js`) go by where the dial stands and by nothing else, so all of it is one motion, there and back. Where the game ends, at
@@ -384,7 +386,8 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 3. `npm run engine -- --clean` (needs Emscripten: `brew install emscripten`). This also regenerates the names in
    `src/data/tables.json`.
 4. `npm test`. It checks the callbacks, that fight events match NetHack's messages, saving, and model names. Update the
-   version in `test/engine.test.js`. Old saves will not load in a new version; that is NetHack's rule.
+   version in `test/engine.test.js`. It also carries on with a game kept by an earlier build (`test/old-game.json`). If that
+   fails, the update would strand every game in progress, so find a way to read the old ones before it goes out.
 
 ## What we change in NetHack
 

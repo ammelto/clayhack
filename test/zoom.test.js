@@ -22,5 +22,10 @@ describe('turning it', () => {
   }
   it('turns freely everywhere else, and where nothing is to hold it', () => { expect(turn(at(1), NOTCH, 2)).toBeCloseTo(NOTCH ** 2); expect(turn(at(OUT), 1 / NOTCH, 2)).toBeCloseTo(OUT / NOTCH ** 2); const d = at(SLAB); d.by(0.5, 1000, 1, HI, true); expect(d.goal).toBeCloseTo(SLAB / 2); });
   it('yields at once to whoever turns back', () => { const d = at(OUT); turn(d, NOTCH, 2); const z = d.goal; expect(turn(d, 1 / NOTCH, 1)).toBeCloseTo(z / NOTCH); });
+  for (const [name, gate, f] of ways) {
+    it(`never lets a pinch that began somewhere else through, however long it goes on, ${name}`, () => { const d = at(gate / f ** 2); d.grip(true); turn(d, f, 40); expect(Math.abs(Math.log(d.goal / gate))).toBeLessThan(0.121); });
+    it(`lets a pinch through that began there, ${name}`, () => { const d = at(gate); d.grip(true); turn(d, f, 14); expect(Math.sign(Math.log(f)) * Math.log(d.goal / gate)).toBeGreaterThan(0.2); });
+    it(`lets a wheel through again when the fingers are gone, ${name}`, () => { const d = at(gate / f ** 2); d.grip(true); turn(d, f, 9); d.grip(false); d.to(gate); turn(d, f, 14); expect(Math.sign(Math.log(f)) * Math.log(d.goal / gate)).toBeGreaterThan(0.2); });
+  }
   it('gets where it is going, sooner in a hurry, and not in one step', () => { const run = (hurry) => { const d = at(1); d.to(HEAD); d.hurry = hurry; let n = 0, most = 0; while (d.moving && n < 999) { const z = d.z; d.step(1 / 60); most = Math.max(most, Math.abs(Math.log(d.z / z))); n++; } return [n, most]; }, [slow, most] = run(false), [quick] = run(true); expect(slow).toBeLessThan(120); expect(quick).toBeLessThan(slow * 0.7); expect(most).toBeLessThan(0.15); });
 });

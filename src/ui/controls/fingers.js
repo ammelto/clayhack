@@ -6,12 +6,13 @@ const PINCH = 0.07, TWIST = 0.13, SLIDE = 16;      // how much two fingers have 
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 export class Fingers {
   // tap(e), hold(e): where; part(x): what a push that starts there is for: 'walk', 'look' or nothing; first(): whether one sees through the hero's eyes; look(dx, dy), zoom(f), twist(a) are for the camera, and look also for the head.
-  constructor({ thumb, tap, hold, part, first, look, zoom, twist }) { Object.assign(this, { thumb, tap, hold, part, first, look, zoom, twist }); this.all = new Map(); this.pair = null; this.timer = null; }
+  // grip(on): two fingers have come down, or gone.
+  constructor({ thumb, tap, hold, part, first, look, zoom, twist, grip = () => {} }) { Object.assign(this, { thumb, tap, hold, part, first, look, zoom, twist, grip }); this.all = new Map(); this.pair = null; this.timer = null; }
   down(e) {
     const f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), does: null }; this.all.set(e.pointerId, f); clearTimeout(this.timer);
     if (this.all.size === 1) { this.timer = setTimeout(() => { if (f.does === null && this.all.size === 1) { f.does = 'done'; this.hold(e); } }, HOLD); return; }
     const [a, b] = this.all.values(); if (this.all.size > 2) { f.does = 'done'; return; } if (this.first() && (a.does === 'walk' || a.does === 'look' || f.at - a.at > TOGETHER)) return;      // the other thumb
-    if (a.does === 'walk') this.thumb.up(true); a.does = b.does = 'pair'; this.pair = { ...this.span(), does: null, turned: 0, wide: 0 };
+    if (a.does === 'walk') this.thumb.up(true); a.does = b.does = 'pair'; this.pair = { ...this.span(), does: null, turned: 0, wide: 0 }; this.grip(true);
   }
   span() { const [a, b] = this.all.values(); return { gap: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), angle: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
   move(e) {
@@ -26,6 +27,6 @@ export class Fingers {
   }
   up(e, cancel = false) {
     const f = this.all.get(e.pointerId); if (!f) return; this.all.delete(e.pointerId); clearTimeout(this.timer); if (f.does === 'walk') this.thumb.up(cancel); else if (f.does === null && !cancel) this.tap(e);
-    if (this.pair && this.all.size < 2) { this.pair = null; for (const o of this.all.values()) o.does = 'done'; }      // the one that is left does nothing more
+    if (this.pair && this.all.size < 2) { this.pair = null; this.grip(false); for (const o of this.all.values()) o.does = 'done'; }      // the one that is left does nothing more
   }
 }

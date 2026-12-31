@@ -16,7 +16,7 @@ if (workerData?.engine) {
 export const engine = { worker() { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } }), o = { postMessage: (m) => w.postMessage(m), terminate: () => w.terminate() }; w.on('message', (data) => o.onmessage?.({ data })); w.on('error', (e) => o.onerror?.(e)); return o; } };
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, choices, files, said, seed, number, watch, timeout = 60000, onOther } = {}) {
+export function play(decide, { options, choices, files, said, seed, number, watch, timeout = 60000, onOther, onMessage } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null, watched: [], rebuilt: null };
@@ -24,6 +24,7 @@ export function play(decide, { options, choices, files, said, seed, number, watc
     const timer = setTimeout(() => end(new Error(`stuck after ${log.turns.length} turns; last ask ${JSON.stringify(log.turns.at(-1)?.ask)?.slice(0, 300)}`)), timeout);
     w.on('error', end);
     w.on('message', (m) => {
+      onMessage?.(m);
       if (m.type === 'crash') { log.crash = m.error; return end(); }
       if (m.watched) log.watched.push(...m.watched);
       if (m.type === 'rebuilt') { log.rebuilt = m.levels; return end(); }

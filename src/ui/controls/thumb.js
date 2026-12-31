@@ -1,7 +1,10 @@
 // Walking with a thumb. Put it down anywhere and push: the hero goes that way, a step for a flick, and on and on while it is held. There is nothing on the screen for it but a small ring under the thumb, so nothing is in the way.
 // What a finger means besides that is in fingers.js; where a push may bend to, and what ends a walk, in game/footing.js.
 const EIGHTH = Math.PI / 4, HOLDS = EIGHTH / 2 + 0.15;      // HOLDS: how far a thumb has to turn before it means another way, so that it does not flutter between two
-export const SLACK = 14, REACH = 46, FIRST = 270, AGAIN = 165;      // SLACK, REACH: how many pixels until it means anything, and until the ring comes along. FIRST, AGAIN: ms after the first step, and between the others
+export const SLACK = 14, REACH = 46, SURE = 30, SETTLE = 90;      // SLACK, REACH: how many pixels until it means anything, and until the ring comes along. SURE, SETTLE: how far it has to be, or for how many ms, before the first step, so that the way is that of the push and not of how the thumb came down
+// How many ms after the first step until it goes on by itself, so that a short push is one square, and between the others: SLOW for a thumb that hardly pushes, AGAIN for one that pushes all the way.
+// None may be less than it takes to walk a square (LAST.move in view/actors.js, a quarter of a second), or the hero falls behind and is seen to jump.
+export const FIRST = 480, SLOW = 460, AGAIN = 310;
 
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 // Which of the eight ways on the map a push points to, and how far beside it: x to the right, y down. bearing: which way is up in the picture. was: where it pointed until now.
@@ -14,25 +17,27 @@ export class Thumb {
   // now() says what a push is for: { does, ready, bearing }, where does is 'walk', 'spot' (moving a cursor), 'aim' (NetHack asks which way) or nothing. go(way, lean) goes there; aim(way) shows it, or null;
   // show(at) draws the ring, or puts it away: { x, y, dx, dy, state }.
   constructor({ now, go, aim, show }) { Object.assign(this, { now, go, aim, show }); this.on = false; this.timer = null; this.reset(); }
-  reset() { clearTimeout(this.timer); this.way = null; this.lean = 0; this.mode = null; this.halted = null; this.last = -Infinity; this.steps = 0; }
+  reset() { clearTimeout(this.timer); this.way = null; this.lean = 0; this.mode = null; this.halted = null; this.last = -Infinity; this.steps = 0; this.waits = false; }
+  get pace() { return SLOW + (AGAIN - SLOW) * Math.max(0, Math.min(1, (Math.hypot(this.dx, this.dy) - SLACK) / (REACH - 4 - SLACK))); }
   down(x, y) { this.reset(); this.on = true; this.x = x; this.y = y; this.dx = this.dy = 0; this.draw(); }
   move(x, y) {
     if (!this.on) return; let dx = x - this.x, dy = y - this.y; const far = Math.hypot(dx, dy); if (far > REACH) { const k = 1 - REACH / far; this.x += dx * k; this.y += dy * k; dx = x - this.x; dy = y - this.y; } this.dx = dx; this.dy = dy;
-    if (far < SLACK) { if (this.way !== null) { clearTimeout(this.timer); this.way = null; if (this.mode === 'aim') this.aim(null); } this.draw(); return; }      // back in the middle: stand still
+    if (far < SLACK) { if (this.way !== null) { clearTimeout(this.timer); this.way = null; this.waits = false; if (this.mode === 'aim') this.aim(null); } this.draw(); return; }      // back in the middle: stand still
     const n = this.now(); if (this.mode === null && n.ready) this.mode = n.does || null; const { way, lean } = wayOf(dx, dy, n.bearing, this.way), turned = way !== this.way; this.way = way; this.lean = lean;
-    if (turned) { if (this.mode === 'aim') this.aim(way); else if (this.halted !== 'danger') { this.halted = null; this.after(Math.max(0, this.last + AGAIN - performance.now())); } } this.draw();
+    if (turned) { if (this.mode === 'aim') this.aim(way); else if (this.halted !== 'danger') { this.halted = null; this.waits = !this.steps && far < SURE; this.after(this.waits ? SETTLE : Math.max(0, this.last + this.pace - performance.now())); } } else if (this.waits && far >= SURE) this.after(0); this.draw();
   }
   after(ms) { clearTimeout(this.timer); if (ms > 0) this.timer = setTimeout(() => this.step(), ms); else this.step(); }
   step() {
-    if (!this.on || this.way === null || this.halted || this.mode === 'aim') return; const n = this.now(); if (!n.ready) { this.after(25); return; } this.mode ||= n.does || null; if (!this.mode) return; if (this.mode === 'aim') { this.aim(this.way); return; }
+    this.waits = false; if (!this.on || this.way === null || this.halted || this.mode === 'aim') return; const n = this.now(); if (!n.ready) { this.after(25); return; } this.mode ||= n.does || null; if (!this.mode) return; if (this.mode === 'aim') { this.aim(this.way); return; }
     if (n.does !== this.mode) { this.halt('danger'); return; }      // something else is being asked by now, and that is not for a thumb that was only walking
-    this.last = performance.now(); this.steps++; this.after(this.steps === 1 ? FIRST : AGAIN); this.go(this.way, this.lean);
+    this.last = performance.now(); this.steps++; this.after(this.steps === 1 ? FIRST : this.pace); this.go(this.way, this.lean);
   }
   // No further for now. After a 'bump' another way will do; after 'danger' the thumb has to be lifted first.
   halt(why) { if (!this.on) return; clearTimeout(this.timer); this.halted = why; this.draw(); }
   // Lifted. Whoever was aiming has chosen now. cancel: it was not lifted, but taken away.
   up(cancel = false) {
-    if (!this.on) return; const { mode, way, lean } = this; this.on = false; clearTimeout(this.timer); this.show(null); if (mode !== 'aim') return; this.aim(null); if (!cancel && way !== null && this.now().does === 'aim') this.go(way, lean);
+    if (!this.on) return; if (this.waits && !cancel && this.mode !== 'aim') this.step(); const { mode, way, lean } = this; this.on = false;      // a flick may be over before it was sure
+    clearTimeout(this.timer); this.show(null); if (mode !== 'aim') return; this.aim(null); if (!cancel && way !== null && this.now().does === 'aim') this.go(way, lean);
   }
   draw() { this.show({ x: this.x, y: this.y, dx: this.dx, dy: this.dy, state: this.halted || (this.way === null ? 'still' : 'going') }); }
 }

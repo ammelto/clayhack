@@ -1,6 +1,7 @@
 // The one way through every view, from inside the hero's head to the slab on the table and the Slab Rack (view/zoom.js, view/dive.js, view/tower.js, ui/tower.js). test/browser-moves.js films it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { SIZE } from '../src/view/tablet.js';
 
 globalThis.Worker ??= class { postMessage() {} addEventListener() {} terminate() {} }; globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const { dive } = await import('../src/view/dive.js'), { RIGS } = await import('../src/view/rigs.js'), { Stage } = await import('../src/view/stage.js'), { TowerView } = await import('../src/view/tower.js'), { TowerMap } = await import('../src/ui/tower.js'), { Dial, FORGET, HEAD, IN, OUT, SLAB, deepAt } = await import('../src/view/zoom.js');
@@ -45,6 +46,11 @@ describe('the map', () => {
   });
   it('leads back into the game when one zooms in on the hero, and on into their head', () => { const k = map(); wheel(k, 0.83, 40); expect(k.m.cancel).toHaveBeenCalledTimes(1); expect(k.s.dial.goal).toBeLessThan(SLAB); run(k.s, 2); expect(k.m.finish).toHaveBeenCalled(); expect(k.s.dial.z).toBeCloseTo(OUT, 5); });
   it('holds where the game begins, against a nudge', () => { const k = map(); k.s.dial.set(SLAB); k.v.follow(); wheel(k, 0.83, 1); run(k.s, 1.5); expect(k.m.cancel).not.toHaveBeenCalled(); expect(k.s.dial.z).toBeCloseTo(SLAB, 4); });
+  // One pinch of two fingers, in n small steps of f.
+  const pinch = ({ m, s }, f, n, at = [640, 400]) => { m.hold(); for (let i = 0; i < n && m.box && m.over && m.grip; i++) { m.squeeze(f, ...at); run(s, 0.05); } };
+  it('does not end by accident: one pinch, however long, stays on the map', () => { const k = map(); pinch(k, 0.95, 120); run(k.s, 1); expect(k.m.cancel).not.toHaveBeenCalled(); const o = map(); pinch(o, 0.95, 20); pinch(o, 1.05, 160); run(o.s, 1); expect(o.m.tower).not.toHaveBeenCalled(); });
+  it('leads on to whoever pinches again at the end of it: into the game, or out to the Slab Rack', () => { const k = map(); pinch(k, 0.95, 120); run(k.s, 2); pinch(k, 0.95, 2); expect(k.m.cancel).not.toHaveBeenCalled(); pinch(k, 0.95, 20); expect(k.m.cancel).toHaveBeenCalledTimes(1); const o = map(); pinch(o, 1.05, 2); expect(o.m.tower).not.toHaveBeenCalled(); pinch(o, 1.05, 20); expect(o.m.tower).toHaveBeenCalledTimes(1); });
+  it('keeps to the clay, wherever the fingers come down beside it', () => { for (const at of [[640, 790], [5, 5], [1275, 790]]) { const { m, v, s } = map(); pinch({ m, s }, 0.95, 60, at); const rim = 0.3 * v.spanGoal * Math.min(1, v.room[1] / v.room[0]), { x0, x1, z0, z1 } = SIZE; expect(v.goal.x).toBeGreaterThan(v.work.x + x0 + rim); expect(v.goal.x).toBeLessThan(v.work.x + x1 - rim); expect(v.goal.z).toBeGreaterThan(v.work.z + z0 + rim - 1e-6); expect(v.goal.z).toBeLessThan(v.work.z + z1 - rim + 1e-6); } });
   it('stays the map when one looks closely at some other part of it', () => { const k = map(); wheel(k, 0.83, 60, [60, 60]); expect(k.m.cancel).not.toHaveBeenCalled(); expect(k.s.dial.goal * k.v.unit).toBeCloseTo(1.8, 1); expect(k.v.there).toBe(1); });
   it('goes out to the Slab Rack for whoever goes on past the whole of the slab', () => { const k = map(); wheel(k, 1.2, 1); run(k.s, 1); wheel(k, 1.2, 1); expect(k.m.tower).not.toHaveBeenCalled(); wheel(k, 1.2, 30); expect(k.m.tower).toHaveBeenCalledTimes(1); expect(deepAt(k.s.dial.z)).toBe(0); });
 });

@@ -5,25 +5,29 @@
 import { ROLES } from '../game/roles.js';
 import { BENCH } from './room.js';
 
-export const RACK = { w: 15.6, d: 2.5, z: 1.55, high: 14.3, boards: [1.6, 4.3, 6.95, 9.6, 13], cast: [2, 1], sign: 3 };      // which of its boards have the heroes on them, and which the name of the game
+// cast: which of its boards have the heroes on them, and rows: how many there are on each. sign: which board has the name of the game on it, or the first word of it. name: what stands on which board. letter, pitch: how big the letters are, and how far it is from one to the next.
+export const RACK = { w: 15.6, d: 2.5, z: 1.55, high: 14.3, boards: [1.6, 4.3, 6.95, 9.6, 13], cast: [2, 1], rows: [7, 6], sign: 3, name: [[3, 'CLAYHACK']], letter: 1.62, pitch: 1.8 };
+// The same work on a rack for a picture that is taller than it is wide, as on a phone: higher and not so wide, with the name in two lines and fewer heroes on a board, so that all of it is bigger, and a finger finds whom it means.
+export const TALL = { w: 11.2, d: 2.5, z: 1.55, high: 20.9, boards: [1.6, 4.3, 6.95, 9.6, 12.4, 16, 19.6], cast: [3, 2, 1], rows: [5, 4, 4], sign: 5, name: [[5, 'CLAY'], [4, 'HACK']], letter: 2.05, pitch: 2.4 };
+export const rackFor = (aspect) => (aspect < 0.95 ? TALL : RACK);
 export const PUSHED = 1.25;      // how big the stools of the class are
-const ROW = 7, APART = 2.05, BIG = 1.55, L = Math.PI / 2, INNER = 7.3, DEEP = 4.6, LONG = 9, FROM = 5.4;      // how many heroes there are to a board, how far it is from one to the next, and how big they are. INNER, DEEP, LONG, FROM: the tables, on either side: from the middle, across, along, and from the back wall
+const APART = 2.05, BIG = 1.55, L = Math.PI / 2, INNER = 7.3, DEEP = 4.6, LONG = 9, FROM = 5.4;      // how far it is from one hero to the next, and how big they are. INNER, DEEP, LONG, FROM: the tables, on either side: from the middle, across, along, and from the back wall
 
-// Where hero n stands. The board below has one less, and a kitten in the middle.
-export function seatOf(n) { const row = n < ROW ? 0 : 1, i = row ? n - ROW + (n - ROW > 2 ? 1 : 0) : n; return { n, row, x: (i - 3) * APART, y: RACK.boards[RACK.cast[row]], z: RACK.z - 0.25 }; }
+// Where hero n stands. The boards below have one less, and a pet in the middle.
+export function seatOf(n, rack = RACK) { let row = 0, i = n; while (i >= rack.rows[row]) i -= rack.rows[row++]; const mid = rack.rows[0] >> 1; if (rack.rows[row] < rack.rows[0] && i >= mid) i++; return { n, row, x: (i - mid) * APART, y: rack.boards[rack.cast[row]], z: rack.z - 0.25 }; }
 // What stands half done on the tables, on either side.
 const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
 
-export function classOf() {
-  const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }), W = 17.5, z1 = 42, [low, , , letters, top] = RACK.boards;
+export function classOf(rack = RACK) {
+  const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }), W = 17.5, z1 = 42, tall = rack === TALL, low = rack.boards[0], top = rack.boards.at(-1), letters = rack.boards[rack.name.at(-1)[0]];
   // The rack. The heroes come first, since they are what is looked at.
-  put({ make: 'rack', x: 0, z: RACK.z, w: RACK.w, d: RACK.d, high: RACK.high, boards: RACK.boards }, 'back'); const on = (o, y) => put({ z: RACK.z, y, ...o }, 'back');
-  ROLES.forEach((role, n) => { const s = seatOf(n); on({ creature: role.model, level: 1, x: s.x, z: s.z, turn: -s.x * 0.03, size: BIG, hero: n }, s.y); });
-  on({ creature: 'kitten', x: 0, turn: 0.45, size: 1.4 }, RACK.boards[RACK.cast[1]]);
-  [['gnome', -6.3, 0.3, 1.5], ['cockatrice', -4.4, 0.45, 1.4], ['newt', 4.3, -0.5, 1.5], ['little dog', 6.3, -0.4, 1.4]].forEach(([creature, x, turn, size]) => on({ creature, x, turn, size }, low)); [['cylinder', -2.3, 0.8], ['bricks', 0.2, 1], ['cylinder', 2.5, 0.7]].forEach(([name, x, size]) => on({ name: `class-${name}`, x, size }, low));
-  [['red dragon', -6.4, 0.35, 1.2, 1], ['grid bug', -4.5, 0.3, 1.2], ['floating eye', 2.7, -0.2, 1.15], ['minotaur', 4.5, -0.15, 1.15, 1], ['mumak', 6.5, -0.4, 1.15, 1]].forEach(([creature, x, turn, size, raw]) => on({ creature, x, turn, size, raw: !!raw }, top));
-  const card = (text, x, y, tilt, more) => on({ sign: [].concat(text).map((t, i) => ({ text: t, head: !i })), x, z: RACK.z + RACK.d / 2 + 0.17, tilt, ...more }, y);
-  card(["YESTERDAY'S WORK", 'please let it dry'], -0.75, top + 0.2, -0.025, { w: 5, h: 1.3, big: 0.55 }); card('LOW-FIRE WARE', 5.2, letters - 0.42, 0.03, { w: 3.6, h: 0.66, paper: '#a9d8ea' }); card('HANDS OFF', -5.6, letters - 0.4, -0.04, { w: 2.4, h: 0.66 });
+  put({ make: 'rack', x: 0, z: rack.z, w: rack.w, d: rack.d, high: rack.high, boards: rack.boards }, 'back'); const on = (o, y) => put({ z: rack.z, y, ...o }, 'back');
+  ROLES.forEach((role, n) => { const s = seatOf(n, rack); on({ creature: role.model, level: 1, x: s.x, z: s.z, turn: -s.x * 0.03, size: BIG, hero: n }, s.y); });
+  on({ creature: 'kitten', x: 0, turn: 0.45, size: 1.4 }, rack.boards[rack.cast[1]]); if (tall) on({ creature: 'little dog', x: 0, turn: -0.35, size: 1.4 }, rack.boards[rack.cast[2]]);
+  (tall ? [['gnome', -4.4, 0.3, 1.5], ['newt', 4.4, -0.5, 1.5]] : [['gnome', -6.3, 0.3, 1.5], ['cockatrice', -4.4, 0.45, 1.4], ['newt', 4.3, -0.5, 1.5], ['little dog', 6.3, -0.4, 1.4]]).forEach(([creature, x, turn, size]) => on({ creature, x, turn, size }, low)); [['cylinder', -2.3, 0.8], ['bricks', 0.2, 1], ['cylinder', 2.5, 0.7]].forEach(([name, x, size]) => on({ name: `class-${name}`, x, size }, low));
+  (tall ? [['red dragon', -4.2, 0.35, 1.2, 1], ['mumak', 4.2, -0.4, 1.15, 1]] : [['red dragon', -6.4, 0.35, 1.2, 1], ['grid bug', -4.5, 0.3, 1.2], ['floating eye', 2.7, -0.2, 1.15], ['minotaur', 4.5, -0.15, 1.15, 1], ['mumak', 6.5, -0.4, 1.15, 1]]).forEach(([creature, x, turn, size, raw]) => on({ creature, x, turn, size, raw: !!raw }, top));
+  const card = (text, x, y, tilt, more) => on({ sign: [].concat(text).map((t, i) => ({ text: t, head: !i })), x, z: rack.z + rack.d / 2 + 0.17, tilt, ...more }, y);
+  card(["YESTERDAY'S WORK", 'please let it dry'], tall ? 0 : -0.75, top + 0.2, -0.025, { w: 5, h: 1.3, big: 0.55 }); card('LOW-FIRE WARE', tall ? 3.2 : 5.2, letters - 0.42, 0.03, { w: 3.6, h: 0.66, paper: '#a9d8ea' }); card('HANDS OFF', tall ? -3.8 : -5.6, letters - 0.4, -0.04, { w: 2.4, h: 0.66 });
   // The tables on either side, just as they were left.
   for (const s of [-1, 1]) { const x = s * (INNER + DEEP / 2), z = FROM + LONG / 2; put({ make: 'table', x, z, turn: L, w: LONG, d: DEEP }); put({ make: 'lamp', x, y: 17.5, z, turn: L, w: 7 }); }
   for (const w of WORKS) put({ creature: w.creature, x: w.x, y: w.y, z: w.z, turn: -w.side * 0.5, size: 1.5, raw: true });
