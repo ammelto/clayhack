@@ -24,7 +24,7 @@ export default [
     put(QUIVER, F.lathe([[-0.8, 0.27], [-0.68, 0.33], [0.5, 0.41]], { k: 0.05 }), { d: 20, shine: 0.25 }); put(EDGE, [F.lathe([[0.36, 0.43], [0.44, 0.48], [0.6, 0.47]], { k: 0.05 }), F.lathe([[-0.82, 0.3], [-0.72, 0.37], [-0.56, 0.37]], { k: 0.05 })], { k: 0.002, d: 24, shine: 0.3 });
   }),
   // The book lies open, with the round of gold on a page.
-  one('carried-book-open', (F) => { F.put(BOOK, F.both((s) => F.at(F.box(0, 0, 0, 0.37, 0.8, 0.07, 0.06), [s * 0.36, -1.45, 0.1], { y: -s * 0.24 })), { k: 0.05, d: 18, shine: 0.25 }); F.put(PAPER, F.both((s) => F.at(F.box(0, 0, 0, 0.3, 0.66, 0.09, 0.07), [s * 0.33, -1.45, 0.24], { y: -s * 0.24 })), { k: 0.02, d: 20, shine: 0.1 }); F.put(GOLD, F.coin(0.36, -1.4, 0.38, 0.2, 0.06, 0.04), { d: 28, shine: 0.5 }); }),
+  one('carried-book-open', (F) => { F.put(PAPER, F.both((s) => F.at(F.box(0, 0, 0, 0.3, 0.66, 0.09, 0.07), [s * 0.33, -1.45, 0.24], { y: -s * 0.24 })), { k: 0.02, d: 20, shine: 0.1 }); F.put(BOOK, F.both((s) => F.at(F.box(0, 0, 0, 0.37, 0.8, 0.07, 0.06), [s * 0.36, -1.45, 0.1], { y: -s * 0.24 })), { k: 0.05, d: 18, shine: 0.25 }); F.put(GOLD, F.coin(0.36, -1.4, 0.38, 0.2, 0.06, 0.04), { d: 28, shine: 0.5 }); }),
   // A reading glass: a ring and a handle.
   one('carried-lens', (F) => { F.put(0xa9dbe4, F.ball(0, -1.02, 0.2, 0.48, 0.48, 0.1), { d: 24, shine: 0.9 }); F.put(GOLD, F.hoop(0, -1.02, 0.2, 0.5, 0.13), { d: 22, shine: 0.5 }); F.put(DARK, F.rod([0, -1.62, 0.2], [0, FOOT + 0.17, 0.2], 0.15, 0.17), { d: 20, shine: 0.3 }); }),
   // One boot, from the side.
