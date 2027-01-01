@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.22 (2026-12-31)
+
+- **Open-menus:** The button that says Open now always opens the chest, also on stairs, where it used to climb them.
+- **Open-menus:** On an upright phone the full quiver belt no longer covers the hero, and stays where it is while the game asks something.
+
 ## 1.8.20 (2026-12-31)
 
 - **Open-menus:** On an upright phone the spell book no longer covers the hero.
