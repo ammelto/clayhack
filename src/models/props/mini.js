@@ -20,7 +20,8 @@ const clip = (F, [x, y, z], s) => {
 const POT = (F, x, z, c, open) => { F.put(CREAM, F.pot([[0, 0.125], [0.04, 0.135], [0.2, 0.135]], { x, z, wall: 0.03 }), { d: 44, shine: 0.75, paint: (_, y) => (y > 0.05 && y < 0.14 ? c : CREAM) }); if (open) F.put(c, F.disc(x, 0.145, z, 0.112, 0.022, 0.012), { d: 46, shine: 0.9 }); else F.put(c, F.drawn(F.disc(x, 0.232, z, 0.15, 0.046, 0.016), 22, 0.01, { x, z }), { d: 50, shine: 0.55 }); };
 
 // The small kiln. MOUTH: how wide and high the way in is, and how far up it begins. DEEP: how far back it goes. FRONT: where its front is. SHELF: how high the top of the shelf in it is, and how far to the front that comes. HANDLE: the middle of the handle on its door, which an iron hook holds it by (hook.js).
-export const KILN = { w: 2.5, h: 2.5, FRONT: 1.1, MOUTH: { w: 1.36, h: 1.3, y: 0.62 }, DEEP: 1.55, SHELF: { y: 0.86, z: 1.0 }, DOOR: { w: 1.66, h: 1.6, t: 0.2 }, HANDLE: [0, 0.86, 0.5] };
+// size: it is made larger than it is, so that it can be as fine as all that is seen from so close by, and has to be made so much smaller where it stands: then it is as big as a loaf of bread. y = 0 is what it stands on.
+export const KILN = { size: 0.6, w: 2.5, h: 2.5, FRONT: 1.1, MOUTH: { w: 1.36, h: 1.3, y: 0.62 }, DEEP: 1.55, SHELF: { y: 0.86, z: 1.0 }, DOOR: { w: 1.66, h: 1.6, t: 0.2 }, HANDLE: [0, 0.86, 0.5] };
 
 export default [
   one('brush', (F) => brush(F, [-0.6, 0.02, 0], [0.6, 0.03, 0], { colour: 0xc8503c, tip: 0x4f7fc4, d: 90 })),
@@ -59,11 +60,12 @@ export default [
     F.put(BRICK, F.worn(F.cut(F.box(0, mid, zm, x - 0.06, h / 2 - 0.1, zd, 0.05), way, 0.02), (px, y, z) => (z > FRONT - 0.03 ? seams(px, y) : abs(px) < m.w / 2 + 0.03 || z < FRONT - 0.05 ? seams(z, y) : 0)), { d: 22, shine: 0.08, paint: (px, y, z) => (abs(px) < m.w / 2 + 0.02 && z < FRONT - 0.02 ? 0xe6b48a : BRICK) });
     const shell = F.cut(F.box(0, mid, zm - 0.06, x, h / 2, zd, 0.09), F.box(0, mid, FRONT, x - 0.11, h / 2 - 0.11, 0.2, 0.05), 0.02); F.put(0x5f8f86, F.cut(shell, F.box(0, mid, zm + 0.02, x - 0.08, h / 2 - 0.08, zd, 0.04), 0.01), { d: 18, shine: 0.5 });
     F.put(DARK, [-1, 1].flatMap((s) => [-0.75, 0.72].map((z) => F.cone(s * (x - 0.22), 0, z, 0.09, 0.12, 0.18, 0.02))), { d: 26, shine: 0.4 }); F.put(STEEL, F.both((s) => [0.5, 2.3].map((y) => F.ball(s * (x - 0.055), y, FRONT - 0.05, 0.035))), { d: 44, ...METAL });
+    F.put(DARK, F.box(0, 0.435, FRONT + 0.11, 0.84, 0.035, 0.13, 0.02), { d: 30, shine: 0.45 });      // the door stands on this
     // The fire is at the back of it, in two coils of wire, as it is in a small one.
     F.put(0xff9a3c, [0.22, 0.52, 0.82, 1.1].map((y) => F.coil([[-0.56, m.y + y, FRONT - DEEP + 0.06], [0, m.y + y + 0.02, FRONT - DEEP + 0.05], [0.56, m.y + y, FRONT - DEEP + 0.06]], 0.035)), { d: 30, glow: [0xe03c06, 0.85] });
     const g = [0.98, 2.22]; F.put(CREAM, F.coin(g[0], g[1], FRONT + 0.02, 0.15, 0.03, 0.015), { d: 44, shine: 0.7 }); F.put(DARK, F.hoop(g[0], g[1], FRONT + 0.045, 0.15, 0.022), { d: 52, shine: 0.5 }); F.put(0xc8503c, F.rod([g[0] - 0.02, g[1] - 0.02, FRONT + 0.06], [g[0] + 0.07, g[1] + 0.08, FRONT + 0.06], 0.012, 0.006), { d: 90 });
   }),
-  // It is not on hinges: it is put before the mouth, and leans there. In it is a hole to look in by.
+  // It is not on hinges: it is put before the mouth, on the ledge there. In it is a hole to look in by.
   one('kiln-door', (F) => {
     const { DOOR: { w, h, t }, HANDLE: [, y, z] } = KILN, eye = F.rod([0, 1.28, -1], [0, 1.28, 1], 0.07); F.put(BRICK, F.cut(F.box(0, h / 2, 0.07, w / 2 - 0.05, h / 2 - 0.04, 0.07, 0.03), eye, 0.01), { d: 26, shine: 0.08 }); F.put(0x5f8f86, F.cut(F.box(0, h / 2, t - 0.045, w / 2, h / 2, 0.055, 0.045), eye, 0.02), { d: 26, shine: 0.5 });
     F.put(STEEL, [[-1, 0.14], [1, 0.14], [-1, h - 0.14], [1, h - 0.14]].map(([s, q]) => F.ball(s * (w / 2 - 0.14), q, t + 0.01, 0.04, 0.04, 0.025)), { d: 50, ...METAL }); F.put(STEEL, F.hoop(0, 1.28, t + 0.012, 0.09, 0.022), { d: 56, ...METAL });

@@ -6,7 +6,7 @@ import { WING, placeOf, rackOf } from '../src/view/rack.js';
 import { REAL } from '../src/view/size.js';
 import { EDGE } from '../src/view/dig.js';
 import { SIZE, SQUARE, flat } from '../src/view/tablet.js';
-import { DESK, MOST, TOOLS, leftAt, table } from '../src/view/table.js';
+import { DESK, HAND, MOST, TOOLS, leftAt, table } from '../src/view/table.js';
 import { BENCH } from '../src/view/room.js';
 import { boxer, called, together } from './placed.js';
 
@@ -34,7 +34,7 @@ describe('the workshop', () => {
   it('has a table with room for a slab, and for the peel in front of it, and what lies on it is not in their way', () => {
     const [d0, d1, d2, d3] = deskAt(new THREE.Vector3(0, 0, WORK)); expect(d0).toBeLessThan(SIZE.x0 - 1); expect(d1).toBeGreaterThan(SIZE.x1 + 1); expect(d2).toBeLessThan(WORK + SIZE.z0 - 1); expect(d3).toBeGreaterThan(WORK + SIZE.z1 + 1.5 * (SIZE.z1 - SIZE.z0));
     const [x] = flat(0, 0), square = (v) => (v - x) / SQUARE;
-    for (const [name, px, pz, turn, big] of TOOLS) { const o = build({ kind: 'prop', name }); o.position.set(px, 0, pz); o.rotation.y = turn; o.scale.multiplyScalar(big); const b = new THREE.Box3().setFromObject(o, true); expect(b.min.x, name).toBeGreaterThan(DESK.x0); expect(b.max.x, name).toBeLessThan(DESK.x1); expect(b.min.z, name).toBeGreaterThan(DESK.z0); expect(b.max.z, name).toBeLessThan(DESK.z1); if (name !== 'table-loop-tool') expect(b.max.x < square(SIZE.x0) || b.min.x > square(SIZE.x1), name).toBe(true); }
+    for (const [name, px, pz, turn, big] of TOOLS) { const o = build({ kind: 'prop', name }); o.position.set(px, 0, pz); o.rotation.y = turn; o.scale.multiplyScalar(big); const b = new THREE.Box3().setFromObject(o, true); expect(b.min.x, name).toBeGreaterThan(DESK.x0); expect(b.max.x, name).toBeLessThan(DESK.x1); expect(b.min.z, name).toBeGreaterThan(DESK.z0); expect(b.max.z, name).toBeLessThan(DESK.z1); if (name !== HAND) expect(b.max.x < square(SIZE.x0) || b.min.x > square(SIZE.x1) || (b.max.z < EDGE.z0 && b.max.y < 7), name).toBe(true); }
   });
   it('has whatever the work needs next on that table, beside the slab, and none of it on anything else', () => {
     for (let step = 1; step <= MOST; step++) {

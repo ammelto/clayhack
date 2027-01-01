@@ -237,7 +237,8 @@ export class Slab {
   }
 
   // There is one table, and it is under the level the hero is on.
-  get table() { return (this.terrain.table ||= table(() => { this.terrain.stage.dirty = true; }, { floor: true })); }
+  get table() { return (this.terrain.table ||= this.around(table(() => { this.terrain.stage.dirty = true; }, { floor: true }))); }
+  around(t) { this.terrain.stage.around = (eye) => t.userData.from(eye); return t; }      // what stands on it goes out of the way of whoever looks from behind it
   // Held by its ends it hangs through in the middle, by so much.
   bend(much) { const by = this.u.uSag.value - much; if (!by) return; this.u.uSag.value = much; const p = this.side?.geometry.attributes.position; if (!p) return; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + by * hang(p.getX(i))); p.needsUpdate = true; }
   // Twelve times a second, after the squares have moved.

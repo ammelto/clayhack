@@ -48,15 +48,15 @@ export function shackOf(step, { rack, work, d0, d1, d3, z0, y0, y1, stand }) {
 
 // Under the finished sculpture: boards laid on crates, for that is the largest table there is. w, d: the sculpture, and tw, td the table under it. on: what lies on that.
 export function trestleOf(step, { w, d, tw, td, on = [] }) {
-  const things = [], put = putter(things), x1 = Math.max(tw / 2 + 9.5, 15), x0 = -x1, z0 = -td / 2 - 11, z1 = td / 2 + 11; put({ make: 'trestle', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.5, d: d + 0.5 }); things.push(...on);
+  const things = [], put = putter(things), x1 = Math.max(tw / 2 + 9.5, 15), x0 = -x1, z0 = -td / 2 - 11, z1 = td / 2 + 11; put({ make: 'trestle', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.3, d: d + 0.3 }); things.push(...on);
   put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); shelves(put, step, 'back', x1 - 5.4, z0 + 1.55); put({ make: 'bulb', x: 1, y: 14.5, z: z0 + 3.6, shade: step > 2 }, 'back'); put({ name: 'shop-bags', x: x0 + 1.8, z: 3, turn: L }, 'left'); put({ name: 'shop-apron', x: x0, y: 6, z: -4, turn: L, size: 1.15 }, 'left'); door(put, step, x1, 2);
   const cx = x1 - 3.4, cz = z1 - 3.6; bench(put, step, cx, cz, 'front'); put({ name: 'shop-stool', x: cx - 4.4, z: cz, turn: 0.5, size: 1.25 }, 'front');
   mended(put, step, z0, { patch: [x1 - 2.6, 13.4], window: [-2.4, 11], sign: [x1 - 7.2, 12.4], rug: [x0 + 3.6, z1 - 3.4] });
   return { x0, x1, y0: 0, y1: 30, z0, z1, things, ...planks(step), leaks: drips(put, step, [[x0 + 3.4, z1 - 3.2], [x1 - 2.6, z0 + 7.4]]) };
 }
 
-// The corner with the kiln, which stands at x = 0, z = 0, and whose door and logs are the ending's own.
-export function shackCorner(step) {
-  const things = [], put = putter(things), z0 = -4.2; shelves(put, step, 'back', 11.6, z0 + 1.55); put({ name: 'shop-bags', x: -11, z: z0 + 1.8, turn: 0.1 }, 'back'); put({ make: 'bulb', x: 6.8, y: 12.6, z: z0 + 3, shade: step > 2 }, 'back'); put({ name: 'shop-apron', x: -7, y: 6.4, z: z0, size: 1.1 }, 'back'); mended(put, step, z0, { patch: [-15.4, 14.6], window: [-12.8, 11], sign: [11.6, 11.8], rug: [-13.2, 3.6] });
+// The corner with the small kiln, which stands on trestles at x = 0, z = 0, and is the ending's own. on: how big that table is. by: what lies on it.
+export function shackCorner(step, on, by) {
+  const things = [], put = putter(things), z0 = -4.2; put({ make: 'trestle', x: 0, z: 0, ...on }); things.push(...by); shelves(put, step, 'back', 11.6, z0 + 1.55); put({ name: 'shop-bags', x: -11, z: z0 + 1.8, turn: 0.1 }, 'back'); put({ make: 'bulb', x: 6.8, y: 12.6, z: z0 + 3, shade: step > 2 }, 'back'); put({ name: 'shop-apron', x: -7, y: 6.4, z: z0, size: 1.1 }, 'back'); mended(put, step, z0, { patch: [-15.4, 14.6], window: [-12.8, 11], sign: [11.6, 11.8], rug: [-13.2, 3.6] });
   return { x0: -18, x1: 18, y0: 0, y1: 32, z0, z1: 24, things, ...planks(step), leaks: drips(put, step, [[-13.5, 3.4]]) };
 }

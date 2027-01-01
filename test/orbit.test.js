@@ -17,7 +17,8 @@ describe('going round the hero', () => {
     const s = stage(), seen = []; let far = null; for (let i = 0; i < 16; i++) { const c = there(s), d = c.position.distanceTo(new THREE.Vector3(4, 0.2, 7)); expect(d).toBeCloseTo(far ??= d, 6); expect(c.getWorldDirection(new THREE.Vector3()).dot(new THREE.Vector3(4, 0.2, 7).sub(c.position).normalize())).toBeCloseTo(1, 6); seen.push(Math.atan2(c.position.x - 4, c.position.z - 7)); s.swing(Q / 4, 0); }
     expect(new Set(seen.map((a) => a.toFixed(2))).size).toBe(16); expect(far).toBeGreaterThan(OFF * 0.9);
   });
-  it('never goes under the table or over the top, from however far off', () => { for (const z of [IN, 1, OUT]) for (const to of [-9, 9]) { const s = stage(); s.zoom = z; s.swing(0, to); there(s); expect(s.slope).toBeGreaterThan(0.4); expect(s.slope).toBeLessThan(Q); } });
+  it('never goes under the table or over the top, from however far off', () => { for (const z of [IN, 1, OUT]) for (const to of [-9, 9]) { const s = stage(); s.zoom = z; s.swing(0, to); there(s); expect(s.slope).toBeGreaterThan(0.3); expect(s.slope).toBeLessThan(Q); } });
+  it('stays higher up right behind the hero, where it would be in the clay', () => { const s = stage(); s.zoom = HEAD; s.swing(0, -9); there(s); expect(s.slope).toBeGreaterThan(0.43); });
   it('is put back by the button: the side, the tilt and the distance, the short way round', () => {
     const s = stage(); expect(s.astray).toBe(false); s.swing(3 * Q + 4 * Q, 0.3); s.zoom = 1.8; there(s); expect(s.astray).toBe(true); s.home(); expect(Math.abs(s.angle)).toBeCloseTo(Q); expect([s.angleGoal, s.tipGoal, s.dial.goal, s.play]).toEqual([0, 0, 1, 1]); expect(s.astray).toBe(false);
     s.swing(1, 0.2); s.home(true); expect([s.angle, s.tip]).toEqual([0, 0]); const calm = stage({ calm: true }); calm.swing(1, 0); there(calm); calm.home(); expect(calm.angle).toBe(0);
