@@ -32,3 +32,10 @@ describe('the shed the work goes on in', () => {
   it('has walls that the graphics card does not take for the table', async () => { const { Room } = await import('../src/view/room.js'), src = (await import('node:fs')).readFileSync(new URL('../src/view/table.js', import.meta.url), 'utf8'), names = [...src.matchAll(/customProgramCacheKey = \(\) => '(\w+)'/g)].map((m) => m[1]); expect(names.length).toBeGreaterThan(1); const r = new Room(), { wall, floor, foot } = r.stuff('planks'), keys = [wall, floor, foot, r.plaster, r.stone, r.rubber].map((m) => m.customProgramCacheKey()); expect(new Set([...keys, ...names]).size).toBe(keys.length + names.length); });
   it('is left behind for the class, which is what it was', () => { expect(S.shopOf(shopAt(1).rack, shopAt(1).work, CLASS)).toEqual(S.shopOf(shopAt(1).rack, shopAt(1).work)); expect(P.plinthOf(30, 22, CLASS)).toEqual(P.plinthOf(30, 22)); expect(P.kilnCorner(CLASS)).toEqual(P.kilnCorner()); expect(P.kilnCorner().built).toBeUndefined(); });
 });
+
+describe('the workshop on the stairs', () => {
+  it('is made once for every place, and never while it is to be seen', async () => {
+    const { Passage } = await import('../src/view/passage.js'), { settle } = await import('../src/game/venue.js'); let made = 0; const p = Object.assign(Object.create(Passage.prototype), { on: false, view: { shop: { fit() { made++; } } } });
+    settle({ step: 5 }); p.warm(); p.warm(); expect(made).toBe(1); settle({ step: 6 }); p.on = true; p.warm(); expect(made).toBe(1); p.on = false; p.warm(); p.warm(); expect(made).toBe(2);
+  });
+});
