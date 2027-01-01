@@ -3,8 +3,9 @@
 // Everything else is along a wall and belongs to it, so that it is gone when the camera is on the other side: nothing ever stands before the sculpture. No three.js here.
 import { PUSHED } from './classroom.js';
 import { BENCH } from './room.js';
+import { REAL } from './size.js';
 
-const TABLE = 15, MARGIN = 2.6, SIDE = 11, BEHIND = 13, BEFORE = 13, L = Math.PI / 2;      // TABLE: how far the sculpture goes from its middle at most, in the sizes of the workshop. MARGIN: the table round it. SIDE, BEHIND and BEFORE: from the tables to the walls.
+const TABLE = 6, LEAST = 37, MARGIN = 2.6, SIDE = 11, BEHIND = 13, BEFORE = 13, L = Math.PI / 2;      // TABLE: how far the sculpture goes from its middle at most, in the sizes of the workshop: it is a miniature, for one table. LEAST: how wide the room is at least. MARGIN: the table round it. SIDE, BEHIND and BEFORE: from the tables to the walls.
 const rack = (things, wall, x, z, turn, on) => {
   const boards = [2.5, 5.4, 8.3], along = (d) => [x + Math.cos(turn) * d, z - Math.sin(turn) * d]; things.push({ make: 'rack', x, y: 0, z, turn, size: 1, w: 8.4, d: 2.4, high: 11.2, boards, walls: [wall] });
   on.forEach((row, i) => row.forEach(([what, d, size = 1, raw]) => { const [px, pz] = along(d); things.push({ ...(/^(class|shop)-/.test(what) ? { name: what } : { creature: what }), x: px, y: boards[i], z: pz, turn: turn + d * 0.07, size, raw: !!raw, walls: [wall] }); }));
@@ -16,7 +17,7 @@ const LEFT = [[{ creature: 'white unicorn' }, -4.7, 0.6, 0.4, 1.4], [{ creature:
 
 // wide, deep: the sculpture. Returns { k, room }: how much bigger the room has to be made, and what is in it, with the middle of the tables at x = 0, z = 0.
 export function plinthOf(wide, deep) {
-  const k = Math.max(1, Math.hypot(wide, deep) / 2 / TABLE), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x0 = -tw / 2 - SIDE, x1 = tw / 2 + SIDE, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = [], put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
+  const k = Math.max(REAL, Math.hypot(wide, deep) / 2 / TABLE), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = [], put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
   put({ make: 'tables', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.9, d: d + 0.9 });
   // At the back: the kiln, what has been made, and a table somebody has just got up from.
   put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); rack(things, 'back', x0 + 15.4, z0 + 1.6, 0, WORKS); put({ name: 'class-clock', x: x0 + 23, y: 13, z: z0, size: 1.4 }, 'back');

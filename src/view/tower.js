@@ -22,6 +22,7 @@ import { interior } from './interior.js';
 import { FRONT, STOREY, WING, airy, frame, placeOf, rackOf } from './rack.js';
 import { FPS } from './stage.js';
 import { Shop, deskAt } from './shop.js';
+import { REAL } from './size.js';
 import { stepOf, table } from './table.js';
 import { SIZE, SQUARE, figureOf, flat, standing, tablet, tones } from './tablet.js';
 import { themeFor } from './themes.js';
@@ -39,7 +40,7 @@ const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
 const CLEAR = 3.1;      // from where on the dial that begins, short of SLAB (zoom.js)
-const CLUTTER = 0.75;      // how high what stands at the back of the table is
+const CLUTTER = 1.35;      // how high what stands at the back of the table is
 const NAMED = 12.5;      // from how near the flags on a slab can be read, on the rack
 const BLANK = new Uint8Array(COLS * ROWS);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -260,7 +261,7 @@ export class TowerView {
   // How much of the picture some boxes [x0, x1, y0, y1, z0, z1] take up.
   bounds(boxes, yaw, tilt) { const [r, u] = this.axes(yaw, tilt), e = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }; for (const [x0, x1, y0, y1, z0, z1] of boxes) for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) { P.set(x, y, z); const h = P.dot(r), v = P.dot(u); e.x0 = Math.min(e.x0, h); e.x1 = Math.max(e.x1, h); e.y0 = Math.min(e.y0, v); e.y1 = Math.max(e.y1, v); } return e; }
   // The edges of the tower. On the map that is from its lowest slab up, for the camera has gone past the table. Else they are those of the table too, with the slab on it, and of the kiln, if that does not make the rest too small to see.
-  edges(yaw, tilt) { const b = this.rack; if (this.map) return this.bounds([[b.x0 - 0.7, b.x1 + 0.2, b.desk + 0.6, b.y1 + 0.5, b.z0, b.z1]], yaw, tilt); const boxes = [[b.x0 - 0.7, b.x1 + 0.2, b.y0, b.y1 + 0.5, b.z0, b.z1]]; if (this.plan.floors.some((_, i) => this.isOut(i))) { const [x0, x1, z0, z1] = deskAt(this.work); boxes.push([x0, x1, b.y0, b.desk + 0.3, z0, z1]); if (this.shop?.room && this.room[0] > ROOMY) boxes.push(this.shop.room.kiln); } return this.bounds(boxes, yaw, tilt); }
+  edges(yaw, tilt) { const b = this.rack; if (this.map) return this.bounds([[b.x0 - 0.7, b.x1 + 0.2, b.desk + 0.6, b.y1 + 0.5, b.z0, b.z1]], yaw, tilt); const boxes = [[b.x0 - 0.7, b.x1 + 0.2, b.y0, b.y1 + 0.5, b.z0, b.z1]]; if (this.plan.floors.some((_, i) => this.isOut(i))) { const [x0, x1, z0, z1] = deskAt(this.work); boxes.push([x0, x1, b.y0, b.desk + 0.3, z0, z1]); if (this.shop?.room && this.room[0] > ROOMY) boxes.push(this.shop.room.kiln.map((v) => v * REAL)); } return this.bounds(boxes, yaw, tilt); }
   // Look at the chosen floor, but not past the edges of the tower: when all of it fits, it stays in the middle.
   aim() {
     if (this.over) { this.aimOver(); return; } const [w, h] = this.room, e = this.edges(), [r, u] = this.axes(), f = this.plan.floors[this.chosen], p = this.map ? placeOf(f) : this.spotOf(f), tall = (this.spanGoal * h) / w, x = p.dot(r), y = p.dot(u), within = (v, a, b, size, low) => (b - a <= size ? (low ? a + size / 2 : (a + b) / 2) : Math.max(a + size / 2, Math.min(b - size / 2, v)));      // low: with nothing below it, but room above

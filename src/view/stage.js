@@ -94,7 +94,7 @@ export class Stage {
   arrive() { this.angle = this.angleGoal; this.tip = this.tipGoal; }
   // How near the hero the dial has brought the camera.
   nears() { const was = this.close; this.close = closeAt(this.dial.z); if (this.close !== was && !this.shot && !this.guest) this.fit(); }      // whoever has the picture has the lens
-  fit() { const c = this.camera; c.near = 0.5; c.far = 180; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.glass(); this.dirty = true; }
+  fit() { const c = this.camera; c.near = 0.5; c.far = 320; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.glass(); this.dirty = true; }
   // How much of a tall, narrow window it is, from 0 to 1. There is little room to the sides on a phone, and plenty up and down: looking down more steeply fills it with floor instead of the fronts of walls, and leaves every square big enough for a finger.
   get narrow() { return clamp((1 - this.camera.aspect) / 0.25, 0, 1); }
   get wide() { return 1.05 * (1 + (NARROW - 1) * this.narrow); }
