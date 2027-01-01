@@ -8,14 +8,22 @@
   <meta property="og:site_name" content="ClayHack"><meta property="og:url" content="https://clayhack.melton.io/"><meta property="og:image" content="https://clayhack.melton.io/title.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The name ClayHack in big clay letters on a drying rack, and under it all thirteen heroes of NetHack, made of clay.">
   <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#f0893a">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='13' fill='%23f0893a'/><circle cx='11' cy='13' r='5' fill='white'/><circle cx='21' cy='13' r='5' fill='white'/><circle cx='12' cy='14' r='2.4'/><circle cx='20' cy='14' r='2.4'/></svg>">
-  <!-- What there is to see until all of the title is there (src/ui/kneading.js). It says itself what it looks like, because the styles of the game may still be on their way, and it keeps the rest of the page out of sight for as long. Both pictures are made by scripts/first-clay.js, and the first of them is put into the page itself (server/ahead.js). -->
-  <link rel="preload" as="image" type="image/webp" id="sheet" href="./src/ui/kneading.webp">
+  <!-- What there is to see until all of the title is there (src/ui/kneading.js). It says itself what it looks like, because the styles of the game may still be on their way, and it keeps the rest of the page out of sight for as long. All the pictures are made by scripts/first-clay.js, and the first of them is put into the page itself (server/ahead.js). -->
+  <script>
+    // Another model every time: none comes again before all of them have been made. Which there are is filled in by server/ahead.js. It is chosen here, so that its pictures are fetched from the first moment on.
+    (() => {
+      const all = [/* models */], key = 'clayhack.made'; let had = []; try { had = JSON.parse(localStorage.getItem(key)).filter((n) => all.some(([m]) => m === n)); } catch { /* the first visit, or nothing is kept */ }
+      if (had.length >= all.length) had = had.slice(-1); const left = all.filter(([n]) => !had.includes(n)), [name, href] = left[Math.floor(Math.random() * left.length)] || [];
+      try { localStorage.setItem(key, JSON.stringify([...had, name])); } catch { /* this visit only */ }
+      document.head.append(Object.assign(document.createElement('link'), { id: 'sheet', rel: 'preload', as: 'image', type: 'image/webp', href }));
+    })();
+  </script>
   <style>
     #kneading { display: none; } [data-kneading]:is([data-screen=wait], [data-screen=title], [data-screen=hero]) #kneading { position: fixed; inset: 0; z-index: 50; display: block; overflow: hidden; }
     [data-kneading] { margin: 0; background: #140d0b; } [data-kneading=on]:is([data-screen=wait], [data-screen=title], [data-screen=hero]) > :not(#kneading) { visibility: hidden; }
     /* --u is how wide the part of the picture is that changes. The table round it is three times as wide, and ends in the dark, so it goes with a window of any size. */
     #table { --u: clamp(200px, 70vmin, 640px); position: absolute; left: calc(50% - 1.5 * var(--u)); top: calc(50% - 1.24 * var(--u)); width: calc(3 * var(--u)); height: calc(2.25 * var(--u)); background: url(./src/ui/first.webp) 0 0 / 100% 100%; }
-    #hands { position: absolute; left: 33.3333%; top: 32.5397%; width: 33.3333%; height: 44.4444%; overflow: hidden; clip-path: inset(1.2%); } #turns { width: 400%; height: 100%; } #turns[data-there] { background: url(./src/ui/kneading.webp) 0 0 / 100% 1200%; }
+    #hands { position: absolute; left: 33.3333%; top: 32.5397%; width: 33.3333%; height: 44.4444%; overflow: hidden; clip-path: inset(1.2%); } #turns { width: 400%; height: 100%; } #turns[data-there] { background: 0 0 / 100% 1200%; }
     /* One lamp lights it. The rest of the room is dark. */
     #table::after { content: ''; position: absolute; inset: -1px; background: linear-gradient(#140d0b, #140d0b00 14% 84%, #140d0b), radial-gradient(ellipse 50% 66% at 50% 54%, rgb(20 13 11 / 0.000) 7%, rgb(20 13 11 / 0.062) 16%, rgb(20 13 11 / 0.171) 26%, rgb(20 13 11 / 0.302) 35%, rgb(20 13 11 / 0.442) 44%, rgb(20 13 11 / 0.582) 54%, rgb(20 13 11 / 0.714) 63%, rgb(20 13 11 / 0.828) 72%, rgb(20 13 11 / 0.919) 81%, rgb(20 13 11 / 0.979) 91%, rgb(20 13 11 / 1.000) 100%); }
     #kneading::before { content: ''; position: absolute; inset: 0; background: #140d0b; } #kneadingNote { position: absolute; left: 0; right: 0; bottom: 8vh; margin: 0; padding: 0 1em; text-align: center; color: #f3e3c8; font: 1rem/1.4 system-ui, sans-serif; }
