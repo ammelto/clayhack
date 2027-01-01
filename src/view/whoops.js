@@ -43,7 +43,7 @@ const LEFT = -9.3, RIGHT = 2.1, DEEP = 3.65;      // DEEP: as far as the workben
 // All of that for these pieces, or null if there is none: { p, make, x, z, w, d, y, up, at: { x, z, turn }, size }, with z from the wall, and size as it lies there. What it stands on is as wide as it has to be, and as deep as there is room for.
 export function prideAt(step, pieces) {
   const p = latest(pieces), s = PRIDE[Object.keys(PRIDE).findLast((n) => n <= step) ?? 6]; if (!p) return null; const o = lying(p.size), big = s.wide && o.w > s.most, w = Math.max(big ? 7.2 : s.w, o.w + 0.3), d = Math.min(DEEP, Math.max(s.d, o.d + 0.2)), x = Math.max((s.left ?? LEFT) + w / 2, Math.min((s.right ?? RIGHT) - w / 2, s.x)), z = d / 2 + WALL;
-  return { p, make: big ? s.wide : s.make, x, z, w, d, y: s.y ?? BENCH, low: s.low ?? 1.15, up: s.up ?? 1, show: s.show, size: o, at: { x, z: Math.max(z, o.d / 2 + WALL), turn: o.turn } };
+  return { p, make: big ? s.wide : s.make, x, z, w, d, y: s.y ?? BENCH, low: s.low ?? 1.15, up: s.up ?? 1, over: s.right !== undefined, show: s.show, size: o, at: { x, z: Math.max(z, o.d / 2 + WALL), turn: o.turn } };
 }
 export function prideWith(put, pieces, step) {
   const s = prideAt(step, pieces); if (!s) return; const { p, make, x, z, w, d, y, low, at, show } = s; put({ make, x, z, w, d, high: make === 'planks' ? y - 0.3 : y, ...((make === 'planks' || make === 'bench' || make === 'draped') && { boards: [low, y] }), goes: 'pride' }, 'back');

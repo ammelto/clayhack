@@ -41,7 +41,7 @@ const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + 
 // What there is to go to in the workshop itself: 'kiln' has the settings, 'pride' is the stand with the newest piece (whoops.js), 'hall0' and on are the shelves of the storeroom (store.js), and 'piece:<id>' is one piece close by.
 const about = (seat) => typeof seat === 'string' && seat !== 'cast', FINISHED = /^(pride|hall|piece)/, idOf = (seat) => (/^piece:(.*)/.exec(seat) || [])[1] ?? null, bayOf = (seat) => +(/^hall(\d+)/.exec(seat) || [])[1];
 // All of a finished piece that stands for itself, with what is over it: the steeper the less of that there is.
-const prideView = ({ x, y, z, d, w, up, size }) => ({ lo: [x - w / 2 - 0.3, y - (up > 2 ? 1.3 : 1.05), 0.4], hi: [x + w / 2 + 0.3, y + Math.max(size.h, 0.5 + up), z + d / 2 + 0.2], yaw: -0.12, tilt: up > 1 ? 0.3 : 0.5 });
+const prideView = ({ x, y, z, d, w, up, size, over }) => ({ lo: [x - w / 2 - 0.3, y - (up > 2 ? 1.3 : 1.05), 0.4], hi: [x + w / 2 + 0.3, y + Math.max(size.h, 0.5 + up), z + d / 2 + 0.2], yaw: -0.12, tilt: over ? 0.64 : up > 1 ? 0.3 : 0.5 });      // over: what stands behind the workbench is seen over it, label and all
 // From where a camera sees all of a box, from corner to corner, if it looks at it from that side: the middle of the picture, and how far from that it is.
 function framed({ lo, hi, yaw, tilt }, lens, aspect) {
   const e = new THREE.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt)), r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), u = e.clone().cross(r), c = new THREE.Vector3().addVectors(new THREE.Vector3(...lo), new THREE.Vector3(...hi)).multiplyScalar(0.5), p = new THREE.Vector3(), all = Array.from({ length: 8 }, (_, i) => [i & 1, i & 2, i & 4].map((up, n) => (up ? hi : lo)[n])); let far = 0;
@@ -133,7 +133,7 @@ export class TitleSet {
     if (this.whole) { this.veil(false); return; } this.cover(); const left = this.lacks; this.most = Math.max(this.most, left); if (left !== this.left) { this.left = left; this.idle = 0; } else if ((this.idle += dt) > STUCK) { this.veil(false); return; }
     if (this.most) this.part(1 - left / this.most);
   }
-  // venue: says where one is, 1 to 6 (shed.js), and pieces: what has been made so far. They are asked each time the title comes up, since they only change between two games, and have to be known by then. Places that are no longer so are cleared away.
+  // venue: says where one is, 1 to 30 (shed.js, places.js), and pieces: what has been made so far. They are asked each time the title comes up, since they only change between two games, and have to be known by then. Places that are no longer so are cleared away.
   open() { if (this.on) return; this.on = true; this.home = this.venue() ?? this.home; this.made = this.pieces() || []; this.since = null; this.veiled = true; this.furnish(); if (!this.fixed) for (const [key, k] of this.kept) if (k.like !== this.like) { this.kept.delete(key); k.set.clear(); k.far.clear(); k.g.removeFromParent(); k.far.g.removeFromParent(); } this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack.tall ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; if (this.veiled) this.veil(false); this.root.visible = false; this.store.clear(); this.yonder.away(); this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);

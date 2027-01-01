@@ -39,8 +39,8 @@ export const lookOf = (step) => LOOK[kindOf(step)] || null;
 // The light of each at the title, as in shed.js: through canvas, white from everywhere, from small lamps in the dark, and high and golden.
 export const LIGHT = {
   fair: { key: [0xffe2b4, 2.7], from: [-0.9, 0.75, 1], fill: [0xf3dfc6, 0xa39a6c, 1.35], rim: [0xfff0d0, 0.5], dark: 0xcdb791, torch: [0xffe6c0, 20, 18] },
-  gallery: { key: [0xfff3e2, 2.6], from: [0.5, 0.9, 1], fill: [0xf0f1f4, 0xc4b29c, 1.35], rim: [0xffffff, 0.4], dark: 0xdcd6cb, torch: [0xfff0dc, 18, 18] },
-  museum: { key: [0xffe4bc, 2.5], from: [0.55, 0.8, 1], fill: [0xa9bcc0, 0x76695a, 1.05], rim: [0xbfe0e0, 0.5], dark: 0x1f2b2b, torch: [0xffdca8, 34, 20] },
+  gallery: { key: [0xfff3e2, 2.6], from: [-0.4, 0.9, 1], fill: [0xf0f1f4, 0xc4b29c, 1.35], rim: [0xffffff, 0.4], dark: 0xdcd6cb, torch: [0xfff0dc, 18, 18] },
+  museum: { key: [0xffe6c4, 2.7], from: [-0.45, 0.75, 1], fill: [0xd2cfc4, 0x8c7a66, 1.35], rim: [0xbfe0e0, 0.5], dark: 0x1f2b2b, torch: [0xffdca8, 34, 20] },
   hall: { key: [0xffdfa8, 2.9], from: [-0.7, 0.9, 1], fill: [0xefe2cc, 0xa08a68, 1.25], rim: [0xffe2b0, 0.6], dark: 0x8f7a5c, torch: [0xffe0b0, 24, 18] },
 };
 
@@ -74,7 +74,7 @@ export function hallOf(step, { rack, work, d0, d1, d3, z0, y0, y1, stand }) {
 export function showOf(step, { w, d, tw, td, on = [] }) {
   const look = lookOf(step), things = [], put = putter(things), x1 = Math.max(tw / 2 + 11, 19), x0 = -x1, z0 = -td / 2 - 13, z1 = td / 2 + 13, room = { x0, x1, z0, z1 }; put({ ...look.under, x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.3, d: d + 0.3 }); things.push(...on);
   put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); shelved(step, put, { x: x1 - 5.4, z: z0 }); put({ name: 'shop-bags', x: x0 + 1.8, z: 0, turn: L }, 'left'); put({ name: 'shop-apron', x: x0, y: 6, z: -9, turn: L, size: 1.15 }, 'left'); put({ name: 'shop-stool', x: x1 - 3, z: -5, turn: 0.5, size: 1.25 }, 'right');
-  dress(step, put, room, { walls: [['back', -3.6, 11.6, 1.8], ['back', 4.2, 11.6, 1.6], ['right', 1, 10.6, 1.9]], floors: [[0.4, z0 + 2.9, 0, 'back', 1.2], [x0 + 3, 7, L, 'left', 1.3], [x1 - 3, 7, -L, 'right', 1.4]], strung: [0.2, 17, 24] }); if (tidy(step)) put({ name: 'shop-window', x: x0, y: 10.4, z: 2, turn: L, size: 1.35 }, 'left');
+  dress(step, put, room, { walls: [['back', -3.8, 8.8, 1.7], ['back', 4.2, 8.8, 1.5], ['right', 1, 9, 1.8]], floors: [[0.4, z0 + 2.9, 0, 'back', 1.2], [x0 + 3, 7, L, 'left', 1.3], [x1 - 3, 7, -L, 'right', 1.4]], strung: [0.2, 14.4, 24] }); if (tidy(step)) put({ name: 'shop-window', x: x0, y: 10.4, z: 2, turn: L, size: 1.35 }, 'left');
   return { ...room, y0: 0, y1: 30, things, built: look.built };
 }
 

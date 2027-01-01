@@ -37,7 +37,7 @@ export async function savePiece(id, piece) {
 export const loadPiece = (id) => run('readonly', (s) => s.get(`piece:${id}`)).then((p) => p || null, () => null);
 // The title wants them all, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
 let asked = null; const wanted = () => [loadGame(), loadKeep(), loadPlace()];
-// Promises which place there is to show, from 1 to 6, out of the same answers. Where nothing can be kept, it is the one that somebody new has.
+// Promises which place there is to show, from 1 to 30, out of the same answers. Where nothing can be kept, it is the one that somebody new has.
 export const ask = () => Promise.all((asked = wanted())).then(([, keep, place]) => firstVenue(keep, place));
 // What they have made so far, as the same answer says it.
 export const made = () => Promise.all(asked || wanted()).then(([, keep, place]) => (tried || placeFrom(keep, place)).pieces);
