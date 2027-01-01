@@ -58,7 +58,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'objects' ? objects.filter((d) => new RegExp(q.get('only') || '.').test(d.file)).map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? (/^(blades|hafted|shot)$/.test(d.file) ? 6 : 3) }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
   // What the sculptor carries things with (view/carry.js).
-  : show === 'tools' ? ['tool-peel', 'tool-tweezer'].map((name) => ({ kind: 'prop', name }))
+  : show === 'tools' ? ['tool-peel', 'tool-tweezer', 'tool-hook'].map((name) => ({ kind: 'prop', name }))
   // What a class builds where it has taken the dungeon over: ?show=holds&who=wizard
   : show === 'holds' ? scenery.filter((d) => d.file === ({ 'cave dweller': 'caveman' }[q.get('who')] || q.get('who') || 'wizard')).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'own' ? (q.get('only') || 'mines,cellar,garden,crypt').split(',').flatMap((kind) => ROLES.map((role) => ({ kind: 'scenery', name: nameOf(kind, +(q.get('game') || 1), role) })))

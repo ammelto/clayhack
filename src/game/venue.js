@@ -35,7 +35,8 @@ export const venueOf = (step) => (isStep(step) ? Math.min(step, BUILT) : CLASS);
 // Where this player is now, or null until the saved games have been read. It only changes between two games, when the title comes up or the next hero is chosen. known: the same, as soon as it is known for the first time.
 // piecesNow() is what stands on their shelf by then, the oldest first (`pieces` above), and changes together with it.
 let now = null, shelf = [], tell; export const known = new Promise((ok) => { tell = ok; });
-export const venueNow = () => now, piecesNow = () => shelf;
+// venueHere() is for whoever has to build something all the same, as the page of a link does, where there is no player.
+export const venueNow = () => now, venueHere = () => now ?? CLASS, piecesNow = () => shelf;
 export function settle(place) { now = venueOf(place.step); shelf = place.pieces || []; tell(now); return now; }
 
 // ---- in an address ----

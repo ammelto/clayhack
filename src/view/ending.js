@@ -5,6 +5,7 @@
 // The engine is done by now, so nothing waits for this. Holding any key down puts an end to the acting (ui/trophy.js), and then one can walk round (sculpture/view.js).
 import * as THREE from 'three';
 import { earned } from '../game/earned.js';
+import { venueHere, venueOf } from '../game/venue.js';
 import * as shelf from '../models/shelf.js';
 import { SEAT } from '../models/props/hook.js';
 import { Tweezers } from './carry.js';
@@ -42,7 +43,7 @@ const hang = (o, by, x, y, z) => { P.copy(by).multiply(o.scale).applyEuler(o.rot
 
 export class Ending extends View {
   constructor(stage) { super(stage); stage.onPose.push(() => this.taking && this.take()); }
-  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`), 'shop-window', 'shop-window-night']) shelf.get(prop(n)); prepare(kilnCorner()); }
+  warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`), 'shop-window', 'shop-window-night']) shelf.get(prop(n)); prepare(kilnCorner(venueHere())); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
   // the dungeon any more. limp: they lie there, dead (slump.js). done: called once the acting is over, or failed, with what went wrong.
@@ -96,7 +97,7 @@ export class Ending extends View {
   }
   build() {
     const k = (this.shop = new THREE.Group()), put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); k.add(o); return o; };
-    k.position.set(AWAY, 0, 0); this.corner = new Room(() => { this.stage.dirty = true; }); this.corner.u.uHome.value.makeTranslation(-AWAY, 0, 0); this.corner.raise(paned(kilnCorner(), this.day.pane), (o, t) => this.placed(o, t)); k.add(this.corner.g); put('kiln', 0, 0, 0); put('logs', 4.9, 0, 0.6, -0.3); this.door = put('door', ...DOOR.off.slice(0, 3)); this.door.rotation.order = 'YXZ'; this.door.scale.setScalar(DOORS); this.lamp = new THREE.PointLight(0xff7a2a, 14, 7, 1.4); this.lamp.position.set(0, 2.2, 2.6); k.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 9, 1.4); this.glow.position.set(0, 1.4, 4.6); k.add(this.glow);
+    k.position.set(AWAY, 0, 0); this.corner = new Room(() => { this.stage.dirty = true; }); this.corner.u.uHome.value.makeTranslation(-AWAY, 0, 0); this.corner.raise(paned(kilnCorner(venueOf(this.game.place)), this.day.pane), (o, t) => this.placed(o, t)); k.add(this.corner.g); put('kiln', 0, 0, 0); put('logs', 4.9, 0, 0.6, -0.3); this.door = put('door', ...DOOR.off.slice(0, 3)); this.door.rotation.order = 'YXZ'; this.door.scale.setScalar(DOORS); this.lamp = new THREE.PointLight(0xff7a2a, 14, 7, 1.4); this.lamp.position.set(0, 2.2, 2.6); k.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 9, 1.4); this.glow.position.set(0, 1.4, 4.6); k.add(this.glow);
     this.guest = new THREE.Group(); k.add(this.guest); this.carry = this.tweezers(k, BIG.kiln * TALL); this.hook = put('hook', 0, 0, 0, LEFT); this.hook.visible = false; this.scene.add(k); if (this.me) { this.guest.add(this.stood_(this.me.clone())); this.caught = grasp(this.guest.children[0], this.carry.g.rotation.y); this.guest.worldToLocal(this.caught.at); }      // it is still in the dungeon, and this one is only for the card to know it by
     const c = (this.crew = new THREE.Group()); this.setter = this.tweezers(c, 1, INSIDE[0]); this.scene.add(c);
   }

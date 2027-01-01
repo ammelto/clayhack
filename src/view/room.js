@@ -78,13 +78,19 @@ export const FURNITURE = {
   planks({ w, d, high, boards }) {
     const x = w / 2, z = d / 2, out = [], P = 0.19, off = (i) => 0.13 * Math.sin(i * 2.7 + 1); let i = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * x - P, a * x + P, 0, high + 1.6 * off(i++), b * z - P, b * z + P, 0.06, S), 'timber']);
     for (const y of boards) { for (const [z0, z1] of [[-z + 0.06, -0.06], [0.03, z - 0.06]]) { const [a, b] = [off(i), off(i + 3)]; out.push([lump(-x - 0.14 + a, x + 0.14 + b, y - 0.24, y, z0, z1, 0.06, { step: 0.3, flat: true }), i++ % 3 ? 'plank' : 'old']); } for (const a of [-1, 1]) out.push([lump(a * x - 0.13, a * x + 0.13, y - 0.5, y - 0.22, -z + 0.1, z - 0.1, 0.05, S), 'timber']); }
-    const [lo, hi] = [boards[0], boards.at(-1)], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
+    const [lo, hi] = [boards[0], boards.at(-1) - 0.3], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
   },
   // A crate that fruit came in, which stands on its open side. Whatever is being worked on stands on it.
   crate({ w, d, high }) {
     const x = w / 2, z = d / 2, out = [], T = 0.1, rows = Math.round(high / 0.95); for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.3) - 0.17, a * (x - 0.3) + 0.17, 0, high - 0.16, b * (z - 0.3) - 0.17, b * (z - 0.3) + 0.17, 0.05, S), 'timber']);
     for (let i = 0; i < rows; i++) { const y0 = 0.06 + (i * (high - 0.2)) / rows, y1 = y0 + (high - 0.2) / rows - 0.16, mat = i % 2 ? 'old' : 'plank'; for (const s of [-1, 1]) out.push([lump(-x, x, y0, y1, s * (z - 0.08) - T, s * (z - 0.08) + T, 0.05, S), mat], [lump(s * (x - 0.08) - T, s * (x - 0.08) + T, y0, y1, -z + 0.14, z - 0.14, 0.05, S), mat]); }
     for (let i = 0; i < 3; i++) out.push([lump(-x - 0.05, x + 0.05, high - 0.18, high, -z + (i * d) / 3 + 0.02, -z + ((i + 1) * d) / 3 - 0.04, 0.05, { step: 0.3, flat: true }), i === 1 ? 'old' : 'plank']); return out;
+  },
+  // The largest table there is in a shed: boards across two planks on edge, on as many crates as it takes.
+  trestle({ w, d }) {
+    const x = w / 2, z = d / 2, out = [], n = Math.max(3, Math.round(d / 1.5)), crates = Math.max(2, Math.round(w / 8)), long = Math.min(3, d - 0.8); for (let i = 0; i < n; i++) { const off = 0.11 * Math.sin(i * 2.7 + 1); out.push([lump(-x + 0.13 + off, x - 0.13 + off, BENCH - 0.24, BENCH, -z + (i * d) / n + 0.02, -z + ((i + 1) * d) / n - 0.03, 0.06, { step: 0.4, flat: true }), i % 3 ? 'plank' : 'old']); }
+    const rows = d > 9 ? [-z + long / 2 + 0.4, z - long / 2 - 0.4] : [0]; for (const at of rows) { for (const s of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, BENCH - 0.62, BENCH - 0.22, at + s * long * 0.3 - 0.11, at + s * long * 0.3 + 0.11, 0.06, S), 'timber']); for (let i = 0; i < crates; i++) for (const [geo, of] of FURNITURE.crate({ w: 2.8, d: long, high: BENCH - 0.6 })) out.push([geo.translate(-x + 2 + (i * (w - 4)) / (crates - 1), 0, at), of]); }
+    return out;
   },
   // One bare bulb, on its cord. Nobody ever sees what it hangs from.
   bulb() { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 20); return [[at([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]]), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord']]; },

@@ -35,7 +35,8 @@ const TABLE = {
 export const onTable = (hour) => between(TABLE, hour);
 
 // A room with what there is to see in its windows at some hour.
-export const paned = (room, pane) => { for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
+// In a shed it also comes in between the planks, and at night next to nothing does.
+export const paned = (room, pane) => { if (room.gaps && pane === '-night') room.gaps *= 0.12; for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
 
 // Three lamps for something on show: the key from the front and to one side, a softer and cooler one from the other side that fills in its shadows, and one from behind that draws its edge in light. Where each stands,
 // seen from the thing itself and whoever looks at it [to the right, up, to the front], its colour, and how bright it is.
