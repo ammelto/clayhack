@@ -168,8 +168,8 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   `src/game/progress.js` has what a finished game is worth. It changes nothing in the dungeon, and nobody is ever told: no number, no name and no announcement, only another room when the next game begins. A piece remembers where it was made, and so does its link.
   `src/view/shed.js` is the shed of the title, and `src/view/shack.js` the same one round the table, the kiln and the finished diorama. What came out of the kiln stands on the lowest shelf of the title (`src/view/pieces.js`). `?place=1` to `6` shows each step while developing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
-- The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
-  big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
+- The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on a board in the middle of a table, with the brushes and
+  the tools beside it. The diorama is a miniature that two hands can carry, and a longer game makes a larger one (`roomFor`). A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
   is ever in front of the diorama. `test/plinth.test.js` keeps it so.
 - All of it is in the sculptors' workshop. The tower stands on a stand as high as the table, so its lowest slab is always above the tabletop.
   `src/view/shop.js` says where the kiln, the potter's wheel, a table of the class and the rest go, and makes the room as wide and as high as the tower needs; the models
@@ -185,6 +185,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   - `test/journey.test.js` goes through every pose, on every shape of screen, so that no slab, tool or hero goes through anything else, nothing floats, and the far ends of the tools are never seen. `ends()` in `test/browser-tower.js` looks for them in the real page. Any key skips it,
   and "Stairs animation" in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
 - `src/view/ending.js` is the end of a game. NetHack asks nothing any more. A pair of tweezers takes the hero out of the dungeon and puts them in the kiln, and an iron hook shuts its door.
+  They are as small there as on a slab, next to pots and pyrometric cones of the usual size, so the camera is close to them at first, draws back to where all of the kiln is seen while it is shut and burns, and comes close again. The cones are bent by then.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
   shown finished, and the tweezers set them down in front of the building of their class. Of whoever burst, the shards lie there already, and the last one is their face. Who gives up has no statue. Holding any key, button or finger down for two seconds skips the acting (`src/ui/hold.js`): a ring fills meanwhile, and a tap does nothing, as whoever has just died is often still pressing keys. With reduced motion there is no acting. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
