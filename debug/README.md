@@ -40,7 +40,8 @@ opened or killed, and where you are. If you switch it off in the test place, you
 
 The moment you type `/debug`, your real game is kept as it is, and from then on nothing of this one is: no save, no score, no ghost, no
 fired sculpture to share, no progress. Switching the mode off does not change that, and a sign at the top says so. Resume on the title
-takes you back to the moment before you typed `/debug`.
+takes you back to the moment before you typed `/debug`. Ghosts that were waiting for your next hero still are. At the end of a debug game you still see what was made
+of it, and then it is gone. Whatever is added that outlives a game has to ask for `playing.playmode !== 'debug'` first, as `main.js` does.
 
 ## How it stays out of the game that ships
 

@@ -28,7 +28,7 @@ const marked = () => game.playing?.playmode === 'debug', tell = (what, more = {}
 async function turnOn() {
   const { session, playing } = game; if (!marked()) {
     const safe = new Promise((ok) => { kept = ok; }); session.checkpoint(); await Promise.race([safe, new Promise((ok) => setTimeout(ok, 3000))]); kept = null; await loadGame();      // it is in the browser once this has been answered
-    if (game.session !== session) return; playing.playmode = 'debug'; if (game.atlas.begun) game.atlas.begun.debug = true;
+    if (game.session !== session) return; playing.playmode = 'debug';      // not its dungeon, which is built again from its number for the sculpture, by the rules it was made with
   }
   tell('on');
 }
