@@ -2,8 +2,10 @@
 // stands on the ledges of the building and round its court, their deeds on its shelves, the hero in the middle of the court, and the rest on the floor on either side, where it hides nothing.
 import * as T from 'three';
 import { noise3 as n3 } from 'claymation/kit';
+import { sizeNamed } from '../../../engine/glyphs.js';
 import { arm } from '../../hands.js';
 import { plaque } from '../../plaque.js';
+import { bigOf } from '../../size.js';
 import { SIGN } from '../halls/index.js';
 import { hoard } from './hoard.js';
 import { piece } from './pieces.js';
@@ -31,11 +33,12 @@ export function* furnishing(b, { won, plan: p, shape, looks }) {
   // Whether a thing so wide has room on the floor of the court, or on the ground beside it.
   const floor = (x, z, q) => inside(x, z) > q * 0.8 + 0.06 && Math.hypot(x - hx, z - hz) > R0 + q && gap(x, F + 0.12 + q, z) > q * 0.85, beside = (x, z, q) => inside(x, z) < -0.32 - q && z < p.front - 0.3 && gap(x, 0.12 + q, z) > q * 0.85 && (z < sign.z - 0.6 || Math.abs(x - sign.x) > sign.wide / 2 + 0.25 + q);
 
-  // ---- on the ledges, whatever they slew; and an empty base for what there is no more of ----
+  // ---- on the ledges, whatever they slew, each as big next to the others as it was; and an empty base for what there is no more of ----
   const many = won.slain.length + won.gone.length; for (const [x, y, z] of [...spots, ...small, ...prizes]) if (y < F + 0.05) b.take(x, z, 0.13, 'ledge'); for (const [x, y, z] of prizes) if (y < F + 0.3) for (const k of [0.4, 0.75, 1.1]) b.take(x, z + k, 0.13, 'view');      // and nothing before a prize
+  const each = has('pacifist') ? 1 : Math.min(1, ...won.slain.slice(0, spots.length).map(({ name }) => b.room(`foe ${name}`, size) / bigOf(sizeNamed(name))));
   const slain = ([x, y, z, turn], i) => {
     const last = i - (spots.length - won.gone.length); if (last >= 0) return at(`gone ${last}`, () => { const geo = new T.CylinderGeometry(0.085, 0.1, 0.11, 24, 4), q = geo.attributes.position; for (let j = 0; j < q.count; j++) if (q.getY(j) > 0.05) q.setY(j, 0.03 + 0.05 * n3(q.getX(j) * 22, q.getZ(j) * 22, x, 1)); geo.computeVertexNormals(); b.add(geo, b.plain(0x6f6470), x, y + 0.05, z); });
-    if (!has('pacifist')) return won.slain[i] && at(`statue ${i}`, () => b.statue(`foe ${won.slain[i].name}`, looks.statue, x, y - 0.006, z, size, turn));
+    if (!has('pacifist')) return won.slain[i] && at(`statue ${i}`, () => b.statue(`foe ${won.slain[i].name}`, looks.statue, x, y - 0.006, z, each * bigOf(sizeNamed(won.slain[i].name)), turn));
     at(won.slain[i] ? `statue ${i}` : null, () => { const h = piece(b, 'bloom', size * (0.98 + 0.25 * r()), p.kept.all ? 0xffffff : PETALS[Math.floor(r() * 6)], b.gold, p.kept.all ? b.gold : undefined); h.position.set(x, y - 0.004, z); h.rotation.y = (r() - 0.5) * 0.9; b.g.add(h); });
   }; for (const [i, spot] of spots.entries()) { slain(spot, i); yield; }
   // On the shelves a prize for every great deed, each on a base of the clay of this class; a cup for everything else they achieved; and a little stack of clay from every place they went.
@@ -48,7 +51,7 @@ export function* furnishing(b, { won, plan: p, shape, looks }) {
   yield;
   // ---- in the middle, the hero ----
   b.take(hx, hz, R0 + (burst ? 0.12 : 0), 'hero'); if (stands && b.models.hero) at('hero', () => {
-    const top = p.rings * 0.085, me = b.models.hero.clone(), box = new T.Box3().setFromObject(b.models.hero), k = big / (box.max.y - box.min.y);
+    const top = p.rings * 0.085, me = b.models.hero.clone(), box = new T.Box3().setFromObject(b.models.hero), k = big;
     if (stands !== 'glazed') { const ledge = R0 - 0.085 * (p.rings - 1), o = remains(me, stands, k, { ring: burst ? [0.52, 0.86] : [R0 * 0.62, R0], seed: p.seed, ground: (x, z) => (burst ? (Math.abs(x) < R0 - 0.02 && Math.abs(z) < R0 * 0.75 - 0.02 ? top : 0) : Math.hypot(x, z) < ledge ? top : top - 0.085 * Math.min(p.rings, Math.ceil((Math.hypot(x, z) - ledge) / 0.085))) }); o.position.set(hx, F, hz); b.fire(o); b.g.add(o); return; }
     const body = new T.Group(); body.add(me); for (const s of ['weapon', 'shield']) if (b.models[s]) arm(me, (slot) => (slot === s ? b.specs.get(s) : null), false); if (has('nudist')) me.getObjectByName('shield')?.clear(); if (has('pacifist')) flower(b, me.getObjectByName('weapon')); me.updateMatrixWorld(true); settle(me); if (has('nudist')) wreath(b, me);
     body.scale.setScalar(k); body.position.set(hx, F + top - box.min.y * k - 0.004, hz); body.traverse((q) => { if (!q.isMesh) return; q.castShadow = q.receiveShadow = true; const m = q.material; if (m?.color) q.material = b.glaze(m.color.getHex(), 'survivor', { vertexColors: m.vertexColors, side: m.side }); }); b.g.add(body);

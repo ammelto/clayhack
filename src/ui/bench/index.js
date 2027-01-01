@@ -14,7 +14,7 @@ import { bootsOf } from '../../models/props/feet.js';
 import { kindOf } from '../../models/props/quiver.js';
 import { settings } from '../../settings.js';
 import { KEYS, find as findIn, shelve, tidy } from './commands.js';
-import { NAMES, OPEN, bench } from './places.js';
+import { KIT, NAMES, OPEN, bench } from './places.js';
 import { Questions } from './questions.js';
 import { BenchView } from './view.js';
 import { WordsView, lines, roomOf, short } from './words.js';
@@ -47,10 +47,10 @@ kit.onclick = () => { open = !open; draw(true); $('view').focus({ preventScroll:
 
 // Whether the quiver is out on a phone: while there is something in it, and while its belt is open.
 let armed = false; const out = () => !!readied() || game.belt.open;
-// How big, and where: at the bottom right, and on a phone above the tablet.
+// How big, and where: at the bottom right, and on a phone above the tablet, from side to side, as big as the shorter side of the window allows.
 function draw(fresh = false) {
-  const small = touch.matches, mini = settings.get('bar') === 'small', p = bench({ small, open, mini, armed: armed = out() }), room = small ? innerWidth - 12 : innerWidth - Math.max(300, innerWidth * 0.3), unit = Math.min(MOST * (small ? 0.94 : mini ? 0.75 : 1), room / p.w), w = p.w * unit, h = p.h * unit; view.lay(p, unit, fresh);
-  Object.assign(dock.style, { width: `${w}px`, height: `${h}px`, right: small ? '6px' : '0', bottom: small ? `${PHONE.high}px` : '0' }); tray = { wide: w, high: 3.02 * unit }; document.body.style.setProperty('--tray-top', `${(small ? PHONE.high : 0) + tray.high}px`); document.body.style.setProperty('--bench-w', `${w}px`); document.body.style.setProperty('--bench-h', `${h}px`);
+  const small = touch.matches, mini = settings.get('bar') === 'small', room = small ? innerWidth - 12 : innerWidth - Math.max(300, innerWidth * 0.3), most = small ? Math.min(MOST * 0.94, room / KIT, Math.min(innerWidth, innerHeight) / 16) : MOST * (mini ? 0.75 : 1), p = bench({ small, open, mini, armed: armed = out(), wide: room / most }), unit = Math.min(most, room / p.w), w = p.w * unit, h = p.h * unit; view.lay(p, unit, fresh);
+  Object.assign(dock.style, { width: `${w}px`, height: `${h}px`, right: small ? '6px' : '0', bottom: small ? `${PHONE.high}px` : '0' }); tray = { wide: w, high: p.high * unit }; document.body.style.setProperty('--tray-top', `${(small ? PHONE.high : 0) + tray.high}px`); document.body.style.setProperty('--bench-w', `${w}px`); document.body.style.setProperty('--bench-h', `${h}px`);
   const all = [], set = (b, x, y, w, h) => { Object.assign(b.style, { left: `${(p.left + x) * unit}px`, top: `${(p.top - y) * unit}px`, width: `${w * unit}px`, height: `${h * unit}px` }); all.push(b); };
   for (const q of p.parts) { const b = q.id === 'kit' ? kit : find[q.id], [x, y, w, h] = q.hit; set(b, q.x + x, q.y - y, w, h); if (q.id === 'kit') b.setAttribute('aria-expanded', open); b.setAttribute('aria-label', names(q.id)); }
   const { compass: c, sign: s } = p, [x, y, sw, sh] = s.hit || [-s.w / 2, -0.55, s.w, 1.1]; set(find.camera, c.x - 0.55 * c.s, c.y + 0.55 * c.s, 1.1 * c.s, 1.1 * c.s); find.camera.setAttribute('aria-label', NAMES.camera); set(here, s.x + x, s.y - y, sw, sh); dock.replaceChildren(view.canvas, ...all); follow(true);
@@ -141,7 +141,9 @@ slab.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation();
 slab.addEventListener('pointerdown', (e) => { grip = { y: e.clientY, from: e.clientY, low: e.target === line, moved: false }; }); addEventListener('pointermove', (e) => { if (!grip || !up()) return; const h = words.line * words.unit, by = Math.trunc((e.clientY - grip.y) / h); if (Math.abs(e.clientY - grip.from) > 10) grip.moved = true; if (!by) return; grip.y += by * h; if ((grip.low || !slide(by)) && by > 0 && e.clientY - grip.from > 30) { grip = null; if (questions.q) questions.end(); else done(); } });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (grip?.moved) setTimeout(() => { grip = null; }); else grip = null; });
 whole.onclick = () => { if (grip?.moved) return; if (touch.matches) { if (!up() && !game.dialogs.open) pull(true); } else begin(); }; for (const [t, on] of [['pointerenter', true], ['pointerleave', false]]) slab.addEventListener(t, (e) => { if (e.pointerType !== 'mouse' || touch.matches) return; hinted = on; writeOn(); });
-addEventListener('pointerdown', (e) => { if (!questions.q && !slab.contains(e.target) && (up() || typing())) { const away = up() && $('game').contains(e.target); done(); if (away) { e.preventDefault(); e.stopPropagation(); } } }, true);
+// A touch beside the tablet only puts it away. The click that comes of that touch would still walk there, so it is kept back too.
+let spent = false; addEventListener('pointerdown', (e) => { spent = false; if (!questions.q && !slab.contains(e.target) && (up() || typing())) { spent = up() && $('game').contains(e.target); done(); if (spent) { e.preventDefault(); e.stopPropagation(); } } }, true);
+addEventListener('click', (e) => { if (!spent || !e.detail) return; spent = false; e.preventDefault(); e.stopPropagation(); }, true);
 slab.append(words.canvas, whole, picks, line); log.after(slab); new MutationObserver(hear).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
 // Where it is: at the left, and on under the end of the tray. On a phone what is written on goes above the letters that come up from below.
 // A question on a phone pulls the tablet up as far as it needs, and lets go of it again.

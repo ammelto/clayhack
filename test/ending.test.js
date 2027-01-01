@@ -7,11 +7,13 @@ import { CROOK, HOLDS, HOOK_END, ROD } from '../src/models/props/hook.js';
 import { COLS } from '../src/protocol.js';
 import { KILN } from '../src/models/props/mini.js';
 import { place } from '../src/view/rigs.js';
-import { MINI } from '../src/view/size.js';
+import { HERO, MINI } from '../src/view/size.js';
 import { BENCH } from '../src/view/specs.js';
 import { OUT, tiltAt, closeAt } from '../src/view/zoom.js';
 import { GAMES, dungeon } from './dungeon.js';
 
+// There is no page to write a card on.
+vi.mock('../src/view/plaque.js', async (real) => ({ ...(await real()), plaque: () => new THREE.Mesh() }));
 // Every model is there already, as those are that were on the screen a moment ago.
 let there = null; vi.mock('../src/models/shelf.js', async (real) => { const was = await real(); return { ...was, get: (spec, ready) => there || was.get(spec, ready) }; });
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ??= class { postMessage() {} terminate() {} };
@@ -79,7 +81,7 @@ describe('what holds the hero', () => {
     acted(1440, 900, { each: (e, s, when) => { if (e.phase !== 'kiln' || !e.carry.g.visible) return; for (const leg of e.carry.legs) for (const p of LEGS[0]) { if (hits(p.clone().sub(V(...JOINT)).applyMatrix4(leg.matrixWorld), 0.02)) bad.add(`tweezers ${when}`); } const b = new THREE.Box3().setFromObject(e.guest); for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) if (hits(V(x, y, z), 0)) bad.add(`hero ${when}`); } }); expect([...bad]).toEqual([]);
   });
   it('has a hero in the kiln who is as small as on a slab, is seen from close by while anything happens to them, and a kiln that is seen whole while it is shut', () => {
-    const size = new THREE.Box3(), seen = { set: [], shut: [], made: [] }; for (const [w, h] of Object.values(SHAPES)) acted(w, h, { each: (e) => { if (e.phase !== 'kiln') return; const high = 2 * e.at.far * Math.tan(THREE.MathUtils.degToRad(e.camera.fov / 2)), { t } = e; size.setFromObject(e.guest); if (t > 0.9 && t < 1.5) { const tall = e.trophy.plan.big / e.k; expect(tall).toBeGreaterThan(0.03); expect(tall).toBeLessThan(0.055); expect(size.max.y - size.min.y).toBeCloseTo(tall, 3); seen.set.push(tall / high); } if (t > 2.65 && t < 5.9) seen.shut.push(high); if (t > 7.2) seen.made.push(tall_(e) / high); } });
+    const size = new THREE.Box3(), seen = { set: [], shut: [], made: [] }; for (const [w, h] of Object.values(SHAPES)) acted(w, h, { each: (e) => { if (e.phase !== 'kiln') return; const high = 2 * e.at.far * Math.tan(THREE.MathUtils.degToRad(e.camera.fov / 2)), { t } = e; size.setFromObject(e.guest); if (t > 0.9 && t < 1.5) { const tall = e.trophy.plan.big / e.k; expect(tall).toBeCloseTo(HERO, 6); expect(size.max.y - size.min.y).toBeCloseTo(tall, 3); seen.set.push(tall / high); } if (t > 2.65 && t < 5.9) seen.shut.push(high); if (t > 7.2) seen.made.push(tall_(e) / high); } });
     for (const k of ['set', 'made']) { expect(seen[k].length).toBeGreaterThan(20); expect(Math.min(...seen[k])).toBeGreaterThan(0.11); } expect(seen.shut.length).toBeGreaterThan(20); expect(Math.min(...seen.shut)).toBeGreaterThan((KILN.h + 0.14) * KILN.size);
   }, 60000);
   it('is done with one pair of tweezers, which is as big next to the hero in the dungeon as in the kiln and on the sculpture', () => {

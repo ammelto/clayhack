@@ -9,7 +9,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
-import { lessons, taken } from './game/tutorial.js';
+import { lessons } from './game/tutorial.js';
 import { earned } from './game/earned.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
@@ -27,6 +27,8 @@ import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { gameOf, grown } from './game/progress.js';
 import * as venue from './game/venue.js';
+import { comesFrom, fresh, only } from './view/keeps.js';
+import { latest } from './view/whoops.js';
 import { Bag } from './ui/bag.js';
 import { Box } from './ui/box.js';
 import { hides, roomy } from './ui/carry.js';
@@ -154,12 +156,12 @@ const CHOICES = { disclose: '+i +a +v +g +c +o', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // NetHack lays the hero's own things aside for the length of its tutorial, and no file of its has them: whoever went on from the middle of it would come out
-// without them. So a tutorial that was left starts over instead, with the same hero, or the game does without one if it has been switched off since. Nothing is lost by it but a few steps.
-const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = null;      // taught: where in the tutorial the hero was last
+// without them. So a tutorial that was left starts over instead, with the same hero. Nothing is lost by it but a few steps.
+const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = false;      // taught: the hero is in the tutorial
 async function leaveTutorial() { session.stop(); session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); await storage.saveGame(record({})); await title(); }
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
 function check(now) {
-  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught && !inTutorial()) { now = true; if (taken(taught, director.state.place, playing?.lessons)) settings.set('tutorial', false); } taught = inTutorial() ? director.state.place : null;      // out of the tutorial: from here on there is something to lose. Whoever has played all of it once does not get it again, unless they switch it on
+  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught !== inTutorial()) { now = true; taught = !taught; if (taught) settings.set('tutorial', false); }      // it is for the first game only, unless it is switched on again: kept at once, so that this game can be gone on with in its tutorial. And out of it there is something to lose
   if (!now && (++moves < 12 || performance.now() - checked < 8000)) return; moves = 0; checked = performance.now(); session.checkpoint();
 }
 
@@ -184,7 +186,7 @@ hired(() => { const role = atlas.begun?.role || playing?.role; return role ? rol
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   shelf.busier(false);
   rouse(); finale.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; taught = false; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
   director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
     onAnswer: (ask, a) => { if (lives(ask, a)) { delete document.body.dataset.dead; actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); satchel.sent(ask); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
@@ -223,17 +225,17 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = storage.carry(keep, kept)); },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = storage.carry(keep, m.keep)); },
     async onOver(m) {
-      falls = null;
+      falls = null; const id = pieceId();
       const real = playing?.playmode !== 'debug';      // debug games are for trying things: they leave nothing behind
       if (real) storage.saveKeep(keep = { ...(m.keep || {}) });
       session = null; dialogs.close(); book.close(); panel.close(); bag.away(); const { steps, messages } = director.take(m.events); actors.play(steps); hud.status(); hud.say(messages);
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
-      if (real || venue.tried) moved = movesOn(m).then((p) => { next = p; }); if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m);
+      if (real || venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m, real || venue.tried ? (piece) => shelve(id, piece, real && !venue.tried) : null);
     },
     onCrash(m) { rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
-  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') });
+  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') }, { taught: !!options.tutorial && !Object.keys(files).length });
 }
 
 // Awake, the dungeon is only clay on a table. From the hero on the dream blows away, or comes back to them (view/waking.js).
@@ -242,27 +244,30 @@ let falls = null;      // falls: the question that waits until the hero is down.
 const wake = (on) => { if (stage) { stage.spent = on; const at = on && actors.all.get(HERO)?.group.position; if (at) stage.heart.copy(at); stage.dirty = true; } };
 const rouse = () => { falls = null; delete document.body.dataset.dead; stage?.dreaming(true); actors?.revive(); };      // nobody is dead any more, whatever comes next
 // What the game that is over did for the sculptor (game/venue.js). It shows when the class does again, at the title or for the next hero (arrive): until then all is as it was when the piece was made. Nothing that goes wrong with it may keep a game from ending.
-async function movesOn(m) {
-  let game; try { game = gameOf({ m, atlas }); } catch (e) { console.warn('What this game did could not be told:', e); return null; } const was = place, on = (kept) => grown(kept || was, game);
+async function movesOn(m, id) {
+  let game; try { game = gameOf({ m, atlas }); if (game.piece) game.piece.id = id; } catch (e) { console.warn('What this game did could not be told:', e); return null; } const was = place, on = (kept) => grown(kept || was, game);
   return venue.tried ? on(null) : (await storage.movePlace(on)) || on(null);
 }
+// The finished piece goes on the shelf (view/whoops.js): what is left to keep of it (view/keepsake.js) is there while the kiln is still on. real: whether it is to last, or only as long as the page does.
+comesFrom(storage.loadPiece); const pieceId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+async function shelve(id, piece, real) { await moved; if (!next?.pieces.some((p) => p.id === id)) return; fresh(id, piece); next = (real && (await storage.savePiece(id, piece))) || { ...next, pieces: next.pieces.map((p) => (p.id === id ? { ...p, size: piece.size } : p)) }; }
 // Have what is new there sculpted while the finished piece is looked at, so that nobody waits for it afterwards.
 const moveIn = () => { if (next) for (const spec of sculptsAt(venue.venueOf(next.step), innerWidth / innerHeight, next.pieces)) shelf.get(spec); };
-const arrive = (kept = null) => { place = (!venue.tried && kept) || next || place || venue.tried || venue.placeFrom(keep, kept); next = null; venue.settle(place); };      // kept: as the browser has it, where another tab may have been at it too
+const arrive = (kept = null) => { place = (!venue.tried && kept) || next || place || venue.tried || venue.placeFrom(keep, kept); next = null; venue.settle(place); only([latest(place.pieces)?.id]); };      // kept: as the browser has it, where another tab may have been at it too
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
-async function farewell(m) {
+async function farewell(m, shelved = null) {
   reading.close();
   const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); const limp = !!actors.death?.body; let me = actors.model(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level, kin: spec.kin })).clone();
   if (!limp) await new Promise((ok) => setTimeout(ok, 650)); if (session) return;      // long enough to see what did it, with the moment that the ending needs to lay everything out. Whoever lies there has been seen for long enough
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas, place: place?.step }; inWords(earned({ ...ended, scores }).treasures); const gone = actors.lift(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
-  finale.play({ ...ended, scores }, { hero: me, limp, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; moved?.then(moveIn); }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
+  finale.play({ ...ended, scores }, { hero: me, limp, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, keep: shelved, done: () => { delete $('overScreen').dataset.acting; moved?.then(moveIn); }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
 }
 const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') { tellSaved(); $('showTutorial').checked = settings.get('tutorial'); } });
+const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : 'The tutorial, from the beginning'; }; settings.onChange((k) => { if (k === 'tutorial') $('showTutorial').checked = settings.get('tutorial'); });
 async function title(note = '', first = false) {
-  await moved; let kept; [saved, keep, kept] = await storage.all(); arrive(kept);      // first of all, as the title shows the place they are in
-  shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);
+  await moved; if (finale?.kept) await Promise.race([finale.kept, new Promise((ok) => setTimeout(ok, 600))]); let kept; [saved, keep, kept] = await storage.all(); arrive(kept);      // first of all, as the title shows the place they are in
+  shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);
 }
 // Whoever presses Enter now plays. quiet: the page has just been opened, and nobody has touched a key yet, so there is no ring round it. What is out of sight cannot be given that, so it is done once more when the title is there.
 const start = (quiet = true) => ($('resume').hidden ? $('play') : $('resume')).focus(quiet ? { focusVisible: false } : {});
@@ -379,11 +384,18 @@ let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('
 let then = null, warning = null; const ask = (go) => { if (!saved) { go(); return; } then = go; const about = document.activeElement?.closest?.('.btn'), tag = $('sure').querySelector('.hangtag'), from = about?.getBoundingClientRect(); $('sure').showModal(); warning ||= new Strings(tag); if (!from?.width) { warning.draw([]); return; }
   // It is tied to what was pressed, above it, or wherever there is room for it.
   const w = tag.offsetWidth, h = tag.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, from.left + from.width * 0.6)), y = Math.max(8, from.top - h - 34); Object.assign(tag.style, { left: `${x}px`, top: `${y}px`, translate: 'none' }); warning.draw([[from.left + from.width / 2, from.top + 9, x + HOLE_AT, y + HOLE_AT]]); }; $('play').onclick = () => ask(() => choose());
-$('titleScreen').onclick = (e) => { if (e.target !== $('titleScreen') || !small()) return; const n = titleSet.who(e.clientX, e.clientY); if (n !== null) choose(n, true); };
+// The finished pieces (view/store.js): High scores goes to the stand with the newest, and from there one goes on, by pressing something, with a stroke to the side or with the arrow keys. Without any there is only the list.
+const homeward = () => { titleSet.show(); frame(); }, lead = (to) => { if (to === undefined) return; if (to === 'scores') scores(); else if (to) titleSet.visit(to); else homeward(); }, along = (by) => lead(titleSet.beyond(by)), back = () => { const id = /^piece:(.*)/.exec(titleSet.seat)?.[1]; lead(id ? titleSet.homeOf(id) : null); };
+let stroke = null; $('titleScreen').addEventListener('pointerdown', (e) => { stroke = [e.clientX, e.clientY]; }); $('titleScreen').addEventListener('pointerup', (e) => { const by = stroke ? e.clientX - stroke[0] : 0, far = stroke && Math.abs(by) > 48 && Math.abs(by) > 2 * Math.abs(e.clientY - stroke[1]); stroke = far ? 'aside' : null; if (far && !titleSet.trip) along(by < 0 ? 1 : -1); });
+$('titleScreen').onclick = (e) => {
+  if (stroke === 'aside') { stroke = null; return; } if (e.target !== $('titleScreen') || titleSet.trip) return; const { clientX: x, clientY: y } = e, to = titleSet.leads(x, y); if (titleSet.among) { lead(to); return; }
+  const n = small() ? titleSet.who(x, y) : null; if (n !== null) choose(n, true); else lead(to);
+};
+$('titleScreen').addEventListener('pointermove', (e) => { const on = e.pointerType === 'mouse' && e.target === $('titleScreen') && titleSet?.goesTo(e.clientX, e.clientY); $('titleScreen').style.cursor = on && on !== titleSet.seat ? 'pointer' : ''; });
 $('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
-$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching() }) : begin(saved.options || {}, saved));
+$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching(true) }) : begin(saved.options || {}, saved));
 let signup = null;      // the clipboard with the best games on it
-$('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); title(); };
+$('again').onclick = () => choose(); $('scores').onclick = () => { if (!titleSet?.visit('pride')) scores(); }; for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); if (shown() === 'scores' && titleSet?.among) { show('title'); frame(); } else title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // The game does not wait for the camera, and the camera hurries when somebody plays on.
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stage?.dial.moving && !map.box) stage.dial.hurry = true; }, { capture: true });
@@ -402,13 +414,14 @@ function frame() {
   const on = shown(); if ((on !== 'title' && on !== 'hero') || card.open) return; const e = on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen'), box = { left: e.offsetLeft, top: e.offsetTop }, side = small() ? innerWidth > innerHeight : on === 'hero' && e.dataset.step !== 'cast', px = side ? Math.round(innerWidth - box.left) : 0;
   Object.assign(titleSet, { small: small(), beside: px / innerWidth, under: side ? 0 : Math.max(0, Math.min(0.8, (innerHeight - box.top) / innerHeight)) }); stage.aside(px);
 }
-titleSet.placed = () => { hang(); if (titleSet.seat === 'kiln') { if (!titleSet.trip) card.box.there(); } else if (shown() === 'hero') { requestAnimationFrame(() => cast.lay()); } };
+titleSet.scores = () => readScores(keep['/record']); titleSet.placed = () => { hang(); if (titleSet.seat === 'kiln') { if (!titleSet.trip) card.box.there(); } else if (shown() === 'hero') { requestAnimationFrame(() => cast.lay()); } };
 for (const b of document.querySelectorAll('#titleScreen .btn')) for (const [t, on] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]]) b.addEventListener(t, () => titleSet.near(on ? [...document.querySelectorAll('#titleScreen .btn')].filter((e) => !e.hidden).indexOf(b) : -1));
 document.fonts?.ready.then(() => { if (titleSet?.on) stage.dirty = true; });
 // What there is to choose on the title is on cards, like the others on the rack: the first hangs from the last board with heroes on it, and the rest from the one below. On a phone on its side they lie at the right. The page
 // says where they are without that, so that the camera can keep clear of them (frame).
 function hang() {
-  const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip;
+  $('scores').hidden = !titleSet.has('pride') && !readScores(keep['/record']).length;      // NetHack does not list a game without points, which still leaves a piece
+  const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip; page.dataset.among = titleSet.among;
   const side = small() && innerWidth > innerHeight, first = $('resume').hidden ? $('play') : $('resume'), choices = page.querySelector('.choices'), all = [...choices.querySelectorAll('.btn')].filter((b) => !b.hidden); choices.dataset.rest = all.length - 1;
   for (const b of all) { b.classList.toggle('first', b === first); const row = b === first || (!small() && b === $('play')) ? 0 : 1, to = side || !titleSet.now ? '' : `0px ${Math.round(Math.min(titleSet.edge(row), innerHeight - b.offsetHeight - 6) - b.offsetTop)}px`; if (b.style.translate !== to) b.style.translate = to; }
   // They are real cards in the room, and the buttons of the page lie unseen on top. Beside the rack, on a phone on its side, there is nothing to hang them on.
@@ -458,12 +471,13 @@ let cut = false; const card = new SettingsCard({ wiring: { wires, enter: rewire,
 settings.onChange((k) => { if (k === 'view') view(); });
 card.box.inside.note = () => (!session && saved ? 'These are for new games. To change the one you have going, open this while you play it.' : '');
 let boxed = false; function boxUp() { if (boxed || !stage) return; boxed = true; shelf.ahead(() => card.box.on(titleSet.face)); } afterwards(boxUp);      // or as soon as somebody wants to see it
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.body.dataset.kneading && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown() === 'scores' && !document.querySelector('dialog[open]')) { e.preventDefault(); $('signup').querySelector('.shut').click(); return; } if (document.body.dataset.screen !== 'title' || document.body.dataset.kneading || document.querySelector('dialog[open]')) return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') { e.preventDefault(); if (titleSet.among) back(); else card.show(); } else if (by && titleSet && !titleSet.trip) { e.preventDefault(); along(by); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
+window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { const id = pieceId(); session?.stop(); session = null; dialogs.close(); if (venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); farewell(m, venue.tried && ((piece) => shelve(id, piece, false))); }, HERO };
 
 if (stage) {
   title('', true);
+  if (import.meta.env.DEV && /[?&]shelf\b/.test(location.search)) afterwards(() => import(/* @vite-ignore */ `${location.origin}/test/browser-shelf.js`).then((s) => s.fill()));      // see agents 41.02
   // Sculpt what every game needs while the title is up.
   afterwards(() => {
     for (const [name, letter, color] of [['valkyrie', '@', 15], ['kitten', 'f', 15]]) shelf.get({ kind: 'creature', name, letter, color });

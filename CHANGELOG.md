@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.106 (2027-01-01)
+
+- **Shed:** High scores now takes you to your newest finished piece on its stand, and from there to a storeroom with all the others.
+
+## 1.13.97 (2027-01-01)
+
+- **Open-menus:** The tutorial plays in your first game only and then switches itself off; Settings brings it back. That first game now begins right in the tutorial, instead of showing another level behind the opening note.
+
+## 1.13.96 (2027-01-01)
+
+- **Questions:** On a phone, tapping beside the message tablet to put it away no longer makes the hero walk.
+
+## 1.13.95 (2027-01-01)
+
+- **Questions:** On a phone the heart and star are smaller and in the left corner, the bag and kit in the right, and the middle of the screen is clear.
+
 ## 1.12.85 (2027-01-01)
 
 - **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.

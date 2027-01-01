@@ -1,7 +1,7 @@
 // The shadows of those who work on the slab while the map is open. What they may and may not do: see agents 23.03.
 import * as THREE from 'three';
 import MOTION from '../data/shadow-motion.json';
-import { CLASS as ROOM, venueHere } from '../game/venue.js';
+import { kindOf, venueHere } from '../game/venue.js';
 import { CLASS, body } from './arrivals.js';
 import { Shadow } from './shadows.js';
 import { REAL } from './size.js';
@@ -66,7 +66,7 @@ export class Students {
   // They lie flat over the slab, seen from the side: x is along the picture, and y is away from us. Their legs are below the table, where they throw no shadow on it.
   make() {
     this.g = new THREE.Group(); this.view.scene.add(this.g); const flat = new THREE.Group(); flat.rotation.x = -PI / 2; this.g.add(flat);
-    this.two = PAIR.slice(0, venueHere() < ROOM ? 1 : 2).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / USUAL; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
+    this.two = PAIR.slice(0, kindOf(venueHere()) === 'class' ? 2 : 1).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / USUAL; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
   }
   // dt: how long since the last time. calm: with less motion. Says whether there is something else to see.
   tick(dt, calm) {

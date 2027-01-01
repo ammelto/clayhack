@@ -37,8 +37,8 @@ export class Passage {
   start(plan, atlas, trip, { sound, done }) {
     this.actors.finish(); const { stage: s, terrain: T } = this, kept = T.kept; if (!kept?.hero || !this.actors.all.get(HERO) || s.calm) { this.end(); return false; } this.warm(); T.hurry();
     this.waiting = true; const run = ++this.run; this.know(run); const since = performance.now(), begin = () => {
-      if (this.run !== run) return; if (shelf.busy() && performance.now() - since < 350) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
-      this.waiting = false; if (!this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
+      if (this.run !== run) return; const held = TOOLS.every((name) => shelf.get(spec(name))), late = performance.now() - since; if ((shelf.busy() && late < 350) || (!held && late < 1500)) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
+      this.waiting = false; if (!held || !this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
     }; begin(); return true;
   }
   // What is on the next level is there some time before its slab is brought in, and comes to be known in that time.
@@ -70,7 +70,7 @@ export class Passage {
   move() {
     const { journey: j, terrain: T, kept, view: v, stage: s } = this, place = (ground, slab) => { ground.group.position.copy(slab.g.position).sub(j.work).multiplyScalar(BIG); ground.group.visible = slab.g.visible; ground.bend(slab.much * BIG); };
     this.posed = j.pose; place(kept.ground, j.a); place(T.ground, j.b); for (const a of kept.actors) { a.rest ??= a.group.position.y; a.group.position.y = a.rest - kept.ground.sag * hang(a.group.position.x); }
-    const k = j.carried; for (const { g, from, to, yaw } of this.train) { g.position.set(...from.map((p, i) => mix(p, to[i], k) * SQUARE * 3)); g.rotation.y = turnTo(yaw[0], yaw[1], k); g.scale.setScalar(SQUARE * 3); }
+    const k = j.carried; for (const { g, from, to, yaw } of this.train) { g.position.set(...from.map((p, i) => mix(p, to[i], k) * SQUARE)); g.rotation.y = turnTo(yaw[0], yaw[1], k); g.scale.setScalar(SQUARE); }
     this.more.forEach((t, i) => { const { g, legs } = j.tweezers, at = this.train[i + 1].g.position; t.g.visible = g.visible; t.g.position.copy(at).multiplyScalar(v.hero.scale.x).add(g.position); t.legs.forEach((leg, n) => { leg.rotation.y = legs[n].rotation.y; }); });
     this.world(this.lit.copy(v.hero.position)); s.renderer.shadowMap.needsUpdate = true;
   }
