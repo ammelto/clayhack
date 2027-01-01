@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.35 (2026-12-31)
+
+- **Process:** The world on the clay is now made the way a sculptor would make it: one place at a time, the large things first and the small ones last.
+
+## 1.9.33 (2026-12-31)
+
+- **Questions:** When the title is ready, the pot is lifted away and a cloth is pulled up off the shelf, with everything already standing there. The potter's wheel turns evenly while the game loads.
+
+## 1.9.32 (2026-12-31)
+
+- **Walk:** Everybody gets about in a way of their own: dogs bound, rats scurry, spiders patter, snakes wind, puddings flow and the dead shamble. The hero hops as before, and earns a walk as they grow: the legs at experience level 10, the arms at 20 and all of it at 30.
+
 ## 1.8.28 (2026-12-31)
 
 - **Open-menus:** The book and the arrow on the bench are worked in the clay when they open and shut, as the sack is. The menus themselves come and go as before.
