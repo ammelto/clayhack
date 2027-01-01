@@ -25,6 +25,8 @@ export class Bag {
     addEventListener('resize', () => { if (this.lies && !this.box && !this.carry.spot) this.away(); else if (this.box ? this.ask && this.box.isConnected : this.lies && this.drawn) this.draw(true); });
   }
   get lies() { return this.satchel.open; }
+  // The picture is in the bag that lies open, and nobody has borrowed it.
+  get home() { return this.lies && this.view?.canvas.parentNode === this.dock; }
   // Get the canvas ready before it is first wanted. Without WebGL to spare, the plain list does the job.
   warm() { if (this.view === undefined) try { this.view = new SackView(); } catch (e) { console.warn(e); this.view = null; } return !!this.view; }
 
@@ -34,7 +36,7 @@ export class Bag {
     this.box = el('div', 'bag'); this.box.tabIndex = -1; this.box.setAttribute('role', 'dialog'); this.box.setAttribute('aria-label', title || 'Your bag'); this.box.dataset.whole = !!whole; this.ui = el('div'); this.box.append(this.view.canvas, this.ui); this.draw(quiet); this.wanted = null;
     return this.box;
   }
-  close() { if (this.box || !this.lies) this.view?.stop(); this.box?.remove(); this.box = null; this.answer = null; this.aside(0); }
+  close() { if (!this.home) this.view?.stop(); this.box?.remove(); this.box = null; this.answer = null; this.aside(0); }
 
   // ---- lying open beside the game ----
   // Open it there, if that is where the player put it the last time. Says whether it was.

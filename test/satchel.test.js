@@ -42,6 +42,15 @@ describe('the bag that lies open', () => {
   });
 });
 
+describe('the picture of the bag', () => {
+  // A chest is put away after each turn, open or not, and the picture of the bag used to stand still from then on.
+  const stops = async (home) => {
+    globalThis.matchMedia ??= () => ({ matches: false }); const { Bag } = await import('../src/ui/bag.js'), { Box } = await import('../src/ui/box.js'); let n = 0; const dock = {}, bag = Object.create(Bag.prototype, { satchel: { value: { open: true } }, dock: { value: dock }, view: { value: { canvas: { parentNode: home ? dock : {} }, stop: () => n++ } } }); Box.prototype.stop.call({ bag }); return n;
+  };
+  it('goes on when a chest is put away that had not borrowed it', async () => { expect(await stops(true)).toBe(0); });
+  it('stops when the chest had it', async () => { expect(await stops(false)).toBe(1); });
+});
+
 describe('what is carried about the screen', () => {
   const room = { wide: 1440, high: 780 };
   it('stands where it was put', () => { const s = spotOf(300, 120, 240, 260, room); expect(placeAt(s, 240, 260, room)).toEqual({ left: 300, top: 120 }); });

@@ -26,7 +26,7 @@ export class Box {
     this.el.classList.remove('waits'); this.el.inert = false; if (same) this.ui.className = ''; this.draw(same); if (same && was) for (const [side, seen] of Object.entries(this.seen)) for (const [k, text] of seen) if (was[side].get(k) !== text) this.views[side].pop(k);
     return this.el;
   }
-  stop() { this.view?.stop(); this.bag.view?.stop(); this.mini?.stop(); }
+  stop() { this.view?.stop(); if (!this.bag.home) this.bag.view?.stop(); this.mini?.stop(); }
   close() { this.stop(); this.el?.remove(); this.el = null; this.now = null; this.seen = null; }
   // While NetHack asks something about it, the picture waits behind.
   behind() { this.el.classList.add('waits'); this.el.inert = true; for (const v of Object.values(this.views)) v.start(); return this.el; }
