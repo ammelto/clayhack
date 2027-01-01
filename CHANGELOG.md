@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.40 (2027-01-01)
+
+- **Questions:** While the title loads, a lump of clay is made into the dragon on its top shelf, by lamplight, and then the lights of the class come up.
+
 ## 1.10.39 (2027-01-01)
 
 - **Process:** When you find a room, its houses go up first, then the trees, and the flowers once the houses stand.
