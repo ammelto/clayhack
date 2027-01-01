@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Loot, arrived, kindOf, nameOf } from '../src/game/loot.js';
+import { Pile } from '../src/game/pile.js';
+import { State } from '../src/game/state.js';
+import { LOOT, quick } from '../src/ui/prompts.js';
 import { play } from './player.mjs';
 
 // Plays with a container through the real engine. `before` are answers to give first; `acts` are done one at a time to the open picture.
@@ -46,6 +49,17 @@ describe('a chest or a sack', () => {
     expect(a.seen.map((s) => [s.title, s.kind, s.contents.length])).toEqual([['The chest', 'chest', 0], ['The chest', 'chest', 1], ['The chest', 'chest', 0]]);
     let asked = null; const b = await open([...chest, ...wish('empty unlocked large box'), ...drop(/large box/), ...loot], [(n) => ({ put: find(n.pack, /food ration/) }), (n) => ({ drop: find(n.pack, /dagger/) }), (n) => ({ take: n.contents[0] })], { also: (ask) => (/Open which/.test(ask.title) ? ((asked = ask), { picks: [{ index: ask.items.find((i) => /chest/.test(i.text)).index }] }) : null) });
     expect(asked.how).toBe('one'); expect(b.seen.map((s) => [s.kind, s.contents.length])).toEqual([['chest', 0], ['chest', 1], ['chest', 1], ['chest', 0]]);
+  });
+  // What the button at the hero's feet sends, as in main.js. Every game begins on the stairs up, and on the first level they lead out of the game.
+  it('is opened by the button also on the stairs, where a click on the hero would climb them', async () => {
+    const before = [...wish('empty unlocked chest'), ...drop(/chest/)], state = new State(), pile = new Pile(), loot = new Loot(), asked = []; let offer = null, under = '', shown = null;
+    const log = await play((ask, m) => {
+      for (const e of m.events) state.apply(e); const say = (a) => { loot.sent(ask, a); return a; }, p = pile.step(ask); if (p?.answer) return say(p.answer); const l = loot.step(ask, { hp: 99 }); if (l?.answer) return say(l.answer); if (l?.hold) { shown = loot.now; return null; }
+      const b = before[0]; if (b) { const a = typeof b === 'function' ? b(ask) : b; if (a) { before.shift(); return say(a); } }
+      if (ask.kind === 'command' && !before.length && !offer) { [offer] = quick(state); const { x, y } = state.cursor; under = state.cell(x, y).terrain.sym; return say(offer.key === LOOT ? pile.reach() : offer.key ? { key: offer.key } : { x, y }); }
+      if (offer) { asked.push(ask.query || ask.kind); return null; } return say(ask.kind === 'command' ? { key: '\x1b' } : ask.kind === 'menu' ? { picks: null } : { key: '\x1b' });
+    }, { seed: 3, options: { playmode: 'debug', role: 'Valkyrie' } });
+    expect(log.crash).toBeNull(); expect(offer.what).toBe('Open'); expect(under).toMatch(/up(stair|ladder)$/); expect(asked).toEqual([]); expect(shown).toMatchObject({ title: 'The chest', kind: 'chest', contents: [] });
   });
   it('hands over to NetHack’s own menus when asked, and leaves them alone', async () => {
     const { seen, shown } = await open([...wish('sack'), ...use(/ bag$/)], [() => ({ list: true })]); expect(seen.length).toBe(1); expect(shown.map((a) => a.title)).toEqual([expect.stringMatching(/bag/)]);
