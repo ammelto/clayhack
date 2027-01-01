@@ -1,5 +1,5 @@
 /* ClayHack's debug mode.  Only ever compiled into the engine of a debug build:
-   see debug/README.md.  hooks.mjs puts the calls where they belong. */
+   see agents 13.03.  hooks.mjs puts the calls where they belong. */
 #ifndef CLAYDEBUG_H
 #define CLAYDEBUG_H
 

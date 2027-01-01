@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { ahead, models, within } from './server/ahead.js';
 import { shared } from './server/dev.js';
-// Debug mode (debug/README.md) is only ever in what is built with `--mode debug`. It is not imported by name, as the live site is built without that folder.
+// Debug mode (agents 13.03) is only ever in what is built with `--mode debug`. It is not imported by name, as the live site is built without that folder.
 const DEBUG = new URL('./debug/plugin.js', import.meta.url).href;
 export default defineConfig(async ({ mode }) => ({
   base: './',                       // works from any folder of any static host
