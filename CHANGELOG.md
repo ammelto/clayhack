@@ -3,6 +3,7 @@
 ## 1.8.28 (2026-12-31)
 
 - **Open-menus:** The book and the arrow on the bench are worked in the clay when they open and shut, as the sack is. The menus themselves come and go as before.
+- **Questions:** A lump of clay turns into a pot while the title loads, and the title appears only when all of it is there.
 
 ## 1.8.25 (2026-12-31)
 
