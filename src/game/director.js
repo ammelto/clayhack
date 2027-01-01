@@ -12,13 +12,22 @@ import { HERO } from '../protocol.js';
 import { State } from './state.js';
 import { flights, passing } from './throws.js';
 
+// The first turn of a game, before anything of it has been seen: NetHack may have built a level, and sent the hero on from there to its tutorial. All of that is one turn, so only the place where they end up is shown, as if it
+// had been the only one, and nobody sees another flicker by. What is no picture, such as what the hero wears, is kept.
+const DRAWN = /^(cell|enter|move|change|exit|reset|level|beat|pickup|throw|missile|attack|hurt|die)$/;
+const arrived = (steps) => {
+  const at = steps.findLastIndex((s) => s.some((c) => c.do === 'reset')); if (at < 1) return steps; const before = steps.slice(0, at), names = before.flat().filter((c) => c.do === 'level'), name = names.findLast((c) => c.name)?.name, style = names.findLast((c) => c.style)?.style;
+  const [reset] = steps[at].filter((c) => c.do === 'reset'), level = { ...(style && { style }), ...(name && { name }), ...steps[at].find((c) => c.do === 'level'), do: 'level' };
+  return [...before.map((s) => s.filter((c) => !DRAWN.test(c.do))).filter((s) => s.length), [reset, ...(level.name || level.style ? [level] : []), ...steps[at].filter((c) => c.do !== 'reset' && c.do !== 'level')], ...steps.slice(at + 1)];
+};
+
 export class Director {
   // atlas: hears of everything too, if there is one.
   constructor(state = new State(), atlas = null) { this.state = state; this.atlas = atlas; this.dying = new Set(); this.air = new Map(); }
 
   // Returns { steps: [[cue]], messages: [string] }
   take(events) {
-    const S = this.state, steps = []; let step = [], missing = new Set(), hp = +S.status.hp || 0, level = +S.status.level || 0, creed = S.status.align;
+    const S = this.state, steps = [], opens = !S.gear; let step = [], missing = new Set(), hp = +S.status.hp || 0, level = +S.status.level || 0, creed = S.status.align;
     const messages = [];
     // The hero is never seen without what they wear: when it is told for the first time, it comes first.
     const dressed = !S.gear && events.find((e) => e.t === 'gear'); if (dressed) { const { t, ...rest } = dressed; steps.push([{ do: t, ...rest }]); }
@@ -70,7 +79,7 @@ export class Director {
     }
     for (const cell of S.settle()) step.push({ do: 'cell', cell });
     close(); this.dying.clear(); this.flights(steps); flights(steps, (x, y) => S.cell(x, y), (key) => S.creatures.get(key));
-    return { steps, messages };
+    return { steps: opens ? arrived(steps) : steps, messages };
   }
 
   // An object that shows on a square for only a beat is on its way somewhere.

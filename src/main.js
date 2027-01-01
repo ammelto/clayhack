@@ -9,7 +9,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
-import { lessons } from './game/tutorial.js';
+import { lessons, taken } from './game/tutorial.js';
 import { earned } from './game/earned.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
@@ -155,11 +155,11 @@ const aboutNow = () => { const s = director.state.status; return `${s.title}, ${
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // NetHack lays the hero's own things aside for the length of its tutorial, and no file of its has them: whoever went on from the middle of it would come out
 // without them. So a tutorial that was left starts over instead, with the same hero, or the game does without one if it has been switched off since. Nothing is lost by it but a few steps.
-const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = false;
+const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = null;      // taught: where in the tutorial the hero was last
 async function leaveTutorial() { session.stop(); session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); await storage.saveGame(record({})); await title(); }
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
 function check(now) {
-  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught && !inTutorial()) now = true; taught = inTutorial();      // out of the tutorial: from here on there is something to lose
+  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught && !inTutorial()) { now = true; if (taken(taught, director.state.place, playing?.lessons)) settings.set('tutorial', false); } taught = inTutorial() ? director.state.place : null;      // out of the tutorial: from here on there is something to lose. Whoever has played all of it once does not get it again, unless they switch it on
   if (!now && (++moves < 12 || performance.now() - checked < 8000)) return; moves = 0; checked = performance.now(); session.checkpoint();
 }
 
@@ -259,7 +259,7 @@ async function farewell(m) {
 }
 const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') tellSaved(); });
+const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') { tellSaved(); $('showTutorial').checked = settings.get('tutorial'); } });
 async function title(note = '', first = false) {
   await moved; let kept; [saved, keep, kept] = await storage.all(); arrive(kept);      // first of all, as the title shows the place they are in
   shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);

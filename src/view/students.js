@@ -12,10 +12,11 @@ import MOTION from '../data/shadow-motion.json';
 import { CLASS as ROOM, venueHere } from '../game/venue.js';
 import { CLASS, body } from './arrivals.js';
 import { Shadow } from './shadows.js';
+import { REAL } from './size.js';
 import { SIZE } from './tablet.js';
 
-// HIGH: how far over the slab the bodies are that throw the shadows. TALL: how high somebody of the usual height is. ASIDE: how far past the edge of the picture they sit, and FLOOR how far in front of the middle of the slab their feet are. SOFT: how much softer a shadow gets for each step from what throws it
-const FPS = 12, HIGH = 4.2, TALL = 17, ASIDE = 5, FLOOR = 10.3, SOFT = 0.012, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
+// They are people, and it is a miniature (size.js): a hand of theirs is a third as wide as the slab. HIGH: how far over the slab the bodies are that throw the shadows. TALL: how high somebody of the usual height is, who is USUAL in the sizes of the workshop. ASIDE: how far past the edge of the picture they sit, and FLOOR how far in front of the middle of the slab their feet are. SOFT: how much softer a shadow gets for each step from what throws it
+const FPS = 12, USUAL = 9.75, TALL = USUAL * REAL, HIGH = 0.25 * TALL, ASIDE = 8.5, FLOOR = 0.606 * TALL, SOFT = 0.017, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
 // The two: [who of the class, on which side of the slab, what they work with]. The other one has only their fingers.
 export const PAIR = [[2, -1, 'tool'], [3, 1, null]];
 
@@ -74,7 +75,7 @@ export class Students {
   // They lie flat over the slab, seen from the side: x is along the picture, and y is away from us. Their legs are below the table, where they throw no shadow on it.
   make() {
     this.g = new THREE.Group(); this.view.scene.add(this.g); const flat = new THREE.Group(); flat.rotation.x = -PI / 2; this.g.add(flat);
-    this.two = PAIR.slice(0, venueHere() < ROOM ? 1 : 2).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / 9.75; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
+    this.two = PAIR.slice(0, venueHere() < ROOM ? 1 : 2).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / USUAL; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
   }
   // dt: how long since the last time. calm: with less motion. Says whether there is something else to see.
   tick(dt, calm) {

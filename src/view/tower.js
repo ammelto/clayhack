@@ -40,6 +40,7 @@ const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
 const CLEAR = 3.1;      // from where on the dial that begins, short of SLAB (zoom.js)
+const BESIDE = 1.2;      // how much more than the slab there is in the picture of the map, where there is room for it: with the table and the tools round it one sees how small it is
 const CLUTTER = 1.35;      // how high what stands at the back of the table is
 const NAMED = 12.5;      // from how near the flags on a slab can be read, on the rack
 const BLANK = new Uint8Array(COLS * ROWS);
@@ -303,7 +304,7 @@ export class TowerView {
   // The span that shows all of that slab, from wherever it is looked at.
   get slabSpan() { return this.spanAt(this.turn, this.lean); }
   // Or as much of it as there can be in the picture without the ends of the table, on the map.
-  spanAt(turn, lean, middle = [this.cx, this.cy]) { const [w, h] = this.roomAt(middle), s = SIZE, e = this.bounds([[s.x0, s.x1, s.y0, s.y1, s.z0, s.z1]], turn, lean), all = 1.06 * Math.max(s.x1 - s.x0, e.x1 - e.x0, (1.12 * (e.y1 - e.y0) * w) / h); return this.map ? all * most((k) => this.spares({ yaw: turn, tilt: lean, one: (all * k) / w, lens: LENS, shift: middle }, [0, 0])) : all; }      // the near end of it is larger than it is from far off
+  spanAt(turn, lean, middle = [this.cx, this.cy]) { const [w, h] = this.roomAt(middle), s = SIZE, e = this.bounds([[s.x0, s.x1, s.y0, s.y1, s.z0, s.z1]], turn, lean), all = (this.map && w > h ? BESIDE : 1.06) * Math.max(s.x1 - s.x0, e.x1 - e.x0, (1.12 * (e.y1 - e.y0) * w) / h); return this.map ? all * most((k) => this.spares({ yaw: turn, tilt: lean, one: (all * k) / w, lens: LENS, shift: middle }, [0, 0])) : all; }      // the near end of it is larger than it is from far off
   // The eye goes about over the slab, but the more of it is in the picture the nearer it stays to the middle, and at an edge it stops while there is still mostly clay to be seen, and little of the bare table: fingers that come down
   // beside the slab would lead there. This has nothing to do with where
   // the camera is, so that what is being looked at stays where it is while the camera goes round it.
