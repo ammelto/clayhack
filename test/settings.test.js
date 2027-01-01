@@ -10,6 +10,7 @@ describe('the camera in the settings', () => {
 });
 describe('the tutorial in the settings', () => {
   it('is on for everybody who has not switched it off', async () => { for (const kept of [undefined, {}, { stairs: false }]) expect((await load(kept)).teaching()).toEqual({ tutorial: true, lessons: 'clayhack' }); expect((await load({ tutorial: false })).teaching()).toEqual({ tutorial: false, lessons: undefined }); });
+  it('comes back for a game that was left in it, though it is off for the next ones', async () => { expect((await load({ tutorial: false })).teaching(true)).toEqual({ tutorial: true, lessons: 'clayhack' }); });
   it('is the one that goes with the controls', async () => { const { settings, teaching } = await load(); settings.set('controls', 'classic'); expect(teaching()).toEqual({ tutorial: true, lessons: undefined }); });
 });
 describe('the ghosts in the settings', () => {

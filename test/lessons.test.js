@@ -1,11 +1,12 @@
 // Our own tutorial (src/game/tutorial.js), played by the real engine with the keys its signs name.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { engine as workers, play } from './player.mjs';
 import { Atlas } from '../src/game/atlas.js';
 import { MOST, open, seal } from '../src/game/run.js';
 import { State } from '../src/game/state.js';
 import { Director } from '../src/game/director.js';
-import { FIRST, SECOND, lessons, taken } from '../src/game/tutorial.js';
+import { Session } from '../src/game/session.js';
+import { FIRST, SECOND, lessons } from '../src/game/tutorial.js';
 import { pageIn, withPages } from '../src/engine/pages.js';
 import { kept } from '../src/settings.js';
 import { read, stepKey } from '../src/ui/controls/schemes.js';
@@ -59,9 +60,13 @@ describe('our tutorial', () => {
     const resets = shown.filter((c) => c.do === 'reset'), levels = shown.filter((c) => c.do === 'level'); expect(resets.length).toBe(1); expect(levels.map((c) => c.name)).toEqual(['Tutorial:1']); expect(levels[0].style).toBe('main');
     expect(shown.some((c) => c.do === 'gear')).toBe(true); expect(shown.filter((c) => c.do === 'enter' && c.who.hero).length).toBe(1); expect(shown.filter((c) => c.do === 'cell').length).toBeGreaterThan(20);
   }, 60000);
-  it('is done with once all of it has been played, but not for whoever skips it', () => {
-    expect(taken('Tutorial:2', 'Dlvl:1', 'clayhack')).toBe(true); for (const [was, now] of [['Tutorial:1', 'Dlvl:1'], ['Tutorial:1', 'Tutorial:2'], [null, 'Dlvl:1'], ['Dlvl:1', 'Dlvl:2']]) expect(taken(was, now, 'clayhack')).toBe(false); expect(taken('Tutorial:1', 'Dlvl:1')).toBe(true);
-  });
+  it('has the note of a game read in it, with nothing of the real first level seen behind that', async () => {
+    vi.stubGlobal('Worker', function () { return workers.worker(); }); const d = new Director(new State()), turns = []; let session;
+    await new Promise((ok, no) => { session = new Session({ onCrash: no, onOver: no, onTurn(m) { turns.push({ kind: m.ask.kind, place: null, ...d.take(m.events) }); turns.at(-1).place = d.state.place; if (m.ask.kind === 'command') ok(); else session.answer({}); } }); session.start({ options: { role: 'Valkyrie', legacy: true, tutorial: true }, pages: lessons({}), seed: 6, number: 77 }, { taught: true }); });
+    const shown = turns.flatMap((t) => t.steps.flat()); expect(turns.map((t) => [t.kind, t.place])).toEqual([['text', 'Tutorial:1'], ['command', 'Tutorial:1']]); expect(shown.filter((c) => c.do === 'level').map((c) => c.name)).toEqual(['Tutorial:1']); expect(shown.filter((c) => c.do === 'reset').length).toBe(1); expect(turns[0].steps.flat().some((c) => c.do === 'enter' && c.who.hero)).toBe(true);
+    expect(turns[0].messages).toEqual([]); expect(turns[1].messages.length).toBeGreaterThan(0);
+    const time = +d.state.status.time, went = await new Promise((ok) => { session.onTurn = (m) => { d.take(m.events); ok(m.ask.kind); }; session.answer({ key: 's' }); }); expect(went).toBe('command'); expect(time).toBe(1); session.stop(); vi.unstubAllGlobals();      // and the engine goes on from there
+  }, 60000);
   it('can be left from the start, by the portal beside it', async () => {
     const { log, places } = await follow(function* (d) { let ask = yield 'h'; ask = yield 'b'; for (let n = 0; /^Tutorial/.test(d.state.place) && n < 9; n++) ask = yield ask.kind === 'command' ? 's' : { key: 'y' }; });
     expect(log.crash).toBeNull(); expect(places).toEqual(['Tutorial:1', 'Dlvl:1']);

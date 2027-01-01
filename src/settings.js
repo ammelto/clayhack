@@ -10,7 +10,7 @@ export const settings = {
   set(k, v) { now[k] = v; try { localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* this visit only */ } for (const f of heard) f(k, v); },
   onChange: (f) => heard.push(f),
 };
-// What a new game is to begin with: the tutorial, unless it is switched off. Which one it is goes by the controls: ours, or NetHack's own for the classic ones.
-export const teaching = () => { const tutorial = !!settings.get('tutorial'); return { tutorial, lessons: tutorial && settings.get('controls') !== 'classic' ? 'clayhack' : undefined }; };
+// What a new game is to begin with: the tutorial, unless it is switched off, as it is once a game has begun with it. again: for a game that was left in its tutorial, and goes back to it. Which one it is goes by the controls: ours, or NetHack's own for the classic ones.
+export const teaching = (again = false) => { const tutorial = again || !!settings.get('tutorial'); return { tutorial, lessons: tutorial && settings.get('controls') !== 'classic' ? 'clayhack' : undefined }; };
 // Whether this is a screen for fingers: a phone or a tablet.
 export const touch = { get matches() { return matchMedia('(pointer: coarse)').matches; } };
