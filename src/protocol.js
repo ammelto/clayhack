@@ -75,9 +75,10 @@
 //   { n, kind: 'pause' }                     answer {}
 //
 // VIEW -> ENGINE:
-//   { type: 'start', options, choices, files, seed }  files: { path: Uint8Array } from an earlier 'over' or 'checkpoint'
+//   { type: 'start', options, choices, files, seed, ghosts }  files: { path: Uint8Array } from an earlier 'over' or 'checkpoint'
 //       options are fixed for the game (name, role, ...); choices are a new player's settings; seed is for tests;
-//       said is what was said before the game was put away, for ^P
+//       said is what was said before the game was put away, for ^P; ghosts: whoever dies is a ghost in the next dungeon
+//   { type: 'ghosts', on }                   the same, switched during the game
 //   { type: 'answer', n, ...answer }         an answer to an old ask is ignored
 //   { type: 'checkpoint' }                   only while ask.kind is 'command'
 //   { type: 'keep' }                         only while ask.kind is 'command'
