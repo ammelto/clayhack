@@ -10,7 +10,7 @@ import * as shelf from '../../models/shelf.js';
 import { STAGES } from '../../models/props/bench.js';
 import { settings } from '../../settings.js';
 import { KEYS, find as findIn, shelve, tidy } from './commands.js';
-import { NAMES, bench } from './places.js';
+import { NAMES, OPEN, bench } from './places.js';
 import { Questions } from './questions.js';
 import { BenchView } from './view.js';
 import { WordsView, lines, roomOf, short } from './words.js';
@@ -51,6 +51,7 @@ function draw(fresh = false) {
 // It follows the game: what lies at the hero's feet, how they are, and whether the camera has been turned. On a phone whatever is open lies over it.
 function follow(force) {
   const a = ready() ? now() : doing, sign = JSON.stringify(a); dock.hidden = document.body.dataset.screen !== 'play' || (touch.matches && !!game.dialogs.open && !game.dialogs.open.walks); if (sign !== drawn || force) { drawn = sign; doing = a; here.hidden = !a; here.setAttribute('aria-label', a?.what || ''); view.say(a?.what || ''); }
+  for (const [id, on] of [['bag', !!game.bag.box || game.bag.lies], ['fire', game.belt.open], ['cast', game.spells.open]]) { view.opens(id, on); if (find[id].getAttribute('aria-expanded') !== String(on)) find[id].setAttribute('aria-expanded', on); }
   tally(); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
 }
 // How the hero is: how much of the heart and of the star is left, and what ails them. A heart that is nearly gone beats once with every turn.
@@ -145,7 +146,7 @@ window.visualViewport?.addEventListener('resize', () => { if (up()) settle(); })
 
 // main.js asks here before it shows a question.
 window.clayBench = { asked, view, words, questions }; game.dialogs.tablet = questions;
-for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES });
+for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES }); for (const name of Object.values(OPEN)) shelf.get({ kind: 'prop', name });
 const again = () => { draw(); settle(); dispatchEvent(new Event('resize')); }; let was = `${innerWidth}x${innerHeight}${touch.matches}`; settings.onChange((k) => { if (k === 'bar') again(); });
 addEventListener('resize', () => { const s = `${innerWidth}x${innerHeight}${touch.matches}`; if (s !== was) { was = s; draw(); settle(); } });
 (game.titleSet?.up || Promise.resolve()).then(() => view.start()); again(); hear(); setInterval(() => { follow(); learn(); if (!stale && deed() !== since) { stale = true; tellAll(true); } }, 120);

@@ -58,6 +58,9 @@ export const LOOP = 1.22, ROW = 3.05, FIRST = 3.45, LEAST = 4;
 export function beltShape(cols, rows) {
   const strap = FIRST + (cols - 0.5) * LOOP + 0.95, middle = FIRST + ((cols - 1) * LOOP) / 2; return { cols, rows, long: cols, strap, middle, left: 0.55, top: 1.85, width: strap + 0.7, height: 1.85 + (rows - 1) * ROW + 4.3 };
 }
+// Rolled up there is only the quiver, on a short end of the strap, with the buckle that rolls it out again: what one wants to see all the time. SHORT makes a strap as long as that.
+const SHORT = -0.7;
+export function rolledUp(room, most) { const { strap } = beltShape(SHORT, 1), s = { cols: 1, rows: 1, long: SHORT, strap, middle: strap / 2, left: 0.55, top: 1.85, width: strap + 0.85, height: 6.1, rolled: true }; return { ...s, unit: Math.min(most, room.width / s.width, room.height / s.height) }; }
 export const sag = (strap, x) => -0.03 * strap * Math.sin((Math.PI * Math.min(strap, Math.max(0, x))) / strap);
 export const placeOf = (i, cols) => ({ x: FIRST + (i % cols) * LOOP, row: Math.floor(i / cols) });
 // How many to a row: whatever lets the squares be biggest in the room there is, and then whatever covers least.

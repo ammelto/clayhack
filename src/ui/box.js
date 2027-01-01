@@ -40,7 +40,7 @@ export class Box {
     const own = mine.map((i) => ({ key: i.key, text: full ? i.text : i.text.replace(HANDS, ''), thing: thing(i), it: i })), cols2 = full ? 10 : small ? 7 : beside ? 8 : 10;
     const kept = sure && cols2 === (w <= 700 ? 7 : 10);      // laid out as in the hero's own bag, if that is as wide: then what is moved here is moved there
     this.mine = kept ? this.bag.places : (this.other ||= new Map()); const p = { box: pack(inside, cols, this.places, 4), sack: pack(own, cols2, this.mine, small ? 5 : 4) }; this.packs = p;
-    const v = this.views = { box: this.view, sack: full ? this.bag.view : (this.mini ||= new BoxView()) }; this.view.kind = kind; if (!full) v.sack.kind = 'sack';
+    const v = this.views = { box: this.view, sack: full ? this.bag.view : (this.mini ||= new BoxView()) }; this.view.kind = kind; if (!full) v.sack.kind = 'sack'; else { v.sack.still = false; v.sack.from = { x: 0, y: 0 }; v.sack.canvas.style.cssText = ''; }      // it may have been lying open
     const s = { box: boxShape(kind, cols, p.box.rows), sack: v.sack.shapeOf(cols2, p.sack.rows) }, tall = (q) => q.height + q.neck + 0.7, wide = (q) => q.width + 0.9;
     if (beside) {
       const unit = Math.min(54, (h - 8) / tall(s.sack), (w - 30) / (wide(s.box) + wide(s.sack))), unit2 = Math.min(unit, (h - 8) / tall(s.box)), at = (q, u, cx) => ({ unit: u, cx, top: (h - tall(q) * u) / 2 + (q.neck + 0.2) * u }), left = w - wide(s.sack) * unit - 10;
