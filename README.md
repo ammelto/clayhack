@@ -34,6 +34,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
+- The bag, the spell book and the belt can be carried to wherever they are least in the way, and stay open there while you play. Their things on the bar show which of them are open.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
 - Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right up to the hero.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
@@ -80,7 +81,10 @@ The Fire button puts your belt on the screen, and takes it away again. The quive
 ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The pouch at the end opens on everything else you carry: click a thing, or press its
 letter, to toss it. Gold goes all at once, unless you type how many first. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
-On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
+On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver. Click its buckle to roll it up, to the quiver alone: a click on that fires, and another on the buckle rolls it out again.
+
+With a mouse or on a tablet, drag the belt, the spell book or the bag to wherever you want it. Take the bag by its cloth: it gets smaller, and stays open where you let go, while you go about. Click or drag things in it as always; Esc, its bow or the Bag button
+puts it away. They open where you left them, in the next game too. Let go over the bar to put one away, and it opens where it used to after that.
 
 Step onto a pile and a copy of the tile slides in with what lies there. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
 chest. Walking on leaves it all there. `,` brings it back, with NetHack's letters and counts. It comes up for five things and more too, where NetHack itself only says that there are several. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
@@ -113,7 +117,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/graphics.js` looks, before anything is made, whether the browser draws with a graphics card. Without one the game would hardly move or not start at all, so the player is told where to switch on hardware acceleration. `main.js`, `visit.js` and `ui/bench` wait for their answer.
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
-  that NetHack does not count, and what an item really is stays secret until NetHack names it.
+  that NetHack does not count, and what an item really is stays secret until NetHack names it. Put down beside the game it stays open: `src/game/satchel.js` then keeps it true, with NetHack's own `i`
+  (which takes no time) whenever something may have changed. NetHack's `^A` then repeats that look.
+- `src/ui/carry.js` is how the bag, the spell book and the belt are dragged about, and where they were put: a share of the window, kept in the settings. On a phone they are drawers instead.
 - `src/ui/box.js` is an open chest, box, ice box or bag, beside the hero's sack. Things are dragged (or clicked) from one to the other,
   or dropped on the floor; a number typed first moves that many. In the ClayHack scheme a right-click lists what else can be done with a thing: for what the hero
   has, that is NetHack's own list with the container on top. `src/game/loot.js` does it all by answering NetHack's own container

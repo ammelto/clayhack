@@ -43,13 +43,13 @@ export class BeltView {
     Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px`, left: `${-ROOM * u}px`, top: `${-ROOM * u}px` }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
     const x = s.width / 2 - s.left, y = s.top - s.height / 2, d = H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)), c = this.camera; c.aspect = w / h; c.position.set(x, y, d); c.lookAt(x, y, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
     const { key } = this.set, reach = Math.max(s.width, s.height) * 0.62 + 1; key.position.set(x - 14, y + 16, 24); key.target.position.set(x, y, 0); key.target.updateMatrixWorld(); Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 80 }); key.shadow.camera.updateProjectionMatrix();
-    if (!was || was.long !== s.long || was.rows !== s.rows || was.middle !== s.middle || was.slides !== s.slides) this.lay(); this.wake();
+    if (!was || was.long !== s.long || was.rows !== s.rows || was.middle !== s.middle || was.slides !== s.slides || was.rolled !== s.rolled) this.lay(); this.wake();
   }
   // The straps, a buckle on each, the pebble that shuts it, and the sign.
   lay() {
     const s = this.shape, still = () => this.shape === s || this.laid === mine, mine = this.laid = {}; this.straps.clear(); this.said = null;
-    for (let r = 0; r < s.rows; r++) { this.put(this.straps, { kind: 'prop', name: 'belt-strap', cols: s.long }, still, [0, -r * ROW, 0]); this.put(this.straps, { kind: 'prop', name: 'belt-buckle' }, still, [0.02, -r * ROW, 0.02]); }
-    this.put(this.straps, { kind: 'prop', name: 'belt-sign', cols: s.slides ? 4 : s.cols }, still, [s.middle, -(s.rows - 1) * ROW - 3.05, 0]); const p = this.shut(); this.put(this.straps, { kind: 'prop', name: 'spellbook-shut' }, still, [p.x + p.w / 2, -p.y - p.h / 2, 0.14], p.w / 0.72);
+    for (let r = 0; r < s.rows; r++) { this.put(this.straps, { kind: 'prop', name: 'belt-strap', cols: s.long }, still, [0, -r * ROW, 0]); if (r) this.put(this.straps, { kind: 'prop', name: 'belt-buckle' }, still, [0.02, -r * ROW, 0.02]); }
+    if (!s.rolled) this.put(this.straps, { kind: 'prop', name: 'belt-sign', cols: s.slides ? 4 : s.cols }, still, [s.middle, -(s.rows - 1) * ROW - 3.05, 0]); const p = this.shut(); this.put(this.straps, { kind: 'prop', name: 'spellbook-shut' }, still, [p.x + p.w / 2, -p.y - p.h / 2, 0.14], p.w / 0.72);
   }
   put(group, spec, still, [x, y, z] = [0, 0, 0], scale = 1) { const add = (m) => { if (!still()) return; const c = m.clone(); c.position.set(x, y, z); c.scale.setScalar(scale); group.add(c); this.wake(); }, m = shelf.get(spec, add); if (m) add(m); }
 
@@ -61,6 +61,7 @@ export class BeltView {
   slide(x) { if (x === this.slid) return; this.slid = x; for (const e of this.items.values()) this.seat(e); this.wake(); }
   seat(e) { if (e.i == null) return; const s = this.shape, { x, row } = placeOf(e.i, s.cols), at = x - this.slid; e.g.position.set(at, sag(s.strap, at) - row * ROW, 0.1); e.g.visible = !s.slides || at > BEHIND; }
   quiver() { return { x: 0.62, y: -1.6, w: 1.8, h: 5.75 }; }
+  buckle() { return { x: -0.48, y: -0.64, w: 1.04, h: 1.28 }; }      // the first one, which rolls the belt up and out
   shut() { const s = this.shape; if (s.slides) return { x: s.middle + 2.36, y: 2.9, w: 0.54, h: 0.54 }; const x = s.strap - 0.42; return { x: x - 0.27, y: -sag(s.strap, x) - 0.27, w: 0.54, h: 0.54 }; }
 
   // readied: a shot or null. rest: [{ key, thing, count, dull }]. fresh: the belt has just been opened.
@@ -73,7 +74,8 @@ export class BeltView {
     const look = (t) => [t.name, t.cls, t.color, t.tint].join();
     add('quiver', JSON.stringify(readied && [readied.key, look(readied.thing), readied.count]), { x: 1.45, y: -0.12, z: 0.75, lean: 0.16, turn: -0.1 }, (e, still) => this.fill(e, readied, still));
     rest.forEach((s, i) => add(s.key, JSON.stringify([look(s.thing), s.count, s.dull]), { i, turn: Math.sin(i * 2.3) * 0.025 }, (e, still) => this.tab(e, s, still)));
-    add('else', 'else', { i: rest.length }, (e, still) => this.put(e.g, { kind: 'prop', name: 'belt-else' }, still));
+    add('buckle', 'buckle', { x: 0.02, y: 0, z: 0.02 }, (e, still) => this.put(e.in, { kind: 'prop', name: 'belt-buckle' }, still));
+    if (!this.shape.rolled) add('else', 'else', { i: rest.length }, (e, still) => this.put(e.g, { kind: 'prop', name: 'belt-else' }, still));
     for (const e of was.values()) this.drop(e); this.until = Math.max(this.until, this.opened + 0.6); this.wake();
   }
   drop(e) { wipe(e.g); e.g.removeFromParent(); }
@@ -94,7 +96,7 @@ export class BeltView {
   }
   // What is cut into the sign.
   say(lines) {
-    const s = this.shape, key = JSON.stringify(lines); if (key === this.said) return; this.said = key; wipe(this.words); this.words.clear();
+    const s = this.shape; if (s.rolled) lines = []; const key = JSON.stringify(lines); if (key === this.said) return; this.said = key; wipe(this.words); this.words.clear();
     if (lines.length) { const p = plaque(lines, 5.2, 0.98, { size: 0.42, align: 'center', middle: true, bold: true }); p.position.set(s.middle, -(s.rows - 1) * ROW - 3.57, 0.17); this.words.add(p); } this.wake();
   }
   point(id) { if (id === this.hover) return; this.hover = id; const e = this.items.get(id); if (e) e.at = this.time; this.stir(0.4); }

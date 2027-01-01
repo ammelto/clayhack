@@ -11,6 +11,8 @@ import { FACE, MID, WIDE } from '../../models/props/bench.js';
 
 export const NAMES = { bag: 'Bag', fire: 'Fire', cast: 'Cast', search: 'Search', kick: 'Kick', map: 'Map', settings: 'Settings', camera: 'Look from the south', kit: 'Your kit', here: '', health: 'Health', power: 'Power' };
 // There is no thing for all the other commands: they are written on the tablet beside the bench (words.js).
+// What it looks like while what it opens is open.
+export const OPEN = { bag: 'carried-sack-open', fire: 'carried-arrow-open', cast: 'carried-book-open' };
 const PROP = { bag: 'carried-sack', fire: 'carried-arrow', cast: 'carried-book', kick: 'carried-boots', search: 'carried-lens', map: 'carried-map', settings: 'carried-key' }, ORDER = Object.keys(PROP);
 
 // A bench along the bottom, with a heart for life and a star for power at the end of it, and the kit beside them. On a phone it is short and in the corner, with the kit rolled up on it, which opens above.
