@@ -31,9 +31,15 @@ I had a lot of fun playing with the animations and trying to mirror actual sculp
 
 Another thing that's immediately obvious when having AI help with art direction is it's a struggle to maintain consistency on the little things. Character sizes, sculpting styles, animations, magical effects, etc are all made in context isolated conversation threads with very little to provide actual direction to all of these assets. AI is great at raw production, but I can tell something is "missing" in terms of art and I think that's akin to a consistent vision for the concept.
 
+The hands were very hard to get right, so I ended up removing them in the final game and having implied shadows of work instead
+
+![Tweezers set the hero down on the stairs as a miniature, and throw a long shadow over the floor](docs/miniature.jpg)
+
+I'm not an artist, I'm a programmer. But I do respect artists quite a lot, it's hard to get right. I'm also not a purist when it comes to usage of AI in art.
+
 ![A row of heroes and monsters that do not match: some finely sculpted, some with googly eyes, and a giant no taller than the heroes](docs/mismatched.gif)
 
-I'm not an artist, I'm a programmer. But I do respect artists quite a lot, it's hard to get right. I'm also not a purist when it comes to usage of AI in art. I do think that someone with actual sculpting skills who has been working with the material for years would have a way better intuition on how to make this work. It's a confusing time for everyone right now on where the lines are and I do find myself more and more in the camp of wanting art to come from people and not agents. But that comes more from a place of aptitude than a purely moralistic argument against AI agents. I kept going back and forth on what the style of this should be, but eventually landed on miniatures.
+I do think that someone with actual sculpting skills who has been working with the material for years would have a way better intuition on how to make this work. It's a confusing time for everyone right now on where the lines are and I do find myself more and more in the camp of wanting art to come from people and not agents. But that comes more from a place of aptitude than a purely moralistic argument against AI agents. I kept going back and forth on what the style of this should be, but eventually landed on miniatures.
 
 <p>
   <img src="docs/old-titles.gif" width="49%" alt="The title screen, from the first version to now">
