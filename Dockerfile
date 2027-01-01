@@ -1,4 +1,4 @@
-# The site and the server that makes the cards for shared dungeons, in one. See "Hosting" in README.md.
+# The site and the server that makes the cards for shared dungeons, in one. See agents/10-19-foundations/14-hosting/14.01-release-and-hosting.md.
 FROM node:22-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
