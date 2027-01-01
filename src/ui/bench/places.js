@@ -14,6 +14,11 @@ export const NAMES = { bag: 'Bag', fire: 'Fire', cast: 'Cast', search: 'Search',
 // There is no thing for all the other commands: they are written on the tablet beside the bench (words.js).
 // What it looks like while what it opens is open.
 export const OPEN = { bag: 'carried-sack-open', fire: 'carried-quiver', cast: 'carried-book-open' };
+// Those that show more than one state of the hero, by what index.js tells of it: the models for it, shut and open. fire: what is readied, { by, stage }; kick: the boots, { by }; bag: the burden, { stage }.
+export const SHOWN = {
+  fire: ({ by, stage } = {}) => [1, 2].map((rows) => ({ name: PROP.fire, rows, ...(stage && { by, cols: stage }) })), kick: ({ by } = {}) => [1, 2].map(() => ({ name: PROP.kick, ...(by && { by }) })),
+  bag: ({ stage } = {}) => [PROP.bag, OPEN.bag].map((name) => ({ name, ...(stage && { cols: stage }) })),
+};
 // Those that are worked from the one into the other in the clay, pose by pose. at: how high up the fingers take hold. mouth: what is open in the one and shut in the other. knead: the colour of the lump
 // that is made of the one, for the other to be made of, and flat: that is a pat with round corners, for what is flat itself (view/work.js).
 export const WORKED = { bag: { at: -0.84, mouth: { y: -0.86, z: 0.3, high: 0.3 } }, fire: { at: -1.2, mouth: { y: -0.94, z: 0.3, high: 0.22 } }, cast: { knead: 0x8557c2, flat: true } };

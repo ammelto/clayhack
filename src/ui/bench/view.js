@@ -10,9 +10,9 @@ import { FPS } from '../../view/stage.js';
 import { TURNED, Turned } from '../../view/work.js';
 import { wideOf } from '../../view/strokes.js';
 import { CUT, Etching, HEAL, HURRY } from './etch.js';
-import { OPEN, WORKED } from './places.js';
+import { OPEN, SHOWN, WORKED } from './places.js';
 
-const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, KNEAD = 0xc8824c, calm = matchMedia('(prefers-reduced-motion: reduce)');
+const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, KNEAD = { fire: 0xc8824c, kick: 0xa8704a }, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const cut = (text, w, size, o = {}) => plaque([{ text, head: true }], w, size * 1.7, { size, align: 'center', middle: true, bold: true, fine: 240, ...o });
 
 export class BenchView {
@@ -31,7 +31,7 @@ export class BenchView {
     for (const s of p.still) { const g = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.s || 1); this.still.add(g); this.put(g, { kind: 'prop', name: s.prop, cols: s.cols }); }
     for (const s of [...p.parts, { id: 'camera', prop: 'carried-compass', ...p.compass }]) {
       const g = new THREE.Group(), in_ = new THREE.Group(), e = { ...s, g, in: in_, at: -9 }; g.position.set(s.x, s.y, s.z); g.add(in_); this.things.add(g); this.items.set(s.id, e);
-      if (s.meter) { e.count = new Etching(s.count); this.counts.push(e.count); e.body = new THREE.Group(); in_.add(e.body, e.count.mesh); this.fill(e, true); } else if (s.count) { e.count = new Etching(s.count); this.counts.push(e.count); e.body = new THREE.Group(); const hung = new THREE.Group(), all = new THREE.Group(); all.position.y = -LEAN.y; all.add(e.body, e.count.mesh); hung.position.y = LEAN.y; hung.rotation.z = LEAN.z; hung.add(all); in_.add(hung); this.mark(e, true); this.both(e); } else if (OPEN[s.id]) this.swap(e); else this.put(in_, { kind: 'prop', name: s.prop, cols: s.cols });
+      if (s.meter) { e.count = new Etching(s.count); this.counts.push(e.count); e.body = new THREE.Group(); in_.add(e.body, e.count.mesh); this.fill(e, true); } else if (s.count) { e.count = new Etching(s.count); this.counts.push(e.count); e.body = new THREE.Group(); const hung = new THREE.Group(), all = new THREE.Group(); all.position.y = -LEAN.y; all.add(e.body, e.count.mesh); hung.position.y = LEAN.y; hung.rotation.z = LEAN.z; hung.add(all); in_.add(hung); this.mark(e, true); this.both(e); } else if (SHOWN[s.id] || OPEN[s.id]) this.swap(e); else this.put(in_, { kind: 'prop', name: s.prop, cols: s.cols });
     }
     this.astray(this.off); { const { sign: s } = p, g = this.slip = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.s); this.still.add(g); this.put(g, { kind: 'prop', name: 'kit-slip', cols: s.w / s.s }); }
     this.ail(this.ill || []); const said = this.said; this.said = null; this.say(said || ''); this.stir(1.4);
@@ -39,15 +39,18 @@ export class BenchView {
   // Whether what it opens is open. It shows by its shape: the sack undone, the book open, the arrow back in its quiver.
   opens(id, on) { if (on === this.out.has(id)) return; if (on) this.out.add(id); else this.out.delete(id); const e = this.items.get(id); if (!e) return; if (e.next) this.settled(e); if (e.work) { e.work.go(on, this.time); this.wake(); return; } e.turned = this.time; this.swap(e); this.stir(0.4); }
   // One that is worked from the one into the other (view/work.js) has both of them at hand.
-  swap(e) { if (WORKED[e.id]) { this.both(e); return; } const name = this.out.has(e.id) ? OPEN[e.id] : e.prop, add = (m) => { if (this.items.get(e.id) !== e || (this.out.has(e.id) ? OPEN[e.id] : e.prop) !== name) return; e.in.clear(); e.in.add(m.clone()); this.wake(); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
+  swap(e) { if (SHOWN[e.id] || WORKED[e.id]) { this.both(e); return; } const name = this.out.has(e.id) ? OPEN[e.id] : e.prop, add = (m) => { if (this.items.get(e.id) !== e || (this.out.has(e.id) ? OPEN[e.id] : e.prop) !== name) return; e.in.clear(); e.in.add(m.clone()); this.wake(); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
   both(e) {
-    const load = e.body && this.loads[e.id], sign = load?.stage ? `${load.by}:${load.stage}` : '', all = (e.body ? [1, 2].map((rows) => ({ name: e.prop, rows, ...(load?.stage && { by: load.by, cols: load.stage }) })) : [e.prop, OPEN[e.id]].map((name) => ({ name }))).map((spec) => shelf.get({ kind: 'prop', ...spec }, () => this.both(e)));
-    if (this.items.get(e.id) !== e || !all.every(Boolean) ) return; if (e.work && e.sign === sign) { this.owed(e); return; } if (e.next) this.settled(e);
-    const on = this.out.has(e.id), was = e.work, other = was && load?.stage && e.holds && e.holds !== load.by, now = was && was.models[was.steps.k > was.steps.last / 2 ? 1 : 0]; was?.end(); e.sign = sign; e.holds = load?.stage ? load.by : ''; const work = new Turned(e.body || e.in, all, WORKED[e.id]); if (on) work.steps.set(work.steps.last);
-    // Another kind of thing in the quiver: the one that there was is kneaded into it. One more or one less is only put in or taken out.
-    if (other) { e.work = new Turned(e.body, [now, all[on ? 1 : 0]], { knead: KNEAD }); e.next = work; e.work.at(this.time); e.work.go(true, this.time); } else { e.work = work; if (was) e.taken = this.time; } this.owed(e, other ? TURNED / FPS : 0); this.stir(0.4);
+    const load = this.loads[e.id] || {}, all = (SHOWN[e.id]?.(load) || [e.prop, OPEN[e.id]].map((name) => ({ name }))).map((spec) => shelf.get({ kind: 'prop', ...spec }, () => this.both(e))), sign = `${load.by || ''}:${load.stage || 0}`;
+    if (this.items.get(e.id) !== e || !all.every(Boolean)) return; if (e.work && e.sign === sign) { this.owed(e); return; } if (e.next) this.settled(e);
+    const on = this.out.has(e.id), was = e.work, now = was && was.models[was.steps.k > was.steps.last / 2 ? 1 : 0], had = e.holds; was?.end(); e.sign = sign; e.holds = load; const root = e.body || e.in, work = new Turned(root, all, WORKED[e.id]); if (on) work.steps.set(work.steps.last);
+    // Another kind of thing: the one that there was is kneaded into it. A sack swells, or goes slack. But one missile more or less in the quiver is only put in or taken out.
+    const how = !was ? null : e.id === 'bag' ? { at: WORKED.bag.at } : e.id === 'kick' || (had.by && load.by && had.by !== load.by) ? { knead: KNEAD[e.id] } : null;
+    if (how) { e.work = new Turned(root, [now, all[on ? 1 : 0]], how); e.next = work; e.work.at(this.time); e.work.go(true, this.time); } else { e.work = work; if (was) e.taken = this.time; } this.owed(e, how ? TURNED / FPS : 0); this.stir(0.4);
   }
   settled(e) { e.work.end(); e.work = e.next; e.next = null; }
+  // How the hero is shod, and how burdened: see SHOWN in places.js.
+  shows(id, load) { const was = this.loads[id] || {}; if ((was.by || '') === (load.by || '') && (was.stage || 0) === (load.stage || 0)) return; this.loads[id] = load; const e = this.items.get(id); if (e) this.both(e); }
   // What is readied, and how many: { by, count }, by as in models/props/quiver.js, or null. The number on the quiver closes up and is cut anew, as on the heart.
   holds(id, shot) {
     const was = this.loads[id], load = { by: shot?.by || '', stage: stageOf(shot?.count || 0), text: shot?.count ? String(shot.count) : '' }; if (was && was.by === load.by && was.text === load.text) return; this.loads[id] = load; const e = this.items.get(id); if (!e?.body) return;

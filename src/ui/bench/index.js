@@ -9,6 +9,8 @@ import { bandOf } from '../../game/deeds.js';
 import { plain } from '../../game/belt.js';
 import * as shelf from '../../models/shelf.js';
 import { STAGES } from '../../models/props/bench.js';
+import { heavy } from '../../models/props/carried.js';
+import { bootsOf } from '../../models/props/feet.js';
 import { kindOf } from '../../models/props/quiver.js';
 import { settings } from '../../settings.js';
 import { KEYS, find as findIn, shelve, tidy } from './commands.js';
@@ -57,7 +59,7 @@ function draw(fresh = false) {
 function follow(force) {
   const a = ready() ? now() : doing, sign = JSON.stringify(a); dock.hidden = document.body.dataset.screen !== 'play' || (touch.matches && !!game.dialogs.open && !game.dialogs.open.walks); if (sign !== drawn || force) { drawn = sign; doing = a; here.hidden = !a; here.setAttribute('aria-label', a?.what || ''); view.say(a?.what || ''); }
   for (const [id, on] of [['bag', !!game.bag.box || game.bag.lies], ['fire', game.belt.open], ['cast', game.spells.open]]) { view.opens(id, on); if (find[id].getAttribute('aria-expanded') !== String(on)) find[id].setAttribute('aria-expanded', on); }
-  tally(); load(); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
+  tally(); load(); view.shows('kick', { by: bootsOf(game.state.gear?.worn.boots) }); view.shows('bag', { stage: heavy(game.state.status.burden) }); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
 }
 // How the hero is: how much of the heart and of the star is left, and what ails them. A heart that is nearly gone beats once with every turn.
 const BAD = /weak|faint|starv|strain|overtax|overload|stone|slime|chok|poison|ill|lava/i; let ails = '', turn = null;

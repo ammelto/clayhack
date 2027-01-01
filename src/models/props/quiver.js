@@ -43,7 +43,7 @@ export default [
     F.put(LEATHER, open(F.lathe([[FOOT + 0.1, 0.38], [-1.95, 0.46], [-1.3, 0.49], [MOUTH, out ? 0.56 : 0.5]], { z, sz, k: 0.05 })), { d: 20, shine: 0.2, ...(out && { paint: dark(LEATHER) }) });
     // The collar, and the cap at its foot.
     F.put(COLLAR, [open(F.lathe(out ? [[MOUTH - 0.18, 0.55], [MOUTH - 0.09, 0.64], [MOUTH + 0.06, 0.62]] : [[MOUTH - 0.14, 0.5], [MOUTH - 0.05, 0.57], [MOUTH + 0.08, 0.53]], { z, sz, k: 0.06 })), F.lathe([[FOOT, 0.18], [FOOT + 0.08, 0.36], [FOOT + 0.24, 0.45]], { z, sz, k: 0.06 })], { k: 0.002, d: 22, shine: 0.2, ...(out && { paint: dark(COLLAR) }) });
-    const all = new Map(); places(cols, out, look === 'stone').forEach(([x, up, q, lean], i) => { for (const [c, forms] of LOOKS[look](F, colour, i)) for (const f of [forms].flat()) { if (!all.has(c)) all.set(c, []); all.get(c).push(F.at(f, [x, MOUTH + 0.06 + up, z + q * 0.8], { z: -lean })); } });
+    const all = new Map(); places(Math.min(cols, MOST), out, look === 'stone').forEach(([x, up, q, lean], i) => { for (const [c, forms] of LOOKS[look](F, colour, i)) for (const f of [forms].flat()) { if (!all.has(c)) all.set(c, []); all.get(c).push(F.at(f, [x, MOUTH + 0.06 + up, z + q * 0.8], { z: -lean })); } });
     for (const [c, forms] of all) F.put(c, forms, { k: 0.002, d: 30, shine: c === STEEL || c === GOLD ? 0.5 : 0.15 });
   }, { hung: true }),
 ];
