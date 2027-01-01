@@ -9,18 +9,18 @@ import { Room } from './room.js';
 import { BENCH } from './specs.js';
 import { WALL, labelOf, lying, older, vast } from './whoops.js';
 
-export const BAY = { w: 9.4, d: 3.6, high: 8.3, boards: [1.25, 3.05, 4.85, 6.65] };
+export const BAY = { w: 9.4, d: 5, high: 8.3, boards: [1.25, 3.05, 4.85, 6.65] };
 const FILLED = [2, 1, 3, 0], INNER = BAY.w / 2 - 0.25, GAP = 0.45, BETWEEN = 0.7, ROUND = 0.9, EDGE = 3.6, WALLED = 0.6, PIER = 4.2;      // FILLED: which board comes first. BETWEEN: from one shelf to the next. ROUND: how much of a table there is round what has it to itself. EDGE: from the wall to the first of the shelves, where the list hangs. WALLED: how thick the wall between it and the workshop is, and PIER: how much of that there is, as the rest would be in the way of whoever comes along
 // How high there is room over a board, up to what the next one lies on.
 const roof = (b) => (b + 1 < BAY.boards.length ? BAY.boards[b + 1] - BAY.boards[b] - 0.46 : Infinity), wide = (o) => Math.max(o.w, 1.5);      // wide: with its label, which may be wider than it is
 
-// Where each of them is: [{ p, bay, x, y, z, turn, size, roof }], x from the middle of its shelf and z from the wall. From the right to the left, as one comes from there. What is deeper than the board looks out over the front of it, as long as it stands safely. What is too large for any of them has a table of its own (`own`, as wide and as deep as that is), which counts as a shelf.
+// Where each of them is: [{ p, bay, x, y, z, turn, size, roof }], x from the middle of its shelf and z from the wall. From the right to the left, as one comes from there. They stand at the front of the board, and nothing hangs over it, or it would hide the labels below the edge. What is too large for any of them has a table of its own (`own`, as wide and as deep as that is), which counts as a shelf.
 export function stored(pieces) {
   const out = [], all = () => new Map(FILLED.map((b) => [b, INNER])); let bay = -1, free = null;
   for (const p of older(pieces)) {
     const o = lying(p.size); if (vast(p)) { const own = { w: o.w + 2 * ROUND, d: o.d + ROUND }; out.push({ p, bay: ++bay, x: 0, y: BENCH, z: WALL + own.d / 2, turn: o.turn, size: o, roof: Infinity, own }); free = null; continue; }
     const w = Math.min(wide(o), 2 * INNER), fits = () => free && FILLED.find((b) => o.h < roof(b) && free.get(b) - w >= -INNER - 1e-6); let b = fits(); if (b == null) { bay++; free = all(); b = fits(); }
-    out.push({ p, bay, x: free.get(b) - w / 2, y: BAY.boards[b], z: WALL + Math.max(o.d, BAY.d) / 2, turn: o.turn, size: o, roof: roof(b) }); free.set(b, free.get(b) - w - GAP);
+    out.push({ p, bay, x: free.get(b) - w / 2, y: BAY.boards[b], z: WALL + BAY.d - o.d / 2, turn: o.turn, size: o, roof: roof(b) }); free.set(b, free.get(b) - w - GAP);
   } return out;
 }
 // The shelves and the tables in a row, from the right: [{ x, w, d, own }]. There are always two at least.
