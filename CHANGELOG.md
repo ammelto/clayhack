@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.17 (2026-12-31)
+
+- **Open-menus:** Drag the spell book, the belt or the bag to wherever you want it and keep it open while you play. It is there again the next time. Let go over the bar, and it is put away.
+- **Open-menus:** Click the belt's buckle to roll it up to just the quiver, and again to roll it out.
+- **Open-menus:** The bag, the quiver and the book on the bar show which of them are open.
+
 ## 1.7.15 (2026-12-31)
 
 - **Ghost:** The ghost of whoever died now waits on one of the first three levels of the next dungeon, whichever way the hero goes, so every new game meets them early.
