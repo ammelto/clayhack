@@ -23,6 +23,7 @@ export class SackView {
     const set = claySet(this.scene, { light: LIGHT, size: 12, shadowSize: 11 }); set.backdrop.visible = false; setupRenderer(r, set);
     set.key.position.set(-9, 13, 24); set.key.target.position.set(0, -6, 0); set.key.shadow.camera.far = 60; set.key.shadow.camera.updateProjectionMatrix();
     this.root = new THREE.Group(); this.cloth = new THREE.Group(); this.lining = new THREE.Group(); this.stuff = new THREE.Group(); this.root.add(this.cloth, this.lining, this.stuff); this.scene.add(this.root);
+    this.from = { x: 0, y: 0 }; this.still = false; this.until = 0;      // from: where the picture is in the window. still: it may be open for a whole game, so it is drawn only when something in it moves
     this.items = new Map(); this.hover = null; this.drag = null; this.time = 0; this.frame = -1; this.on = false; this.pressed = clay(PRESSED, { vertexColors: false, shine: 0.08 });
     for (const rows of [4, 5]) shelf.get({ kind: 'prop', name: 'sack', cols: rows === 4 ? 10 : 7, rows }); shelf.get({ kind: 'prop', name: 'pocket' });
   }
@@ -40,7 +41,7 @@ export class SackView {
   shapeOf(cols, rows) { return shape(cols, rows); }
   // A box in squares from the top left of the 'hero' or 'grid' opening, as a box in the window. And back again.
   rect(area, { x, y, w, h }) { const u = this.unit; return { left: this.cx + (this.shape.left + x) * u, top: this.top + (this.shape[area] + y) * u, width: w * u, height: h * u }; }
-  square(area, px, py) { return { x: (px - this.cx) / this.unit - this.shape.left, y: (py - this.top) / this.unit - this.shape[area] }; }
+  square(area, px, py) { return { x: (px - this.from.x - this.cx) / this.unit - this.shape.left, y: (py - this.from.y - this.top) / this.unit - this.shape[area] }; }
 
   // Show what is packed. `still` skips the entrance: the same sack, changed. Unless it is the whole pack, empty hands prove nothing.
   show(packed, hero, still, whole) {
@@ -60,7 +61,7 @@ export class SackView {
     // A question lists only some of what is worn, so then the engine's word is taken for the rest.
     const wears = hero && (whole ? Object.fromEntries([...packed.worn].map(([id, item]) => [id, item.thing])) : hero.wears);
     this.me = hero && add(null, { kind: 'creature', name: hero.name, letter: hero.letter, color: hero.color, tint: hero.tint, level: hero.level, kin: hero.kin, ...(wears && { wears }) }, 'hero', { x: 2, y: 0, w: this.cols - 4, h: HERO_ROWS }, { hero: true, holds: packed.worn, whole });
-    if (!quick) this.opened = this.time; this.start();
+    if (!quick) this.opened = this.time; this.stir(quick ? 0.1 : 1 + n * 0.035); this.start();
   }
   // The cloth and its pockets, for this size of sack.
   lay() {
@@ -88,13 +89,19 @@ export class SackView {
     it.b.clear(); it.b.add(holder);
   }
 
-  start() { if (this.on) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; requestAnimationFrame(loop); this.time += Math.min(1, (now - this.last) / 1000); this.last = now; this.tick(); }; requestAnimationFrame(loop); }
-  stop() { this.on = false; }
+  start() { this.showing = true; if (this.on) return; const turn = this.on = {}; this.last = performance.now(); const loop = (now) => { if (this.on !== turn) return; this.time += Math.min(1, (now - this.last) / 1000); this.last = now; this.tick(); if (this.still && !this.dirty && !this.drag && this.time >= this.until) this.on = false; else requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  stop() { this.showing = this.on = false; }
+  // Something in it moves for so many seconds, or has to be drawn again.
+  stir(s) { this.until = Math.max(this.until, this.time + s); this.dirty = true; }
+  get dirty() { return this.stale; }
+  set dirty(on) { this.stale = on; if (on && this.still && this.showing && !this.on) this.start(); }
+  get hover() { return this.hot; }
+  set hover(key) { if (key === this.hot) return; this.hot = key; this.touched = this.time; if (this.still) this.stir(0.4); }
   // The item follows the pointer, a little above the sack.
-  carry(key, px, py) { this.drag = key ? { key, x: (px - this.cx) / this.unit, y: (this.top - py) / this.unit } : null; }
-  cheer() { this.glad = this.time; }
+  carry(key, px, py) { this.drag = key ? { key, x: (px - this.from.x - this.cx) / this.unit, y: (this.top + this.from.y - py) / this.unit } : null; this.dirty = true; }
+  cheer() { this.glad = this.time; if (this.still) this.stir(0.8); }
   // How far what is pointed at is turned just then.
-  wag(t) { return Math.sin(t * 8) * 0.09; }
+  wag(t) { return this.still ? [0.1, -0.07, 0.03][Math.max(0, Math.floor((t - this.touched) * FPS))] ?? 0 : Math.sin(t * 8) * 0.09; }
   // Something that has just come in lands with a bounce.
   pop(key) { const it = this.items.get(key); if (it && !calm.matches) it.born = this.time; }
 
@@ -106,7 +113,7 @@ export class SackView {
       let z = 0.1, s = age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, r = 0;
       if (held) { z = 1.7; s = 1.15; r = still ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : this.wag(t); } if (it.up) { z += 0.35; s *= 1.08; }
       it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r + (it.lean || 0); it.g.scale.setScalar(s);
-      if (it.hero && !still) { const j = t - (this.glad ?? -9), h = j >= 0 && j < 0.7 ? hop(j, 0.7, 0.5) : { y: 0, s: 1 + 0.02 * Math.sin(t * 3) }; it.g.position.y += h.y; squash(it.b, h.s); it.b.rotation.y = Math.sin(t * 0.8) * 0.22; }
+      if (it.hero && !still) { const j = t - (this.glad ?? -9), h = j >= 0 && j < 0.7 ? hop(j, 0.7, 0.5) : { y: 0, s: this.still ? 1 : 1 + 0.02 * Math.sin(t * 3) }; it.g.position.y += h.y; squash(it.b, h.s); it.b.rotation.y = this.still ? 0 : Math.sin(t * 0.8) * 0.22; }
     }
     this.renderer.render(this.scene, this.camera);
   }

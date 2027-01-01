@@ -1,10 +1,11 @@
 // The belt: what is readied, in its quiver, and everything else the hero could shoot or throw, at the side of the dungeon. The Fire button opens it, and
 // so does #fire (f) when nothing is readied: then a letter or a click answers NetHack. After that it stays while the hero goes about, and a click fires,
 // until it is shut. The pouch at the end holds everything else (ui/pouch.js). game/belt.js does the asking; view/belt.js draws it. Everything is a plain button on top of the picture.
+import { Carry } from './carry.js';
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
 import { asksWay } from './controls/schemes.js';
-import { about, FIRST, fit, fitRow, isChoice, plain, slideOf, useless } from '../game/belt.js';
+import { about, clearRow, FIRST, fit, fitRow, isChoice, plain, slideOf, useless } from '../game/belt.js';
 import { fold } from '../view/plaque.js';
 import { BeltView } from '../view/belt.js';
 
@@ -14,8 +15,8 @@ const MOST = 53, SMALL = 33, TAP = 32, ELSE = 'else', QUIVER = 'quiver';      //
 
 export class BeltPanel {
   // dock is where it goes; belt is what is on it (game/belt.js); shots() is what there is to fire now; send(answer) answers NetHack while it waits for a
-  // command; then(f) does something as soon as it does; room() is where it may be: { top, bottom, width, and left or right }, `slides` when it is to be one row, and `fades` when that does not reach the edge of the screen; opened() hears of it.
-  constructor({ dock, belt, shots, send, then, room, opened }) { Object.assign(this, { dock, belt, shots, send, then, room, opened }); this.choice = null; this.ui = el('div'); this.buttons = new Map(); addEventListener('resize', () => this.settle()); }
+  // command; then(f) does something as soon as it does; room() is where it may be: { top, bottom, width, and left or right }, `slides` when it is to be one row, `over` how far down it begins when that has to go above the hero, and `fades` when that does not reach the edge of the screen; opened() hears of it.
+  constructor({ dock, belt, shots, send, then, room, opened, bench }) { Object.assign(this, { dock, belt, shots, send, then, room, opened }); this.choice = null; this.carry = new Carry({ dock, name: 'belt', bench, but: '.rail', away: () => this.close() }); this.ui = el('div'); this.buttons = new Map(); addEventListener('resize', () => this.settle()); }
   settle() { if (this.belt.open && JSON.stringify([innerWidth, innerHeight, this.room()]) !== this.spot) this.draw(); }
   // Without WebGL to spare NetHack's questions are shown like any other.
   warm() { if (this.view === undefined) try { this.view = new BeltView(); BeltView.warm(); this.dock.append(this.view.canvas, this.ui); } catch (e) { console.warn(e); this.view = null; } return !!this.view; }
@@ -23,7 +24,7 @@ export class BeltPanel {
   // NetHack asks what to fire. answer(a) tells it. It is of no use when there is nothing on the belt.
   takes(ask) { return isChoice(ask) && this.shots().length > 0 && this.warm(); }
   choose(ask, answer) { this.choice = { ask, answer }; this.show(); this.dock.focus({ preventScroll: true }); }
-  show() { const fresh = !this.belt.open; this.belt.open = true; this.belt.list = this.shots(); this.dock.hidden = false; this.view.start(); if (fresh) { this.waits = false; this.dock.dataset.waits = false; this.opened?.(); } this.draw(fresh); }
+  show() { const fresh = !this.belt.open; this.belt.open = true; this.belt.list = this.shots(); this.dock.hidden = false; this.view.start(); if (fresh) { this.waits = false; this.dock.dataset.waits = false; this.carry.front(); this.opened?.(); } this.draw(fresh); }
   chosen() { this.choice = null; if (this.belt.open) this.letters(); }
   close() { this.belt.open = false; this.dock.hidden = true; this.view?.stop(); this.on = null; const c = this.choice; c?.answer({ key: '\x1b' }); }
   // The player does something else instead. The belt stays open.
@@ -37,17 +38,17 @@ export class BeltPanel {
   sign() { return JSON.stringify(this.belt.list); }
 
   draw(fresh = false) {
-    const { readied, rest } = this.belt, v = this.view, room = this.room(), n = rest.length + 1, s = (room.slides ? fitRow : fit)(n, { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, room.slides ? SMALL : MOST); this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
-    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px`, bottom: `${room.bottom}px`, left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
+    const { readied, rest } = this.belt, v = this.view, room = this.room(), n = rest.length + 1, space = { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, s = room.over != null ? clearRow(n, { ...room, tall: innerHeight }, SMALL) : (room.slides ? fitRow : fit)(n, space, room.slides ? SMALL : MOST), over = s.over ?? null; this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
+    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px` }); if (!this.carry.place(s.width * s.unit, s.height * s.unit)) Object.assign(d, { top: over == null ? 'auto' : `${over}px`, bottom: over == null ? `${room.bottom}px` : 'auto', left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
     v.show(readied, rest.map((x) => ({ key: x.key, thing: x.thing, count: x.count, dull: useless(x) })), fresh); const now = document.activeElement, was = this.ui.contains(now) && now.dataset.shot; const from = fresh ? 0 : this.rail?.scrollLeft || 0; this.buttons = new Map(); this.ui.replaceChildren(); this.rail = s.slides ? this.sliding(s, n) : null;
-    const add = (id, at, label, key) => {
+    const wider = (r) => { const x = Math.max(0, TAP - r.width) / 2, y = Math.max(0, TAP - r.height) / 2; return { left: r.left - x, top: r.top - y, width: r.width + x * 2, height: r.height + y * 2 }; }, add = (id, at, label, key) => {
       const b = place(el('button', 'shot'), v.rect(at)); b.type = 'button'; b.dataset.shot = id; b.disabled = !!this.waits; b.setAttribute('aria-label', label); if (key) b.append(paint(el('kbd', '', key)));
       b.onpointerenter = b.onfocus = () => this.point(id); b.onpointerleave = b.onblur = () => { v.push(null); this.point(null); }; b.onpointerdown = (e) => { if (!e.button) v.push(id); }; b.onpointerup = b.onpointercancel = () => v.push(null); b.onclick = () => this.pick(id); this.buttons.set(id, b);
       if (this.rail && id !== QUIVER) { b.style.left = `${parseFloat(b.style.left) - this.rail.offsetLeft}px`; b.style.top = `${parseFloat(b.style.top) - this.rail.offsetTop}px`; this.rail.append(b); } else this.ui.append(b);
     };
     if (readied) add(QUIVER, v.quiver(), `${plain(readied.text)}. ${about(readied)}`, readied.key); rest.forEach((x, i) => add(x.key, v.cell(i), `${plain(x.text)}. ${about(x)}`, x.key)); add(ELSE, v.cell(rest.length), 'Everything else. Open the pouch');
     if (this.rail) this.rail.scrollLeft = from; v.slide(this.rail ? this.rail.scrollLeft / s.unit : 0);
-    const r = v.rect(v.shut()), more = Math.max(0, TAP - r.width) / 2, shut = place(el('button', 'shut'), { left: r.left - more, top: r.top - more, width: r.width + more * 2, height: r.height + more * 2 }); shut.type = 'button'; shut.title = 'Put the belt away'; shut.setAttribute('aria-label', 'Put the belt away'); shut.onclick = () => this.close(); this.ui.append(shut);
+    const shut = place(el('button', 'shut'), wider(v.rect(v.shut()))); shut.type = 'button'; shut.title = 'Put the belt away'; shut.setAttribute('aria-label', 'Put the belt away'); shut.onclick = () => this.close(); this.ui.append(shut);
     if (this.on && !this.buttons.has(this.on)) this.on = null; this.letters(); if (was) (this.buttons.get(was) || this.dock).focus({ preventScroll: true });
   }
   // The part of the strap that slides: the page scrolls it, so it goes the way everything else does under a finger. A mouse can drag it, or use the wheel.

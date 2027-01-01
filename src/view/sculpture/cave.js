@@ -8,7 +8,9 @@ import * as shelf from '../../models/shelf.js';
 import { COLS } from '../../protocol.js';
 import { interior } from '../interior.js';
 import { ontoHalf } from './halves.js';
-import { SQUARE, figureOf } from '../tablet.js';
+import { sizeNamed } from '../../engine/glyphs.js';
+import { bigOf } from '../size.js';
+import { SQUARE } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
 import { bisque, dip, kiln } from './glaze.js';
@@ -45,7 +47,7 @@ export function geometry({ position, normal, color, index, work }) {
 export class Cave {
   // seed: the game's own number, which the grass on top is made from.
   constructor(layout, { seed = 0, changed = () => {} } = {}) {
-    Object.assign(this, { layout, seed, changed, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.clays = new Map(); this.pressed = { value: null }; this.skins = { slab: worked(fired({ scale: 7, prints: 0.6, detail: 0.6 }), this.pressed), clay: worked(fired(), this.pressed), glaze: glazed() }; this.towns = new Towns(this);
+    Object.assign(this, { layout, seed, changed, ready: () => true, root: new THREE.Group(), cutters: new Cutters(), stuff: new THREE.Group(), left: 0 }); this.root.add(this.stuff); this.clays = new Map(); this.pressed = { value: null }; this.skins = { slab: worked(fired({ scale: 7, prints: 0.6, detail: 0.6 }), this.pressed), clay: worked(fired(), this.pressed), glaze: glazed() }; this.towns = new Towns(this);
     const plain = ({ on, ...job }) => job, own = (s) => [s.wide + 0.2, (FRONT - BACK) / 2 + 0.3]; this.pieces = [...layout.storeys.map((s) => ({ storey: s, on: s.at, half: s.open ? [HALF + 0.4, (FRONT - BACK) / 2 + 0.4 + 9 * Math.abs(s.k)] : own(s), job: jobOf(layout, s), y0: s.y0, y1: s.y1 })), ...restOf(layout).map((job) => ({ on: job.on, job: { ...plain(job), on: job.what === 'lake' ? job.on : undefined }, half: job.half, tile: job.box, y0: job.y0, y1: job.y1 }))];
     for (const p of this.pieces) { const at = new THREE.Matrix4().makeRotationY(p.on.turn).setPosition(p.on.x, 0, p.on.z), mid = p.half?.[2] ?? (p.storey || /turret|clouds/.test(p.job.what) ? (BACK + FRONT) / 2 : 0); Object.assign(p, { at, cuts: [], shown: -1, used: 0, id: p.job.id, own: p.tile ? new THREE.Box3(new THREE.Vector3(p.tile[0], p.y0, p.tile[1]), new THREE.Vector3(p.tile[2], p.y1, p.tile[3])) : new THREE.Box3(new THREE.Vector3(-p.half[0], p.y0, mid - p.half[1]), new THREE.Vector3(p.half[0], p.y1, mid + p.half[1])) }); p.box = p.own.clone().applyMatrix4(at); }
     this.press(); this.furnish(); this.grow(); this.slay();
@@ -67,8 +69,8 @@ export class Cave {
     this.cutters.ask(name, p.job, q, rank, (out) => { if (this.gone) return; p.cuts[q] = Object.entries(out || {}).map(([skin, g]) => this.mesh(p, skin, g)); this.show(p); if (!q && --this.left <= 0) this.whole?.(); this.changed(); });
   }
   mesh(p, skin, g) { const m = new THREE.Mesh(geometry(g), this.skins[skin]); m.userData.skin = skin; m.castShadow = m.receiveShadow = true; m.visible = false; m.geometry.boundingSphere = p.own.getBoundingSphere(new THREE.Sphere()); m.matrixAutoUpdate = false; m.matrix.copy(p.at); this.root.add(m); return m; }
-  // The finest cut there is of a piece, up to the one that is wanted.
-  show(p) { let q = -1; for (let k = 0; k <= Math.max(0, p.goal ?? 0); k++) if (p.cuts[k]) q = k; if (q < 0 && p.cuts.some(Boolean)) q = p.cuts.findIndex(Boolean); if (q === p.shown) return; p.shown = q; this.shut(p); }
+  // The finest cut there is of a piece, up to the one that is wanted. ready(mesh): whether it can be shown without a stop (warm.js), as long as something is going on.
+  show(p) { let q = -1; for (let k = 0; k <= Math.max(0, p.goal ?? 0); k++) if (p.cuts[k] && (k === p.shown || p.cuts[k].every(this.ready))) q = k; if (q < 0 && p.cuts.some(Boolean)) q = p.cuts.findIndex(Boolean); if (q === p.shown) return; p.shown = q; this.shut(p); }
   // Which of its meshes are to be seen: those of one cut, and the lumps its town is from far off as long as the real pieces are not there.
   shut(p) { p.cuts.forEach((c, k) => c?.forEach((m) => { m.visible = k === p.shown; })); if (p.town) p.town.visible = !p.built; }
   // How fine each piece should be for this camera. high: how many dots the picture is high. It says whether anything changed.
@@ -105,7 +107,7 @@ export class Cave {
     this.slain = []; for (const p of this.pieces) for (const { x, y, name, letter, color } of p.storey?.marks?.firsts || []) {
       const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)), f = { piece: p, mesh: null }; this.slain.push(f); const add = (model) => {
         if (this.gone) return; const o = model.clone(), list = []; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const g = painted(list);
-        g.computeBoundingBox(); const b = g.boundingBox, k = figureOf(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), m = (f.mesh = new THREE.Mesh(g, this.skins.clay)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
+        g.computeBoundingBox(); const b = g.boundingBox, k = SQUARE * bigOf(sizeNamed(name)), m = (f.mesh = new THREE.Mesh(g, this.skins.clay)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
       }, spec = { kind: 'figure', size: 'small', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
     }
   }

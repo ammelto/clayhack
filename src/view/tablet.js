@@ -9,10 +9,8 @@ import { BED, isTiled, lay } from './tiles.js';
 import { BOTTOM, EDGE, TOP, courseOf, cutOf, heightFrom, lowAt } from './dig.js';
 
 export const SQUARE = 0.1;
-// How much smaller a figure is that stands on a slab, on the map as in the finished sculpture, when its model is so wide, high and deep: at most two squares high.
-export const figureOf = (x, y, z) => Math.min(0.2 / y, 0.17 / Math.max(x, z));
 export const COLOR = { door: 0xb4733a, doorway: 0xb4733a, water: 0x4f97d6, lava: 0xf0702a, ice: 0xbfe6ee, tree: 0x5c9c4c, bars: 0xb8bccb, bridge: 0xb4733a, air: 0x9cc6ee, cloud: 0xeef2fa, trap: 0xc8503c };
-const CREAM = new THREE.Color(0xf3dfc0), DUSK = new THREE.Color(0x8a78c0), PALE = new THREE.Color(0xfff3dc), GOLD = { wall: new THREE.Color(0xffe68a), floor: new THREE.Color(0xffce3a) }, BLOCK = 0.72, DUCKED = 0.27, WET = -0.13;
+const CREAM = new THREE.Color(0xf3dfc0), DUSK = new THREE.Color(0x8a78c0), PALE = new THREE.Color(0xfff3dc), GOLD = { wall: new THREE.Color(0xffe68a), floor: new THREE.Color(0xffce3a) }, WARM = new THREE.Color(0xffd9a0), BLOCK = 0.72, DUCKED = 0.27, WET = -0.13;
 // The clay of a slab: its skin, where it has been cut, and its edges. Big or small, it is the same.
 export function tones(theme) { const base = new THREE.Color(theme.wall).lerp(DUSK, 0.1); return { base, cut: base.clone().lerp(CREAM, 0.1), pale: base.clone().lerp(CREAM, 0.22), cream: CREAM }; }
 
@@ -21,6 +19,9 @@ export function dough(theme) {
   const bright = (c, s, l) => { const o = new THREE.Color(c), h = {}; o.getHSL(h); return o.setHSL(h.h, Math.min(0.8, h.s * 1.25 + s), Math.min(0.78, h.l + l)); };
   return { wall: bright(theme.wall, 0.1, 0.06), floor: bright(theme.floor, 0.06, 0.02), hall: bright(theme.floor, 0.1, -0.05).lerp(bright(theme.wall, 0.1, 0.1), 0.45) };
 }
+
+// What the walls and the floors of a level are on the map, where the hero is: light dough, and the yellow of the room they are in.
+export function doughOf(theme) { const { wall, floor } = dough(theme); return { wall: wall.lerp(PALE, 0.4).lerp(GOLD.wall, 0.5).lerp(WARM, 0.45), floor: floor.lerp(GOLD.floor, 0.4) }; }
 
 const soft = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LAID = KINDS.map((k) => (k === 'none' ? null : { terrain: { sym: k === 'wall' ? 'S_hwall' : k === 'water' ? 'S_pool' : k === 'lava' ? 'S_lava' : 'S_room' } })), LIQUID = KINDS.map((k) => k === 'water' || k === 'lava');

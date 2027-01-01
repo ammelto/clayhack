@@ -15,11 +15,8 @@ staticfn void find_lev_obj(void);
 staticfn void restlevchn(NHFILE *);
 staticfn void restdamage(NHFILE *);
 staticfn void restobj(NHFILE *, struct obj *);
-staticfn struct obj *restobjchn(NHFILE *, boolean);
 staticfn void restmon(NHFILE *, struct monst *);
 staticfn struct monst *restmonchn(NHFILE *);
-staticfn struct fruit *loadfruitchn(NHFILE *);
-staticfn void freefruitchn(struct fruit *);
 staticfn void rest_levl(NHFILE *);
 staticfn void rest_stairs(NHFILE *);
 #ifndef SFCTOOL
@@ -52,7 +49,6 @@ struct bucket {
 };
 
 #ifndef SFCTOOL
-staticfn void clear_id_mapping(void);
 staticfn void add_id_mapping(unsigned, unsigned);
 #endif /* SFCTOOL */
 
@@ -228,7 +224,7 @@ restobj(NHFILE *nhfp, struct obj *otmp)
     }
 }
 
-staticfn struct obj *
+struct obj *
 restobjchn(NHFILE *nhfp, boolean frozen)
 {
     struct obj *otmp, *otmp2 = 0;
@@ -473,7 +469,7 @@ restmonchn(NHFILE *nhfp)
     return first;
 }
 
-staticfn struct fruit *
+struct fruit *
 loadfruitchn(NHFILE *nhfp)
 {
     struct fruit *flist, *fnext;
@@ -492,7 +488,7 @@ loadfruitchn(NHFILE *nhfp)
     return flist;
 }
 
-staticfn void
+void
 freefruitchn(struct fruit *flist)
 {
     struct fruit *fnext;
@@ -1555,7 +1551,7 @@ restore_msghistory(NHFILE *nhfp)
 #ifndef SFCTOOL
 
 /* Clear all structures for object and monster ID mapping. */
-staticfn void
+void
 clear_id_mapping(void)
 {
     struct bucket *curr;

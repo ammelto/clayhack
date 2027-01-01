@@ -43,6 +43,8 @@ export class Pile {
   leave() { this.now = null; return NOTHING; }
   // Open a chest or a bag that lies there. When there are more, NetHack asks which, by what each is called.
   open(item) { const same = this.now.items.filter((i) => holds(i) && i.text === item.text); this.now = null; this.job = { text: item.text, nth: same.indexOf(item), step: 0 }; return NOTHING; }
+  // Open whatever lies there and can be opened, when NetHack waits for a command. If there are more, it asks which, and so does the player's own list (loot.js).
+  reach() { this.stop(); this.job = { text: '', nth: 0, step: 1 }; return { key: '#' }; }
   opening(ask) {
     const j = this.job; if (ask.kind === 'command' && !j.step++) return { answer: { key: '#' } }; if (ask.kind === 'extended' && j.step === 1) return { answer: { name: 'loot' } }; this.job = null;
     if (ask.kind === 'menu' && /^Loot which/.test(ask.title || '')) { const it = things(ask).filter((i) => j.text.startsWith(i.text))[j.nth]; if (it) return { answer: { picks: [{ index: it.index, count: -1 }] } }; } return null;

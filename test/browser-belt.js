@@ -4,7 +4,7 @@ import * as d from './browser-debug.js';
 import { until } from './browser-play.js';
 const g = () => window.clayhack, ready = () => until(() => g().session?.ask);
 export async function start(options = {}) { await d.start({ role: 'Ranger', ...options }); g().panel.warm(); open(); return state(); }
-export const open = () => { if (!g().belt.open) document.querySelector('#tools [data-key=f]').click(); return state(); };
+export const open = () => { if (!g().belt.open) document.querySelector('#game [data-key=f]').click(); return state(); };
 export const state = () => ({ open: g().belt.open, waits: document.getElementById('belt').dataset.waits, ask: g().session?.ask?.kind, query: g().session?.ask?.query, readied: g().belt.readied?.text, rest: g().belt.rest.map((s) => `${s.key} ${s.text}`), turn: g().state.status.time, said: d.messages(4) });
 export async function get(...names) { for (const n of names) { await ready(); await d.wish(n); } await ready(); return state(); }
 // id: 'quiver', the letter of a thing, or 'else'. way: which way to fire it then.

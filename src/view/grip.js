@@ -7,6 +7,7 @@
 // all others of its kind.
 import * as THREE from 'three';
 import { clayOf, colorOf } from '../models/bodies/dented.js';
+import { whole } from '../models/form/lighter.js';
 
 export const FPS = 12, MOST = 6;      // MOST: how many bodies are formed at once. Any more are there at once, as they are for whoever wants less motion.
 const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math, unit = (t) => max(0, min(1, t)), soft = (t) => { t = unit(t); return t * t * (3 - 2 * t); }, bump = (u) => { const q = 1 - u * u; return q > 0 ? q * q : 0; };
@@ -14,7 +15,8 @@ const { PI, abs, cos, hypot, max, min, sin, sqrt } = Math, unit = (t) => max(0, 
 // ---- What the clay is like, p of the way through (0 to 1). No three.js in it, so it can be tested alone. At the end of each there is nothing left of it but what `rest` says.
 //   raw: how much of a lump it still is, 1 to 0      tall: how it is drawn out or pushed down, and wide: how wide it is then      hold: how deep the fingers are in it, 0 to 1      turn: from which side
 //   twist: how far its top is turned against its foot      run: how far it runs, up: how high it floats, lit: how much it glows      into: how much of it has the colour of the clay round it
-const still = { raw: 0, tall: 1, hold: 0, turn: 0, twist: 0, run: 0, up: 0, lit: 0 };
+//   wilt, side: how far it hangs over, in radians, and which way: 0 is forwards, a quarter turn to its left (slump.js)
+export const still = { raw: 0, tall: 1, hold: 0, turn: 0, twist: 0, run: 0, up: 0, lit: 0, wilt: 0, side: 0 };
 // Squeezed up out of a lump, in so many squeezes. Clay only changes while it is held.
 export function kneaded(p, times = 2) {
   if (p >= 1) return { ...still }; const at = max(0, p) * times, n = min(times - 1, Math.floor(at)), q = at - n, hold = sin(PI * unit(q * 0.92 + 0.08)), done = (n + soft(q * 1.25)) / times;
@@ -68,32 +70,32 @@ export function pressed(L, hold, gx, gz, x, z, h) {
 }
 
 // ---- A body in that state.
-let busy = 0, making = 0; const LAND = { small: 12, big: 10, heap: 30 };      // LAND: how many pieces of what stands on the land are formed at once, besides: a building comes before what lies by the way
+let busy = 0, making = 0; const MENU = 'menu', LAND = { small: 12, big: 10, heap: 30 };      // LAND: how many pieces of what stands on the land are formed at once, besides: a building comes before what lies by the way
 const V = new THREE.Vector3(), HELD = /^(weapon|shield|off)$/;
 export class Grip {
   // root: the body. frame: how it stands in the space it is formed in, if that is not its own, for one that lies there. seed: from which side it is held first. colour: what the lump is coloured, if not as the body
-  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. ground: the colour of the clay it becomes a part of, or comes out of. land: 'big', 'small' or 'heap', for a piece of a building or of what lies by the way (crew.js). Null if there are too many already.
-  static on(root, o) { const land = o?.land; if (land ? making >= LAND[land] : busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; g.land = land; if (land) making++; else busy++; return g; }
+  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. ground: the colour of the clay it becomes a part of, or comes out of. land: 'big', 'small' or 'heap', for a piece of a building or of what lies by the way (crew.js), or 'menu', for what is on the bench and not in the dungeon (work.js): that takes nobody's place. Null if there are too many already.
+  static on(root, o) { const land = o?.land; if (land === MENU) { const g = new Grip(root, o); g.land = MENU; return g.parts.length ? g : null; } if (land ? making >= LAND[land] : busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; g.land = land; if (land) making++; else busy++; return g; }
   constructor(root, { frame = null, seed = 0, colour = null, other = null, magic = false, size = 1, ground = null } = {}) {
     this.root = root; this.seed = seed; this.size = size; this.held = []; const own = new THREE.Color(colorOf(root)), a = colour === null ? own : new THREE.Color(colour), b = other === null ? a.clone().offsetHSL(0, 0, 0.05) : new THREE.Color(other); this.box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     const list = clayOf(root), clays = new Map(); this.eyes = list.eyes.map(({ o }) => ({ o, was: o.visible })); root.traverse((o) => { if (o !== root && HELD.test(o.name)) this.held.push({ o, was: o.visible }); });
     this.parts = list.map(({ o, to }) => {
-      const from = o.geometry, at = from.attributes, n = at.position.count, m = frame ? frame.clone().multiply(to) : to.clone(), P = new Float32Array(n * 3), C = at.color && o.material.vertexColors ? new Float32Array(n * 3) : null;
+      const from = whole(o.geometry), at = from.attributes, n = at.position.count, m = frame ? frame.clone().multiply(to) : to.clone(), P = new Float32Array(n * 3), C = at.color && o.material.vertexColors ? new Float32Array(n * 3) : null;
       for (let i = 0; i < n; i++) { V.fromBufferAttribute(at.position, i).applyMatrix4(m); P[i * 3] = V.x; P[i * 3 + 1] = V.y; P[i * 3 + 2] = V.z; for (let k = 0; k < 3; k++) { const v = P[i * 3 + k]; if (v < this.box[k]) this.box[k] = v; if (v > this.box[k + 3]) this.box[k + 3] = v; } if (C) { C[i * 3] = at.color.getX(i); C[i * 3 + 1] = at.color.getY(i); C[i * 3 + 2] = at.color.getZ(i); } }
       const g = new THREE.BufferGeometry(), dye = o.material.color; g.index = from.index; for (const [k, v] of Object.entries(at)) g.setAttribute(k, k === 'position' || k === 'normal' || (k === 'color' && C) ? new THREE.BufferAttribute(new Float32Array(n * 3), 3) : v); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);      // never worked out again: it is small, and there for a moment
       const was = o.material; if (magic && was.emissive) { let c = clays.get(was); if (!c) { c = was.clone(); c.onBeforeCompile = was.onBeforeCompile; c.customProgramCacheKey = was.customProgramCacheKey; clays.set(was, c); } o.material = c; } o.geometry = g; const over_ = (c) => (C && dye ? [c.r / max(0.02, dye.r), c.g / max(0.02, dye.g), c.b / max(0.02, dye.b)] : null); return { o, from, g, was, P, C, n, A: over_(a), B: over_(b), K: ground === null ? null : over_(new THREE.Color(ground)), back: m.clone().invert() };
     });
     this.clays = [...clays].map(([was, own_]) => ({ own: own_, glow: was.emissive.clone(), much: was.emissiveIntensity })); this.b = b; const L = this.lump = lumpOf(this.box, FINGER / size); if (this.parts.length) { this.goals = this.parts.map(({ P, n }) => { const Q = new Float32Array(n * 3), q = [0, 0, 0]; for (let i = 0; i < n; i++) { inLump(L, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], q); Q.set(q, i * 3); } return Q; }); }
   }
-  // Puts it in one state, as above. t: how long it has been running.
-  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0 }, t = 0) {
-    const L = this.lump, gx = cos(this.seed + turn), gz = sin(this.seed + turn), dull = unit(raw * 1.6), clear = raw < 0.45;
+  // Puts it in one state, as above. t: how long it has been running. dull: how much of its colours has gone into the lump, if not as much as of its shape.
+  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0, wilt = 0, side = 0, dull = unit(raw * 1.6) }, t = 0) {
+    const L = this.lump, gx = cos(this.seed + turn), gz = sin(this.seed + turn), clear = raw < 0.45;
     this.parts.forEach(({ g, P, C, A, B, K, n, back }, j) => {
       const Q = this.goals[j], to = g.attributes.position.array, tint = C && g.attributes.color.array, e = back.elements;
       for (let i = 0; i < n * 3; i += 3) {
         let x = P[i] + (Q[i] - P[i]) * raw, y = P[i + 1] + (Q[i + 1] - P[i + 1]) * raw - L.y0, z = P[i + 2] + (Q[i + 2] - P[i + 2]) * raw; let k = hold ? 1 - pressed(L, hold, gx, gz, x, z, y) : 1; const h = y / L.h; x -= L.x; z -= L.z;
         if (run) k += run * (0.1 * sin(y * 11 - t * 14 + 2 * sin(x * 7 + z * 5)) + 0.05 * sin(y * 23 + t * 9));
-        if (twist) { const w = twist * (h - 0.4), c = cos(w), s = sin(w), u = x * c - z * s; z = x * s + z * c; x = u; } x = L.x + x * k * wide; z = L.z + z * k * wide; y = L.y0 + y * tall + up;
+        if (twist) { const w = twist * (h - 0.4), c = cos(w), s = sin(w), u = x * c - z * s; z = x * s + z * c; x = u; } x *= k * wide; z *= k * wide; y *= tall; if (wilt) { const R = (L.h * tall) / wilt, w = max(0, y) / R, cs = cos(side), sn = sin(side), f = z * cs + x * sn, l = x * cs - z * sn, r = R - f, g = R - r * cos(w); y = max(0.02 * L.h * tall, r * sin(w)) + min(0, y); x = g * sn + l * cs; z = g * cs - l * sn; } x += L.x; z += L.z; y += L.y0 + up;
         to[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; to[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; to[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
         // Two clays that have not been kneaded together yet lie in streaks.
         if (tint) { const q = dull ? 0.5 + 0.5 * sin(9 * h + 5 * (Q[i] - L.x) + 3 * sin(6 * (Q[i + 2] - L.z) + 5 * h) + (run ? t * 6 : 0)) : 0, m = q * q * (3 - 2 * q), v = 1 + 0.25 * lit; tint[i] = (C[i] + (A[0] + (B[0] - A[0]) * m - C[i]) * dull) * v; tint[i + 1] = (C[i + 1] + (A[1] + (B[1] - A[1]) * m - C[i + 1]) * dull) * v; tint[i + 2] = (C[i + 2] + (A[2] + (B[2] - A[2]) * m - C[i + 2]) * dull) * v; if (K && into) for (let k = 0; k < 3; k++) tint[i + k] += (K[k] - tint[i + k]) * into; }
@@ -106,5 +108,5 @@ export class Grip {
   meets(other) { const heft = (g) => Math.cbrt(g.lump.r * g.lump.r * g.lump.high) * g.size, a = heft(this), b = heft(other), mid = sqrt(a * b); this.swell(mid / a); other.swell(mid / b); }
   swell(k) { const { x, y0, z } = this.lump; for (const Q of this.goals) for (let i = 0; i < Q.length; i += 3) { Q[i] = x + (Q[i] - x) * k; Q[i + 1] = y0 + (Q[i + 1] - y0) * k; Q[i + 2] = z + (Q[i + 2] - z) * k; } }
   // It is over: the body has its own clay again, and nobody can tell.
-  end() { if (this.over) return; this.over = true; if (this.land) making--; else busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
+  end() { if (this.over) return; this.over = true; if (this.land === MENU); else if (this.land) making--; else busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
 }

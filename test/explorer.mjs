@@ -40,7 +40,7 @@ export class Explorer {
   // The key for any other question.
   reply(ask) {
     if (/direction/i.test(ask.query || '')) return this.want || '.';
-    if (/^Die|really|attack|sure|continue eating/i.test(ask.query || '')) return 'n';
+    if (/^Die|practice mode|really|attack|sure|continue eating/i.test(ask.query || '')) return 'n';
     return ask.kind === 'pause' || ask.kind === 'text' ? ' ' : ask.choices?.includes('y') ? 'y' : '\x1b';
   }
 }

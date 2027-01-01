@@ -6,11 +6,15 @@ import { COMMON } from '../dialogs.js';
 import { graphics } from '../graphics.js';
 import { quick } from '../prompts.js';
 import { bandOf } from '../../game/deeds.js';
+import { plain } from '../../game/belt.js';
 import * as shelf from '../../models/shelf.js';
 import { STAGES } from '../../models/props/bench.js';
+import { heavy } from '../../models/props/carried.js';
+import { bootsOf } from '../../models/props/feet.js';
+import { kindOf } from '../../models/props/quiver.js';
 import { settings } from '../../settings.js';
 import { KEYS, find as findIn, shelve, tidy } from './commands.js';
-import { NAMES, bench } from './places.js';
+import { KIT, NAMES, OPEN, bench } from './places.js';
 import { Questions } from './questions.js';
 import { BenchView } from './view.js';
 import { WordsView, lines, roomOf, short } from './words.js';
@@ -24,10 +28,11 @@ const view = new BenchView(); let open = false, drawn = '', pointed = null, doin
 const ready = () => document.body.dataset.screen === 'play' && game.session?.ask?.kind === 'command' && !game.dialogs.open;
 // What can be done on the hero's own square, if anything can.
 const now = () => { const [a] = game.state.cursor ? quick(game.state) : []; return a && a.key !== 's' ? a : null; };
-// Everything the card used to say is said by what it belongs to.
+// What each thing on the bench says when it is pointed at.
 const LINES = {
-  health: (s) => [`Health ${s.hp} of ${s.hpmax}`, s.hd ? `Hit dice ${s.hd}` : `Level ${s.level}`, `Armour ${s.ac}`, `Gold ${s.gold}`, s.time && `Turn ${s.time}`], power: (s) => [`Power ${s.power} of ${s.powermax}`, ...[['St', 'str'], ['Dx', 'dex'], ['Co', 'con'], ['In', 'int'], ['Wi', 'wis'], ['Ch', 'cha']].map(([k, f]) => s[f] && `${k} ${s[f]}`)], map: () => [`Map of ${(game.state.place || 'this place').replace('Dlvl:', 'level ')}`] };
-const names = (id) => (LINES[id] ? LINES[id](game.state.status).filter(Boolean).join('   ') : NAMES[id]);
+  health: (s) => [`Health ${s.hp} of ${s.hpmax}`, s.hd ? `Hit dice ${s.hd}` : `Level ${s.level}`, `Armour ${s.ac}`, `Gold ${s.gold}`, s.time && `Turn ${s.time}`], power: (s) => [`Power ${s.power} of ${s.powermax}`, ...[['St', 'str'], ['Dx', 'dex'], ['Co', 'con'], ['In', 'int'], ['Wi', 'wis'], ['Ch', 'cha']].map(([k, f]) => s[f] && `${k} ${s[f]}`)], 
+  fire: () => ['Fire', readied() && plain(readied().text)], map: () => [`Map of ${(game.state.place || 'this place').replace('Dlvl:', 'level ')}`] };
+const readied = () => game.state.shots?.find((s) => s.readied), names = (id) => (LINES[id] ? LINES[id](game.state.status).filter(Boolean).join('   ') : NAMES[id]);
 
 for (const b of [...Object.values(find), here, kit]) {
   const id = b.dataset.part, point = () => { pointed = id; view.point(id, names(id)); }; b.addEventListener('pointerenter', point); b.addEventListener('focus', () => { if (b.matches(':focus-visible')) point(); });
@@ -40,10 +45,12 @@ here.onclick = () => { if (ready() && doing) { if (doing.key) game.quick.press(d
 for (const id of ['health', 'power']) find[id].onclick = () => { if (touch.matches && !game.dialogs.open) pull(true); $('view').focus({ preventScroll: true }); };
 kit.onclick = () => { open = !open; draw(true); $('view').focus({ preventScroll: true }); };
 
-// How big, and where: at the bottom right, and on a phone above the tablet.
+// Whether the quiver is out on a phone: while there is something in it, and while its belt is open.
+let armed = false; const out = () => !!readied() || game.belt.open;
+// How big, and where: at the bottom right, and on a phone above the tablet, from side to side, as big as the shorter side of the window allows.
 function draw(fresh = false) {
-  const small = touch.matches, mini = settings.get('bar') === 'small', p = bench({ small, open, mini }), room = small ? innerWidth - 12 : innerWidth - Math.max(300, innerWidth * 0.3), unit = Math.min(MOST * (small ? 0.94 : mini ? 0.75 : 1), room / p.w), w = p.w * unit, h = p.h * unit; view.lay(p, unit, fresh);
-  Object.assign(dock.style, { width: `${w}px`, height: `${h}px`, right: small ? '6px' : '0', bottom: small ? `${PHONE.high}px` : '0' }); tray = { wide: w, high: 3.02 * unit }; document.body.style.setProperty('--tray-top', `${(small ? PHONE.high : 0) + tray.high}px`); document.body.style.setProperty('--bench-w', `${w}px`); document.body.style.setProperty('--bench-h', `${h}px`);
+  const small = touch.matches, mini = settings.get('bar') === 'small', room = small ? innerWidth - 12 : innerWidth - Math.max(300, innerWidth * 0.3), most = small ? Math.min(MOST * 0.94, room / KIT, Math.min(innerWidth, innerHeight) / 16) : MOST * (mini ? 0.75 : 1), p = bench({ small, open, mini, armed: armed = out(), wide: room / most }), unit = Math.min(most, room / p.w), w = p.w * unit, h = p.h * unit; view.lay(p, unit, fresh);
+  Object.assign(dock.style, { width: `${w}px`, height: `${h}px`, right: small ? '6px' : '0', bottom: small ? `${PHONE.high}px` : '0' }); tray = { wide: w, high: p.high * unit }; document.body.style.setProperty('--tray-top', `${(small ? PHONE.high : 0) + tray.high}px`); document.body.style.setProperty('--bench-w', `${w}px`); document.body.style.setProperty('--bench-h', `${h}px`);
   const all = [], set = (b, x, y, w, h) => { Object.assign(b.style, { left: `${(p.left + x) * unit}px`, top: `${(p.top - y) * unit}px`, width: `${w * unit}px`, height: `${h * unit}px` }); all.push(b); };
   for (const q of p.parts) { const b = q.id === 'kit' ? kit : find[q.id], [x, y, w, h] = q.hit; set(b, q.x + x, q.y - y, w, h); if (q.id === 'kit') b.setAttribute('aria-expanded', open); b.setAttribute('aria-label', names(q.id)); }
   const { compass: c, sign: s } = p, [x, y, sw, sh] = s.hit || [-s.w / 2, -0.55, s.w, 1.1]; set(find.camera, c.x - 0.55 * c.s, c.y + 0.55 * c.s, 1.1 * c.s, 1.1 * c.s); find.camera.setAttribute('aria-label', NAMES.camera); set(here, s.x + x, s.y - y, sw, sh); dock.replaceChildren(view.canvas, ...all); follow(true);
@@ -51,10 +58,17 @@ function draw(fresh = false) {
 // It follows the game: what lies at the hero's feet, how they are, and whether the camera has been turned. On a phone whatever is open lies over it.
 function follow(force) {
   const a = ready() ? now() : doing, sign = JSON.stringify(a); dock.hidden = document.body.dataset.screen !== 'play' || (touch.matches && !!game.dialogs.open && !game.dialogs.open.walks); if (sign !== drawn || force) { drawn = sign; doing = a; here.hidden = !a; here.setAttribute('aria-label', a?.what || ''); view.say(a?.what || ''); }
-  tally(); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
+  for (const [id, on] of [['bag', !!game.bag.box || game.bag.lies], ['fire', game.belt.open], ['cast', game.spells.open]]) { view.opens(id, on); if (find[id].getAttribute('aria-expanded') !== String(on)) find[id].setAttribute('aria-expanded', on); }
+  tally(); load(); view.shows('kick', { by: bootsOf(game.state.gear?.worn.boots) }); view.shows('bag', { stage: heavy(game.state.status.burden) }); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
 }
 // How the hero is: how much of the heart and of the star is left, and what ails them. A heart that is nearly gone beats once with every turn.
 const BAD = /weak|faint|starv|strain|overtax|overload|stone|slime|chok|poison|ill|lava/i; let ails = '', turn = null;
+// What is readied sticks out of the quiver, and how many there are is cut into it.
+let loaded = null;
+function load() {
+  const s = readied(), key = s ? `${s.key} ${s.text}` : ''; if (key !== loaded) { loaded = key; view.holds('fire', s ? { by: kindOf(s.thing), count: s.count } : null); } else if (armed === out()) return; if (touch.matches && !open && armed !== out()) { draw(); return; } armed = out();
+  const line = names('fire'); find.fire.setAttribute('aria-label', line); if (pointed === 'fire') { view.hover = null; view.point('fire', line); }
+}
 // Of nothing there is only the hollow, without a number.
 function tally() {
   const s = game.state.status; if (!+s.hpmax) return; for (const [id, now, most] of [['health', +s.hp || 0, +s.hpmax], ['power', +s.power || 0, +s.powermax || 1]]) { view.tellOf(id, { stage: now > 0 ? Math.max(1, Math.min(STAGES, Math.ceil((now / most) * STAGES - 1e-6))) : 0, text: now > 0 ? String(now) : '' }); const line = names(id); if (find[id].getAttribute('aria-label') !== line) { find[id].setAttribute('aria-label', line); if (pointed === id) { view.hover = null; view.point(id, line); } } }
@@ -127,7 +141,9 @@ slab.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation();
 slab.addEventListener('pointerdown', (e) => { grip = { y: e.clientY, from: e.clientY, low: e.target === line, moved: false }; }); addEventListener('pointermove', (e) => { if (!grip || !up()) return; const h = words.line * words.unit, by = Math.trunc((e.clientY - grip.y) / h); if (Math.abs(e.clientY - grip.from) > 10) grip.moved = true; if (!by) return; grip.y += by * h; if ((grip.low || !slide(by)) && by > 0 && e.clientY - grip.from > 30) { grip = null; if (questions.q) questions.end(); else done(); } });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (grip?.moved) setTimeout(() => { grip = null; }); else grip = null; });
 whole.onclick = () => { if (grip?.moved) return; if (touch.matches) { if (!up() && !game.dialogs.open) pull(true); } else begin(); }; for (const [t, on] of [['pointerenter', true], ['pointerleave', false]]) slab.addEventListener(t, (e) => { if (e.pointerType !== 'mouse' || touch.matches) return; hinted = on; writeOn(); });
-addEventListener('pointerdown', (e) => { if (!questions.q && !slab.contains(e.target) && (up() || typing())) { const away = up() && $('game').contains(e.target); done(); if (away) { e.preventDefault(); e.stopPropagation(); } } }, true);
+// A touch beside the tablet only puts it away. The click that comes of that touch would still walk there, so it is kept back too.
+let spent = false; addEventListener('pointerdown', (e) => { spent = false; if (!questions.q && !slab.contains(e.target) && (up() || typing())) { spent = up() && $('game').contains(e.target); done(); if (spent) { e.preventDefault(); e.stopPropagation(); } } }, true);
+addEventListener('click', (e) => { if (!spent || !e.detail) return; spent = false; e.preventDefault(); e.stopPropagation(); }, true);
 slab.append(words.canvas, whole, picks, line); log.after(slab); new MutationObserver(hear).observe(log, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
 // Where it is: at the left, and on under the end of the tray. On a phone what is written on goes above the letters that come up from below.
 // A question on a phone pulls the tablet up as far as it needs, and lets go of it again.
@@ -144,8 +160,8 @@ window.visualViewport?.addEventListener('resize', () => { if (up()) settle(); })
 // How big it is, in the settings.
 
 // main.js asks here before it shows a question.
-window.clayBench = { asked, view, words, questions }; game.dialogs.tablet = questions;
-for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES });
+window.clayBench = { asked, view, words, questions, own: OWN }; game.dialogs.tablet = questions;
+for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES }); for (const name of Object.values(OPEN)) shelf.get({ kind: 'prop', name, ...(name === OPEN.fire && { rows: 2 }) });
 const again = () => { draw(); settle(); dispatchEvent(new Event('resize')); }; let was = `${innerWidth}x${innerHeight}${touch.matches}`; settings.onChange((k) => { if (k === 'bar') again(); });
 addEventListener('resize', () => { const s = `${innerWidth}x${innerHeight}${touch.matches}`; if (s !== was) { was = s; draw(); settle(); } });
-view.start(); again(); hear(); setInterval(() => { follow(); learn(); if (!stale && deed() !== since) { stale = true; tellAll(true); } }, 120);
+(game.titleSet?.up || Promise.resolve()).then(() => view.start()); again(); hear(); setInterval(() => { follow(); learn(); if (!stale && deed() !== since) { stale = true; tellAll(true); } }, 120);

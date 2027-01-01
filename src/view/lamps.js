@@ -19,7 +19,7 @@ export class Lamps {
     const { key } = this.all, s = key.shadow, c = s.camera, spread = tan(key.angle); for (const l of Object.values(this.all)) { l.intensity = away ? 0 : l.userData.full; l.position.copy(l.userData.from).applyAxisAngle(UP, at.turn).multiplyScalar(this.far).add(this.mid); l.updateMatrixWorld(); l.target.updateMatrixWorld(); }
     c.clearViewOffset(); c.fov = THREE.MathUtils.radToDeg(2 * key.angle); c.aspect = 1; c.updateProjectionMatrix(); c.position.copy(key.position); c.lookAt(this.mid); c.updateMatrixWorld();
     P.set(at.x, at.y, at.z); const part = min(1, r / (c.position.distanceTo(P) * spread)); P.project(c); if (part < 1) c.setViewOffset(1, 1, (P.x + 1 - part) / 2, (1 - P.y - part) / 2, part, part);
-    s.autoUpdate = !away; const sun = this.sun.shadow; sun.autoUpdate = away; if (this.stale || this.was !== away) { sun.needsUpdate = s.needsUpdate = true; this.stale = false; this.was = away; }
+    s.autoUpdate = !away; const sun = this.sun.shadow; sun.autoUpdate = away; if (this.stale || this.was !== away) { sun.needsUpdate = true; s.needsUpdate ||= !away; this.stale = false; this.was = away; }
   }
   done() { this.g.removeFromParent(); for (const l of Object.values(this.all)) l.dispose(); }
 }

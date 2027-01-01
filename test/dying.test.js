@@ -60,3 +60,41 @@ describe('a hand that takes somebody off the map', () => {
     const two = scene(), b = two.actors.all.get(9); two.actors.play([turn, blow]); two.run(3); expect(forming(b)).toBe(true); two.actors.play([]); expect(forming(b)).toBe(false); expect(b.who.name).toBe('garter snake');
   });
 });
+
+describe('the death of the hero', () => {
+  const me = { ...newt, key: HERO, id: HERO, name: 'archeologist', letter: '@' }, enter = [{ do: 'reset' }, cell(), { do: 'enter', who: me }];
+  const start = () => { const s = scene(), told = []; s.actors.stage.dirty = false; s.actors.play([enter]); s.run(14); s.actors.slump(() => told.push('down'), () => told.push('begins')); return { ...s, told }; };
+  it('begins, and says once that it is over', () => { const { run, told } = start(); run(2); expect(told).toEqual(['begins']); run(40); expect(told).toEqual(['begins', 'down']); });
+  it('goes on when the whole scene is drawn again in the middle of it', () => { const { actors, run, told } = start(); run(4); actors.play([enter]); run(40); expect(told).toEqual(['begins', 'down']); expect(actors.death).not.toBe(null); });
+  it('is over when they rise, and one that comes meanwhile waits for that', () => {
+    const { actors, run, told } = start(); run(40); actors.rise(); run(3); actors.slump(() => told.push('again')); run(3); expect(actors.death.down).toBe(false); run(50); expect(told.at(-1)).toBe('again'); actors.rise(); run(20); expect(actors.death).toBe(null);
+  });
+  it('does not wait for the clay to settle after the last step, and begins from a body at rest', () => {
+    const s = scene(), told = []; s.actors.play([enter]); s.run(14); s.actors.play([[{ do: 'move', key: HERO, who: { ...me, x: 5 }, from: { x: 4, y: 4 }, to: { x: 5, y: 4 } }]]); s.run(1); s.actors.slump(() => {}, () => told.push('begins')); const a = s.actors.all.get(HERO); let n = 0; while (!told.length && n < 20) { s.run(1); n++; } expect(n).toBeLessThanOrEqual(4); expect(a.group.position.x).toBe(5); expect(a.acts).toEqual([]); expect(a.limber?.on).toBeFalsy(); s.run(3); expect(a.limber?.on).toBeFalsy();
+  });
+  it('gives the figure back as it was sculpted', () => { const { actors, run } = start(), a = actors.all.get(HERO); let m = null; a.me.traverse((o) => { if (o.isMesh) m ||= o; }); const own = m.geometry; run(40); expect(actors.model()).not.toBe(null); actors.revive(); expect(m.geometry).toBe(own); });
+});
+
+describe('coming back to life', () => {
+  it('is over before anything else of the game is seen, and then all of it is, from the start', () => {
+    const { actors, run } = scene(), hero = { key: HERO, id: 1, hero: true, name: 'samurai', letter: '@', color: 15, size: 2, x: 6, y: 4 }, a = actors.all.get(9), move = (x) => [{ do: 'move', key: 9, who: { ...newt, x }, from: { x: x - 1, y: 4 }, to: { x, y: 4 } }];
+    actors.play([[{ do: 'enter', who: hero }]]); run(6); actors.slump(() => {}); run(40); const { stage } = actors; stage.returns = true; actors.rise(0.3); actors.play([move(5)]); actors.play([move(6)]); run(40);
+    expect(actors.death).toBe(null); expect(a.to.x).toBe(4); expect(actors.queue).toHaveLength(2); stage.returns = false; run(1); expect(a.to.x).toBe(5); expect(actors.queue).toHaveLength(1); run(12); expect(a.to.x).toBe(6); expect(a.group.position.x).toBeCloseTo(6, 1);
+  });
+});
+
+describe('solid clay', () => {
+  const look = (a) => { const out = []; a.group.updateMatrixWorld(true); a.group.traverse((o) => out.push(...o.matrixWorld.elements.map((v) => +v.toFixed(5)))); return JSON.stringify(out); };
+  const enter = (over) => [{ do: 'enter', who: { ...newt, ...over } }];
+  it('moves no more once the dream has left it, and does again when it is back', () => {
+    const { actors, run } = scene(), a = actors.all.get(9), moods = (n) => { const all = new Set(); for (let i = 0; i < n; i++) { run(1); all.add(look(a)); } return all.size; };
+    expect(moods(150)).toBeGreaterThan(1); actors.stage.solid = () => true; run(6); expect(moods(150)).toBe(1); actors.stage.solid = () => false; expect(moods(150)).toBeGreaterThan(1);
+  });
+  it('lets whoever is in the middle of something finish it', () => { const { actors, run } = scene(), a = actors.all.get(9); actors.play([[{ do: 'move', key: 9, who: { ...newt, x: 5 }, from: { x: 4, y: 4 }, to: { x: 5, y: 4 } }]]); run(1); actors.stage.solid = () => true; run(8); expect(a.group.position.x).toBeCloseTo(5, 1); expect(a.acts).toHaveLength(0); });
+  it('sets down whoever floats, who goes up again afterwards', () => {
+    const { actors, run } = scene(), a = actors.all.get(9); a.aloft = true; run(6); expect(a.group.position.y).toBeGreaterThan(0.2); actors.stage.solid = () => true; run(6); expect(a.group.position.y).toBeCloseTo(actors.terrain.height(4, 4)); actors.stage.solid = () => false; run(6); expect(a.group.position.y).toBeGreaterThan(0.2);
+  });
+  it('keeps the walls where they are, whatever the camera does', () => {
+    const { actors, terrain, run } = scene(), { stage } = actors, heaved = () => JSON.stringify([terrain.near, terrain.round]), was = heaved(); stage.stands = true; stage.angle = 1.2; run(3); expect(heaved()).toBe(was); stage.stands = false; run(3); expect(heaved()).not.toBe(was);
+  });
+});

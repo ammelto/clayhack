@@ -28,7 +28,11 @@ export class Bench {
   }
   // The same, cast all in one clay. Or, with a wash, in its own colours: a statue, with that clay showing through them.
   cast(name, m, x, y, z, high, turn = 0) { return this.set(name, m, null, x, y, z, high, turn); }
-  statue(name, wash, x, y, z, high, turn = 0) { return this.set(name, this.plain(0xffffff, { vertexColors: true }), wash, x, y, z, high, turn); }
+  // Statues are not made to be just so high, as they have to be as big next to each other as the creatures were: big is how big the model itself is.
+  statue(name, wash, x, y, z, big, turn = 0) { const o = this.set(name, this.plain(0xffffff, { vertexColors: true }), wash, x, y, z, 1, turn); o.scale.setScalar(big); return o; }
+  // How big a model may be at the most where there is room for something so high.
+  room(name, high) { const [x, y, z] = this.sizeOf(name); return Math.min(high / Math.max(0.01, y), (high * 1.35) / Math.max(0.01, x, z)); }
+  sizeOf(name) { this.sizes ||= new Map(); if (!this.sizes.has(name)) { const o = this.models[name].clone(); o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); this.sizes.set(name, new T.Box3().setFromObject(o).getSize(new T.Vector3()).toArray()); } return this.sizes.get(name); }
   set(name, m, wash, x, y, z, high, turn) {
     let c = this.casts.get(name); if (!c) { const o = this.models[name].clone(); o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); const list = []; o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const geo = wash === null ? joined(list, false) : painted(list, wash); geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(0, -b.min.y, 0); this.own.add(geo); c = { geo, high: b.max.y - b.min.y, wide: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) }; this.casts.set(name, c); }
     const o = this.add(c.geo, m, x, y, z); o.scale.setScalar(Math.min(high / Math.max(0.01, c.high), (high * 1.35) / Math.max(0.01, c.wide))); o.rotation.y = turn; return o;
@@ -40,8 +44,9 @@ export class Bench {
   near(x0, z0, r, ok, most = 260, step = 0.06) { for (let i = 0; i < most; i++) { const t = i * 2.4, d = step * Math.sqrt(i), x = x0 + Math.cos(t) * d, z = z0 + Math.sin(t) * d; if (this.free(x, z, r) && ok(x, z)) { this.take(x, z, r); return [x, z]; } } return null; }
 
   // Every group's meshes of one clay become one mesh. What is moved by itself later has `alone`.
-  bake() {
-    for (const g of this.groups.values()) {
+  bake() { for (const _ of this.baking()); }
+  *baking() {
+    for (const g of this.groups.values()) { yield;
       g.updateMatrixWorld(true); const by = new Map(), gone = []; g.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.userData.alone || !o.visible) return; const key = `${o.material.uuid} ${o.castShadow}`; if (!by.has(key)) by.set(key, []); by.get(key).push(o); });
       for (const list of by.values()) { if (list.length < 2) continue; const m = new T.Mesh(joined(list, list[0].material.vertexColors, g), list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = true; this.own.add(m.geometry); gone.push(...list); g.add(m); } for (const o of gone) o.removeFromParent();
     }

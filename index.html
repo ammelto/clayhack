@@ -5,12 +5,36 @@
   <title>ClayHack</title><meta name="description" content="NetHack, the whole thing, made of clay.">
   <meta property="og:title" content="ClayHack"><meta property="og:description" content="NetHack, the whole thing, made of clay."><meta property="og:type" content="website">
   <!-- What a chat shows for the game itself. It has to be a whole address. scripts/title-art.js makes the picture. -->
-  <meta property="og:site_name" content="ClayHack"><meta property="og:url" content="https://clayhack.melton.io/"><meta property="og:image" content="https://clayhack.melton.io/title.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The name ClayHack in big clay letters on a drying rack, and under it all thirteen heroes of NetHack, made of clay.">
+  <meta property="og:site_name" content="ClayHack"><meta property="og:url" content="https://clayhack.melton.io/"><meta property="og:image" content="https://clayhack.melton.io/title.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="The name ClayHack in big clay letters in a flat wooden box, and before it all thirteen heroes of NetHack, made of clay, each in a cell of their own.">
   <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#f0893a">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17' r='13' fill='%23f0893a'/><circle cx='11' cy='13' r='5' fill='white'/><circle cx='21' cy='13' r='5' fill='white'/><circle cx='12' cy='14' r='2.4'/><circle cx='20' cy='14' r='2.4'/></svg>">
+  <!-- What there is to see until all of the title is there (src/ui/kneading.js). It says itself what it looks like, because the styles of the game may still be on their way, and it keeps the rest of the page out of sight for as long. All the pictures are made by scripts/first-clay.js, and the first of them is put into the page itself (server/ahead.js). -->
+  <script>
+    // Another model every time: none comes again before all of them have been made. Which there are is filled in by server/ahead.js. It is chosen here, so that its pictures are fetched from the first moment on.
+    (() => {
+      const all = [/* models */], key = 'clayhack.made'; let had = []; try { had = JSON.parse(localStorage.getItem(key)).filter((n) => all.some(([m]) => m === n)); } catch { /* the first visit, or nothing is kept */ }
+      if (had.length >= all.length) had = had.slice(-1); const left = all.filter(([n]) => !had.includes(n)), [name, href] = left[Math.floor(Math.random() * left.length)] || [];
+      try { localStorage.setItem(key, JSON.stringify([...had, name])); } catch { /* this visit only */ }
+      document.head.append(Object.assign(document.createElement('link'), { id: 'sheet', rel: 'preload', as: 'image', type: 'image/webp', href }));
+    })();
+  </script>
+  <style>
+    #kneading { display: none; } [data-kneading]:is([data-screen=wait], [data-screen=title], [data-screen=hero]) #kneading { position: fixed; inset: 0; z-index: 50; display: block; overflow: hidden; }
+    [data-kneading] { margin: 0; background: #140d0b; } [data-kneading=on]:is([data-screen=wait], [data-screen=title], [data-screen=hero]) > :not(#kneading) { visibility: hidden; }
+    /* --u is how wide the part of the picture is that changes. The table round it is three times as wide, and ends in the dark, so it goes with a window of any size. */
+    #table { --u: clamp(200px, 70vmin, 640px); position: absolute; left: calc(50% - 1.5 * var(--u)); top: calc(50% - 1.24 * var(--u)); width: calc(3 * var(--u)); height: calc(2.25 * var(--u)); background: url(./src/ui/first.webp) 0 0 / 100% 100%; }
+    #hands { position: absolute; left: 33.3333%; top: 32.5397%; width: 33.3333%; height: 44.4444%; overflow: hidden; clip-path: inset(1.2%); } #turns { width: 400%; height: 100%; } #turns[data-there] { background: 0 0 / 100% 1200%; }
+    /* One lamp lights it. The rest of the room is dark. */
+    #table::after { content: ''; position: absolute; inset: -1px; background: linear-gradient(#140d0b, #140d0b00 14% 84%, #140d0b), radial-gradient(ellipse 50% 66% at 50% 54%, rgb(20 13 11 / 0.000) 7%, rgb(20 13 11 / 0.062) 16%, rgb(20 13 11 / 0.171) 26%, rgb(20 13 11 / 0.302) 35%, rgb(20 13 11 / 0.442) 44%, rgb(20 13 11 / 0.582) 54%, rgb(20 13 11 / 0.714) 63%, rgb(20 13 11 / 0.828) 72%, rgb(20 13 11 / 0.919) 81%, rgb(20 13 11 / 0.979) 91%, rgb(20 13 11 / 1.000) 100%); }
+    #kneading::before { content: ''; position: absolute; inset: 0; background: #140d0b; } #kneadingNote { position: absolute; left: 0; right: 0; bottom: 8vh; margin: 0; padding: 0 1em; text-align: center; color: #f3e3c8; font: 1rem/1.4 system-ui, sans-serif; }
+    /* The lamp goes out, and the lights of the class come up. */
+    #kneading[data-leaves] #table { display: none; } #kneading[data-leaves]::before { animation: morning .334s step-end forwards; } @keyframes morning { 0% { opacity: .84; } 25% { opacity: .58; } 50% { opacity: .32; } 75% { opacity: .12; } 100% { opacity: 0; } }
+  </style>
 </head>
-<body data-screen="wait">
-  <main id="game"><canvas id="view" tabindex="0" aria-label="The dungeon"></canvas>
+<body data-screen="wait" data-kneading="on">
+  <div id="kneading" role="progressbar" aria-label="Loading ClayHack" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="table" aria-hidden="true"><div id="hands"><div id="turns"></div></div></div><p id="kneadingNote" role="status"></p></div>
+  <main id="game">
+    <canvas id="view" tabindex="0" aria-label="The dungeon"></canvas>
     <div id="text" role="region" aria-label="The dungeon in letters" hidden></div>
     <div id="log" role="log" aria-live="polite" aria-label="Messages"></div>
     <div id="banner" role="status"></div>
@@ -20,8 +44,9 @@
       <div class="bar" id="hp"><span>Health</span><b id="hpText"></b></div><div class="bar" id="pw"><span>Power</span><b id="pwText"></b></div>
       <dl id="facts"></dl><div id="moods"></div>
     </div>
-    <div id="spells" tabindex="-1" role="region" aria-label="Your spell book" hidden></div>
-    <div id="belt" tabindex="-1" role="region" aria-label="Your belt" hidden></div>
+    <div id="beside"><div id="spells" tabindex="-1" role="region" aria-label="Your spell book" hidden></div>
+      <div id="belt" tabindex="-1" role="region" aria-label="Your belt" hidden></div>
+      <div id="sack" class="bag lies" tabindex="-1" role="region" aria-label="Your bag" hidden></div></div>
     <nav id="tools" aria-label="Actions">
       <button data-key="i" title="Inventory (i)">Bag</button><button data-key="," title="Pick up (,)">Pick up</button><button data-key="f" title="Your belt: what you can fire and throw (f fires what is readied)">Fire</button><button data-key="Z" title="Cast a spell (Z)">Cast</button><button data-key="s" title="Search and wait a turn (s)">Search</button>
       <button data-key="ctrl-d" title="Kick (Ctrl+D)">Kick</button><button data-key="&lt;" title="Go up (&lt;)">Up</button><button data-key="&gt;" title="Go down (&gt;)">Down</button><button id="mapButton" title="The dungeon so far (Ctrl+O)">Map</button><button id="cameraButton" title="Put the camera back where it was" aria-label="Put the camera back where it was"><img alt=""></button><button data-key="#" title="Every other command (#)">More</button><button class="settings" title="Settings (Esc)">Settings</button><button id="save" title="Save and stop">Save</button>
@@ -40,13 +65,13 @@
   <section class="screen" id="overScreen" tabindex="-1" aria-label="The dungeon in clay, and its treasure"><div class="sr" id="trophyText"></div><p class="sr" id="stopWords" role="status"></p><p id="shareNote" role="status"></p><button class="btn" id="shareOther" hidden></button><p id="skip"><span>Hold to skip</span></p><div class="starts"><button class="btn main" id="share" title="A link to this dungeon, for others to look round">Share</button><button class="btn" id="again">Play again</button><button class="btn home">Title</button></div></section>
   <section class="screen" id="troubleScreen"><div class="cracked"><h1>Oh no</h1><p id="troubleText"></p><pre id="troubleMore"></pre><button class="btn main home">Back to the title</button></div></section>
   <dialog id="settings" aria-label="Settings"><div class="kilnbox"><div id="choices"></div>
-    <label id="soundRow"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label><span>Stairs animation</span><input type="checkbox" id="showStairs"></label>
+    <label id="soundRow"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05"></label><label><span>Tutorial</span><input type="checkbox" id="showTutorial"></label><label><span>Stairs animation</span><input type="checkbox" id="showStairs"></label><label><span>Ghosts</span><input type="checkbox" id="showGhosts"></label>
     <button id="moreOptions" type="button">More options</button>
     <button id="saveStop" type="button">Save and stop</button><a id="about" href="about.html">About</a><button id="howTo" type="button" aria-expanded="false" aria-controls="howPaper">How to play</button><button class="close" type="button" aria-label="Put the box away"></button></div>
     <section id="howPaper" class="paper" tabindex="0" aria-label="How to play" hidden><h2>How to play</h2><dl id="keyList" aria-label="Keys"></dl>
       <p>NetHack's own options are inside this box: turn the latch. In the game they are also under O. The map in letters is among them.</p></section></dialog>
   <dialog id="linkCard" class="card" aria-labelledby="linkTitle"><h2 id="linkTitle">Copy this link</h2><input id="link" readonly aria-label="The link"><form method="dialog" class="foot"><button class="btn main">Done</button></form></dialog>
   <dialog id="sure" aria-labelledby="sureTitle"><form method="dialog" class="hangtag"><h2 id="sureTitle">Start a new game?</h2><p>The one you have going will be lost.</p><div class="foot"><button class="btn" value="no">Keep it</button><button class="btn" value="yes">Start again</button></div></form></dialog>
-  <script type="module" src="./src/main.js"></script><script type="module" src="./src/ui/bench/index.js"></script>
+  <script type="module" src="./src/start.js"></script>
 </body>
 </html>
