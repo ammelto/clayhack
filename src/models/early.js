@@ -7,10 +7,10 @@ export const most = (all) => { const cores = globalThis.navigator?.hardwareConcu
 const AHEAD = 3;      // how many each has at hand: the page has no time to say what is next while it begins
 const crew = { hands: [], left: [], given: [], done: [], broken: false };
 function give() { for (const hand of [...crew.hands].sort((a, b) => a.has - b.has)) if (hand.has < AHEAD && crew.left.length) { const spec = crew.left.shift(); crew.given.push(spec); hand.has++; hand.w.postMessage({ spec }); } }
-// The first in the list are the first to be made.
-export function begin(specs) {
-  if (!globalThis.Worker) return; crew.left.push(...specs);
-  for (let n = Math.min(most(true), specs.length); n > 0; n--) { const w = hire(), hand = { w, has: 0 }; w.onmessage = ({ data }) => { hand.has--; crew.done.push(data); give(); }; w.onerror = () => { crew.broken = true; }; crew.hands.push(hand); }
+// The first in the list are the first to be made. told(part): how much of it there is, whenever something more is done.
+export function begin(specs, told = () => {}) {
+  if (!globalThis.Worker) return; crew.left.push(...specs); let made = 0;
+  for (let n = Math.min(most(true), specs.length); n > 0; n--) { const w = hire(), hand = { w, has: 0 }; w.onmessage = ({ data }) => { hand.has--; crew.done.push(data); told(++made / specs.length); give(); }; w.onerror = () => { crew.broken = true; }; crew.hands.push(hand); }
   for (let i = 0; i < AHEAD; i++) give();
 }
 // Whoever takes them over gets everything, once: what is being made (given), what has come of it (done), and what nobody has begun (left).

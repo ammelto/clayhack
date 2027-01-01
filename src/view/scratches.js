@@ -1,5 +1,5 @@
 // The ground is given its texture by hand, and nobody is seen doing it: whoever plays goes over the clay in their own way (models/form/finish.js), and in some places a needle cuts the grass tuft by tuft, a pick strikes, a crust cracks, thumbs go along in rows, and sackcloth is
-// rolled in. Which of them it is, and what each stroke looks like when so much of it has been made, is in slab.js. This says where one is at work: patch by patch, the nearest to the hero first, a few at a time. No three.js here, so it can be tested alone.
+// rolled in. Which of them it is, and what each stroke looks like when so much of it has been made, is in slab.js. This says where one is at work: patch by patch, the nearest first to where something is going to be made (crew.js), or to the hero, a few at a time. No three.js here, so it can be tested alone.
 //
 // A patch is what one hand does without moving on. from: how deep the texture was before it was worked the last time, to: how deep it is after that, on the grid of the ground (diorama.js), and pass: how far the
 // tool has come in each patch, from 0 to 1. What is seen is `from` ahead of the tool and `to` behind it.
@@ -17,6 +17,8 @@ export class Strokes {
   }
   reset() { for (const a of [this.from, this.to, this.goal, this.pass]) a.fill(0); this.queue.clear(); this.busy.clear(); this.easing = false; }
   get idle() { return !this.queue.size && !this.busy.size && !this.easing; }
+  // Whether there is still something to be done so near to a place.
+  waits({ x, z }, far) { for (const list of [this.queue, this.busy]) for (const t of list) { const m = middleOf(t); if (Math.hypot(m.x - x, m.z - z) <= far) return true; } return false; }
   // This is how it should be: what has no texture yet has to be worked, and what has one only gets deeper or shallower.
   aim(goal) {
     this.goal.set(goal); this.easing = true; const due = new Set(); for (let k = 0; k < goal.length; k++) if (goal[k] > 0 && !this.to[k]) for (const t of this.of[k]) due.add(t);
@@ -24,7 +26,7 @@ export class Strokes {
   }
   // All of it is there. Nobody saw it done.
   finish() { this.from.set(this.goal); this.to.set(this.goal); this.pass.fill(0); this.queue.clear(); this.busy.clear(); this.easing = false; }
-  // One pose further. me: where the hero is, out(m): whether nobody can see the patch with its middle there. Gives where something has changed, as [x0, z0, x1, z1], or null.
+  // One pose further. me: where the hands or the hero are, out(m): whether nobody can see the patch with its middle there. Gives where something has changed, as [x0, z0, x1, z1], or null.
   step(me, out = () => false) {
     if (this.idle) return null; const { from, to, goal, pass, queue, busy, ground } = this, box = [1e9, 1e9, -1e9, -1e9], add = (x0, z0, x1, z1) => { box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], z0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], z1); };
     const over = (t) => { const m = middleOf(t); add(m.x - PATCH.w / 2 - REACH[0], m.z - PATCH.h / 2 - REACH[1], m.x + PATCH.w / 2 + REACH[0], m.z + PATCH.h / 2 + REACH[1]); }, by = (a, b) => a + Math.max(-EASE, Math.min(EASE, b - a));
