@@ -18,7 +18,7 @@ const LIGHTS = [BULB, BULB, SHADED, WINDOW, WINDOW], GAPS = [1, 0.55, 0.4, 0.28,
 
 // What the player has made so far (game/venue.js): { who, kin, xl, fate, step }, the oldest first. Only the newest few are out. With many, what went wrong with the pots makes room for them.
 const FEW = 3, MANY = 6, APART = 1.72;
-export const shown = (pieces = [], tall = false) => pieces.slice(-(tall ? 5 : MANY));
+export const shown = (pieces = [], tall = false) => pieces.filter((p) => ROLES.some((r) => r.model === p.who)).slice(-(tall ? 5 : MANY));
 // What to sculpt for one: they look as they did at the level they got to.
 export const specOfPiece = ({ who, kin, xl }) => ({ kind: 'creature', name: who, letter: '@', color: 15, level: xl || 1, ...(kin && { kin }) });
 

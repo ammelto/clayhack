@@ -22,10 +22,12 @@ export class Passage {
   constructor(stage, terrain, actors) { Object.assign(this, { stage, terrain, actors, on: false, waiting: false, run: 0, lit: V(), mid: V(), look: V(), night: new THREE.Color() }); }
   // Have everything that does not depend on the way made, and known to the graphics card, before it is needed.
   warm() {
-    if (this.view) return; for (const name of TOOLS) shelf.get(spec(name)); const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } });
-    v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); v.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, V()); v.tower.visible = false; s.scene.add(v.tower);
+    if (this.view) { this.room(); return; } for (const name of TOOLS) shelf.get(spec(name)); const s = this.stage, v = this.view = new TowerView({ picture: false, shop: true, changed: () => { if (this.on) s.dirty = true; } });
+    v.real = (f) => this.on && (f.level === this.trip.from || f.level === this.trip.to); this.room(); v.tower.visible = false; s.scene.add(v.tower);
     warm(s.renderer, s.scene, { root: v.tower });
   }
+  // The workshop round it, which is another one once the sculptor has gone somewhere else (game/venue.js). It stays as it is otherwise.
+  room() { this.view.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, V()); }
   // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
   leave() { this.end(); this.stage.follow(this.stage.following, true); this.terrain.keeping = true; }
 

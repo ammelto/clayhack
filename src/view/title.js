@@ -20,6 +20,7 @@ import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
 import { CLASS, placeAt, shown } from './shed.js';
+import { piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
 
 const X = -160, STUCK = 15;      // STUCK: for how long nothing more of the class may come, in seconds, before it is shown with what there is
@@ -30,11 +31,10 @@ const NEAR = 0.4, CLOSEST = 5;      // the lens for a hero close by where there 
 const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
 
-const asked = import.meta.env?.DEV && globalThis.location ? +new URLSearchParams(location.search).get('place') || CLASS : CLASS;      // ?place=1 to 6, for trying them
 const wants = (seat) => (seat === null || seat === 'kiln' ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
-    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: () => asked, pieces: () => [], home: asked, made: [], since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
+    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: venueNow, pieces: piecesNow, home: CLASS, made: [], since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
     this.up = new Promise((ok) => { this.rise = ok; });      // once all of it has been seen, or whoever is here has gone on
     this.root = new THREE.Group(); this.root.position.x = X; this.root.visible = false; stage.scene.add(this.root); this.shadows = new Shadows(this.root, SUN); this.sun = new THREE.Vector3(...SUN).normalize(); this.face = new KilnFace(this);
     stage.onPose.push((t) => { if (this.on) this.pose(t); });      // dry: see stage.js

@@ -5,9 +5,11 @@
 //   - So where they sit must never be in the picture, or it would be the shadow of nobody. Whichever way the map is turned they are at its sides, and further off than all of it, there is no table any more (cross.js).
 //   - Their shadows are from the side, so that one sees what they are doing. They are soft, let some of the light through, and leave the middle of the slab alone.
 //   - One of them works at a time as a rule, while the other one watches or thinks, and between those not a thing moves. With less motion none does at all. Whoever opens the map again finds them busy with something else.
+//   - Before there is a class, one person works there, and nobody sits across from them.
 //   - How they think is how real people did it (scripts/shadow-motion.mjs). How they work is made up here.
 import * as THREE from 'three';
 import MOTION from '../data/shadow-motion.json';
+import { CLASS as ROOM, venueHere } from '../game/venue.js';
 import { CLASS, body } from './arrivals.js';
 import { Shadow } from './shadows.js';
 import { SIZE } from './tablet.js';
@@ -72,16 +74,16 @@ export class Students {
   // They lie flat over the slab, seen from the side: x is along the picture, and y is away from us. Their legs are below the table, where they throw no shadow on it.
   make() {
     this.g = new THREE.Group(); this.view.scene.add(this.g); const flat = new THREE.Group(); flat.rotation.x = -PI / 2; this.g.add(flat);
-    this.two = PAIR.map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / 9.75; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
+    this.two = PAIR.slice(0, venueHere() < ROOM ? 1 : 2).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / 9.75; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
   }
   // dt: how long since the last time. calm: with less motion. Says whether there is something else to see.
   tick(dt, calm) {
     if (!this.on) return false; if (!this.two) { this.make(); this.visit = visits++; this.t = 0; } else if (!calm) this.t += dt;
-    const rows = PAIR.map((_, i) => student(i, this.t, this.visit)), key = `${rows}`; if (key === this.last) return false; this.last = key; this.two.forEach((s, i) => s.pose(held(rows[i]), 0)); return true;
+    const rows = this.two.map((_, i) => student(i, this.t, this.visit)), key = `${rows}`; if (key === this.last) return false; this.last = key; this.two.forEach((s, i) => s.pose(held(rows[i]), 0)); return true;
   }
   // Where they are, for the picture there is now. The light has been put where it belongs before.
   place() {
     if (!this.g) return; this.g.visible = this.on; if (!this.on) return; const v = this.view, { x, y, z } = v.work, { key } = v.set, sun = SUN.copy(key.position).sub(key.target.position), k = HIGH / sun.y; this.g.position.set(x + sun.x * k, y + SIZE.y1 + HIGH, z + sun.z * k); this.g.rotation.y = v.seen().yaw;
-    seats(...v.sides()).forEach((far, i) => { this.two[i].g.position.x = PAIR[i][1] * far; });
+    seats(...v.sides()).forEach((far, i) => { if (this.two[i]) this.two[i].g.position.x = PAIR[i][1] * far; });
   }
 }

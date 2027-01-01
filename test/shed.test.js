@@ -36,7 +36,7 @@ describe('the shed', () => {
   });
   it('keeps what came out of the kiln on its lowest board, the newest last, and as many as there is room for', () => {
     for (const { room, rack, many, what } of sheds) { const out = room.things.filter((t) => t.piece); expect(out.map((t) => t.piece), what).toEqual(S.shown(MADE.slice(0, many), rack.tall)); expect(out.every((t) => t.y === rack.boards[0]), what).toBe(true); for (let i = 1; i < out.length; i++) expect(out[i].x).toBeGreaterThan(out[i - 1].x); expect(room.things.some((t) => t.name === 'class-whoops'), what).toBe(many <= (rack.tall ? 0 : 3)); }
-    expect(S.shown(MADE).at(-1)).toBe(MADE.at(-1)); expect(S.shown(MADE).length).toBe(6); expect(S.shown()).toEqual([]); for (const a of [1.6, 0.6]) { const list = S.sculptsAt(5, a, MADE).map((s) => JSON.stringify(s)); for (const p of S.shown(MADE, a < 1)) expect(list).toContain(JSON.stringify(S.specOfPiece(p))); }
+    expect(S.shown(MADE).at(-1)).toBe(MADE.at(-1)); expect(S.shown(MADE).length).toBe(6); expect(S.shown()).toEqual([]); expect(S.shown([{ who: 'nobody', fate: 'burst' }])).toEqual([]); for (const a of [1.6, 0.6]) { const list = S.sculptsAt(5, a, MADE).map((s) => JSON.stringify(s)); for (const p of S.shown(MADE, a < 1)) expect(list).toContain(JSON.stringify(S.specOfPiece(p))); }
   });
   it('shows them as the kiln left them: whole and glazed, standing but split, or a face among shards, on the board and next to each other', async () => {
     const { pieceOf } = await import('../src/view/pieces.js'), { isWet } = await import('../src/view/sculpture/glaze.js');
@@ -54,7 +54,8 @@ describe('the shed', () => {
     const come = (list) => { t.pieces = () => list; t.open(); t.on = false; return t.kept.size; }; expect(come([])).toBe(1); expect(come([])).toBe(1); expect(at.length).toBe(0); expect(come(MADE.slice(0, 1))).toBe(1); expect(at.length).toBe(1); t.venue = () => 2; expect(come(MADE.slice(0, 1))).toBe(1); expect(at.length).toBe(2);
   });
   it('is a title that still does all it has to: nothing it is given hides what it can do by itself', () => {
-    const stage = { onPose: [], camera: { aspect: 1.6 }, scene: new THREE.Scene(), renderer: {}, set: {} }, t = new TitleSet(stage), own = Object.keys(t).filter((k) => k in TitleSet.prototype); expect(own).toEqual([]); expect(t.venue()).toBe(6);
+    const stage = { onPose: [], camera: { aspect: 1.6 }, scene: new THREE.Scene(), renderer: {}, set: {} }, t = new TitleSet(stage), own = Object.keys(t).filter((k) => k in TitleSet.prototype); expect(own).toEqual([]); expect([t.venue(), t.pieces(), t.home]).toEqual([null, [], 6]);      // until the saved games are read
+   
     let waited = 0; Object.assign(t, { veiled: true, wait() { waited++; } }); t.step(0.1); expect(waited).toBe(1);      // the stage says so for each picture, and the lump of clay goes on until all is there
   });
   it('has the box with the settings on the front of its own kiln', () => { for (const [home, kiln] of [[1, S.DRUM], [6, C.KILN]]) { const f = Object.assign(Object.create(KilnFace.prototype), { set: { now: S.placeAt(home, 1.6) }, root: new THREE.Group(), w: 10, h: 12 }); f.stand(); const { x, y, z, w, h } = f.frame; expect([x, f.root.position.z]).toEqual([kiln.x, z]); expect(f.root.position.x + w / 2).toBeCloseTo(x); expect(f.root.position.y - h / 2).toBeCloseTo(y); expect(y - h / 2).toBeGreaterThan(0.3); } });

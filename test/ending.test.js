@@ -2,13 +2,17 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KINDS } from '../src/game/atlas.js';
+import { JOINT, TAIL } from '../src/models/props/carry.js';
+import { CROOK, HOLDS, HOOK_END, ROD } from '../src/models/props/hook.js';
 import { COLS } from '../src/protocol.js';
+import { place } from '../src/view/rigs.js';
+import { OUT, tiltAt, closeAt } from '../src/view/zoom.js';
 import { GAMES, dungeon } from './dungeon.js';
 
 // Every model is there already, as those are that were on the screen a moment ago.
 let there = null; vi.mock('../src/models/shelf.js', async (real) => { const was = await real(); return { ...was, get: (spec, ready) => there || was.get(spec, ready) }; });
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); globalThis.Worker ??= class { postMessage() {} terminate() {} };
-const { View } = await import('../src/view/sculpture/view.js'), { Ending } = await import('../src/view/ending.js');
+const { View } = await import('../src/view/sculpture/view.js'), { Ending, grasp } = await import('../src/view/ending.js');
 const stage = () => ({ dirty: false, onPose: [], lent: [], lend(g) { this.lent.push(g); }, renderer: { domElement: { clientWidth: 900, clientHeight: 600 } } });
 afterEach(() => { there = null; vi.restoreAllMocks(); });
 
@@ -27,8 +31,61 @@ describe('the end of a game', () => {
   });
   it('keeps the fire going for as long as it has to wait for the sculpture', () => {
     const o = () => ({ visible: true, position: new THREE.Vector3(), rotation: new THREE.Euler(), scale: new THREE.Vector3(1, 1, 1) }), e = new Ending(stage()); let ready = false; Object.defineProperties(e, { whole_: { get: () => ready }, wide: { get: () => true } });
-    Object.assign(e, { playing: true, isReady: false, waited: 0, heard: new Set(), sound: () => {}, show: () => {}, fate: () => {}, guest: o(), carry: o(), carry2: o(), door: o(), shop: o(), lamp: {}, glow: {} }); e.enter('kiln');
+    Object.assign(e, { playing: true, isReady: false, waited: 0, heard: new Set(), sound: () => {}, show: () => {}, fate: () => {}, guest: o(), carry: { g: o() }, hook: o(), door: new THREE.Group(), shop: o(), lamp: {}, glow: {} }); e.enter('kiln');
     const seen = [], step = () => { e.go_(1 / 12); e.draw(); seen.push(`${e.lamp.intensity.toFixed(3)} ${e.shop.position.y.toFixed(4)}`); }; for (let i = 0; i < 60; i++) step(); const at = e.t; seen.length = 0; for (let i = 0; i < 60; i++) step(); expect(e.t).toBe(at);
     for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]); expect(new Set(seen).size).toBeGreaterThan(20); ready = true; for (let i = 0; i < 5; i++) step(); expect(e.t).toBeGreaterThan(at);
+  });
+});
+
+// ---- what holds the hero ----
+const SHAPES = { wide: [1440, 900], 'very wide': [2560, 1080], square: [1000, 1000], phone: [390, 844], 'phone on its side': [844, 390], folded: [382, 580] }, V = (...p) => new THREE.Vector3(...p);
+const line = (pts) => pts.slice(1).flatMap((b, i) => Array.from({ length: 24 }, (_, k) => V(...pts[i]).lerp(V(...b), k / 24))).concat(V(...pts.at(-1))), LEGS = [line([[0, 0, 0], [0, 0.36, 0.07], [0, 0.6, 0.32], [0, 0.84, 1.05], [0, 1.28, 3], JOINT, TAIL]), line([...CROOK, HOOK_END])];
+// Whoever is looking, and whether a point is in the picture.
+const sees = (camera) => { camera.updateMatrixWorld(); camera.updateProjectionMatrix(); const q = V(); return (p) => { q.copy(p).applyMatrix4(camera.matrixWorldInverse); if (q.z > -camera.near) return false; q.applyMatrix4(camera.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; }; };
+const body = (w = 0.5, h = 1, d = 0.4, x = 0, y = 0, z = 0) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); m.position.set(x, y + h / 2, z); g.add(m); return g; };
+// What is wrong with a tool at this moment: its far end is in the picture, or it is not there though some of it would be.
+class Watch {
+  constructor() { this.bad = new Set(); this.was = new Map(); }
+  tool(name, g, pts, camera, when) { const inside = sees(camera); g.updateWorldMatrix(true, false); const all = pts.map((p) => p.clone().applyMatrix4(g.matrixWorld)), now = { on: g.visible, part: all.some(inside) }, was = this.was.get(name); if (g.visible && inside(all.at(-1))) this.bad.add(`the end of the ${name} is seen ${when}`); if (was && was.on !== now.on && (now.on ? was : now).part) this.bad.add(`the ${name} ${now.on ? 'comes' : 'goes'} in the picture ${when}`); this.was.set(name, now); }
+}
+// Plays the kiln and the sculpture as they are played, with boxes for models, and looks at every moment of it.
+function acted(wide, high, { game = 'middle', fate = 'cracked', each = () => {} } = {}) {
+  there = body(); const g = dungeon(GAMES[game]), e = new Ending({ ...stage(), renderer: { domElement: { clientWidth: wide, clientHeight: high } } }), m = { ...g.m, text: ['Goodbye Clay the Demigod...', '', 'You died in The Dungeons of Doom on dungeon level 4 with 9 points,', 'You were level 9 with a maximum of 9 hit points when you died.'] };
+  Object.assign(e, { game: { m, atlas: g.atlas }, me: body(), run: {}, heard: new Set(), sound: () => {}, clear: () => {}, done: () => {}, failed: (err) => { throw err; }, models: Object.fromEntries(['kiln', 'door', 'logs', 'hook', 'tweezer'].map((k) => [k, body()])) }); Object.defineProperties(e, { built: { get: () => true }, whole_: { get: () => true } }); e.make(false); e.fateOf = fate; e.camera.aspect = wide / high; e.camera.updateProjectionMatrix();
+  const { plan, room } = e.trophy, top = plan.F + plan.rings * 0.085, statue = body(0.5 * plan.big, plan.big, 0.4 * plan.big, plan.hx, top, plan.hz); e.plan = { ...plan, burst: fate === 'burst' }; if (fate === 'burst') { const f = body(0.3, 0.3, 0.3); f.name = 'face'; f.position.set(plan.hx - 0.3, plan.F, plan.hz + 0.3); statue.add(f); } statue.userData.box = new THREE.Box3().setFromObject(statue); e.things = room.things = new Map([['hero', statue]]); e.trophy.look = () => {}; e.finish = () => { e.playing = false; }; e.isReady = true;
+  e.begins(false); const w = new Watch(); for (let i = 0; i < 48 * 30 && e.playing; i++) { e.step(1 / 48); if (!e.playing) break; if (i % 4 === 0) e.draw(); e.place(); e.scene.updateMatrixWorld(true); const when = `${e.phase} ${e.t.toFixed(2)}`, c = e.camera; if (e.phase === 'kiln') { w.tool('tweezers', e.carry.g, LEGS[0], c, when); w.tool('hook', e.hook, LEGS[1], c, when); } else if (e.phase === 'set') w.tool('tweezers there', e.setter.g, LEGS[0], c, when); each(e, statue, when); }
+  const out = { bad: [...w.bad], e, statue, top }; e.playing = false; there = null; return out;
+}
+
+describe('what holds the hero', () => {
+  afterEach(() => { there = null; });
+  for (const [name, [w, h]] of Object.entries(SHAPES)) for (const game of ['short', 'middle', 'wide', 'whole']) it(`has its far end out of the picture, and comes from there: ${name}, after a ${game} game`, () => { expect(acted(w, h, { game }).bad).toEqual([]); }, 60000);
+  it('sets down the face of whoever burst, where the shards lie already', () => {
+    let first = null; const { bad, statue } = acted(1440, 900, { fate: 'burst', each: (e, s) => { if (e.phase === 'set') first ??= { on: s.visible, face: s.getObjectByName('face').visible }; } }); expect(bad).toEqual([]); expect(first).toEqual({ on: true, face: false }); expect(statue.getObjectByName('face').visible).toBe(true); expect(statue.position.toArray()).toEqual([0, 0, 0]);
+  });
+  it('never lets go of the hero before they stand, in the kiln or in the sculpture', () => {
+    const bad = new Set(), box = new THREE.Box3(), tips = (t) => V().setFromMatrixPosition(t.g.matrixWorld); acted(1440, 900, { each: (e, s, when) => {
+      if (e.phase === 'kiln' && e.t < 2.5) { box.setFromObject(e.guest); const stands = Math.abs(box.min.y - 1.02) < 0.02, by = tips(e.carry); if (!stands && !(e.carry.g.visible && box.containsPoint(by))) bad.add(`hangs in the air ${when}`); }
+      if (e.phase === 'set' && s.visible) { const stands = s.position.length() < 0.02; box.setFromObject(s); if (!stands && !(e.setter.g.visible && box.containsPoint(tips(e.setter)))) bad.add(`hangs in the air ${when}`); }
+    } }); expect([...bad]).toEqual([]);
+  });
+  it('carries the hero in under the arch of the kiln, and touches none of it', () => {
+    // The thick band round the mouth, and the bricks over it, as in models/props/shop.js, for anything so thick.
+    const hits = (p, r) => { const [x, y, z] = [p.x - 600, p.y, p.z], R = y > 2.55 ? Math.hypot(x, y - 2.55) : Math.abs(x); return z > 1.6 - r && z < 3.18 + r && y > 0.3 && R > 1.06 - r && R < 1.66 + r; }, bad = new Set();
+    acted(1440, 900, { each: (e, s, when) => { if (e.phase !== 'kiln' || !e.carry.g.visible) return; for (const leg of e.carry.legs) for (const p of LEGS[0]) { if (hits(p.clone().sub(V(...JOINT)).applyMatrix4(leg.matrixWorld), 0.12)) bad.add(`tweezers ${when}`); } const b = new THREE.Box3().setFromObject(e.guest); for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) if (hits(V(x, y, z), 0)) bad.add(`hero ${when}`); } }); expect([...bad]).toEqual([]);
+  });
+  it('has the door hang in the hook whenever it moves', () => {
+    const bad = new Set(), at = V(); let was = null, moved = 0; acted(1440, 900, { each: (e, s, when) => { if (e.phase !== 'kiln') return; const now = [...e.door.position.toArray(), e.door.rotation.x, e.door.rotation.y]; if (was && now.some((v, i) => Math.abs(v - was[i]) > 1e-6)) { moved++; at.set(0, 1.42, 1).applyMatrix4(e.door.matrixWorld); const q = V().setFromMatrixPosition(e.hook.matrixWorld); if (!e.hook.visible || Math.hypot(q.x - at.x, q.z - at.z) > 1e-3 || Math.abs(q.y - at.y) > 0.05) bad.add(when); } was = now; } });
+    expect(moved).toBeGreaterThan(8); expect([...bad]).toEqual([]); const low = Math.min(...CROOK.map((p) => p[1])); expect(-low - ROD).toBeGreaterThan(HOLDS);      // and the handle fits in it
+  });
+  // The camera of the game, wherever the player has left it.
+  for (const [name, [w, h]] of Object.entries(SHAPES)) it(`comes into the dungeon from out of the picture, however one looks: ${name}`, () => {
+    const bad = new Set(); for (const zoom of [0.33, 0.45, 0.6, 1, 1.6, OUT]) for (const angle of [0, 1, 2.5, -2]) for (const tip of [-0.3, 0, 0.3]) for (const limp of [false, true]) {
+      const camera = new THREE.PerspectiveCamera(30, w / h, 0.5, 400), st = { ...stage(), camera, scene: new THREE.Scene(), angle, slope: Math.max(0.44, Math.min(1.42, tiltAt(zoom) + tip)), close: closeAt(zoom), zoom, wide: w < h ? 1.31 : 1.05, at: V(40, 0, 10), room: 0, time: 0 }; st.scene.fog = {}; st.renderer.domElement.clientWidth = w; camera.fov = 30 + 20 * st.close ** 2 * (3 - 2 * st.close);
+      const e = new Ending(st); Object.assign(e, { me: body(), limp, spotAt: { x: 40, z: 10 }, stood: { turn: 0.7 }, heard: new Set(), sound: () => {}, start() {} }); e.out(); place(st); st.scene.updateMatrixWorld(true); const watch = new Watch(); watch.was.set('tweezers', { on: false, part: false }); for (let i = 0; i < 48 && e.taking; i++) { st.time = i / 12; e.take(); if (!e.taking) break; st.scene.updateMatrixWorld(true); watch.tool('tweezers', e.grip.g, LEGS[0], camera, `at ${zoom} from ${angle} and ${tip}`); } for (const b of watch.bad) bad.add(b);
+    } expect([...bad]).toEqual([]);
+  });
+  it('takes hold of a body where it is narrow, and not of what it has in its hands', () => {
+    const o = body(0.8, 0.5, 0.5), head = body(0.3, 0.5, 0.3, 0, 0.5), sword = body(0.1, 2, 0.1, 0.9, 0.4); sword.name = 'weapon'; o.add(head, sword); const { at, wide } = grasp(o, 0); expect(wide).toBeCloseTo(0.3, 3); expect(at.x).toBeCloseTo(0, 3); expect(at.y).toBeGreaterThan(0.5); expect(at.y).toBeLessThan(1);
   });
 });

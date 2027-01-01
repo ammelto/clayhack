@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
 import { closing } from '../../game/clock.js';
+import { venueOf } from '../../game/venue.js';
 import { about } from '../../game/closing.js';
 import { nameOf } from '../../game/tower.js';
 import { RAWS, setClock } from '../../models/props/classroom.js';
@@ -49,8 +50,8 @@ export class View {
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, path: null, turned: false, strayed: false, landed: -Infinity, wheeled: -Infinity, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
     // What is on the shelf already changes it while it is still being made, before there are any lamps.
     this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; if (this.trio) this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
-    // It stands in the clay class, on all the tables there are, and the room is made to fit it (plinth.js).
-    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
+    // It stands where it was made, in the clay class or the shed before that, on all the tables there are, and the room is made to fit it (plinth.js).
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z, venueOf(game.place)); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + 0.24) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
     if (!unseen) this.appear(); this.pace = 3;
     return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; t.lamps(day.lamps); this.stopsOf(); return t; });
   }

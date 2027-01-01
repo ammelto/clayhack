@@ -24,6 +24,11 @@ const atlas = { seed: 7, levels: new Map(), get: (l) => atlas.levels.get(l) }; f
 const who = { name: 'valkyrie', letter: '@', color: 7 };
 const boxOf = (s, dy = 0) => new THREE.Box3(new THREE.Vector3(SIZE.x0, SIZE.y0 + dy, SIZE.z0), new THREE.Vector3(SIZE.x1, SIZE.y1, SIZE.z1)).translate(s.g.position);
 
+describe('the tweezers', () => {
+  it('are of clay as far as the tips, so that what they hold does not hang in the air', () => {
+    const leg = propNamed('tool-tweezer').make({}, {}), b = new THREE.Box3(); leg.updateMatrixWorld(true); leg.traverse((o) => { if (o.isMesh) b.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); }); expect(b.min.y).toBeLessThan(0.002); expect(b.min.y).toBeGreaterThan(-0.03);
+  });
+});
 describe('the tower', () => {
   it('has level 1 at the top, under the grass, and a place for every level', () => {
     const p = plan(5, 5, [4]), r = rackOf(p.floors); expect(placeOf(p.floors[0]).y).toBeGreaterThan(placeOf(p.floors[4]).y); expect(r.lawn).toBe(0); expect(r.y1).toBeGreaterThan(0); expect(r.y0).toBeLessThan(placeOf(p.floors[4]).y); expect(r.posts.length).toBe(3); expect(r.bars.length).toBe(13);      // the bars of two neighbours on the same post are one each

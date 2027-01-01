@@ -1,11 +1,13 @@
 // The sculptor's workshop. The tower (rack.js) stands on a stand against the back wall, and the table (table.js) in front of that. The old kiln is on the left,
 // and their clay, pots and tools are all round. On the right is a table of the clay class (classroom.js), who have just left it. It is as wide as the tower needs it to be, and as high.
-// What it is built of, and what a wall is, is in room.js.
+// What it is built of, and what a wall is, is in room.js. Before there is a class to go to, all of this is in a shed (shack.js).
 import * as THREE from 'three';
+import { CLASS, venueHere } from '../game/venue.js';
 import { setClock } from '../models/props/classroom.js';
 import { PUSHED } from './classroom.js';
 import { daylight, paned } from './daylight.js';
 import { BENCH, Room, prepare } from './room.js';
+import { shackOf } from './shack.js';
 import { REAL } from './size.js';
 import { DESK } from './table.js';
 import { SIZE, SQUARE, flat } from './tablet.js';
@@ -20,9 +22,10 @@ const STOOLS = [[2.1, -4.9, 0.4], [3, 0.5, 1.7], [1.9, 4.2, 2.6]], LONG = 13.8, 
 // Where the table is, in the sizes of the small slabs: [x0, x1, z0, z1].
 export function deskAt(work) { const [x, z] = flat(0, 0); return [work.x + x + DESK.x0 * SQUARE, work.x + x + DESK.x1 * SQUARE, work.z + z + DESK.z0 * SQUARE, work.z + z + DESK.z1 * SQUARE]; }
 // How big the room is, and what is where in it, all in the sizes of the workshop: in those of the small slabs it is REAL times as big. Each thing: which model, where, how it is turned, how big, and the walls it goes with. A wall in
-// brackets only counts for whoever looks at the slab on the table: it would be in the way.
-export function shopOf(tower, desk) {
+// brackets only counts for whoever looks at the slab on the table: it would be in the way. step: how far the sculptor has come (game/venue.js).
+export function shopOf(tower, desk, step = CLASS) {
   const less = (v) => v / REAL, rack = Object.fromEntries(['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].map((k) => [k, less(tower[k])])), work = desk.clone().divideScalar(REAL), [d0, d1, , d3] = deskAt(desk).map(less), hearth = Math.min(rack.x0 - 4.7, d0 - 4.6), x0 = hearth - 8.6, x1 = Math.max(rack.x1, d1) + ROOM, z0 = rack.z0 - BEHIND, z1 = d3 + BEFORE, y0 = rack.y0, y1 = Math.max(y0 + LEAST, rack.y1 + OVER), things = [], put = (name, x, y, z, turn = 0, size = 1, ...walls) => things.push({ name: `shop-${name}`, x, y: y0 + y, z, turn, size, walls });
+  const fire = new THREE.Vector3(hearth + 1.4, y0 + 2.6, z0 + 9), kiln = [hearth - 4.2, hearth + 4.2, y0, y0 + 10, z0, z0 + 9.4]; if (step < CLASS) return { ...shackOf(step, { rack, work, d0, d1, d3, z0, y0, y1, stand: STAND }), kiln, fire };
   const right = x1 - 6.4, L = Math.PI / 2, mid = (z0 + z1) / 2;
   // On the left the fire, and what goes into it.
   put('kiln', hearth, 0, z0 + 4.4, 0.3, 1.12, 'back', '(left)'); put('logs', x0 + 0.5, 0, z0 + 11.4, L, 1.1, 'left'); put('kiln-door', hearth - 5.7, 0, z0 + 0.1, 0, 1.1, 'back'); put('bucket-slip', hearth - 2.2, 0, z0 + 11, 0.4, 0.95);
@@ -44,17 +47,17 @@ export function shopOf(tower, desk) {
   const sz = rack.z1 + 0.2 - STAND.deep / 2; more({ make: 'rack', x: (rack.x0 + rack.x1) / 2, y: 0, z: sz, w: rack.x1 - rack.x0 + 0.7, d: STAND.deep, high: BENCH - 0.1, boards: [STAND.board, BENCH] });
   tower.stands.map(less).forEach((x, i) => { const o = LOW[i % LOW.length]; for (const [name, dx, turn, size] of o) put(name, x + dx, STAND.board, sz, turn, size); });
   FIGURES.forEach((name, i) => things.push({ statue: name, x: x1 - 0.85, y: y0 + 5.8, z: mid - 7.5 + (i - 2) * 1.75, turn: -L, size: 1.5, walls: ['right'] }));
-  return { x0, x1, y0, y1, z0, z1, things, kiln: [hearth - 4.2, hearth + 4.2, y0, y0 + 10, z0, z0 + 9.4], fire: new THREE.Vector3(hearth + 1.4, y0 + 2.6, z0 + 9) };
+  return { x0, x1, y0, y1, z0, z1, things, kiln, fire };
 }
 
 // Have all of it made, before anyone comes to look.
-export function furnish(hour = 8) { prepare(paned(shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, new THREE.Vector3()), daylight(hour).pane)); }
+export function furnish(hour = 8) { prepare(paned(shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, new THREE.Vector3(), venueHere()), daylight(hour).pane)); }
 
 export class Shop extends Room {
   constructor(changed) { super(changed); this.key = null; this.seat = null;      // seat: the stool at the table, which is empty: on the map, where somebody works there, it must not be seen
     this.fire = new THREE.PointLight(0xff8a3c, 0, 17 * REAL, 1.4); }      // it is always somewhere: the number of lamps never changes
   // Around a tower and a table, at some hour. It stays as it is when they are no bigger or smaller, and there is nothing else to see in the windows.
-  fit(rack, work, hour = 8) { const { pane } = daylight(hour), room = paned(shopOf(rack, work), pane), key = [...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); this.by = work.clone(); this.stand(0, 0, 0, REAL); if (this.hearth) this.fire.position.copy(this.hearth); if (key === this.key) return; this.dial = this.seat = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); if (t.seat) this.seat = o; }); this.key = key; this.fire.position.copy(this.hearth = room.fire.clone().multiplyScalar(REAL)); }
+  fit(rack, work, hour = 8) { const { pane } = daylight(hour), step = venueHere(), room = paned(shopOf(rack, work, step), pane), key = [step, ...[room.x0, room.x1, room.y0, room.y1].map((v) => v.toFixed(3)), pane].join(); this.hour = hour; if (this.dial) setClock(this.dial, hour); this.by = work.clone(); this.stand(0, 0, 0, REAL); if (this.hearth) this.fire.position.copy(this.hearth); if (key === this.key) return; this.dial = this.seat = null; this.raise(room, (o, t) => { if (t.name === 'class-clock') setClock((this.dial = o), this.hour); if (t.seat) this.seat = o; }); this.key = key; this.fire.position.copy(this.hearth = room.fire.clone().multiplyScalar(REAL)); }
   // The table is somewhere else now, as the rack has another board: until there is time to fit all of it to that, it goes along as it is, so that its floor is never above the table.
   along(work) { if (!this.by) return; this.g.position.copy(work).sub(this.by); this.fire.position.copy(this.hearth).add(this.g.position); }
   // Who looks at it does so in the sizes of the small slabs.

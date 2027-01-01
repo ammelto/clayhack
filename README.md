@@ -164,6 +164,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   they walk and drink as real people did, who were recorded at Carnegie Mellon (`src/data/shadow-motion.json`, made by `scripts/shadow-motion.mjs`);
   `src/view/shadows.js` has the bodies that throw the shadows, which are not drawn themselves, and `src/view/softness.js` makes the edges of all shadows there smooth. In a tall window they are bigger, so that they go by above the rack. With reduced motion they stand still. `test/classroom.test.js` checks that every role has a place, that the camera sees each
   of them and goes from any to any other through nothing, and that those who walk past are put together like people.
+- `src/game/venue.js` is where the sculptor works. Everybody begins in a leaky shed, and what their heroes do takes the sculptor on from there, one step at most for each game: the shed is looked after (1 to 5), and then there is the clay class (6).
+  `src/game/progress.js` has what a finished game is worth. It changes nothing in the dungeon, and nobody is ever told: no number, no name and no announcement, only another room when the next game begins. A piece remembers where it was made, and so does its link.
+  `src/view/shed.js` is the shed of the title, and `src/view/shack.js` the same one round the table, the kiln and the finished diorama. `?place=1` to `6` shows each of them while developing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
   big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
@@ -181,9 +184,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   - Nobody is ever seen, nor an arm or a hand. `src/view/carry.js` has the two tools, and both are held from outside of the picture. Whatever does not stand or lie on something is on the peel or between the tweezers, and so is every pet that comes along.
   - `test/journey.test.js` goes through every pose, on every shape of screen, so that no slab, tool or hero goes through anything else, nothing floats, and the far ends of the tools are never seen. `ends()` in `test/browser-tower.js` looks for them in the real page. Any key skips it,
   and "Stairs animation" in the settings turns it off. `src/game/stairs.js` notices the stairs being taken; it costs no time in the game.
-- `src/view/ending.js` is the end of a game. NetHack asks nothing any more. The hands are the sculptor's: one takes the hero out of the dungeon and puts them in the kiln.
+- `src/view/ending.js` is the end of a game. NetHack asks nothing any more. A pair of tweezers takes the hero out of the dungeon and puts them in the kiln, and an iron hook shuts its door.
   A hero who died below experience level 5 bursts, one who had more cracks, and one who got out alive comes out glazed. By then the sculptor has made the diorama: it is
-  shown finished, and the hand drops them, or what is left of them, in front of the building of their class. Who gives up has no statue. Holding any key, button or finger down for two seconds skips the acting (`src/ui/hold.js`): a ring fills meanwhile, and a tap does nothing, as whoever has just died is often still pressing keys. With reduced motion there is no acting. `host.js` collects NetHack's last windows once
+  shown finished, and the tweezers set them down in front of the building of their class. Of whoever burst, the shards lie there already, and the last one is their face. Who gives up has no statue. Holding any key, button or finger down for two seconds skips the acting (`src/ui/hold.js`): a ring fills meanwhile, and a tap does nothing, as whoever has just died is often still pressing keys. With reduced motion there is no acting. `host.js` collects NetHack's last windows once
   the game is over, `src/game/closing.js` reads them, and `src/game/earned.js` puts every line on one treasure or another. A part the player has turned off with NetHack's
   `disclose` option (`-v`, say) is not there.
 - `src/game/clock.js` says what time it is: a game is one day, whatever the player's own clock says. It is just before seven on the title, eight on the first level, and later with every level further down that the hero
@@ -241,7 +244,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Whoever dies falls into the very pose of their corpse (`src/models/bodies/laid.js`), which has the same dents. Whoever leaves no corpse sinks into the floor. The hero is not dented.
   The hero slumps over instead (`src/view/slump.js`), and the dream blows away from where they lie, out past the edge of the map (`src/view/waking.js`). It leaves the clay as it is on the table: the daylight and the dough of the map (`doughOf` in
   `src/view/tablet.js`), and no lamps. While the edge is on its way the place is drawn twice, once each way. What the dream has left is solid clay and stands still: creatures (`sets` in `src/view/actors.js`), traps and fountains, flames, water and the finger marks (`Halt` in `src/view/waking.js`), and the walls, which do not duck for the camera. All of it, and whatever the game does next (`held` in `src/view/actors.js`), waits until the dream is back and the hero stands. Only then comes the question whether to keep playing: if so, the dream comes in again from all sides as a fog, and the hero is pushed up as it
-  gets to them; if not, the sculptor's hand draws the figure up straight and takes it to the kiln (`src/view/ending.js`).
+  gets to them; if not, the tweezers draw the figure up straight and takes it to the kiln (`src/view/ending.js`).
 - What is thrown, shot or kicked goes all the way from the hand to where it ends. `src/game/throws.js` finds it in what NetHack shows, one square after another, and tells it as one flight.
   `src/view/flight.js` is how it moves, and `src/view/missiles.js` moves the clay: a rock thuds, leaves a dent and rolls to where it lies, a bottle bursts and stains the floor, an arrow or a stone marks whoever it hits.
   Shards sink into the floor within two seconds, for nothing may seem to lie there that does not. `test/browser-throws.js` lays the poses side by side.
@@ -424,7 +427,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
 - `test/browser-death.js` has the hero die, and `film()` lays a row of small pictures of it over the page. `test/browser-ways.js` starts a game that asks for a direction.
-- `test/browser-ending.js` ends such a game: `await h.start(); await h.tour('2', '3'); await h.quit()`, or `await h.shown('died', { xl: 4 })`, `'escaped'` or `'ascended'` for an ending with everything in it. The hands by themselves are in `gallery.html?show=hands`.
+- `test/browser-ending.js` ends such a game: `await h.start(); await h.tour('2', '3'); await h.quit()`, or `await h.shown('died', { xl: 4 })`, `'escaped'` or `'ascended'` for an ending with everything in it. The peel, the tweezers and the hook by themselves are in `gallery.html?show=tools`.
 
 After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/make-patch.sh` to refresh `clayhack.patch`.
 

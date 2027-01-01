@@ -25,7 +25,7 @@ const PAINT = 0xe6ddca, STONE = 0x8d8790, RUBBER = 0x5d6678, STEEL = 0x7f93ad, B
 export function drawn(name, color, opts, u, mark = '', bump = '', more = '') {
   const m = clay(color, { boil: 0, ...opts }), compile = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => { compile(s, r); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform mat4 uHome;\nvoid main() {\nvMap = position; vRoom = (uHome * modelMatrix * vec4(position, 1.0)).xyz;'); swap(s, 'fragmentShader', '#include <fog_fragment>', `#include <fog_fragment>\n#ifdef USE_FOG\n{ vec2 o = max(uRoom.xz - vRoom.xz, vRoom.xz - uRoom.yw); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(smoothstep(0.0, ${(PAST - 1).toFixed(1)}, max(o.x, o.y)), smoothstep(uTop - ${DUSK.toFixed(1)}, uTop - 0.5, vRoom.y))); }\n#endif`); swap(s, 'fragmentShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform vec4 uRoom; uniform float uTop;\nfloat band(float v, float step, float half_){ float w = fwidth(v), d = abs(mod(v, step) - 0.5 * step); return smoothstep(0.5 * step - half_ - w, 0.5 * step - half_ + 0.5 * w, d) * (1.0 - smoothstep(0.2, 0.5, w / step)); }\nfloat sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }\nfloat joint = 0.0;\n' + more + '\nvoid main() {'); swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ ${mark} }\n#include <roughnessmap_fragment>`); if (bump) swap(s, 'fragmentShader', 'normal, clayH);', `normal, clayH - ${bump} * joint);`); };
-  m.customProgramCacheKey = () => name; return m;
+  m.customProgramCacheKey = () => `room-${name}`; return m;      // three.js takes two materials with the same key for the same one, and the table has planks too (table.js)
 }
 // The canvas that clay is worked on, with the marks of all that has been worked on it.
 function canvas(u) {
@@ -79,13 +79,19 @@ export const FURNITURE = {
   planks({ w, d, high, boards }) {
     const x = w / 2, z = d / 2, out = [], P = 0.19, off = (i) => 0.13 * Math.sin(i * 2.7 + 1); let i = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * x - P, a * x + P, 0, high + 1.6 * off(i++), b * z - P, b * z + P, 0.06, S), 'timber']);
     for (const y of boards) { for (const [z0, z1] of [[-z + 0.06, -0.06], [0.03, z - 0.06]]) { const [a, b] = [off(i), off(i + 3)]; out.push([lump(-x - 0.14 + a, x + 0.14 + b, y - 0.24, y, z0, z1, 0.06, { step: 0.3, flat: true }), i++ % 3 ? 'plank' : 'old']); } for (const a of [-1, 1]) out.push([lump(a * x - 0.13, a * x + 0.13, y - 0.5, y - 0.22, -z + 0.1, z - 0.1, 0.05, S), 'timber']); }
-    const [lo, hi] = [boards[0], boards.at(-1)], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
+    const [lo, hi] = [boards[0], boards.at(-1) - 0.3], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
   },
   // A crate that fruit came in, which stands on its open side. Whatever is being worked on stands on it.
   crate({ w, d, high }) {
     const x = w / 2, z = d / 2, out = [], T = 0.1, rows = Math.round(high / 0.95); for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.3) - 0.17, a * (x - 0.3) + 0.17, 0, high - 0.16, b * (z - 0.3) - 0.17, b * (z - 0.3) + 0.17, 0.05, S), 'timber']);
     for (let i = 0; i < rows; i++) { const y0 = 0.06 + (i * (high - 0.2)) / rows, y1 = y0 + (high - 0.2) / rows - 0.16, mat = i % 2 ? 'old' : 'plank'; for (const s of [-1, 1]) out.push([lump(-x, x, y0, y1, s * (z - 0.08) - T, s * (z - 0.08) + T, 0.05, S), mat], [lump(s * (x - 0.08) - T, s * (x - 0.08) + T, y0, y1, -z + 0.14, z - 0.14, 0.05, S), mat]); }
     for (let i = 0; i < 3; i++) out.push([lump(-x - 0.05, x + 0.05, high - 0.18, high, -z + (i * d) / 3 + 0.02, -z + ((i + 1) * d) / 3 - 0.04, 0.05, { step: 0.3, flat: true }), i === 1 ? 'old' : 'plank']); return out;
+  },
+  // The largest table there is in a shed: boards across two planks on edge, on as many crates as it takes.
+  trestle({ w, d }) {
+    const x = w / 2, z = d / 2, out = [], n = Math.max(3, Math.round(d / 1.5)), crates = Math.max(2, Math.round(w / 8)), long = Math.min(3, d - 0.8); for (let i = 0; i < n; i++) { const off = 0.11 * Math.sin(i * 2.7 + 1); out.push([lump(-x + 0.13 + off, x - 0.13 + off, BENCH - 0.24, BENCH, -z + (i * d) / n + 0.02, -z + ((i + 1) * d) / n - 0.03, 0.06, { step: 0.4, flat: true }), i % 3 ? 'plank' : 'old']); }
+    const rows = d > 9 ? [-z + long / 2 + 0.4, z - long / 2 - 0.4] : [0]; for (const at of rows) { for (const s of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, BENCH - 0.62, BENCH - 0.22, at + s * long * 0.3 - 0.11, at + s * long * 0.3 + 0.11, 0.06, S), 'timber']); for (let i = 0; i < crates; i++) for (const [geo, of] of FURNITURE.crate({ w: 2.8, d: long, high: BENCH - 0.6 })) out.push([geo.translate(-x + 2 + (i * (w - 4)) / (crates - 1), 0, at), of]); }
+    return out;
   },
   // A bench to work at, at last: a top as thick as a hand, on legs that do not give, with a board below for what is heavy. boards: how high the lower one is, and the top.
   bench({ w, d, boards: [low, high] }) {
