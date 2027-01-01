@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.39 (2027-01-01)
+
+- **Process:** When you find a room, its houses go up first, then the trees, and the flowers once the houses stand.
+
 ## 1.10.35 (2026-12-31)
 
 - **Process:** The world on the clay is now made the way a sculptor would make it: one place at a time, the large things first and the small ones last.
