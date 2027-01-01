@@ -26,6 +26,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.
 - A model for every monster, object, trap and piece of terrain. Each part of the dungeon has clay of its own.
+- Everybody gets about in a way of their own: heroes hop until they have earned their walk, a part of it every ten levels, dogs bound, rats scurry, spiders patter, snakes wind, puddings flow, bats beat their wings, and the dead shamble.
 - Spells, explosions, things in flight, riding, being swallowed, and being blind, invisible or underwater.
 - A belt in clay for what can be fired and thrown: the Fire button opens it, with what is readied in its quiver, and a click fires.
 - When NetHack asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way with a thumb or a stick (`src/view/ways.js`).
@@ -345,6 +346,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   what a thing really is, and quite still between one gesture and the next.
 - `src/view/pocket.js` is how the hero picks things up: down, a hand on it, a look at it, and into the pocket. The engine says what is taken off the floor
   (`clay_pickup` in `winshim.c`), `take` in `actors.js` acts it out, and nothing waits for it: whoever walks off has it in their pocket at once.
+- `src/view/gaits.js` is how everybody gets from one square to the next, pose by pose: a hero walks with a bounce, heavy landing and swinging arms, a dog bounds, a rat scurries, a snake winds, a pudding runs out flat and heaps itself up again. `gaitFor` picks it by
+  what NetHack says of a creature and by the body it has. A step is three poses and a landing; what the clay does after that is cut short by the next step, so nobody waits for it. The hero earns their walk: a plain hop at first, legs and weight at level 10, arms at 20 and the whole of it at 30 (`learnt`). `src/view/limber.js` bends the clay for it, point by point: only people have joints in
+  their legs, so everybody else's legs, wings, coils and hems are bent there, on a copy, and given back as they were made. With reduced motion it is left out. `test/browser-gaits.js` lays the poses side by side: `await m.rows(['hero', 'jackal', 'cobra'])`.
 - `src/view/moves.js` holds the attack poses, picked by how NetHack says a creature fights (bite, claw, sting, engulf...).
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
