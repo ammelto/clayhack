@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Satchel, signOf } from '../src/game/satchel.js';
 import { rolledUp } from '../src/game/belt.js';
-import { placeAt, spotOf } from '../src/ui/carry.js';
+import { hides, placeAt, spotOf } from '../src/ui/carry.js';
 import { settings } from '../src/settings.js';
 import { props } from '../src/models/registry.js';
 import { play } from './player.mjs';
@@ -49,6 +49,11 @@ describe('the picture of the bag', () => {
   };
   it('goes on when a chest is put away that had not borrowed it', async () => { expect(await stops(true)).toBe(0); });
   it('stops when the chest had it', async () => { expect(await stops(false)).toBe(1); });
+  // The bar finds its place only after the window has changed, and the bag stood where the bar had been.
+  it('is laid out anew when there is other room above the bar, and not each time somebody looks', async () => {
+    const { Bag } = await import('../src/ui/bag.js'), room = { wide: 1180, high: 660 }; let n = 0; const bag = Object.create(Bag.prototype, { home: { value: true }, carry: { value: { room } }, draw: { value() { n++; this.within = JSON.stringify(room); } } });
+    bag.settle(); bag.settle(); expect(n).toBe(1); room.high = 640; bag.settle(); expect(n).toBe(2); bag.held = true; room.high = 600; bag.settle(); expect(n).toBe(2);
+  });
 });
 
 describe('what is carried about the screen', () => {
@@ -57,6 +62,10 @@ describe('what is carried about the screen', () => {
   it('stays in its corner in another window, and whole', () => {
     const s = spotOf(1440 - 240 - 8, 780 - 260 - 8, 240, 260, room), small = { wide: 900, high: 560 }; expect(placeAt(s, 240, 260, small)).toEqual({ left: 900 - 240 - 8, top: 560 - 260 - 8 });
     const out = spotOf(-90, 2000, 240, 260, room), at = placeAt(out, 240, 260, small); expect(at.left).toBe(8); expect(at.top).toBe(560 - 260 - 8);
+  });
+  it('gets out of the way of whoever takes aim when it lies over them, and not when it is beside them', () => {
+    const hero = { left: 700, top: 300, right: 760, bottom: 420 }, box = (left, top, right, bottom) => ({ left, top, right, bottom }); expect(hides(box(500, 340, 1000, 380), hero)).toBe(true); expect(hides(box(600, 200, 900, 500), hero)).toBe(true);
+    expect(hides(box(300, 200, 690, 500), hero)).toBe(false); expect(hides(box(500, 100, 1000, 320), hero)).toBe(false); expect(hides(box(0, 0, 0, 0), hero)).toBe(false);      // beside them, over the tip of their hat, and shut
   });
   it('opens where it always did until it has been put somewhere', () => { expect(settings.get('spots')).toEqual({}); expect(settings.get('rolled')).toBe(false); });
   it('is a good deal smaller as a rolled up belt, and fits what room there is', () => {

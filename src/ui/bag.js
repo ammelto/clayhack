@@ -52,6 +52,8 @@ export class Bag {
     if (!this.lies || this.box || !this.warm() || document.querySelector('#dialog .bag')) return; const waits = ask.kind !== 'command' && !this.answer, letters = !!this.answer; Object.assign(this.dock.dataset, { waits, letters });
     const now = JSON.stringify(this.satchel.list.map((i) => [i.key, i.text, i.look])); if (now !== this.drawn || this.view.canvas.parentNode !== this.dock) { const still = this.drawn !== null; this.drawn = now; this.draw(still); } for (const b of this.buttons.values()) b.disabled = waits;
   }
+  // The bar finds its place a little after the window has changed, and the bag stands above it.
+  settle() { if (this.home && !this.held && JSON.stringify(this.carry.room) !== this.within) this.draw(true); }
   // How big it is there, and where its top is: { unit, wide, high, top }, all in pixels.
   size(rows) { const s = this.view.shapeOf(COLS, rows), tall = s.height + s.neck + 0.7, unit = Math.min(matchMedia('(pointer: coarse)').matches ? LIES_TOUCH : LIES, (this.carry.room.high - 16) / tall); return { unit, wide: (s.width + 0.9) * unit, high: tall * unit, top: (s.neck + 0.2) * unit }; }
   // Somebody has taken hold of the big one by its cloth. It gets smaller round the hand, and where it is let go it lies.
@@ -89,7 +91,7 @@ export class Bag {
   // The same, where it lies: in a box of its own, no bigger than it is.
   lay(still) {
     if (!this.answer) this.ask = { kind: 'menu', items: this.satchel.list, how: 'one' }; Object.assign(this, { title: '', whole: true, count: '' }); const { dock, view: v } = this, p = this.packed = pack(this.ask.items, COLS, this.places, 4), s = this.size(p.rows);
-    if (!this.lie) { this.lie = el('div'); dock.setAttribute('aria-label', 'Your bag'); } this.ui = this.lie; if (v.canvas.parentNode !== dock) dock.replaceChildren(v.canvas, this.ui); dock.hidden = false; Object.assign(dock.style, { width: `${s.wide}px`, height: `${s.high}px` }); this.carry.place(s.wide, s.high); const r = dock.getBoundingClientRect();
+    if (!this.lie) { this.lie = el('div'); dock.setAttribute('aria-label', 'Your bag'); } this.ui = this.lie; if (v.canvas.parentNode !== dock) dock.replaceChildren(v.canvas, this.ui); dock.hidden = false; this.within = JSON.stringify(this.carry.room); dock.style.setProperty('--unit', `${s.unit}px`); Object.assign(dock.style, { width: `${s.wide}px`, height: `${s.high}px` }); this.carry.place(s.wide, s.high); const r = dock.getBoundingClientRect();
     v.from = { x: r.left, y: r.top }; v.fit(Math.round(s.wide), Math.round(s.high), COLS, p.rows, false, { unit: s.unit, cx: s.wide / 2, top: s.top }); v.show(p, this.hero(), still, true);
   }
   button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }
