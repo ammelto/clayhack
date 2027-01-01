@@ -73,7 +73,7 @@ export class Stage {
   get far() { return Math.max(10, this.reach || 0); }
   // The dream is there at once, or gone.
   dreaming(on) { this.spent = !on; this.gone = on ? 0 : 1; if (on) this.halt.off(); else this.halt.on(this.frame); this.waking.set(this); this.glass(); this.dirty = true; }
-  glass() { const l = lensAt(this.close); this.lens.set({ ...l, vignette: l.vignette + (TABLE.vignette - l.vignette) * this.gone }); }
+  glass() { if (this.shot) return; const l = lensAt(this.close); this.lens.set({ ...l, vignette: l.vignette + (TABLE.vignette - l.vignette) * this.gone }); }
   // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
   tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.

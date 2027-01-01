@@ -139,6 +139,7 @@ describe('what was kept before there was any of this', () => {
   });
   it('counts both of two games that end at once', async () => { browser(); const s = await fresh(), one = (was) => grown(was || begun(), game({ floors: 1 })); await Promise.all([s.movePlace(one), s.movePlace(one)]); expect(await s.loadPlace()).toMatchObject({ step: 1, score: 30 }); });
   it('tells at once which place to show, the one that is tried before the one that is kept', async () => {
+    const piece = { who: 'valkyrie', kin: {}, xl: 4, fate: 'burst', step: 4 }; browser({ place: at(4, { pieces: [piece] }) }); const mine = await fresh(), first = mine.ask(); expect(await mine.made()).toEqual([piece]); expect(await first).toBe(4); expect((await mine.all())[2].pieces).toEqual([piece]); browser(); expect(await (await fresh()).made()).toEqual([]);
     browser({ place: at(4) }); expect(await (await fresh()).ask()).toBe(4); browser({ place: at(17) }); expect(await (await fresh()).ask()).toBe(6); browser(); expect(await (await fresh()).ask()).toBe(1);
     vi.stubGlobal('location', { search: '?place=2' }); browser({ place: at(4) }); const s = await fresh(); expect(await s.ask()).toBe(2); expect((await s.all())[2]).toEqual(at(4));
   });
