@@ -49,16 +49,19 @@ export function onKept(rack, on, lost) {
 export const onTop = (rack, on, won, at = [0]) => won.forEach((p, i) => { const s = rack.tall ? bestAt(rack) : { x: at[i], y: rack.boards.at(-1), size: 0.92 }; on({ ...keptAs(p, i), ...s }, s.y); });
 // A rack with nothing round it, in the sizes of the title: how far it goes, and what is on it.
 export const standOf = (rack, things) => ({ x0: -rack.w / 2 - 1.2, x1: rack.w / 2 + 1.2, y0: 0, y1: rack.high + 3, z0: rack.z - 3, z1: rack.z + 3, things, bare: true });
+// Who has only just been made, and was set down on the bench to either side of the wide rack: [who, to the right, to the front, turned, not fired yet]. What is made out of the lump while the title loads is one of those who are about here (ui/kneading.js).
+const DOWN = [['gnome', -9, 1.9, 0.3], ['dwarf', -10.25, 1.1, 0.4, 1], ['white unicorn', -11.55, 1.7, 0.75, 1], ['cockatrice', 9.05, 1.8, -0.35], ['newt', 10.3, 2.3, -0.5]];
 // pieces: what has been made so far (game/venue.js), the oldest first.
 export function classOf(rack = RACK, pieces = []) {
   const things = [], on = (o, y) => things.push({ turn: 0, size: 1, walls: [], z: rack.z, y, ...o }), tall = !!rack.tall, { lost, won } = sorted(pieces, tall ? 5 : 6, tall ? 1 : 3), low = rack.boards[0], top = rack.boards.at(-1), letters = rack.boards[rack.name.at(-1)[0]];
   // The rack. The heroes come first, since they are what is looked at.
   on({ make: 'stand', neat: true, x: 0, w: rack.w, d: rack.d, high: rack.high, boards: rack.boards }, 0); castOn(rack, on);
   if (tall) { for (const [creature, x, turn] of [['gnome', -4.4, 0.3], ['newt', 4.4, -0.5]]) on({ creature, x, turn, size: 1.5 }, low); for (const [name, x, size] of [['cylinder', -2, 0.8], ['balls', 1.4, 0.9]]) on({ name: `class-${name}`, x, size }, low); }
+  if (!tall) for (const [creature, x, z, turn, raw] of DOWN) on({ creature, x, z: rack.z + z, turn, size: BIG, raw: !!raw }, 0);
   (tall ? [['red dragon', -4.2, 0.35, 1.2, 1], ['mumak', 4.2, -0.4, 1.15, 1]] : [['red dragon', -6.4, 0.35, 1.2, 1], ['grid bug', -4.5, 0.3, 1.2], ['floating eye', 2.7, -0.2, 1.15], ['minotaur', 4.5, -0.15, 1.15, 1], ['mumak', 6.5, -0.4, 1.15, 1]]).filter(([, x]) => tall || !(won.length && x > 2 && x < 3 || won.length > 1 && x > 4 && x < 5 || won.length > 2 && x > -5 && x < -4)).forEach(([creature, x, turn, size, raw]) => on({ creature, x, turn, size, raw: !!raw }, top));
   const card = (text, x, y, tilt, more) => on({ sign: [].concat(text).map((t, i) => ({ text: t, head: !i })), x, z: rack.z + rack.d / 2 + 0.17, tilt, ...more }, y);
   card(["YESTERDAY'S WORK", 'please let it dry'], tall ? 0 : -0.75, top + 0.2, -0.025, { w: 5, h: 1.3, big: 0.55 }); card('LOW-FIRE WARE', tall ? 3.2 : 5.2, letters - 0.42, 0.03, { w: 3.6, h: 0.66, paper: '#a9d8ea' }); card('HANDS OFF', tall ? -3.8 : -5.6, letters - 0.4, -0.04, { w: 2.4, h: 0.66 });
-  onTop(rack, on, won, [2.95, 4.95, -4.5]); onKept(rack, on, lost); return standOf(rack, things);
+  onTop(rack, on, won, [2.95, 4.95, -4.5]); onKept(rack, on, lost); const stand = standOf(rack, things); return tall ? stand : { ...stand, x0: -13, x1: 13 };
 }
 // The class round it, in the sizes of the workshop: painted blocks, with a shelf of pots, a clock and a window. Most of the wall behind the rack is bare, for the shadows of whoever comes in.
 export const roundOf = () => roomOf(6, { make: 'table' }, { x0: -12.5, x1: 12.5 }, (put) => {

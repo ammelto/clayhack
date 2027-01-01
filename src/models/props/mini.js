@@ -20,8 +20,8 @@ const clip = (F, [x, y, z], s) => {
 const POT = (F, x, z, c, open) => { F.put(CREAM, F.pot([[0, 0.125], [0.04, 0.135], [0.2, 0.135]], { x, z, wall: 0.03 }), { d: 44, shine: 0.75, paint: (_, y) => (y > 0.05 && y < 0.14 ? c : CREAM) }); if (open) F.put(c, F.disc(x, 0.145, z, 0.112, 0.022, 0.012), { d: 46, shine: 0.9 }); else F.put(c, F.drawn(F.disc(x, 0.232, z, 0.15, 0.046, 0.016), 22, 0.01, { x, z }), { d: 50, shine: 0.55 }); };
 
 // The small kiln. MOUTH: how wide and high the way in is, and how far up it begins. DEEP: how far back it goes. FRONT: where its front is. SHELF: how high the top of the shelf in it is, and how far to the front that comes. HANDLE: the middle of the handle on its door, which an iron hook holds it by (hook.js).
-// size: it is made larger than it is, so that it can be as fine as all that is seen from so close by, and has to be made so much smaller where it stands: then it is as big as a loaf of bread. y = 0 is what it stands on.
-export const KILN = { size: 0.6, w: 2.5, h: 2.5, FRONT: 1.1, MOUTH: { w: 1.36, h: 1.3, y: 0.62 }, DEEP: 1.55, SHELF: { y: 0.86, z: 1.0 }, DOOR: { w: 1.66, h: 1.6, t: 0.2 }, HANDLE: [0, 0.86, 0.5] };
+// size: it is made larger than it is, so that it can be as fine as all that is seen from so close by, and has to be made so much smaller where it stands: then it is as big as a loaf of bread. y = 0 is what it stands on. SHUT: how high up and how far to the front the door is when it is on.
+export const KILN = { size: 0.6, SHUT: [0.47, 1.105], w: 2.5, h: 2.5, FRONT: 1.1, MOUTH: { w: 1.36, h: 1.3, y: 0.62 }, DEEP: 1.55, SHELF: { y: 0.86, z: 1.0 }, DOOR: { w: 1.66, h: 1.6, t: 0.2 }, HANDLE: [0, 0.86, 0.5] };
 
 export default [
   one('brush', (F) => brush(F, [-0.6, 0.02, 0], [0.6, 0.03, 0], { colour: 0xc8503c, tip: 0x4f7fc4, d: 90 })),

@@ -14,6 +14,6 @@ const seat = (t) => t.name === 'shop-stool';
 export function together(t, u) {
   for (const [a, b] of [[t, u], [u, t]]) {
     if (a.make && a.make !== 'lamp' && (b.sign || seat(b) || b.y > a.y && (!b.make || b.make === 'board' || b.make === 'foot'))) return true;
-    if (a.statue && b.name === 'shop-shelf-bare' || a.sign && !b.make) return true; if (seat(a) && b.name === 'class-cardigan') return true;
+    if (a.statue && b.name === 'shop-shelf-bare' || a.sign && !b.make) return true; if (seat(a) && b.name === 'class-cardigan') return true; if (a.name === 'mini-kiln' && b.name === 'mini-kiln-door') return true;
   } return false;
 }
