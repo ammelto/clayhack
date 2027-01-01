@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.19 (2026-12-31)
+
+- **Open-menus:** On small screens only one of the spell book and the belt stays open, and the bag is easier to read on a phone held sideways.
+
 ## 1.8.18 (2026-12-31)
 
 - **Open-menus:** Open menus get out of the way when the hero dies, and while you aim if they lie over the hero.
