@@ -44,6 +44,9 @@ export class Dialogs {
     const quiet = !!this.again; this.again = null;
     const title = ask.title || (before?.kind === 'key' && before.query ? before.query.replace(/\s*\[[^\]]*\]\s*$/, '') : '');
     const whole = before?.kind === 'command' && this.bag.asked === 'i'; if (!quiet || !whole) this.bag.swap = null; else if (this.bag.swapping(ask, (a) => this.answer(a))) return true;
+    // It lies open already, or that is where the player wants it: then it is that one which shows it, and asks.
+    if (whole && quiet && this.bag.lies) { this.bag.fill(ask); this.send({ picks: null }); return true; }
+    if (whole && (this.bag.lies || this.bag.carry.spot)) { this.open = { keeps: this.bag, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), gone: () => this.bag.chosen() }; this.bag.choose(ask, (a) => this.answer(a)); return true; }
     this.root.className = 'open'; this.root.append(this.bag.show(ask, title, (a) => this.answer(a), { quiet, whole })); this.bag.box.focus({ preventScroll: true });
     this.open = { bag: true, key: (k) => this.bag.key(k), arrow: (n) => this.bag.arrow(n), click: () => this.bag.cancel() }; return true;
   }
@@ -90,9 +93,10 @@ export class Dialogs {
   // NetHack's list of what can be done with a thing from the sack. A drag has already said which.
   act(ask, { keys, item, hand }) {
     const it = keys?.map((k) => ask.items.find((i) => i.key === k)).find(Boolean);
-    if (it) { this.again = 'drag'; this.hand = hand; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
-    this.bag.swap = null; const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
-    const back = (a) => { if (!a.picks) this.again = 'back'; }, at = this.bag.spot;
+    const { lies } = this.bag;      // then it has not gone away, and need not come back
+    if (it) { if (!lies || this.bag.swap) this.again = 'drag'; this.hand = hand; this.send({ picks: [{ index: it.index, count: -1 }] }); return true; }
+    this.bag.swap = null; const box = el('section', 'card menu'); this.root.className = 'open'; if (this.bag.view && !lies) { this.bag.reshow(); this.root.append(this.bag.behind()); } this.root.append(box);
+    const back = (a) => { if (!a.picks && !lies) this.again = 'back'; }, at = this.bag.spot;
     this.open = this.menu(ask, box, back); if (at) this.beside(box, at); this.open.click = () => { back({}); this.answer({ picks: null }); }; box.setAttribute('aria-label', item.text); return true;
   }
   key(k) { return this.open?.key?.(k) ?? false; }

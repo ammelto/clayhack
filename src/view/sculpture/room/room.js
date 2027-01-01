@@ -6,8 +6,9 @@ import * as shelf from '../../../models/shelf.js';
 import { fired, geometry, glazed } from '../cave.js';
 import { Cutters } from '../cutters.js';
 import { PARTS } from './cut.js';
-import { furnish, modelsOf } from './furnish.js';
+import { furnishing, modelsOf } from './furnish.js';
 import { shapeOf } from './plan.js';
+import { turn } from '../../warm.js';
 import { Bench } from './tools.js';
 import { looksOf } from './types.js';
 
@@ -20,9 +21,11 @@ export class Room {
     for (const [x, y, z] of this.shape.building.lamps) { const l = new THREE.PointLight(this.looks.glow, 1.3 + plan.rich, 5.5, 1.5); l.position.set(x, y, z); this.root.add(l); }
   }
   // All of it, cut coarse, and everything in it. It is there when this is kept.
-  async start() { const specs = modelsOf(this.won, this.plan), models = {}; await Promise.all([...this.parts.map((p) => new Promise((ok) => this.want(p, 0, -1, ok))), ...[...specs].map(async ([k, s]) => { models[k] = await shelf.want(s); })]); if (this.gone) return this; this.fill(models, specs); return this; }
-  fill(models, specs) {
-    const b = (this.bench = new Bench(this.root, models)); b.specs = specs; furnish(b, this); b.bake(); this.things = new Map([...b.groups].filter(([k]) => k)); for (const g of this.things.values()) { g.updateMatrixWorld(true); g.userData.box = new THREE.Box3().setFromObject(g).applyMatrix4(M.copy(this.root.matrixWorld).invert()); }
+  async start() { const specs = modelsOf(this.won, this.plan), models = {}; await Promise.all([...this.parts.map((p) => new Promise((ok) => this.want(p, 0, -1, ok))), ...[...specs].map(async ([k, s]) => { models[k] = await shelf.want(s); })]); if (!this.gone) await this.fill(models, specs); return this; }
+  // A little at a time, as something else may be moving in the picture meanwhile.
+  async fill(models, specs) {
+    const b = (this.bench = new Bench(this.root, models)); b.specs = specs; let t = performance.now(); const slowly = async (steps) => { for (const _ of steps) if (performance.now() - t > 5) { await turn(); t = performance.now(); if (this.gone) return false; } return true; };
+    const things = new Map(), measure = function* () { for (const [k, g] of b.groups) if (k) { things.set(k, g); g.updateMatrixWorld(true); g.userData.box = new THREE.Box3().setFromObject(g).applyMatrix4(new THREE.Matrix4().copy(b.root.matrixWorld).invert()); yield; } }; if (!(await slowly(furnishing(b, this))) || !(await slowly(b.baking())) || !(await slowly(measure()))) { b.done(); return; } this.things = things;
     this.treasures = gather(this.won.treasures, [...this.things.keys()]); this.changed();
   }
   want(p, q, rank, then) {

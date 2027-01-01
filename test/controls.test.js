@@ -4,7 +4,7 @@ import { gameKey, useDigits } from '../src/ui/input.js';
 import { Keyboard, Pair } from '../src/ui/controls/keyboard.js';
 import { Gamepad } from '../src/ui/controls/gamepad.js';
 import { nearest } from '../src/ui/focus.js';
-import { DELTA, RING, asksWay, begins, hotkey, read, stepKey } from '../src/ui/controls/schemes.js';
+import { DELTA, RING, asksWay, begins, hotkey, read, stepKey, wayKeys, waysIn } from '../src/ui/controls/schemes.js';
 
 const ev = (key, more = {}) => ({ key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === ' ' ? 'Space' : key, shiftKey: /^[A-Z]$/.test(key), ctrlKey: false, altKey: false, metaKey: false, ...more });
 const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), special = ['Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Tab', 'F5', 'Shift'];
@@ -118,6 +118,10 @@ describe('a gamepad', () => {
   it('works dialogs, and what was held before one opened does not press anything in it', () => {
     const s = setup(); s.stick(0, 1); s.set(0, true); s.run(); s.mode = 'dialog'; expect(s.run(900)).toEqual([]); s.stick(0, 0); s.set(0, false); s.run(); expect(s.tap(13)).toEqual([['move', [0, 1]]]); expect(s.tap(0)).toEqual([['press']]); expect(s.tap(1)).toEqual([['cancel']]);
     s.set(15, true); expect(s.run(600).length).toBeGreaterThan(2); s.set(15, false); s.run(); s.mode = 'way'; s.run(); expect(s.tap(14)).toEqual([{ do: 'walk', step: 6 }, ['up', 6]]); s.mode = 'spot'; s.run(); s.set(12, true); s.set(15, true); expect(s.run()).toEqual([{ do: 'walk', step: 1, run: false }]);
+  });
+  it('knows which ways NetHack offers, and the key of each', () => {
+    expect(waysIn('In what direction?').ways).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); const dig = waysIn('In what direction do you want to dig? [hl> or .]'); expect(dig.ways).toEqual([2, 6]); expect(dig.more).toContain('>'); expect(dig.more).not.toContain('<');
+    expect(wayKeys('clayhack')).toEqual(['W', 'U', 'D', 'N', 'S', 'B', 'A', 'Y']); expect(new Set(wayKeys('classic')).size).toBe(8);
   });
   it('goes to the nearest button in a direction', () => {
     const box = (left, top, width = 40, height = 20) => ({ left, top, width, height, right: left + width, bottom: top + height }), at = [box(0, 0), box(50, 0), box(100, 0), box(0, 40, 200), box(60, 80)];

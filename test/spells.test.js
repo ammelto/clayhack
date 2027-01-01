@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FACE, REST, Spells, bookShape, colsFor, isChoice, rowsFor, seat, signOf, spellOf, trouble } from '../src/game/spells.js';
+import { FACE, REST, Spells, FEET, HAT, bookShape, clearOf, colsFor, isChoice, rowsFor, seat, signOf, spellOf, trouble } from '../src/game/spells.js';
 import { build, props } from '../src/models/registry.js';
 import tables from '../src/data/tables.json';
 import { CLASS_NAMES } from '../src/protocol.js';
@@ -47,6 +47,12 @@ describe('the spell book', () => {
   });
   it('gives up when NetHack will not have it', async () => {
     const { book, shown } = await cast([(b) => b.cast('force bolt'), { key: '\x1b' }], { role: 'Valkyrie' }); expect(shown).toEqual([]); expect(book.wanted).toBeNull(); expect(book.list).toEqual([]);
+  });
+  it('never lies over the hero on a phone, who stands in the middle', () => {
+    for (const tall of [580, 667, 740, 844, 932]) for (const n of [1, 12, 20, 30, 43]) {
+      const c = colsFor(n), s = bookShape(c, rowsFor(n, c)), high = (206 / s.width) * s.height, bottom = 183, at = clearOf(high, { tall, top: 8, bottom }), from = at.top ?? tall - at.bottom - at.high, to = from + at.high;
+      expect(to <= tall / 2 - HAT + 0.01 || from >= tall / 2 + FEET - 0.01).toBe(true); expect(from).toBeGreaterThanOrEqual(8); expect(to).toBeLessThanOrEqual(tall - bottom + 0.01); expect(at.high).toBeGreaterThan(high * 0.68); if (n <= 12) expect(at.high).toBeGreaterThanOrEqual(high * 0.85);
+    }
   });
   it('has room for every spell there is', () => { for (const n of [0, 1, 12, 13, 20, 21, 30, 31, 42, 43, 52]) { const c = colsFor(n), r = rowsFor(n, c), s = bookShape(c, r); expect(c * r).toBeGreaterThanOrEqual(n); expect(s.height / s.width).toBeLessThan(1.65); } });
 });

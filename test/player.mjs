@@ -4,10 +4,11 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { fileURLToPath } from 'node:url';
 
 if (workerData?.engine) {
-  const { default: createModule } = await import('../src/engine/wasm/nethack.js');
-  const { Host } = await import('../src/engine/host.js');
+  const { default: createModule } = await import(workerData.debug ? '../debug/wasm/nethack.js' : '../src/engine/wasm/nethack.js');
+  const Host = workerData.debug ? (await import('../debug/host.js')).DebugHost : (await import('../src/engine/host.js')).Host;      // debug: the engine of a debug build
   let watched = [];
   const host = new Host(createModule, (m) => { if (watched.length) { m.watched = watched; watched = []; } parentPort.postMessage(m); });
+  if (workerData.debug) { const cry = console.error; console.error = (...a) => { cry(...a); if (/Asyncify/.test(a[0])) parentPort.postMessage({ type: 'crash', error: a[0] }); }; }      // NetHack was made to draw while it slept
   // `watch` looks at every level just as it was made, all of it, which the page never does.
   parentPort.on('message', (m) => { if (m.watch) globalThis.clayCurious = (name) => watched.push((host.seen = { level: host.facts.level, name: name.trim(), style: 'main', squares: new Uint8Array(1680), items: new Uint8Array(1680), traps: [], who: [] })); host.receive(m); });
 }
@@ -16,9 +17,9 @@ if (workerData?.engine) {
 export const engine = { worker() { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } }), o = { postMessage: (m) => w.postMessage(m), terminate: () => w.terminate() }; w.on('message', (data) => o.onmessage?.({ data })); w.on('error', (e) => o.onerror?.(e)); return o; } };
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, choices, files, pages, said, seed, number, watch, timeout = 60000, onOther, onMessage } = {}) {
+export function play(decide, { options, choices, files, pages, said, seed, number, watch, ghosts, debug, timeout = 60000, onOther, onMessage, onPost } = {}) {
   return new Promise((resolve, reject) => {
-    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } });
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true, debug } });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null, watched: [], rebuilt: null };
     const end = (e) => { clearTimeout(timer); w.terminate(); e ? reject(e) : resolve(log); };
     const timer = setTimeout(() => end(new Error(`stuck after ${log.turns.length} turns; last ask ${JSON.stringify(log.turns.at(-1)?.ask)?.slice(0, 300)}`)), timeout);
@@ -33,11 +34,12 @@ export function play(decide, { options, choices, files, pages, said, seed, numbe
       for (const e of m.events || []) log.events.push(e);
       if (m.type === 'over') { log.over = m; return end(); }
       log.turns.push(m); log.asks[m.ask.kind] = (log.asks[m.ask.kind] || 0) + 1;
+      const first = onPost?.(m); if (first) w.postMessage(first);
       let a; try { a = decide(m.ask, m, log); } catch (e) { return end(e); }
       if (a === null) return end();
       w.postMessage(a.type ? a : { type: 'answer', n: m.ask.n, ...a });
     });
-    w.postMessage({ type: 'start', options, choices, files, pages, said, seed, number, watch });
+    w.postMessage({ type: 'start', options, choices, files, pages, said, seed, number, watch, ghosts });
   });
 }
 
@@ -47,7 +49,7 @@ export function wanderer(commands, rand = Math.random) {
   return (ask) => {
     switch (ask.kind) {
       case 'command': if (left-- <= 0) return null; return { key: rand() < 0.75 ? pick('hjklyubn') : rand() < 0.5 ? pick('HJKLYUBN') : pick('sssi,:o><ezr@') };
-      case 'key': return { key: ask.choices ? (/really|sure|attack/i.test(ask.query || '') ? 'n' : pick(ask.choices)) : pick('hjklyubnab\x1b') };
+      case 'key': return { key: ask.choices ? (/really|sure|attack|practice mode/i.test(ask.query || '') ? 'n' : pick(ask.choices)) : pick('hjklyubnab\x1b') };
       case 'position': return { key: '\x1b' };
       case 'line': return { text: null };
       case 'extended': return { name: null };

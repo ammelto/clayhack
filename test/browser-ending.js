@@ -7,7 +7,7 @@ export async function nap(ms) { const end = performance.now() + ms; do await tur
 async function calm() { for (let i = 0; i < 60; i++) { const ask = g().session?.ask; if (ask?.kind === 'command') return; if (ask) { g().session.answer({ key: '\x1b', text: null, picks: null, name: null }); g().dialogs.close(); } await nap(30); } }
 export async function start(options) { await d.start({ role: 'Valkyrie', race: 'human', align: 'neutral', ...options }); await calm(); }
 const opened = async () => { for (let i = 0; i < 200 && !g().finale.playing; i++) await nap(20); return !!g().finale.playing; };
-// Give up the game. Resolves when the hand is about to come.
+// Give up the game. Resolves when the tweezers are about to come.
 export async function quit() { await calm(); g().session.answer({ key: '#' }); for (let i = 0; i < 200 && g().session; i++) { const ask = g().session.ask; if (ask) { g().session.answer(ask.kind === 'extended' ? { name: 'quit' } : { key: /core/.test(ask.query) ? 'n' : 'y', picks: null }); g().dialogs.close(); } await nap(30); } return opened(); }
 // NetHack's last pages, as long as they get, with `n` of the creatures and things.
 const mon = (name, letter, color, text) => ({ who: { name, letter, color, size: 2 }, text }), obj = (name, cls, color, text) => ({ thing: { kind: 'object', name, cls, color }, text, key: 'a' });

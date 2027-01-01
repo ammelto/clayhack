@@ -12,10 +12,13 @@
     "start": "node server/serve.js",
     "test": "vitest run",
     "engine": "./engine-build.sh",
+    "debug": "debug/engine/build.sh && vite --mode debug",
+    "debug:build": "debug/engine/build.sh && vite build --mode debug",
     "release": "node scripts/check-release.mjs && vite build && node scripts/compress.mjs"
   },
   "dependencies": {
     "claymation": "1.5.0",
+    "meshoptimizer": "1.3.0",
     "three": "0.162.0"
   },
   "devDependencies": {

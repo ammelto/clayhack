@@ -1006,6 +1006,30 @@ compress_bonesfile(void)
     nh_sfconvert(fqname(gb.bones, BONESPREFIX, 0));
     nh_compress(fqname(gb.bones, BONESPREFIX, 0));
 }
+
+/* ClayHack: the file of a hero who is to be a ghost (see bones.c), which is
+   written and read just like one with bones; mode is READING or WRITING */
+NHFILE *
+clay_ghostfile(const char *name, int mode)
+{
+    const char *file = fqname(name, BONESPREFIX, 0);
+    NHFILE *nhfp = new_nhfile();
+
+    if (nhfp) {
+        nhfp->ftype = NHF_BONESFILE;
+        nhfp->mode = mode;
+        nhfp->structlevel = TRUE;
+        nhfp->fieldlevel = FALSE;
+        nhfp->addinfo = TRUE;
+        nhfp->style.deflt = TRUE;
+        nhfp->style.binary = TRUE;
+        nhfp->fnidx = historical;
+        nhfp->fpdef = (FILE *) 0;
+        nhfp->fd = (mode == WRITING) ? creat(file, FCMASK)
+                                     : open(file, O_RDONLY | O_BINARY, 0);
+    }
+    return viable_nhfile(nhfp);
+}
 #endif /* !SFCTOOL */
 
 /* ----------  END BONES FILE HANDLING ----------- */

@@ -4,6 +4,9 @@
 // No three.js and no page, so the tests can play it.
 import { hotkey } from '../ui/controls/schemes.js';
 
+// Whether somebody has just played all of a tutorial: they were at `was` in it, and are out of it now. Ours ends on its second level, and the portal on the first one only skips it. NetHack's own can be left where it ends.
+export const taken = (was, now, lessons) => /^Tutorial/.test(was || '') && !!now && !/^Tutorial/.test(now) && (lessons !== 'clayhack' || was === 'Tutorial:2');
+
 // What to press, so that no sign can say one thing and the keyboard do another.
 const key = (k) => hotkey(k, 'clayhack'), BAG = key('i'), WAIT = key('s'), FIRE = key('f'), HERE = key('\r'), SETTINGS = key('\x1b');
 
