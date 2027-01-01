@@ -5,7 +5,7 @@ import { monsters } from '../src/engine/glyphs.js';
 import { build } from '../src/models/registry.js';
 import { dent } from '../src/models/bodies/dented.js';
 import { Legs } from '../src/view/feet.js';
-import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, step } from '../src/view/gaits.js';
+import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, plain, step } from '../src/view/gaits.js';
 import { MOST, Limber, bent, measure } from '../src/view/limber.js';
 
 const of = (name, has) => gaitFor(monsters.find((m) => m.name === name), has), people = { legs: true, arms: true }, flat = (v) => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []), model = (name) => build({ kind: 'creature', name, letter: 'x', color: 7 });
@@ -27,6 +27,7 @@ describe('a gait', () => {
     }
   });
   it('is as long as the step in the game', async () => { const { readFileSync } = await import('node:fs'), last = +readFileSync(new URL('../src/view/actors.js', import.meta.url), 'utf8').match(/LAST = \{ move: ([\d.]+)/)[1]; expect(POSES / RATE).toBe(last); });
+  it('is the plain old hop for whoever asks for less motion', () => { expect(plain(1.5).y).toBeCloseTo(0.2); expect(plain(1.5, true).y).toBeCloseTo(0.03); expect(plain(0).y).toBeCloseTo(0); expect(plain(POSES)).toEqual({ s: 0.9 }); for (const u of seen) expect(Object.keys(plain(u)).every((k) => k === 'y' || k === 's')).toBe(true); });
   it('pushes off, flies, and comes down heavily, one foot after the other', () => {
     const [push, air, , land, settle] = seen.map((u) => step('walk', u, 1)); expect(push.s).toBeLessThan(1); expect(air.y).toBeGreaterThan(push.y); expect(air.s).toBeGreaterThan(1); expect(land.s).toBeLessThan(0.9); expect(settle.s).toBeGreaterThan(1);
     expect(air.feet[0][0]).toBeGreaterThan(0.1); expect(air.feet[1][0]).toBeLessThan(-0.1); expect(Math.sign(air.right[0])).toBe(-Math.sign(air.left[0])); const other = step('walk', 1.5, -1); expect(other.right[0]).toBeCloseTo(air.left[0]); expect(other.roll).toBeCloseTo(-air.roll);
@@ -55,5 +56,9 @@ describe('clay that goes along', () => {
   });
   it('knows when a blow has given the body another shape', () => { const o = model('jackal'), l = new Limber(o, false), { clay } = step('bound', 1.5); expect(l.fits(false)).toBe(true); l.pose(clay); expect(l.fits(false)).toBe(true); expect(l.fits(true)).toBe(false); l.rest(); dent(o, { at: [0.6, 0.25, 0], way: [-1, 0, 0] }); expect(l.fits(false)).toBe(false); l.end(); });
   it('bends only so many at once', () => { const o = model('acid blob'), { clay } = step('ooze', 1.5), all = Array.from({ length: MOST + 1 }, () => new Limber(o.clone(), true)); expect(all.map((l) => l.pose(clay)).filter(Boolean).length).toBe(MOST); all[0].rest(); expect(all[MOST].pose(clay)).toBe(true); for (const l of all) l.end(); expect(all[0].pose(clay)).toBe(true); all[0].end(); });
+  it('has no more clay when it is drawn out, only a longer shape', () => {
+    const B = { y0: 0, high: 1, wide: 0.4, mid: 0.1, belly: 0.1 }, e = 1e-4, o = [], f = (c, ...p) => new THREE.Vector3(...bent(c, B, ...p, o).slice(0, 3));
+    for (const gait of ['ooze', 'slither', 'bound', 'canter', 'swim']) for (const u of seen) { const c = { ...step(gait, u).clay, legs: null }; for (const p of [[0.1, 0.4, 0.2], [-0.2, 0.7, -0.1]]) { const was = f(c, ...p), [x, y, z] = [0, 1, 2].map((i) => f(c, ...p.map((v, k) => v + (k === i ? e : 0))).sub(was).divideScalar(e)); expect(Math.abs(x.dot(y.cross(z)) - 1), `${gait} ${u}`).toBeLessThan(0.02); } }
+  });
   it('swings a leg about the belly, and nothing above it', () => { const B = measure([[0, 0.3, 0, -0.1, 0, 0.2, 0.1, 0, -0.2, 0, 0.6, 0]]), o = [], c = { legs: [0.6, 0.6, -0.6, -0.6] }; expect(bent(c, B, 0.1, 0.5, 0.2, o).slice(0, 3)).toEqual([0.1, 0.5, 0.2]); expect(bent(c, B, 0.1, 0, 0.2, o)[2]).toBeGreaterThan(0.3); expect(bent(c, B, 0.1, 0, -0.2, o)[2]).toBeLessThan(-0.3); });
 });

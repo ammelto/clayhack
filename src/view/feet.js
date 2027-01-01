@@ -60,3 +60,5 @@ export function stretch(leg, from, to) {
   const k = Math.sqrt(Math.max(0.05, (to.lengthSq() - from.x * from.x - from.z * from.z) / (from.y * from.y))); leg.scale.set(1, k, 1);
   leg.quaternion.setFromUnitVectors(from.setY(from.y * k).normalize(), to.normalize());
 }
+// With reduced motion the feet are only put down: which spots they go for, `p` of the way (0 to 1) through a step: the one that leads for its new place at once, the other from halfway.
+export const stepping = (was, to, lead, p) => to.map((s) => (s.side === lead || p > 0.45 || !was ? s : was.find((o) => o.side === s.side) || s));

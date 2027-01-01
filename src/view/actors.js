@@ -12,8 +12,8 @@ import { arm, thin } from './hands.js';
 import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
 import { WAIT, inspect, partly, wayFor } from './inspect.js';
-import { Legs, planted, solesOf } from './feet.js';
-import { RATE, SETTLES, gaitFor, step as stepped } from './gaits.js';
+import { Legs, planted, solesOf, stepping } from './feet.js';
+import { RATE, SETTLES, gaitFor, plain, step as stepped } from './gaits.js';
 import { Grip, flattened, kneaded, poured } from './grip.js';
 import { startFor } from './giveway.js';
 import { Limber } from './limber.js';
@@ -319,7 +319,7 @@ export class Actors {
   // The hero's body as it was sculpted, standing up, for whoever takes it away.
   model() { const a = this.all.get(HERO), d = this.death; if (!a) return null; d?.body?.end(); a.settle(); const c = a.me?.clone() || null; if (d) { d.body = d.me = null; this.dying(a, this.now); } return c; }
   dying(a, now) {
-    const d = this.death, { calm } = this.stage; if (d.start === null) { if (d.down && !calm && now - d.since < 3 && (this.queue.length || a.acts.length || this.missiles.busy)) return; d.start = now; if (d.down) d.begun(); }
+    const d = this.death, { calm } = this.stage; if (d.start === null) { if (d.down && !calm && now - d.since < 3 && (this.queue.length || a.acts.some((k) => !k.down) || this.missiles.busy)) return; if (d.down) a.acts = a.acts.filter((k) => !k.down); d.start = now; if (d.down) d.begun(); }
     if (d.me !== a.me) { d.body?.end(); a.formed(); a.settle(); d.me = a.me; d.body = a.me && !a.who.steed ? Slump.on(a.me, { seed: a.phase }) : null; }      // whoever rides has the horse to hold them
     const t = now - d.start, p = calm ? 1 : Math.max(0, Math.min(1, t / (d.down ? FALLS : RISES))); if (!d.down && p >= 1) { this.revive(); d.next?.(); return; } if (!d.down || !a.set) d.body?.pose(d.down ? slumped(p) : raised(p), t);
     if (d.down && d.done && (calm || t >= FALLS + LIES)) { const { done } = d; d.done = null; done(); }
@@ -334,7 +334,7 @@ export class Actors {
       a.acts = a.acts.filter((k) => {
         if (k.over) return false; k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
         if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p >= 1 && !k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); }
-          const b = bent = a.goes(t * RATE); y = b.y || 0; s = b.s ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; feet = b.feet; clay = this.stage.calm ? null : b.clay; return t < LAST.move + (this.stage.calm ? 0.06 : SETTLES / RATE); }
+          const { calm } = this.stage, b = calm ? plain(t * RATE, !a.aloft && gaitOf(a.who) === 'belly') : a.goes(t * RATE); if (!calm) bent = b; y = b.y || 0; s = b.s ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; feet = b.feet; clay = b.clay; return t < LAST.move + (calm ? 0.06 : SETTLES / RATE); }
         if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; clay = null; return p < 1; }
         if (k.kind === 'throw') { const p = Math.min(1, t / THROW), b = strike(k.style, p, k.side, a.joints || {}), reach = b.reach || 0; x += k.dx * reach; z += k.dy * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'pocket') { const n = k.p.items.length, b = pocket(t, n, { free: k.p.free, up: a.aloft || !!a.who.steed || this.stage.calm, head: !!a.joints?.head }); a.facing = Math.atan2(k.p.to.x, k.p.to.z); lean = b.lean; roll = b.roll || 0; s = b.s; bent = b; return t < lasts(n); }
@@ -356,7 +356,7 @@ export class Actors {
       if (hero && this.death) this.dying(a, now); const limp = hero && !!this.death?.body, still = a.fallen || limp ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0 || set, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
       a.group.visible = !unseen && !this.hidden?.has(a.who.key);
       a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
-      a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.flex(clay); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
+      a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.flex(limp ? null : clay); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
       if (!limp) this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going, feet);
       if (hero) { this.stage.torch.position.set(x, 2.1, z + 0.9); this.ways.pose(a.to, this.way); if (this.pointed) this.ahead(a); }
     }
@@ -371,6 +371,6 @@ export class Actors {
       const { x, z } = a.spot(here), at = a.stands?.at, moved = at && Math.hypot(at.x - x, at.z - z) > 0.06, turned = Math.abs(Math.sin((a.facing - (a.stoodAt ?? a.facing)) / 2)) > 0.24;
       if (!a.stands || ((moved || turned) && a.aside === (here ? 1 : 0))) { a.next = a.plan(here, 0); a.land(this.terrain, !!moved); }
     }
-    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && a.acts.some((k) => k.grip)) a.legs.rest(); else if (a.legs && going !== null && feet) a.legs.swing(feet, a.lead); else if (a.legs && (a.next || a.stands)) a.legs.reach(a.stands || a.next, floor, a.size);
+    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && a.acts.some((k) => k.grip)) a.legs.rest(); else if (a.legs && going !== null && feet) a.legs.swing(feet, a.lead); else if (a.legs && (a.next || a.stands)) a.legs.reach(going === null || !a.next ? a.stands || a.next : stepping(a.stands, a.next, a.lead, going), floor, a.size);
   }
 }

@@ -43,6 +43,9 @@ describe('a step', () => {
     const s = set(), w = who(); s.actors.play([[{ do: 'enter', who: w }]]); s.run(0, 0.2); go(s, w, 4); const a = s.actors.all.get(HERO); s.run(0.3, 0.6); expect(a.to.x).toBe(4); expect(a.group.position.x).toBe(4); expect(a.acts.map((k) => [k.kind, !!k.down])).toEqual([['move', true]]); a.act('flinch', { dx: 0, dy: 0 }); expect(a.acts.map((k) => k.kind)).toEqual(['flinch']);
     s.run(0.7, 1.6); expect(a.acts).toEqual([]); expect(a.group.position.y).toBe(0);
   });
+  it('is a plain hop with reduced motion, with nothing turned or bent, and over as soon as before', () => {
+    const s = set(), w = who(); s.actors.stage.calm = true; s.actors.play([[{ do: 'enter', who: w }]]); s.run(0, 0.2); go(s, w, 4); const a = s.actors.all.get(HERO); let high = 0; for (let t = 0.3; t < 0.55; t += 1 / 12) { s.run(t, t); high = Math.max(high, a.group.position.y); expect([a.body.rotation.x, a.body.rotation.y, a.body.rotation.z].every((v) => Math.abs(v) < 0.05)).toBe(true); expect(a.limber).toBeFalsy(); } expect(high).toBeGreaterThan(0.1); s.run(0.6, 0.75); expect(a.acts).toEqual([]);
+  });
   it('leaves its prints also when the player is in a hurry', () => { const s = set(), w = who(); s.actors.play([[{ do: 'enter', who: w }]]); s.run(0, 0.2); for (const x of [4, 5, 6]) go(s, w, x); expect(new Set(s.memory.marks.map((m) => Math.round(m.x)))).toEqual(new Set([4, 5])); s.run(0.3, 1); expect(s.memory.marks.length).toBe(6); });
   it('leaves nothing in the air, on water, or of whoever flies', () => {
     for (const [w, takes, floating] of [[who({ moves: 'air' })], [who(), () => false], [who(), undefined, true]]) { const s = set(takes); s.actors.play([[{ do: 'gear', gear: { flags: floating ? ['floating'] : [], worn: {} } }, { do: 'enter', who: w }]].map((l) => (s.actors.stage.mood = () => {}, l))); s.run(0, 0.2); go(s, w, 4); s.run(0.3, 1.2); expect(s.memory.marks).toEqual([]); }

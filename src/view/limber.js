@@ -14,7 +14,7 @@ const HELD = /^(weapon|shield|off)$/, JOINT = /^(arm-|leg-|foot-|head|ear$|tail$
 //   flap                         wings, up or down, in radians
 //   hem                          how far what hangs down to the floor is blown forward, or trails behind
 //   ahead, wind                  how far its top is ahead of its foot, and how far it winds to the side on the way up
-//   long                         how long it is drawn out
+//   long                         how long it is drawn out. There is no more clay for it, so it gets thinner
 export function bent(c, B, x, y, z, o) {
   let pitch = 0, roll = 0, X = x, Y = y, Z = z; const h = (y - B.y0) / B.high;
   const belly = c.hip ? B.y0 + c.hip * B.high : B.belly;
@@ -25,7 +25,7 @@ export function bent(c, B, x, y, z, o) {
   if (c.row) { const w = soft(0.3, 0.85, abs(x) / B.wide), q = c.beat + z * c.waves + (x > 0 ? 0 : PI); Z += c.row * w * sin(q); Y += c.lift * w * max(0, cos(q)) * min(1, c.row * 9); }
   if (c.flap) { const from = B.wide * 0.2, d = abs(x) - from, w = d > 0 ? soft(0, 0.16, d) * soft(0.3, 0.5, h) : 0; if (w) { const t = c.flap * w, s = x > 0 ? 1 : -1; X = s * (from + d * cos(t)); Y += d * sin(t); roll = s * t; } }
   if (c.hem) { const w = max(0, 1 - h / 0.62); Z += c.hem * w * w * (1.1 - 0.5 * min(1, abs(x) / B.wide)); pitch -= (c.hem * 2 * w) / (0.62 * B.high); }
-  if (c.long) Z = B.mid + (Z - B.mid) * c.long;
+  if (c.long) { const thin = 1 / Math.sqrt(c.long); Z = B.mid + (Z - B.mid) * c.long; X *= thin; Y = B.y0 + (Y - B.y0) * thin; }
   if (c.ahead) { const w = max(0, h); Z += c.ahead * w * (0.5 + 0.5 * w); pitch += (c.ahead * (0.5 + w)) / B.high; }
   if (c.wind) { if (c.row) X += c.wind * sin((z - B.mid) * 6); else { const w = max(0, min(1, h)); X += c.wind * sin(w * PI * 1.25) * (0.4 + w); roll -= (c.wind * PI * 1.25 * cos(w * PI * 1.25) * 0.7) / B.high; } }
   o[0] = X; o[1] = Y; o[2] = Z; o[3] = pitch; o[4] = roll; return o;
