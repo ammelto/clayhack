@@ -144,7 +144,7 @@ export class Ending extends View {
   // So far off that the same part of the way always makes things smaller by as much, and it looks less at the hero, the further off it is, so that they stay where they are in the picture at first.
   look(t) {
     const out = ease(part(t, 1.55, 1.05)) * (1 - ease(part(t, SHUT + FIRE + OPEN * 0.5, 1.1))), near = this.tall / Math.max(SEEN[0], Math.min(SEEN[1], this.share || SEEN[1])) / (2 * tan), all = 5.6 * (this.wide ? 1 : 1.35), far = near * (all / near) ** out, k = (far - near) / (all - near);
-    this.out = out; this.at = { x: AWAY + mix(IN[0] + 0.07 * near, this.wide ? -0.1 : 0, k), y: BENCH + mix(IN[1] + 0.14 * near, 0.85, k), z: mix(IN[2], 0.4, k), tilt: 0.16, turn: 0.12, far }; this.goal = { ...this.at };
+    this.out = out; this.at = { x: AWAY + mix(IN[0] + (this.wide ? 0.07 : 0.03) * near, this.wide ? -0.1 : 0, k), y: BENCH + mix(IN[1] + 0.14 * near, 0.85, k), z: mix(IN[2], 0.4, k), tilt: 0.16, turn: 0.12, far }; this.goal = { ...this.at };
   }
   get small() { return this.phase === 'kiln' ? 0.8 * (1 - 0.5 * this.out) : super.small; }
   // t: how far the acting is. burnt: how long the kiln has been on the screen, which is longer if the fire had to wait.
