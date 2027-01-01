@@ -5,15 +5,13 @@ import { Carry } from './carry.js';
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
 import { asksWay } from './controls/schemes.js';
-import { about, clearRow, FIRST, fit, fitRow, isChoice, plain, rolledUp, slideOf, useless } from '../game/belt.js';
-import { settings } from '../settings.js';
+import { about, clearRow, FIRST, fit, fitRow, isChoice, plain, slideOf, useless } from '../game/belt.js';
 import { fold } from '../view/plaque.js';
 import { BeltView } from '../view/belt.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const place = (e, r) => { for (const k of ['left', 'top', 'width', 'height']) e.style[k] = `${r[k]}px`; return e; };
-const MOST = 53, SMALL = 33, TAP = 32, ELSE = 'else', QUIVER = 'quiver', BUCKLE = 'buckle', ALONE = 36, ALONE_SMALL = 29;
-// how many pixels a square is at most: as in the spell book, and on a phone. And the same when it is rolled up
+const MOST = 53, SMALL = 33, TAP = 32, ELSE = 'else', QUIVER = 'quiver';      // how many pixels a square is at most: as in the spell book, and on a phone
 
 export class BeltPanel {
   // dock is where it goes; belt is what is on it (game/belt.js); shots() is what there is to fire now; send(answer) answers NetHack while it waits for a
@@ -37,21 +35,18 @@ export class BeltPanel {
     if (!this.belt.open || !this.view) return; const waits = ask.kind !== 'command' && !this.choice, way = asksWay(ask);
     if (waits !== this.waits || way !== this.way) { this.waits = waits; this.way = way; this.dock.dataset.waits = waits; for (const b of this.buttons.values()) b.disabled = waits; this.tell(); } if (this.sign() !== this.drawn) this.draw();
   }
-  sign() { return JSON.stringify([this.rolled, this.belt.list]); }
-  // Only the quiver is out. When NetHack asks what to fire all of it has to be, for as long as that takes.
-  get rolled() { return !!settings.get('rolled') && !this.choice; }
-  roll(up) { settings.set('rolled', up); this.draw(true); }
+  sign() { return JSON.stringify(this.belt.list); }
 
   draw(fresh = false) {
-    const { rolled } = this, { readied } = this.belt, rest = rolled ? [] : this.belt.rest, v = this.view, room = this.room(), n = rest.length + 1, space = { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, s = rolled ? rolledUp(space, room.slides ? ALONE_SMALL : ALONE) : room.over != null ? clearRow(n, { ...room, tall: innerHeight }, SMALL) : (room.slides ? fitRow : fit)(n, space, room.slides ? SMALL : MOST), over = s.over ?? null; this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
-    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides', 'rolled'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px` }); if (!this.carry.place(s.width * s.unit, s.height * s.unit)) Object.assign(d, { top: over == null ? 'auto' : `${over}px`, bottom: over == null ? `${room.bottom}px` : 'auto', left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
+    const { readied, rest } = this.belt, v = this.view, room = this.room(), n = rest.length + 1, space = { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, s = room.over != null ? clearRow(n, { ...room, tall: innerHeight }, SMALL) : (room.slides ? fitRow : fit)(n, space, room.slides ? SMALL : MOST), over = s.over ?? null; this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
+    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px` }); if (!this.carry.place(s.width * s.unit, s.height * s.unit)) Object.assign(d, { top: over == null ? 'auto' : `${over}px`, bottom: over == null ? `${room.bottom}px` : 'auto', left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
     v.show(readied, rest.map((x) => ({ key: x.key, thing: x.thing, count: x.count, dull: useless(x) })), fresh); const now = document.activeElement, was = this.ui.contains(now) && now.dataset.shot; const from = fresh ? 0 : this.rail?.scrollLeft || 0; this.buttons = new Map(); this.ui.replaceChildren(); this.rail = s.slides ? this.sliding(s, n) : null;
     const wider = (r) => { const x = Math.max(0, TAP - r.width) / 2, y = Math.max(0, TAP - r.height) / 2; return { left: r.left - x, top: r.top - y, width: r.width + x * 2, height: r.height + y * 2 }; }, add = (id, at, label, key) => {
-      const b = place(el('button', 'shot'), id === BUCKLE ? wider(v.rect(at)) : v.rect(at)); b.type = 'button'; b.dataset.shot = id; b.disabled = !!this.waits; b.setAttribute('aria-label', label); if (key) b.append(paint(el('kbd', '', key))); if (rolled || id === BUCKLE) b.title = label;
+      const b = place(el('button', 'shot'), v.rect(at)); b.type = 'button'; b.dataset.shot = id; b.disabled = !!this.waits; b.setAttribute('aria-label', label); if (key) b.append(paint(el('kbd', '', key)));
       b.onpointerenter = b.onfocus = () => this.point(id); b.onpointerleave = b.onblur = () => { v.push(null); this.point(null); }; b.onpointerdown = (e) => { if (!e.button) v.push(id); }; b.onpointerup = b.onpointercancel = () => v.push(null); b.onclick = () => this.pick(id); this.buttons.set(id, b);
-      if (this.rail && id !== QUIVER && id !== BUCKLE) { b.style.left = `${parseFloat(b.style.left) - this.rail.offsetLeft}px`; b.style.top = `${parseFloat(b.style.top) - this.rail.offsetTop}px`; this.rail.append(b); } else this.ui.append(b);
+      if (this.rail && id !== QUIVER) { b.style.left = `${parseFloat(b.style.left) - this.rail.offsetLeft}px`; b.style.top = `${parseFloat(b.style.top) - this.rail.offsetTop}px`; this.rail.append(b); } else this.ui.append(b);
     };
-    if (readied) add(QUIVER, v.quiver(), `${plain(readied.text)}. ${about(readied)}`, readied.key); rest.forEach((x, i) => add(x.key, v.cell(i), `${plain(x.text)}. ${about(x)}`, x.key)); if (!rolled) add(ELSE, v.cell(rest.length), 'Everything else. Open the pouch'); else if (!readied) add(QUIVER, v.quiver(), 'Nothing readied. Roll the belt out'); add(BUCKLE, v.buckle(), settings.get('rolled') ? 'Roll the belt out' : 'Roll the belt up, to the quiver alone');
+    if (readied) add(QUIVER, v.quiver(), `${plain(readied.text)}. ${about(readied)}`, readied.key); rest.forEach((x, i) => add(x.key, v.cell(i), `${plain(x.text)}. ${about(x)}`, x.key)); add(ELSE, v.cell(rest.length), 'Everything else. Open the pouch');
     if (this.rail) this.rail.scrollLeft = from; v.slide(this.rail ? this.rail.scrollLeft / s.unit : 0);
     const shut = place(el('button', 'shut'), wider(v.rect(v.shut()))); shut.type = 'button'; shut.title = 'Put the belt away'; shut.setAttribute('aria-label', 'Put the belt away'); shut.onclick = () => this.close(); this.ui.append(shut);
     if (this.on && !this.buttons.has(this.on)) this.on = null; this.letters(); if (was) (this.buttons.get(was) || this.dock).focus({ preventScroll: true });
@@ -74,7 +69,7 @@ export class BeltPanel {
   }
 
   pick(id) {
-    if (this.waits) return; if (id === BUCKLE) { this.roll(!settings.get('rolled')); return; } const s = this.shot(id), c = this.choice; if (!s && id === QUIVER && this.rolled) { this.roll(false); return; } if (!s && id !== ELSE) return; this.bring(id); if (s) this.view.cheer(id);
+    if (this.waits) return; const s = this.shot(id), c = this.choice; if (!s && id !== ELSE) return; this.bring(id); if (s) this.view.cheer(id);
     if (c) { if (s) c.answer({ key: s.key }); else this.leave(() => this.pick(ELSE)); return; } this.send(() => (s ? this.belt.fire(this.belt.list.find((x) => x.key === s.key) || s) : this.belt.other()));
   }
   // While NetHack asks, every key is an answer: other things in the pack have letters too, and ? lists them all.

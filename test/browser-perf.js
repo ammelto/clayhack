@@ -18,7 +18,7 @@
 //   begin    the first two pictures of a game still take 170 ms; 14 to 12 ms a frame after that
 //   title    built, not from the dev server: all there after 2.2 seconds on a first visit where it was 2.9, and 0.6 to 0.9 on the next
 // With the sculptors begun first (src/start.js), built, over a line of 50 Mbit: the title is there after 1.5 to 2.0 seconds on the first visit, and 0.6 to 0.9 on the next, where the figures came one by one until 2.2 and 1.0.
-// Since then none of it is shown before all of it is there (src/ui/kneading.js, and test/browser-title.js to watch it). Built, in Chromium without a window, M2 Max with nothing else running, until the cloth is gone: first visit at 50 Mbit 2.8 s (1.9 to 2.2 before), at 4 Mbit 5.3 (4.5 to 5.0), next visit 1.2 to 1.4 (0.7 to 0.8).
+// Since then none of it is shown before all of it is there (src/ui/kneading.js, and test/browser-title.js to watch it). Built, in Chromium without a window, M2 Max with nothing else running, until the title is uncovered: first visit at 50 Mbit 3.2 to 3.3 s (1.9 to 2.2 before), at 4 Mbit 6.1 (4.5 to 5.0; 0.4 of it are the pictures of the clay), next visit 2.3 (0.7 to 0.8). About a second of each is the model being finished and looked at, and the lights coming up.
 // If a small picture takes 60 ms all of a sudden, something else is using the card: measure again.
 import * as d from './browser-debug.js';
 import * as h from './browser-ending.js';

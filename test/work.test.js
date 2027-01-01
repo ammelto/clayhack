@@ -4,7 +4,7 @@ import { build } from '../src/models/registry.js';
 import { clayOf } from '../src/models/bodies/dented.js';
 import { Grip, still } from '../src/view/grip.js';
 import { Steps, TURNED, Turned, becomes, kneaded, patted } from '../src/view/work.js';
-import { OPEN, WORKED } from '../src/ui/bench/places.js';
+import { OPEN, SHOWN, WORKED } from '../src/ui/bench/places.js';
 
 const shapes = (o) => clayOf(o).map((p) => p.o.geometry), box = (o) => new THREE.Box3().setFromObject(o, true), T = (n) => n / 12;
 // How much room a closed shape takes up, which is how much clay it is.
@@ -23,8 +23,8 @@ describe('a sack on the bench that is pulled open', () => {
     const a = clay(shut), { root, t } = work(); expect(clay(open) / a).toBeGreaterThan(0.75); expect(clay(open) / a).toBeLessThan(1.25); t.at(0); t.go(true, 0);
     for (let n = 0; n < TURNED; n++) { t.at(T(n)); const c = clay(root) / a; expect(c, `pose ${n}`).toBeGreaterThan(0.65); expect(c, `pose ${n}`).toBeLessThan(1.35); }
   });
-  it('has nearly the same outline where the one is put down for the other', () => {
-    const a = shut.clone(), b = open.clone(), g = [a, b].map((m) => Grip.on(m, { land: 'menu' })); becomes(...g, WORKED.bag.mouth); g[0].pose({ ...still, raw: 0.5, dull: 0 }); g[1].pose({ ...still, raw: 0.5, dull: 0 }); const A = box(a), B = box(b); for (const k of ['x', 'y']) { expect(Math.abs(A.min[k] - B.min[k])).toBeLessThan(0.12); expect(Math.abs(A.max[k] - B.max[k])).toBeLessThan(0.12); } for (const q of g) q.end();
+  it.each([0, 1, 2, 3, 4, 5])('has nearly the same outline where the one is put down for the other, at burden %i', (stage) => {
+    const [a, b] = SHOWN.bag({ stage }).map((s) => build({ kind: 'prop', ...s })), g = [a, b].map((m) => Grip.on(m, { land: 'menu' })); becomes(...g, WORKED.bag.mouth); g[0].pose({ ...still, raw: 0.5, dull: 0 }); g[1].pose({ ...still, raw: 0.5, dull: 0 }); const A = box(a), B = box(b); for (const k of ['x', 'y']) { expect(Math.abs(A.min[k] - B.min[k])).toBeLessThan(0.12); expect(Math.abs(A.max[k] - B.max[k])).toBeLessThan(0.12); } for (const q of g) q.end();
   });
   it('is the very clay of its kind again when it is over, both ways', () => {
     const { root, t } = work(), is = (m) => { const now = shapes(root), all = shapes(m); expect(root.children).toHaveLength(1); expect(now).toHaveLength(all.length); now.forEach((g, i) => expect(g).toBe(all[i])); };
@@ -34,8 +34,8 @@ describe('a sack on the bench that is pulled open', () => {
   it('takes nobody else’s place', () => { const { t } = work(); t.go(true, 0); t.at(0); const all = Array.from({ length: 6 }, () => Grip.on(shut.clone())); expect(all.every(Boolean)).toBe(true); for (const g of all) g.end(); t.end(); });
 });
 
-// The arrow and the quiver, the book that is shut and the one that is open.
-describe.each([['fire', 'carried-arrow'], ['cast', 'carried-book']])('the icon for %s, which is kneaded into something else', (id, name) => {
+// The book that is shut and the one that is open.
+describe.each([['cast', 'carried-book']])('the icon for %s, which is kneaded into something else', (id, name) => {
   const of = (n) => build({ kind: 'prop', name: n }); let shut, open; beforeAll(() => { shut = of(name); open = of(OPEN[id]); });
   it('is the same lump where the one is put down for the other, in shape and in colour', () => {
     const { knead, flat } = WORKED[id], a = shut.clone(), b = open.clone(), g = [a, b].map((m) => Grip.on(m, { land: 'menu', colour: knead })); (flat ? patted : kneaded)(...g); for (const q of g) q.pose({ ...still, raw: 1 });

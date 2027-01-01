@@ -35,7 +35,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
-- The bag, the spell book and the belt can be carried to wherever they are least in the way, and stay open there while you play. Their things on the bar show which of them are open.
+- The bag, the spell book and the belt can be carried to wherever they are least in the way, and stay open there while you play. Their things on the bar show which of them are open, and the quiver there what is readied and how much of it is left.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
 - Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right up to the hero.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
@@ -82,7 +82,13 @@ The Fire button puts your belt on the screen, and takes it away again. The quive
 ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The pouch at the end opens on everything else you carry: click a thing, or press its
 letter, to toss it. Gold goes all at once, unless you type how many first. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
-On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver. Click its buckle to roll it up, to the quiver alone: a click on that fires, and another on the buckle rolls it out again.
+On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
+
+The button itself is the quiver of that belt, made small, and shows what is readied without the belt: the heads, feathers or hilts of that very kind stick out of it, fewer of them as they run low, and how many there are is cut into the slip of clay on it. With nothing readied it has the gold star there. On a phone it stands beside
+the bag for as long as something is readied or the belt is open. While the belt is open its mouth is wide and they are fanned out.
+
+Two more of them show how you are. The Kick button is the boot you wear, or a bare foot: low, high, of iron, or with a toe that turns up for all the magic ones, which look alike, as NetHack does not say which they are. The sack on the
+Bag button hangs slack, and fills out, sags and bulges with every step of your burden, from Burdened to Overloaded.
 
 With a mouse or on a tablet, drag the belt, the spell book or the bag to wherever you want it. Take the bag by its cloth: it gets smaller, and stays open where you let go, while you go about. Click or drag things in it as always; Esc, its bow or the Bag button
 puts it away. They open where you left them, in the next game too. Let go over the bar to put one away, and it opens where it used to after that.
@@ -129,7 +135,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   necks in `src/models/props/box.js`; which of them is shown goes by what NetHack calls the thing, so a bag stays a bag until it is identified.
 - `src/ui/belt.js` is the belt. NetHack has no menu for it, so `clay_shots()` in `winshim.c` tells what could be fired whenever it waits for a command (`shots` in
   `src/protocol.js`). `src/game/belt.js` fires with NetHack's own `#fire`, `#quiver` and `#throw`, and works out how the belt is laid out; `src/view/belt.js` draws it,
-  only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`.
+  only when something on it moves. Its parts, and the missiles that had no shape of their own, are in `src/models/props/belt.js`. The quiver on the bar is in `src/models/props/quiver.js`, the boots there in `feet.js` and the sack in `carried.js`.
 - `src/ui/pouch.js` is the pouch at the end of the belt: all that can be thrown but is not on the belt or worn. It is NetHack's own list for `#throw`, which `src/game/belt.js` asks for
   and sorts out, and `src/view/box.js` draws it like an open bag, with everything lying as it fell.
 - `src/ui/pile.js` is what lies at the hero's feet, on a copy of their tile that `src/view/pile.js` slides in at the side; the camera stays where it is. The tile is made
@@ -361,7 +367,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
-  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models. The title's are begun before the game has even been fetched: `src/start.js` is the first thing that runs, and `early.js` hires the workers for it. Until all of the title is there, and not a piece sooner, one sees a lump of clay that is thrown into a pot (`src/ui/kneading.js`), as far as the title has got. Then the pot is lifted out, and the cloth behind it is pulled up off the shelf. The lump is part of `index.html`, so it is there before anything else.
+  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models. The title's are begun before the game has even been fetched: `src/start.js` is the first thing that runs, and `early.js` hires the workers for it. Until all of the title is there, and not a piece sooner, one sees a table of the class by lamplight, where a lump of clay is made into one of a dozen of the title's creatures, another one every time (`src/ui/kneading.js`), as far as the title has got. Then the lights come up on the title, where that dragon stands on top of the rack. The table with the lump is put into `index.html` itself (`server/ahead.js`), so it is there before anything else.
   A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
   dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
   What somebody waits for is made before what is only made ahead of time.
@@ -409,7 +415,7 @@ pictures of the real clay in `server/art`: the building of each class at every s
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed.
+A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed. Another address it prints makes the pictures of the lump that becomes a dragon, a newt and ten others (`scripts/first-clay.js`): `src/ui/first.webp` and the sheets in `src/ui/kneading/`. Any creature can be added to its list: it is roughed out of the lump by itself (`scripts/roughed.js`).
 
 After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them, `?only=heroes,statues` those that show a hero or a creature, and `?only=halls&who=wizard,knight` only those of some classes. There are pictures of each hero early, midway and late, and a card takes the one for the level they got to.
 
@@ -430,6 +436,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `test/browser-box.js` opens containers in one: `await b.chest()`, `await b.chest('ice box')` or `await b.sack()`, with things in them.
 - `test/browser-pile.js` does so for piles, shops and things to read: `await p.pile(['3 potions of healing', 'chest'])`, `await p.shop()`, `await p.grave()`, `await p.dust('Elbereth')`.
 - `test/browser-belt.js` opens the belt in one: `await b.start(); await b.get('9 darts')`, then `b.click('quiver', 'l')`, or `b.fake(14)` to see a full belt.
+- `test/browser-work.js` lays the icons on the bar over the page: `await w.icons('bag', [[{ stage: 3 }], [{ stage: 3 }, true]])` in the states you name, and `poses()` as they change from one to another.
 - `test/browser-spells.js` opens the spell book in one: `await s.start(); await s.learn('fireball', 'sleep')`, or `s.fake(41)` to see a full book.
 - `test/browser-death.js` has the hero die, and `film()` lays a row of small pictures of it over the page. `test/browser-ways.js` starts a game that asks for a direction.
 - `test/browser-ending.js` ends such a game: `await h.start(); await h.tour('2', '3'); await h.quit()`, or `await h.shown('died', { xl: 4 })`, `'escaped'` or `'ascended'` for an ending with everything in it. The peel, the tweezers and the hook by themselves are in `gallery.html?show=tools`.

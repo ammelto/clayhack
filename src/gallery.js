@@ -1,12 +1,15 @@
 // Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | own (&only=mines,crypt&game=7) | lots | tools | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
 // ?show=fired has creatures next to what the sculptor really made of them, at both sizes. &who=newt,gnome
+// ?show=boots is the Kick button's foot in all there is, and ?show=sacks the Bag button's sack at every burden, shut and then open.
+// ?show=quiver is the Fire button's quiver with every kind in it, from none of them to all that fit, shut and then open.
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
 // ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
 // ?show=surfaces has the same shapes in the styles of several heroes, a row for each: &by=none,tourist,monk,valkyrie (or all)&who=…&stand=hut-red. &grey=1 is all in one grey, &near=2 closer, &side=3 three of them side by side, &back=1 from behind.
 // &apart=1.1 puts the rows closer together and looks down on them as the game does; &only=blades is only the objects in that file.
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one, and ?show=held everything there is to wield.
+import { KINDS, MOST } from './models/props/quiver.js';
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
 import { MARKS } from './models/bodies/marks.js';
@@ -64,6 +67,9 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'own' ? (q.get('only') || 'mines,cellar,garden,crypt').split(',').flatMap((kind) => ROLES.map((role) => ({ kind: 'scenery', name: nameOf(kind, +(q.get('game') || 1), role) })))
   : show === 'scenery' ? scenery.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'lots' ? lotsOf((q.get('kind') || 'mines').split(','))
+  : show === 'sacks' ? ['carried-sack', 'carried-sack-open'].flatMap((name) => Array.from({ length: 6 }, (_, cols) => ({ kind: 'prop', name, cols, label: `${cols}` })))
+  : show === 'boots' ? ['', 'low', 'high', 'iron', 'magic'].map((by) => ({ kind: 'prop', name: 'carried-boots', by, label: by || 'bare' }))
+  : show === 'quiver' ? Object.keys(KINDS).filter((k) => new RegExp(q.get('only') || '.').test(k)).flatMap((by) => [1, 2].flatMap((rows) => Array.from({ length: MOST + 1 }, (_, cols) => ({ kind: 'prop', name: 'carried-quiver', by, cols, rows, label: `${by} ${cols}` }))))
   : show === 'class' ? props.filter((d) => new RegExp(q.get('only') || '^class-').test(d.name)).map((d) => ({ kind: 'prop', name: d.name }))
   // ?show=props&only=^belt: things that hang and are looked at from the front, each as big as its place.
   : show === 'props' ? props.filter((d) => new RegExp(q.get('only') || '.').test(d.name)).map((d) => ({ kind: 'prop', name: d.name, cols: +q.get('wide') || 5, rows: +q.get('high') || 3, front: true }))
@@ -75,7 +81,7 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'fixtures' ? WAYS.flatMap((form) => (q.get('syms') || 'S_fountain,S_altar,S_throne,S_grave,S_tree').split(',').map((sym) => ({ kind: 'terrain', sym, color: 0x4a72c4, form, name: `${form.split('/')[0]} ${sym}` })))
   : show === 'terrain' ? terrain.map((d) => ({ kind: 'terrain', sym: first(d.sym), color: 1, name: first(d.sym) }))
   : creatures.map((d) => ({ kind: 'creature', name: first(d.name), letter: '?', color: 7 }));
-const from = +q.get('from') || 0, front = show === 'props', specs = all.slice(from, from + (+q.get('n') || 999));
+const from = +q.get('from') || 0, front = /^(props|quiver|sacks|boots)$/.test(show), specs = all.slice(from, from + (+q.get('n') || 999));
 const cols = +q.get('cols') || (show === 'surfaces' && specs.length) || Math.ceil(Math.sqrt(specs.length * 1.9)), rows = Math.ceil(specs.length / cols);
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: show === 'surfaces' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
 scene.background = new THREE.Color(0x3a3046); const set = claySet(scene, { light: 'studio', size: Math.max(6, cols * 1.3), backdrop: 0x8f82b0, shadowSize: Math.max(cols, rows * 1.5) }); setupRenderer(r, set);

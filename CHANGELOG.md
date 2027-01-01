@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.10.44 (2027-01-01)
+
+- **Questions:** Every time the title loads, another of twelve creatures is made from the lump of clay, and it is always finished before the lights come up.
+
+## 1.10.43 (2027-01-01)
+
+- **Open-menus:** The quiver on the Fire button is the same one as on your belt, and shows a gold star when nothing is readied.
+
+## 1.10.42 (2027-01-01)
+
+- **Open-menus:** The Fire button is a quiver that shows what you have readied and how much of it is left.
+- **Open-menus:** The Kick button shows the boots you wear, and the sack on the Bag button fills out as you get more burdened.
+
+## 1.10.40 (2027-01-01)
+
+- **Questions:** While the title loads, a lump of clay is made into the dragon on its top shelf, by lamplight, and then the lights of the class come up.
+
 ## 1.10.39 (2027-01-01)
 
 - **Process:** When you find a room, its houses go up first, then the trees, and the flowers once the houses stand.

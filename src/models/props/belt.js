@@ -5,6 +5,7 @@
 import { LOOP, beltShape, sag } from '../../game/belt.js';
 import { sized } from '../form/prop.js';
 const { PI, abs, cos, hypot, max, round, sin } = Math, LEATHER = 0x8f5a3c, DARK = 0x5e4036, INSIDE = 0x35231d, SUEDE = 0xc9a57c, THREAD = 0xf3e2b8, GOLD = 0xe9b040, STEEL = 0xcfd6e0, WOOD = 0xb07848, CREAM = 0xf6ead0, RED = 0xd1483f, METAL = { shine: 0.55 };
+export const HIDE = { LEATHER, DARK, INSIDE, GOLD };      // the icon for it on the bench is of the same (quiver.js)
 const made = sized(2.4), one = (name, make) => made(name, make, { hung: true });
 // Stitches along some lines, each a little roll of clay with its ends pressed in.
 const sew = (F, lines, { gap = 0.3, z = 0.1, long = 0.075, r = 0.042 } = {}) => F.copies(THREAD, F.coil([[-long, 0, -0.02], [0, 0, 0.012], [long, 0, -0.02]], r), lines.flatMap(([[ax, ay], [bx, by]]) => { const n = max(1, round(hypot(bx - ax, by - ay) / gap)), a = Math.atan2(by - ay, bx - ax); return F.many(n, (i) => { const t = (i + 0.5) / n; return [[ax + (bx - ax) * t, ay + (by - ay) * t, z, a]]; }); }));
