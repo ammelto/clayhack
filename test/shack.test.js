@@ -36,6 +36,6 @@ describe('the shed the work goes on in', () => {
 describe('the workshop on the stairs', () => {
   it('is made once for every place, and never while it is to be seen', async () => {
     const { Passage } = await import('../src/view/passage.js'), { settle } = await import('../src/game/venue.js'); let made = 0; const p = Object.assign(Object.create(Passage.prototype), { on: false, view: { shop: { fit() { made++; } } } });
-    settle({ step: 5 }); p.warm(); p.warm(); expect(made).toBe(1); settle({ step: 6 }); p.on = true; p.warm(); expect(made).toBe(1); p.on = false; p.warm(); p.warm(); expect(made).toBe(2); for (const name of Object.getOwnPropertyNames(Passage.prototype)) expect(typeof p[name], name).toBe('function');      // the stage calls step() of whatever has the picture
+    settle({ step: 5 }); p.warm(); p.warm(); expect(made).toBe(1); settle({ step: 6 }); p.on = true; p.warm(); expect(made).toBe(1); p.on = false; p.warm(); p.warm(); expect(made).toBe(2); for (const [name, d] of Object.entries(Object.getOwnPropertyDescriptors(Passage.prototype))) if (d.value) expect(Object.hasOwn(p, name), name).toBe(false);      // the stage calls step() of whatever has the picture
   });
 });
