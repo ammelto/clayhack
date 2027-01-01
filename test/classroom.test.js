@@ -16,11 +16,11 @@ const eyeOf = ({ x, y, z, yaw, tilt, far }) => new THREE.Vector3(x + Math.sin(ya
 
 describe('the clay class', () => {
   for (const kind of ['wide', 'tall']) it(`has every hero there is to be on the ${kind} rack, in the order of the form, each at a place of its own`, () => {
-    const { rack, room } = racks[kind], seat = (n) => C.seatOf(n, rack); ROLES.forEach((role, n) => { const s = seat(n), h = room.things.filter((t) => t.hero === n); expect(h.length, role.model).toBe(1); expect([h[0].creature, h[0].x, h[0].y, h[0].z]).toEqual([role.model, s.x, s.y, s.z]); expect(rack.cast.map((i) => rack.boards[i])).toContain(s.y); if (n && seat(n - 1).row === s.row) expect(s.x).toBeGreaterThan(seat(n - 1).x); });
+    const { rack, room } = racks[kind], seat = (n) => C.seatOf(n, rack); ROLES.forEach((role, n) => { const s = seat(n), h = room.things.filter((t) => t.hero === n); expect(h.length, role.model).toBe(1); expect([h[0].creature, h[0].x, h[0].y, h[0].z]).toEqual([role.model, s.x, s.y, s.z]); expect(rack.cast.map((i) => rack.boards[i] + C.FOOT.high)).toContain(s.y); expect(room.things.some((t) => t.make === 'foot' && t.x === s.x && t.z === s.z && Math.abs(t.y + t.high - s.y) < 1e-9), role.model).toBe(true); if (n && seat(n - 1).row === s.row) expect(s.x).toBeGreaterThan(seat(n - 1).x); });
     expect(new Set(ROLES.map((_, n) => { const s = seat(n); return `${s.x} ${s.y}`; })).size).toBe(ROLES.length);
   });
   for (const kind of ['wide', 'tall']) it(`keeps every hero on its board of the ${kind} rack, between those above and below`, () => {
-    const { all } = racks[kind], { boards, z, d, w } = racks[kind].rack; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.indexOf(t.y) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
+    const { all } = racks[kind], { boards, z, d, w } = racks[kind].rack; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.findIndex((y) => Math.abs(y + C.FOOT.high - t.y) < 1e-9) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
   });
   it('has a model for all of it', () => { for (const { room } of Object.values(racks)) for (const t of room.things) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
   for (const kind of ['wide', 'tall']) it(`has room for all of it, with the ${kind} rack`, () => {

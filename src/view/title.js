@@ -19,7 +19,8 @@ import { plaque, wipe } from './plaque.js';
 import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
-import { CLASS, placeAt, shown } from './shed.js';
+import { sorted } from './kept.js';
+import { CLASS, placeAt } from './shed.js';
 import { piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
 
@@ -42,7 +43,7 @@ export class TitleSet {
   // What there is at this step in a picture of this shape (placeAt in shed.js).
   where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect, this.made); }
   // What tells one such place from another, whatever the shape of the picture.
-  get like() { return this.home < CLASS ? `${this.home} ${JSON.stringify(shown(this.made))}` : `${CLASS}`; }
+  get like() { return `${Math.min(this.home ?? CLASS, CLASS)} ${JSON.stringify(sorted(this.made, 6, 3))}`; }
   // Put everything where it belongs, once for a wide picture and once for a tall one (rackFor), and show the one that suits this window. The rack comes first, since that is what is looked at first.
   // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js). Then it stays like that, whatever the window is.
   furnish(room = null, y = null) {
@@ -99,8 +100,9 @@ export class TitleSet {
     const a = this.stage.camera.aspect, { rack } = this.where(a), tall = !!rack.tall, shed = !!rack.shed, { boards, cast } = rack;
     if (n === 'kiln') { const { x, y, z, w, h } = this.face.frame, small = Math.min(innerWidth, innerHeight) < 560; return { x, y: y + (small ? 0 : 0.25), z, yaw: -0.13, tilt: 0.045, lens: LENS, far: Math.max(h / (2 * LENS * (small ? 0.88 : 0.68)), w / (2 * LENS * a * (small ? 0.93 : 0.6))) }; }
     // The rack, or the boards with the heroes: as big as fits in what the buttons leave free. What is left over goes to what stands on top of the rack first, and then to what is under them.
-    if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[cast.at(-1)] - 0.35, hi: boards[rack.sign] + (shed ? 4.7 : 3.3), up: shed ? 1.5 : 2.9, down: 4 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: shed ? 13 : 15.4 });
-    if (n === null) { const far = Math.max(shed ? 31.5 : 29, 8.6 / (LENS * a) + 2.5); return { x: 0, y: mix(7.7, 6.9, Math.min(1, (far - 29) / 40)) - (shed ? 0.75 : 0), z: RACK.z, yaw: 0, tilt: 0.075, far, lens: LENS }; }
+    if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[rack.kept] - 0.45, hi: boards[rack.sign] + (shed ? 4.7 : 3.2), up: shed ? 1.5 : 2.9, down: 2.2 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: shed ? 13 : 15.4 });
+    // Otherwise there is enough to either side for the first of the finished games: those on the whoops shelf of the class, and those by the door of the shed.
+    if (n === null) { const far = Math.max(shed ? 31.5 : 29, 11.3 / (LENS * a)); return { x: 0, y: mix(7.7, 6.9, Math.min(1, (far - 29) / 40)) - (shed ? 0.75 : 0), z: RACK.z, yaw: 0, tilt: 0.075, far, lens: LENS }; }
     // On a small screen the hero gets all that the options leave free, through a wider lens. The camera keeps to the middle, away from the tables.
     const s = seatOf(n, rack), yaw = -s.x * 0.028; if (this.small || tall) return { ...this.fit({ w: 1.75, lo: s.y - 0.2, hi: s.y + 2.3, lens: NEAR, least: CLOSEST }), x: s.x, z: s.z, yaw, tilt: 0.12 };
     return { x: s.x, y: s.y + 0.95, z: s.z, yaw, tilt: 0.1, far: Math.max(9.4, 7.6 / Math.max(0.55, a * 0.56)), lens: LENS };
@@ -116,8 +118,8 @@ export class TitleSet {
   spot(n) {
     const pet = typeof n === 'string', s = pet ? petAt(n, this.now.rack) : seatOf(n, this.now.rack), wide = pet ? 1.04 : 2.05, tall = pet ? 1.1 : 2.25, { camera, renderer: { domElement: e } } = this.stage, on = (x, y) => { const p = new THREE.Vector3(X + x, y, s.z + 0.6).project(camera); return [((p.x + 1) / 2) * e.clientWidth, ((1 - p.y) / 2) * e.clientHeight]; }, [x, y] = on(s.x, s.y), [x1] = on(s.x + wide, s.y), [, y1] = on(s.x, s.y + tall); return { x, y, w: x1 - x, h: y - y1 };
   }
-  // How far down the page the edge of a board is, which a card can be hung from: 0 is the last one with heroes on it, 1 the one below. That is while the camera looks at all of the rack.
-  edge(n) { return this.front(0, n, this.rest)[1]; }
+  // How far down the page the edge of a board is, which a card can be hung from: 0 is the last one with heroes on it, or on the tall rack the one with the finished games below that, and 1 is the next one down. That is while the camera looks at all of the rack.
+  edge(n) { return this.front(0, n + (this.now.rack.tall ? 1 : 0), this.rest)[1]; }
   get rest() { const c = (this.eye ||= new THREE.PerspectiveCamera()); c.copy(this.stage.camera, false); this.aim(c, this.view(null)); return c; }
   front(x, n, camera) { const { rack } = this.now, e = this.stage.renderer.domElement, p = new THREE.Vector3(X + x, rack.boards[rack.cast.at(-1) - n] - 0.08, rack.z + rack.d / 2 + 0.17).project(camera); return [((p.x + 1) / 2) * e.clientWidth, ((1 - p.y) / 2) * e.clientHeight]; }
   // What there is to choose is on cards that hang on the front of the rack, in the room like all the rest of it, so that a table covers them where it would. list: [{ x, y, w, h, tilt, paper, lines: [{ text, y, size, long, bold }] }],
