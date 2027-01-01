@@ -1,6 +1,7 @@
 // The title: yesterday's work on the rack of the clay class (classroom.js), drying, with the name of the game over all the heroes there are to be. When it is time to choose who
 // to be, the camera comes nearer and goes along the boards from one to the next. Each was made by its own sculptor, and has their surface (models/form/finish.js). They are clay here, and stand still: they come alive when they are played. It is early in the morning (game/clock.js),
 // and the class is coming in. The people themselves are never seen: only their shadows on the wall (shadows.js), as they walk past the window and get ready for the day. Nobody touches anything on the rack yet.
+// Before the class there is a shed (shed.js), where only one person works: `home` says which of the two it is, and how far the shed has got. Nobody comes in there, so there are no shadows, and its light is that of one bulb.
 // The room stands off to the side of the dungeon, on the stage of the game (stage.js), which lends its camera and its lamps (`shot`).
 import * as THREE from 'three';
 import { clay } from 'claymation/kit';
@@ -12,12 +13,13 @@ import * as shelf from '../models/shelf.js';
 import { KilnFace } from './kiln.js';
 import { Room } from './room.js';
 import { STILL, narrowOf } from './arrivals.js';
-import { RACK, TALL, classOf, lettersOf, petAt, rackFor, seatOf } from './classroom.js';
+import { RACK, classOf, lettersOf, petAt, seatOf } from './classroom.js';
 import { daylight, paned } from './daylight.js';
 import { plaque, wipe } from './plaque.js';
 import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
+import { CLASS, placeAt } from './shed.js';
 import { tint } from './tint.js';
 
 const X = -160, STUCK = 15;      // STUCK: for how long nothing more of the class may come, in seconds, before it is shown with what there is
@@ -28,20 +30,23 @@ const NEAR = 0.4, CLOSEST = 5;      // the lens for a hero close by where there 
 const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
 
+const asked = import.meta.env?.DEV && globalThis.location ? +new URLSearchParams(location.search).get('place') || CLASS : CLASS;      // ?place=1 to 6, for trying them
 const wants = (seat) => (seat === null || seat === 'kiln' ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
-    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
+    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: () => asked, home: asked, since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
     this.up = new Promise((ok) => { this.rise = ok; });      // once all of it has been seen, or whoever is here has gone on
     this.root = new THREE.Group(); this.root.position.x = X; this.root.visible = false; stage.scene.add(this.root); this.shadows = new Shadows(this.root, SUN); this.sun = new THREE.Vector3(...SUN).normalize(); this.face = new KilnFace(this);
     stage.onPose.push((t) => { if (this.on) this.pose(t); });      // dry: see stage.js
   }
+  // What there is at this step in a picture of this shape (placeAt in shed.js).
+  where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect); }
   // Put everything where it belongs, once for a wide picture and once for a tall one (rackFor), and show the one that suits this window. The rack comes first, since that is what is looked at first.
   // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js). Then it stays like that, whatever the window is.
   furnish(room = null, y = null) {
-    if (this.fixed) return; this.fixed = !!room; const rack = room ? RACK : rackFor(this.stage.camera.aspect); if (this.now?.rack === rack) return; let k = this.kept.get(rack); const fresh = !k;
-    if (fresh) { k = { rack, g: new THREE.Group(), set: new Room(() => { this.stage.dirty = true; }), heroes: ROLES.map(() => ({ o: null })), letters: 0 }; this.kept.set(rack, k); k.g.add(k.set.g); this.root.add(k.g); k.set.u.uHome.value.makeTranslation(-X, 0, 0); }
-    if (this.now) this.now.g.visible = false; this.now = k; k.g.visible = true; this.set = k.set; this.heroes = k.heroes; this.stage.stale = true; if (this.on) this.stage.lens.set(rack === TALL ? SHARP : SOFT); if (fresh) this.fill(k, room || classOf(rack), y); if (this.kin) this.remake(...this.kin);
+    if (this.fixed) return; this.fixed = !!room; const at = room ? placeAt(CLASS, 2) : this.where(), { rack, step, kiln, light } = at, key = `${step} ${!!rack.tall}`; if (this.now?.key === key) return; let k = this.kept.get(key); const fresh = !k;
+    if (fresh) { k = { key, rack, step, kiln, light, g: new THREE.Group(), set: new Room(() => { this.stage.dirty = true; }), heroes: ROLES.map(() => ({ o: null })), letters: 0 }; this.kept.set(key, k); k.g.add(k.set.g); this.root.add(k.g); k.set.u.uHome.value.makeTranslation(-X, 0, 0); }
+    if (this.now) this.now.g.visible = false; this.now = k; k.g.visible = true; this.set = k.set; this.heroes = k.heroes; this.stage.stale = true; this.shadows.g.visible = step === CLASS; this.face.stand(); if (this.on) this.stage.lens.set(rack.tall ? SHARP : SOFT); if (fresh) this.fill(k, room || at.room(), y); if (this.kin) this.remake(...this.kin);
   }
   fill({ rack, g: into, set, heroes }, room, y) {
     const now = this.now; for (const { board, i, of, k, spec } of lettersOf(rack)) { now.letters++; this.put(spec, (o) => { now.letters--; o.position.x = -(o.userData.left + o.userData.width / 2); const g = this.stand(o, (i - (of - 1) / 2) * rack.pitch, y ?? rack.boards[board], rack.z + 0.25, 0, rack.letter, into); g.rotation.z = Math.sin(k * 2.3) * 0.045; if (this.veiled) this.stage.warm(g); }); }
@@ -81,18 +86,19 @@ export class TitleSet {
     if (this.whole) { this.veil(false); return; } this.cover(); const left = this.now.letters + this.set.missing; this.most = Math.max(this.most, left); if (left !== this.left) { this.left = left; this.idle = 0; } else if ((this.idle += dt) > STUCK) { this.veil(false); return; }
     if (this.most) this.part(1 - left / this.most);
   }
-  open() { if (this.on) return; this.on = true; this.since = null; this.veiled = true; this.furnish(); this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack === TALL ? SHARP : SOFT); s.stale = true; }
+  // venue: says where one is, 1 to 6 (shed.js). It is asked each time the title comes up, since it only changes between two games, and has to be known by then.
+  open() { if (this.on) return; this.on = true; this.home = this.venue() ?? this.home; this.since = null; this.veiled = true; this.furnish(); this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack.tall ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; if (this.veiled) this.veil(false); this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);
     Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.zoom = 1; s.nears(); s.fit(); s.aside(0); s.mood(s.flags || []); s.stale = true;
   }
   // Where the camera looks (x, y, z), from which side (yaw), how steeply (tilt) how far off, and through how wide a lens: for the rack, or for the hero of seat n.
   view(n) {
-    const a = this.stage.camera.aspect, rack = rackFor(a), tall = rack === TALL, { boards, cast } = rack;
+    const a = this.stage.camera.aspect, { rack } = this.where(a), tall = !!rack.tall, shed = !!rack.shed, { boards, cast } = rack;
     if (n === 'kiln') { const { x, y, z, w, h } = this.face.frame, small = Math.min(innerWidth, innerHeight) < 560; return { x, y: y + (small ? 0 : 0.25), z, yaw: -0.13, tilt: 0.045, lens: LENS, far: Math.max(h / (2 * LENS * (small ? 0.88 : 0.68)), w / (2 * LENS * a * (small ? 0.93 : 0.6))) }; }
     // The rack, or the boards with the heroes: as big as fits in what the buttons leave free. What is left over goes to what stands on top of the rack first, and then to what is under them.
-    if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[cast.at(-1)] - 0.35, hi: boards[rack.sign] + 3.3, up: 2.9, down: 4 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: 15.4 });
-    if (n === null) { const far = Math.max(29, 8.6 / (LENS * a) + 2.5); return { x: 0, y: mix(7.7, 6.9, Math.min(1, (far - 29) / 40)), z: RACK.z, yaw: 0, tilt: 0.075, far, lens: LENS }; }
+    if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[cast.at(-1)] - 0.35, hi: boards[rack.sign] + (shed ? 4.7 : 3.3), up: shed ? 1.5 : 2.9, down: 4 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: shed ? 13 : 15.4 });
+    if (n === null) { const far = Math.max(shed ? 31.5 : 29, 8.6 / (LENS * a) + 2.5); return { x: 0, y: mix(7.7, 6.9, Math.min(1, (far - 29) / 40)) - (shed ? 0.75 : 0), z: RACK.z, yaw: 0, tilt: 0.075, far, lens: LENS }; }
     // On a small screen the hero gets all that the options leave free, through a wider lens. The camera keeps to the middle, away from the tables.
     const s = seatOf(n, rack), yaw = -s.x * 0.028; if (this.small || tall) return { ...this.fit({ w: 1.75, lo: s.y - 0.2, hi: s.y + 2.3, lens: NEAR, least: CLOSEST }), x: s.x, z: s.z, yaw, tilt: 0.12 };
     return { x: s.x, y: s.y + 0.95, z: s.z, yaw, tilt: 0.1, far: Math.max(9.4, 7.6 / Math.max(0.55, a * 0.56)), lens: LENS };
@@ -115,7 +121,7 @@ export class TitleSet {
   // What there is to choose is on cards that hang on the front of the rack, in the room like all the rest of it, so that a table covers them where it would. list: [{ x, y, w, h, tilt, paper, lines: [{ text, y, size, long, bold }] }],
   // in dots of the page, as it all is when the camera looks at the whole rack: the middle of each, and in each line how far down from there its middle is, and how high and long its letters are.
   cards(list) {
-    const key = JSON.stringify([list, innerWidth, innerHeight]); if (key === this.cardKey) return; this.cardKey = key; const c = this.rest, e = this.stage.renderer.domElement, { rack } = this.now, Z = rack.z + rack.d / 2 + 0.2, at = (x, y) => { const p = new THREE.Vector3((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2, 0.5).unproject(c).sub(c.position); return p.multiplyScalar((Z - c.position.z) / p.z).add(c.position); };
+    const key = JSON.stringify([list, innerWidth, innerHeight, this.now.key]); if (key === this.cardKey) return; this.cardKey = key; const c = this.rest, e = this.stage.renderer.domElement, { rack } = this.now, Z = rack.z + rack.d / 2 + 0.2, at = (x, y) => { const p = new THREE.Vector3((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2, 0.5).unproject(c).sub(c.position); return p.multiplyScalar((Z - c.position.z) / p.z).add(c.position); };
     if (this.hung) { this.hung.removeFromParent(); wipe(this.hung); } const all = (this.hung = new THREE.Group()); this.root.add(all);
     for (const o of list) {
       const mid = at(o.x, o.y), k = at(o.x + 50, o.y).sub(mid).length() / 50, g = new THREE.Group(), w = o.w * k; g.position.set(mid.x - X, mid.y, Z); g.rotation.z = o.tilt; const put = (lines, wide, high, more, y = 0, z = 0) => { const p = plaque(lines, wide, high, { align: 'center', middle: true, fine: 150, ...more }); p.position.set(0, y, z); p.castShadow = !z; p.renderOrder = z ? 1 : 0; g.add(p); };
@@ -142,7 +148,7 @@ export class TitleSet {
   }
   aim(c, { x, y, z, yaw, tilt, far, lens }) { c.fov = degrees(lens); c.position.set(X + x + Math.sin(yaw) * Math.cos(tilt) * far, y + Math.sin(tilt) * far, z + Math.cos(yaw) * Math.cos(tilt) * far); c.lookAt(X + x, y, z); c.far = Math.max(180, far + 100); c.updateProjectionMatrix(); c.updateMatrixWorld(); }
   place(c) {
-    if (!this.fixed && this.now.rack !== rackFor(c.aspect)) { this.trip = null; this.furnish(); if (!this.whole) this.veil(true); }      // the phone was turned, or unfolded, and the other rack may still have to be made
+    if (!this.fixed && this.now.rack !== this.where(c.aspect).rack) { this.trip = null; this.furnish(); if (!this.whole) this.veil(true); }      // the phone was turned, or unfolded, and the other rack may still have to be made
     if (!this.trip) this.at = this.view(this.seat); const { x, y, z, far } = this.at, s = this.stage; this.aim(c, this.at);
     this.mid.set(X + x * (this.seat === 'kiln' ? 1 : 0.8), 0, Math.max(5, z)); this.lit.set(X + x, y, z); s.scene.fog.near = far + 40; s.scene.fog.far = far + 110; this.set.face({ x: c.position.x - X, z: c.position.z }); this.placed?.();
   }
@@ -150,9 +156,16 @@ export class TitleSet {
   // Close to the heroes there is less of it: what lights all of the rack from in front would make one of them glow.
   get close() { return this.seat === 'kiln' || !this.at ? 0 : Math.max(0, Math.min(1, (26 - this.at.far) / 12)); }
   light() {
+    if (this.now.light) { this.bulb(this.now); return; }
     const s = this.stage, { key, fill, rim } = s.set, cam = key.shadow.camera, close = this.close, span = typeof this.seat !== 'number' || this.trip ? 17 : 12; s.scene.background.set(DAY); s.scene.fog.color.set(DAY); key.color.set(0xffd296); key.intensity = mix(2.9, 2.1, close); fill.color.set(0xe8d3dc); fill.groundColor.set(0xb8907c); fill.intensity = 1.3; rim.color.set(0xffcf98); rim.intensity = 0.35;
     key.position.copy(this.sun).multiplyScalar(FAR); if (cam.right !== span) { Object.assign(cam, { left: -span, right: span, top: span * 1.55, bottom: -span * 0.45, far: REACH }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.035; } this.soften(SPREAD, span);
     const { x, y, z, yaw } = this.at || this.view(this.seat); s.torch.color.set(0xffe2bc); s.torch.distance = 16; s.torch.position.set(X + x + Math.sin(yaw) * 5, y + 5, z + Math.cos(yaw) * 5); s.torch.intensity = mix(14, 2.5, close);
+  }
+  // In the shed there is no sun: one bulb lights the shelves from above, and the day is only there between the planks.
+  bulb({ set, light: { key: [hue, much], from, fill: [sky, ground, soft], rim: [edge, back], dark, torch: [warm, power, reach] } }) {
+    const s = this.stage, { key, fill, rim } = s.set, cam = key.shadow.camera, close = this.close, span = typeof this.seat !== 'number' || this.trip ? 17 : 12; s.scene.background.set(dark); s.scene.fog.color.set(dark); key.color.set(hue); key.intensity = mix(much, much * 0.85, close); fill.color.set(sky); fill.groundColor.set(ground); fill.intensity = soft; rim.color.set(edge); rim.intensity = back;
+    key.position.set(...from).normalize().multiplyScalar(FAR); if (cam.right !== span) { Object.assign(cam, { left: -span, right: span, top: span * 1.55, bottom: -span * 0.45, far: REACH }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.035; } this.soften(SPREAD * 1.6, span);
+    const { x, y, z } = (this.now.lamp ||= set.room.things.find((t) => t.make === 'bulb')); s.torch.color.set(warm); s.torch.distance = reach; s.torch.position.set(X + x, y - 0.9, z + 0.6); s.torch.intensity = power;
   }
   // The sun is not a point, so the shadow of somebody who walks by further off is softer than that of a figure on its board. All clay has this in common (claySet in claymation/kit).
   soften(much, span = 1) { (this.sample ||= clay(0)).userData.clay.uClayLamp.value.set((much * REACH) / (2 * span), (much * 28) / (2 * span)); }

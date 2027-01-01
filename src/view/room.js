@@ -1,5 +1,5 @@
 // A room of the clay centre: painted block walls, a tiled floor, and whatever is put in it. The sculptors' workshop (shop.js), where the tower stands, is one, and
-// so is the classroom of the title (classroom.js). Sizes are those of the small slabs (tablet.js).
+// so is the classroom of the title (classroom.js). A shed (shed.js) is one as well, of planks: a room says so with `built: 'planks'`. Sizes are those of the small slabs (tablet.js).
 //
 // It is built like a set for the stage: a wall is only there for whoever is on the inner side of it, with everything that belongs to it. So the camera can go
 // anywhere without a wall ever coming between.
@@ -15,13 +15,15 @@ import { NOISE, swap } from './table.js';
 export { BENCH, specOf };
 export const SIDES = { back: [0, 0, 1], left: [1, 0, 0], right: [-1, 0, 0], front: [0, 0, -1] };      // the way each wall faces
 const PAST = 12, DUSK = 12, BLOCK = [2.5, 1.25], TILE = 2.6, SKIRT = 0.7;      // PAST: how far the walls and the floor go on past the corners, where they are lost in the dark, as the walls are DUSK below their tops. BLOCK: how wide and high the blocks of the walls are
-const PAINT = 0xe6ddca, STONE = 0x8d8790, RUBBER = 0x5d6678, STEEL = 0x7f93ad, BOARD = 0xb98452, CANVAS = 0xeee0cb;
+const PLANK = 1.8, BOARDS = 2.3, LEAKS = 3;      // how wide the planks of a shed are, in its walls and in its floor, and in how many places the rain may come in
+const PAINT = 0xe6ddca, STONE = 0x8d8790, RUBBER = 0x5d6678, STEEL = 0x7f93ad, BOARD = 0xb98452, CANVAS = 0xeee0cb, WEATHERED = 0x8d7968, TRODDEN = 0x74655c;
 
 // Something big with something drawn on it: `mark` changes diffuseColor by the place vMap, on a wall x to the right and y up from the floor. `bump` is how far it goes
 // in there. It is lost in the dark outside of the room: `u` has the edges of that.
-export function drawn(name, color, opts, u, mark = '', bump = '') {
+// more: what the mark needs to be said before it.
+export function drawn(name, color, opts, u, mark = '', bump = '', more = '') {
   const m = clay(color, { boil: 0, ...opts }), compile = m.onBeforeCompile;
-  m.onBeforeCompile = (s, r) => { compile(s, r); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform mat4 uHome;\nvoid main() {\nvMap = position; vRoom = (uHome * modelMatrix * vec4(position, 1.0)).xyz;'); swap(s, 'fragmentShader', '#include <fog_fragment>', `#include <fog_fragment>\n#ifdef USE_FOG\n{ vec2 o = max(uRoom.xz - vRoom.xz, vRoom.xz - uRoom.yw); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(smoothstep(0.0, ${(PAST - 1).toFixed(1)}, max(o.x, o.y)), smoothstep(uTop - ${DUSK.toFixed(1)}, uTop - 0.5, vRoom.y))); }\n#endif`); swap(s, 'fragmentShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform vec4 uRoom; uniform float uTop;\nfloat band(float v, float step, float half_){ float w = fwidth(v), d = abs(mod(v, step) - 0.5 * step); return smoothstep(0.5 * step - half_ - w, 0.5 * step - half_ + 0.5 * w, d) * (1.0 - smoothstep(0.2, 0.5, w / step)); }\nfloat sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }\nfloat joint = 0.0;\nvoid main() {'); swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ ${mark} }\n#include <roughnessmap_fragment>`); if (bump) swap(s, 'fragmentShader', 'normal, clayH);', `normal, clayH - ${bump} * joint);`); };
+  m.onBeforeCompile = (s, r) => { compile(s, r); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform mat4 uHome;\nvoid main() {\nvMap = position; vRoom = (uHome * modelMatrix * vec4(position, 1.0)).xyz;'); swap(s, 'fragmentShader', '#include <fog_fragment>', `#include <fog_fragment>\n#ifdef USE_FOG\n{ vec2 o = max(uRoom.xz - vRoom.xz, vRoom.xz - uRoom.yw); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(smoothstep(0.0, ${(PAST - 1).toFixed(1)}, max(o.x, o.y)), smoothstep(uTop - ${DUSK.toFixed(1)}, uTop - 0.5, vRoom.y))); }\n#endif`); swap(s, 'fragmentShader', 'void main() {', 'varying vec3 vMap; varying vec3 vRoom; uniform vec4 uRoom; uniform float uTop;\nfloat band(float v, float step, float half_){ float w = fwidth(v), d = abs(mod(v, step) - 0.5 * step); return smoothstep(0.5 * step - half_ - w, 0.5 * step - half_ + 0.5 * w, d) * (1.0 - smoothstep(0.2, 0.5, w / step)); }\nfloat sHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }\nfloat joint = 0.0;\n' + more + '\nvoid main() {'); swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ ${mark} }\n#include <roughnessmap_fragment>`); if (bump) swap(s, 'fragmentShader', 'normal, clayH);', `normal, clayH - ${bump} * joint);`); };
   m.customProgramCacheKey = () => name; return m;
 }
 // The canvas that clay is worked on, with the marks of all that has been worked on it.
@@ -30,9 +32,22 @@ function canvas(u) {
   m.onBeforeCompile = (s, r) => { compile(s, r); Object.assign(s.uniforms, u); swap(s, 'vertexShader', 'void main() {', 'varying vec3 vMap; uniform mat4 uHome;\nvoid main() {\nvMap = (uHome * modelMatrix * vec4(position, 1.0)).xyz;'); swap(s, 'fragmentShader', 'void main() {', `varying vec3 vMap;${NOISE}\nvoid main() {`); swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', '{ vec2 p = vMap.xz; float a = tNoise(p * 0.55) + 0.5 * tNoise(p * 1.7 + 9.0) + 0.22 * tNoise(p * vec2(7.0, 5.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.17, 0.09), 0.5 * smoothstep(0.5, 1.25, a)); }\n#include <roughnessmap_fragment>'); };
   m.customProgramCacheKey = () => 'canvas'; return m;
 }
+// What planks look like: `grain` is what the saw and the weather left along one, 0 to 1, with a knot here and there, and `damp` how wet it is at a place of the room where the rain comes in. uLeaks: [x, z, how wide to either side, how wet it is:
+// 1 while it still rains in, and after that 0, when only the edge of the stain is left].
+const WOOD = `${NOISE}
+uniform vec4 uLeaks[${LEAKS}]; uniform float uGaps;
+float grain(float across, float along, float own){ float line = smoothstep(0.1, 0.6, tNoise(vec2(across * 6.5 + own * 41.0, along * 0.32 + own * 17.0))); vec2 cell = vec2(0.0, floor(along / 7.0)), k = vec2(mix(-0.4, 0.4, sHash(cell + own * 31.0)), (cell.y + mix(0.25, 0.75, sHash(cell + own * 53.0))) * 7.0); float r = length(vec2(across - k.x, (along - k.y) * 0.55)) / 0.3, has = step(0.6, sHash(cell + own * 77.0)); return max(line * smoothstep(0.7, 1.6, mix(9.0, r, has)), has * (1.0 - smoothstep(0.35, 0.6, r)) + 0.7 * has * (smoothstep(0.75, 0.9, r) - smoothstep(0.9, 1.1, r))); }
+vec2 damp(float d, float wide, float wet){ float e = d / wide; return vec2((1.0 - smoothstep(0.82, 1.0, e)) * wet, (smoothstep(0.84, 0.97, e) - smoothstep(0.97, 1.06, e)) * step(0.01, wide)); }`;
+// A wall of them, side by side and upright, no two the same, with the day showing between some of them. And a floor of them, which has been walked on for a long time, with a wet place under each leak.
+const WALL = `float n = floor(vMap.x / ${PLANK.toFixed(2)}), own = sHash(vec2(n, 3.0)), across = vMap.x - (n + 0.5) * ${PLANK.toFixed(2)}, g = grain(across, vMap.y, own), gap = band(vMap.x, ${PLANK.toFixed(2)}, 0.045); joint = max(gap, 0.3 * g);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.26, 0.23), 0.45 * sHash(vec2(n, 11.0))) * (0.78 + 0.4 * own) * (1.0 - 0.6 * gap) * (1.0 - 0.26 * g);
+for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(abs(vRoom.x - l.x + 0.16 * sin(vRoom.y * 0.8 + l.x) + 0.22 * tNoise(vec2(vRoom.y * 0.7, l.x))), l.z * (0.65 + 0.035 * vRoom.y) * step(vRoom.z, 1.0) * step(l.y, 0.5), l.w); diffuseColor.rgb *= (1.0 - 0.58 * s.x) * (1.0 - 0.26 * s.y); }
+float day = smoothstep(-0.05, 0.3, tNoise(vec2(vMap.y * 0.24, floor(vMap.x / ${PLANK.toFixed(2)} + 0.5) * 7.3))) * step(0.45, sHash(vec2(floor(vMap.x / ${PLANK.toFixed(2)} + 0.5), 7.0))); totalEmissiveRadiance += vec3(0.72, 0.84, 1.0) * band(vMap.x, ${PLANK.toFixed(2)}, 0.012) * day * uGaps;`;
+const FLOOR = `float n = floor(vMap.x / ${BOARDS.toFixed(2)}), own = sHash(vec2(n, 5.0)), g = grain(vMap.x - (n + 0.5) * ${BOARDS.toFixed(2)}, vMap.z, own), gap = band(vMap.x, ${BOARDS.toFixed(2)}, 0.05); joint = max(gap, 0.3 * g); diffuseColor.rgb *= (0.82 + 0.3 * own) * (1.0 - 0.6 * gap) * (1.0 - 0.22 * g);
+for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(length(vRoom.xz - l.xy) + 0.5 * tNoise(vRoom.xz * 0.9), 2.0 * l.z, l.w); diffuseColor.rgb *= (1.0 - 0.4 * s.x) * (1.0 - 0.14 * s.y); }`;
 // These are the same in every room, so they are made once.
 let stuff = null;
-const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
+const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
 
 // Furniture that is made to measure, with its middle at x = 0, z = 0 and its feet at y = 0. Each is a list of [shape, what it is made of].
 const S = { step: 0.45 };
@@ -57,7 +72,24 @@ export const FURNITURE = {
   },
   // A light that hangs from the ceiling, w long. Nobody ever sees the ceiling.
   lamp({ w }) { const x = w / 2, out = [[lump(-x, x, 0.1, 0.42, -0.42, 0.42, 0.1, S), 'white'], ...[-0.2, 0.2].map((z) => [lump(-x + 0.2, x - 0.2, -0.08, 0.14, z - 0.1, z + 0.1, 0.09, S), 'tube'])]; for (const a of [-1, 1]) out.push([lump(a * (x - 0.6) - 0.04, a * (x - 0.6) + 0.04, 0.4, 24, -0.04, 0.04, 0.03, { step: 6 }), 'wire']); return out; },
+
+  // ---- of a shed ----
+  // Shelves knocked together out of what there was: posts that were never cut to one length, two planks to a board, no two of them alike, and a batten across the back so that it does not lean.
+  planks({ w, d, high, boards }) {
+    const x = w / 2, z = d / 2, out = [], P = 0.19, off = (i) => 0.13 * Math.sin(i * 2.7 + 1); let i = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * x - P, a * x + P, 0, high + 1.6 * off(i++), b * z - P, b * z + P, 0.06, S), 'timber']);
+    for (const y of boards) { for (const [z0, z1] of [[-z + 0.06, -0.06], [0.03, z - 0.06]]) { const [a, b] = [off(i), off(i + 3)]; out.push([lump(-x - 0.14 + a, x + 0.14 + b, y - 0.24, y, z0, z1, 0.06, { step: 0.3, flat: true }), i++ % 3 ? 'plank' : 'old']); } for (const a of [-1, 1]) out.push([lump(a * x - 0.13, a * x + 0.13, y - 0.5, y - 0.22, -z + 0.1, z - 0.1, 0.05, S), 'timber']); }
+    const [lo, hi] = [boards[0], boards.at(-1)], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
+  },
+  // A crate that fruit came in, which stands on its open side. Whatever is being worked on stands on it.
+  crate({ w, d, high }) {
+    const x = w / 2, z = d / 2, out = [], T = 0.1, rows = Math.round(high / 0.95); for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.3) - 0.17, a * (x - 0.3) + 0.17, 0, high - 0.16, b * (z - 0.3) - 0.17, b * (z - 0.3) + 0.17, 0.05, S), 'timber']);
+    for (let i = 0; i < rows; i++) { const y0 = 0.06 + (i * (high - 0.2)) / rows, y1 = y0 + (high - 0.2) / rows - 0.16, mat = i % 2 ? 'old' : 'plank'; for (const s of [-1, 1]) out.push([lump(-x, x, y0, y1, s * (z - 0.08) - T, s * (z - 0.08) + T, 0.05, S), mat], [lump(s * (x - 0.08) - T, s * (x - 0.08) + T, y0, y1, -z + 0.14, z - 0.14, 0.05, S), mat]); }
+    for (let i = 0; i < 3; i++) out.push([lump(-x - 0.05, x + 0.05, high - 0.18, high, -z + (i * d) / 3 + 0.02, -z + ((i + 1) * d) / 3 - 0.04, 0.05, { step: 0.3, flat: true }), i === 1 ? 'old' : 'plank']); return out;
+  },
+  // One bare bulb, on its cord. Nobody ever sees what it hangs from.
+  bulb() { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 20); return [[at([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]]), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord']]; },
 };
+const SHADES = new Set(['tube', 'wire', 'cord', 'lit']);      // what throws no shadow
 // Have all of it made, before anyone comes to look.
 export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(specOf(t)); }
 
@@ -65,24 +97,30 @@ export class Room {
   // changed() is called when something more has been put in it.
   constructor(changed) {
     this.changed = changed; this.g = new THREE.Group(); this.own = []; this.walls = new Map(); this.things = []; this.room = null; this.missing = 0;      // missing: how many things are still being sculpted
-    const u = this.u = { uRoom: { value: new THREE.Vector4() }, uTop: { value: 0 }, uHome: { value: new THREE.Matrix4() } }, [bw, bh] = BLOCK.map((v) => v.toFixed(2));      // x0, x1, z0, z1, and the way back from where all of it has been moved to (passage.js)
+    const u = this.u = { uRoom: { value: new THREE.Vector4() }, uTop: { value: 0 }, uHome: { value: new THREE.Matrix4() }, uLeaks: { value: Array.from({ length: LEAKS }, () => new THREE.Vector4()) }, uGaps: { value: 0 } }, [bw, bh] = BLOCK.map((v) => v.toFixed(2));      // x0, x1, z0, z1, and the way back from where all of it has been moved to (passage.js)
     this.plaster = drawn('blocks', PAINT, { scale: 1.1, prints: 0.35, detail: 1.3, shine: 0.25 }, u, `float row = floor(vMap.y / ${bh}), x = vMap.x + mod(row, 2.0) * 0.5 * ${bw}; joint = max(band(vMap.y, ${bh}, 0.045), band(x, ${bw}, 0.045)); diffuseColor.rgb *= (0.955 + 0.06 * sHash(vec2(floor(x / ${bw}), row))) * (1.0 - 0.2 * joint);`, '0.05');
     this.stone = drawn('tiles', STONE, { scale: 1.2, prints: 0.6, shine: 0.25 }, u, `vec2 t = floor(vMap.xz / ${TILE.toFixed(2)} + 0.5); diffuseColor.rgb *= (0.88 + 0.22 * sHash(t)) * (1.0 - 0.4 * max(band(vMap.x, ${TILE.toFixed(2)}, 0.06), band(vMap.z, ${TILE.toFixed(2)}, 0.06)));`);
     this.canvas = canvas(u); this.rubber = drawn('trim', RUBBER, { scale: 1.6, prints: 0.6, shine: 0.3 }, u);
   }
-  // room: { x0, x1, y0, y1, z0, z1, things }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper), and has x, y, z,
+  // What the walls, the floor and the foot of the walls are made of: { wall, floor, foot }. Nothing of a shed is made before there is one.
+  stuff(built) {
+    if (built !== 'planks') return { wall: this.plaster, floor: this.stone, foot: this.rubber }; const { u } = this;
+    return (this.wood ||= { wall: drawn('planks', WEATHERED, { scale: 1.1, prints: 0.45, detail: 1.1, shine: 0.1 }, u, WALL, '0.07', WOOD), floor: drawn('boards', TRODDEN, { scale: 1.2, prints: 0.5, shine: 0.15 }, u, FLOOR, '0.05', WOOD), foot: drawn('sill', 0x6f5038, { scale: 1.6, prints: 0.6, shine: 0.1 }, u) });
+  }
+  // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
+  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind), and has x, y, z,
   // turn, size, and the walls it goes with. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
-    this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
-    add(this.g, new THREE.PlaneGeometry(w + 2 * PAST, d + 2 * PAST).rotateX(-Math.PI / 2), this.stone).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
+    this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
+    add(this.g, new THREE.PlaneGeometry(w + 2 * PAST, d + 2 * PAST).rotateX(-Math.PI / 2), of.floor).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
     for (const [name, n] of Object.entries(SIDES)) {
       const g = new THREE.Group(), long = (n[0] ? d : w) + 2 * PAST; g.position.set(n[0] > 0 ? x0 : n[0] < 0 ? x1 : (x0 + x1) / 2, y0, n[2] > 0 ? z0 : n[2] < 0 ? z1 : (z0 + z1) / 2); g.rotation.y = Math.atan2(n[0], n[2]); this.g.add(g); this.walls.set(name, g);
-      add(g, new THREE.PlaneGeometry(long, h).translate(0, h / 2, 0), this.plaster); add(g, lump(-long / 2, long / 2, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), this.rubber);
+      add(g, new THREE.PlaneGeometry(long, h).translate(0, h / 2, 0), of.wall); add(g, lump(-long / 2, long / 2, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), of.foot);
     }
     for (const t of room.things) {
       const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || []]); this.g.add(o); placed(o, t); this.changed(); };
-      if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], mat !== 'tube' && mat !== 'wire'); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
-      if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150 }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
+      if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], !SHADES.has(mat)); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
+      if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.bare ? null : t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150 }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
       const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = model.clone(); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(specOf(t), (model) => come(model, true)); if (have) come(have); else this.missing++;
     }
     this.changed();

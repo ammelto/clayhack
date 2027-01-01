@@ -8,7 +8,7 @@ import { BENCH, specOf } from './specs.js';
 // cast: which of its boards have the heroes on them, and rows: how many there are on each. sign: which board has the name of the game on it, or the first word of it. name: what stands on which board. letter, pitch: how big the letters are, and how far it is from one to the next.
 export const RACK = { w: 15.6, d: 2.5, z: 1.55, high: 14.3, boards: [1.6, 4.3, 6.95, 9.6, 13], cast: [2, 1], rows: [7, 6], sign: 3, name: [[3, 'CLAYHACK']], letter: 1.62, pitch: 1.8 };
 // The same work on a rack for a picture that is taller than it is wide, as on a phone: higher and not so wide, with the name in two lines and fewer heroes on a board, so that all of it is bigger, and a finger finds whom it means.
-export const TALL = { w: 11.2, d: 2.5, z: 1.55, high: 20.9, boards: [1.6, 4.3, 6.95, 9.6, 12.4, 16, 19.6], cast: [3, 2, 1], rows: [5, 4, 4], sign: 5, name: [[5, 'CLAY'], [4, 'HACK']], letter: 2.05, pitch: 2.4 };
+export const TALL = { w: 11.2, d: 2.5, z: 1.55, high: 20.9, boards: [1.6, 4.3, 6.95, 9.6, 12.4, 16, 19.6], cast: [3, 2, 1], rows: [5, 4, 4], sign: 5, name: [[5, 'CLAY'], [4, 'HACK']], letter: 2.05, pitch: 2.4, tall: true };
 export const rackFor = (aspect) => (aspect < 0.95 ? TALL : RACK);
 export const KILN = { x: -14.6, z: 2.7, size: 0.88 };      // the kiln beside the rack, which has the settings on its side (kiln.js)
 export const PUSHED = 1.25;      // how big the stools of the class are
@@ -23,8 +23,9 @@ const COLORS = [1, 9, 11, 10, 6, 12, 5, 13];
 export const lettersOf = (rack = RACK) => rack.name.flatMap(([board, word]) => [...word].map((letter, i) => ({ board, i, of: word.length, letter }))).map((l, k) => ({ ...l, k, spec: { kind: 'sign', letter: l.letter, color: COLORS[k] } }));
 // What there is to sculpt for it, each of it once. What takes by far the longest is begun first, or in the end everybody would wait for that alone. Then comes what is looked at first, the heroes and the name, and then the rest of the class, creatures before things, as they take longer.
 const LONGEST = 'red dragon';
-export function onRack(rack = RACK) {
-  const all = classOf(rack).things.filter((t) => !t.make && !t.sign), list = [...all.filter((t) => t.hero !== undefined).map(specOf), ...lettersOf(rack).map((l) => l.spec), ...all.filter((t) => t.hero === undefined && t.creature).map(specOf), ...all.filter((t) => !t.creature).map(specOf)]; list.sort((a, b) => (b.name === LONGEST) - (a.name === LONGEST)); return [...new Map(list.map((s) => [JSON.stringify(s), s])).values()];
+export const onRack = (rack = RACK) => sculptsOf(classOf(rack), rack);
+export function sculptsOf(room, rack) {
+  const all = room.things.filter((t) => !t.make && !t.sign), list = [...all.filter((t) => t.hero !== undefined).map(specOf), ...lettersOf(rack).map((l) => l.spec), ...all.filter((t) => t.hero === undefined && t.creature).map(specOf), ...all.filter((t) => !t.creature).map(specOf)]; list.sort((a, b) => (b.name === LONGEST) - (a.name === LONGEST)); return [...new Map(list.map((s) => [JSON.stringify(s), s])).values()];
 }
 // What stands half done on the tables, on either side.
 const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
