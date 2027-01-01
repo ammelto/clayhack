@@ -5,7 +5,7 @@ import { monsters } from '../src/engine/glyphs.js';
 import { build } from '../src/models/registry.js';
 import { dent } from '../src/models/bodies/dented.js';
 import { Legs } from '../src/view/feet.js';
-import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, plain, step } from '../src/view/gaits.js';
+import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, learning, learnt, plain, step } from '../src/view/gaits.js';
 import { MOST, Limber, bent, measure, rowed } from '../src/view/limber.js';
 
 const of = (name, has) => gaitFor(monsters.find((m) => m.name === name), has), people = { legs: true, arms: true }, flat = (v) => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []), model = (name) => build({ kind: 'creature', name, letter: 'x', color: 7 });
@@ -28,6 +28,10 @@ describe('a gait', () => {
   });
   it('is as long as the step in the game', async () => { const { readFileSync } = await import('node:fs'), last = +readFileSync(new URL('../src/view/actors.js', import.meta.url), 'utf8').match(/LAST = \{ move: ([\d.]+)/)[1]; expect(POSES / RATE).toBe(last); });
   it('is the plain old hop for whoever asks for less motion', () => { expect(plain(1.5).y).toBeCloseTo(0.2); expect(plain(1.5, true).y).toBeCloseTo(0.03); expect(plain(0).y).toBeCloseTo(0); expect(plain(POSES)).toEqual({ s: 0.9 }); for (const u of seen) expect(Object.keys(plain(u)).every((k) => k === 'y' || k === 's')).toBe(true); });
+  it('is earned by a hero, a part of it with every ten levels', () => {
+    expect([undefined, 1, 9, 10, 19, 20, 29, 30].map(learnt)).toEqual([0, 0, 0, 1, 1, 2, 2, 3]); const whole = step('walk', 1.5, 1), has = (n) => Object.entries(learning(whole, n)).filter(([, v]) => v !== undefined).map(([k]) => k).sort();
+    expect(has(1)).toEqual(['feet', 'lean', 's', 'y']); expect(has(2)).toEqual(['feet', 'head', 'lean', 'left', 'right', 's', 'y']); expect(learning(whole, 3)).toBe(whole); expect(learning(whole, 1).feet).toBe(whole.feet);
+  });
   it('pushes off, flies, and comes down heavily, one foot after the other', () => {
     const [push, air, , land, settle] = seen.map((u) => step('walk', u, 1)); expect(push.s).toBeLessThan(1); expect(air.y).toBeGreaterThan(push.y); expect(air.s).toBeGreaterThan(1); expect(land.s).toBeLessThan(0.9); expect(settle.s).toBeGreaterThan(1);
     expect(air.feet[0][0]).toBeGreaterThan(0.1); expect(air.feet[1][0]).toBeLessThan(-0.1); expect(Math.sign(air.right[0])).toBe(-Math.sign(air.left[0])); const other = step('walk', 1.5, -1); expect(other.right[0]).toBeCloseTo(air.left[0]); expect(other.roll).toBeCloseTo(-air.roll);

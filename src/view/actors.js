@@ -13,7 +13,7 @@ import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
 import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { Legs, planted, solesOf, stepping } from './feet.js';
-import { RATE, SETTLES, gaitFor, plain, step as stepped } from './gaits.js';
+import { RATE, SETTLES, gaitFor, learning, learnt, plain, step as stepped } from './gaits.js';
 import { Grip, flattened, kneaded, poured } from './grip.js';
 import { startFor } from './giveway.js';
 import { Limber } from './limber.js';
@@ -83,8 +83,10 @@ class Actor {
   formed() { for (const k of this.acts) if (k.kind === 'enter' || k.kind === 'change') { k.over = true; k.grip?.end(); k.was?.end(); if (k.old) { k.old.removeFromParent(); heal(k.old); k.old = null; if (this.me) this.me.visible = true; } } this.acts = this.acts.filter((k) => !k.over); }
   // At rest, as the sculptor made them.
   settle() { this.limber?.rest(); this.bend(null); this.legs?.rest(); for (const { e, was } of this.eyes || []) e.scale.y = was; this.tongue?.scale.setScalar(this.tongue.userData.kept ? 0.001 : 1); }
+  // How much of their walk the hero has earned, 0 to 3. Everybody else knows how to go, and so does a hero in the shape of something else, or on a horse.
+  get walks() { const { hero, letter, steed } = this.who; return hero && letter === '@' && !steed ? learnt(this.level) : 3; }
   // One pose of a step, `u` poses into it (gaits.js). Whoever rides goes the way the steed does.
-  goes(u) { const { steed } = this.who, own = { legs: !!this.legs, arms: !!this.joints?.right, flat: this.flat }; return stepped(this.aloft && !steed ? 'drift' : gaitFor(steed || this.who, steed ? {} : own), u, this.lead); }
+  goes(u) { const { steed } = this.who, own = { legs: !!this.legs, arms: !!this.joints?.right, flat: this.flat }; return learning(stepped(this.aloft && !steed ? 'drift' : gaitFor(steed || this.who, steed ? {} : own), u, this.lead), this.walks); }
   // Bends the clay that way, or lets it be as it was made. Clay that is in somebody's hands is left alone.
   flex(clay) {
     const root = this.who.steed ? this.steed : this.me; if (!clay || !root || this.fallen || this.acts.some((k) => k.grip)) { this.limber?.rest(); return; }
@@ -334,7 +336,7 @@ export class Actors {
       a.acts = a.acts.filter((k) => {
         if (k.over) return false; k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
         if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p >= 1 && !k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); }
-          const { calm } = this.stage, b = calm ? plain(t * RATE, !a.aloft && gaitOf(a.who) === 'belly') : a.goes(t * RATE); if (!calm) bent = b; y = b.y || 0; s = b.s ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; feet = b.feet; clay = b.clay; return t < LAST.move + (calm ? 0.06 : SETTLES / RATE); }
+          const hops = this.stage.calm || !a.walks, b = hops ? plain(t * RATE, !a.aloft && gaitOf(a.who) === 'belly') : a.goes(t * RATE); if (!hops) bent = b; y = b.y || 0; s = b.s ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; feet = b.feet; clay = b.clay; return t < LAST.move + (hops ? 0.06 : SETTLES / RATE); }
         if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; clay = null; return p < 1; }
         if (k.kind === 'throw') { const p = Math.min(1, t / THROW), b = strike(k.style, p, k.side, a.joints || {}), reach = b.reach || 0; x += k.dx * reach; z += k.dy * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'pocket') { const n = k.p.items.length, b = pocket(t, n, { free: k.p.free, up: a.aloft || !!a.who.steed || this.stage.calm, head: !!a.joints?.head }); a.facing = Math.atan2(k.p.to.x, k.p.to.z); lean = b.lean; roll = b.roll || 0; s = b.s; bent = b; return t < lasts(n); }

@@ -74,8 +74,11 @@ function bounding(u, side, high, far, tilt = far) {
   const fore = far * at(u, [0.45, 0.85, 0.3, -0.3, -0.08, 0]), hind = far * at(u, [-0.6, -0.85, 0.15, 0.45, 0.1, 0]), a = side * 0.14 * at(u, [1, 1, 1, 0.6, 0, 0]);
   return { y: up(u, [high * 0.4, high, high * 0.55]), s: at(u, [0.96, 1.03, 1, 0.87, 1.04, 0.99], 1), lean: tilt * at(u, [-0.24, -0.05, 0.2, 0.08, -0.04, 0]), roll: side * at(u, [0.02, 0.04, 0, -0.03, 0, 0]), head: [at(u, [0.1, -0.08, -0.16, 0.14, -0.05, 0]), 0, 0], tail: [at(u, [0.25, -0.3, -0.35, 0.25, -0.1, 0]), side * at(u, [0, 0.15, 0, -0.1, 0, 0]), 0], clay: { legs: [fore + a, fore - a, hind + a, hind - a], lift: at(u, [0.02, 0.05, 0.03]), long: at(u, [0.97, 1.07, 1, 0.94, 1.01, 1], 1) } };
 }
-// The step of whoever asks for less motion: a plain hop, lower for whoever goes on their belly. Nothing swings and nothing bends.
+// The step of whoever asks for less motion, and of a hero who has yet to learn to walk: a plain hop, lower for whoever goes on their belly. Nothing swings and nothing bends.
 export const plain = (u, belly) => { const p = u / POSES, h = 4 * p * (1 - p); return p < 1 ? { y: (belly ? 0.03 : 0.2) * h, s: 0.94 + 0.16 * h } : { s: 0.9 }; };
+// A hero earns their walk, a part of it with every ten levels of experience: first the legs, and with them the push and the weight of it, then the arms and the head, and at last the roll of the whole body and the cloth that trails behind.
+export const learnt = (level) => Math.max(0, Math.min(3, Math.floor((level || 1) / 10)));
+export function learning(pose, much) { const { y, s, lean, feet, right, left, head } = pose; return much >= 3 ? pose : { y, s, lean, feet, ...(much >= 2 && { right, left, head }) }; }
 export const GAIT_NAMES = Object.keys(GAITS);
 export const step = (gait, u, side = 1) => (GAITS[gait] || GAITS.hop)(Math.max(0, u), side);
 

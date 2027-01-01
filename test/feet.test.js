@@ -43,6 +43,14 @@ describe('a step', () => {
     const s = set(), w = who(); s.actors.play([[{ do: 'enter', who: w }]]); s.run(0, 0.2); go(s, w, 4); const a = s.actors.all.get(HERO); s.run(0.3, 0.6); expect(a.to.x).toBe(4); expect(a.group.position.x).toBe(4); expect(a.acts.map((k) => [k.kind, !!k.down])).toEqual([['move', true]]); a.act('flinch', { dx: 0, dy: 0 }); expect(a.acts.map((k) => k.kind)).toEqual(['flinch']);
     s.run(0.7, 1.6); expect(a.acts).toEqual([]); expect(a.group.position.y).toBe(0);
   });
+  it('is the plain hop until the tenth level, and more with every ten after it; but only for the hero, and in their own shape', () => {
+    const walk = (level, more = {}) => {
+      const s = set(), w = who({ hero: true, ...more }); s.actors.play([[{ do: 'grow', level }, { do: 'enter', who: w }]]); s.run(0, 0.2); go(s, w, 4); const a = s.actors.all.get(HERO), seen = { lean: 0, turn: 0, arms: false }, none = () => {}; a.joints = { right: {}, left: {} }; a.legs = { swing: none, reach: none, rest: none }; a.bend = (b) => { if (b?.right) seen.arms = true; };
+      for (let t = 0.3; t < 0.75; t += 1 / 12) { s.run(t, t); seen.lean = Math.max(seen.lean, Math.abs(a.body.rotation.x)); seen.turn = Math.max(seen.turn, Math.abs(a.body.rotation.y)); } expect(a.to.x).toBe(4); expect(a.group.position.x).toBe(4); return [seen.lean > 0.05, seen.arms, seen.turn > 0.05];
+    };
+    expect([1, 9, 10, 19, 20, 29, 30].map((l) => walk(l))).toEqual([[false, false, false], [false, false, false], [true, false, false], [true, false, false], [true, true, false], [true, true, false], [true, true, true]]);
+    expect(walk(1, { hero: false })).toEqual([true, true, true]); expect(walk(1, { name: 'jackal', letter: 'd' })[0]).toBe(true);
+  });
   it('is a plain hop with reduced motion, with nothing turned or bent, and over as soon as before', () => {
     const s = set(), w = who(); s.actors.stage.calm = true; s.actors.play([[{ do: 'enter', who: w }]]); s.run(0, 0.2); go(s, w, 4); const a = s.actors.all.get(HERO); let high = 0; for (let t = 0.3; t < 0.55; t += 1 / 12) { s.run(t, t); high = Math.max(high, a.group.position.y); expect([a.body.rotation.x, a.body.rotation.y, a.body.rotation.z].every((v) => Math.abs(v) < 0.05)).toBe(true); expect(a.limber).toBeFalsy(); } expect(high).toBeGreaterThan(0.1); s.run(0.6, 0.75); expect(a.acts).toEqual([]);
   });
