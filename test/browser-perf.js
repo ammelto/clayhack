@@ -17,8 +17,8 @@
 //   ending   170 to 57 ms at the most, 9 to 4 frames over 33 ms. The card keeps its programs from one run to the next, so the 980 ms above are only seen the first time
 //   begin    the first two pictures of a game still take 170 ms; 14 to 12 ms a frame after that
 //   title    built, not from the dev server: all there after 2.2 seconds on a first visit where it was 2.9, and 0.6 to 0.9 on the next
-// With the sculptors begun first (src/start.js) and a picture of the title until it is there (src/first.webp), built, over a line of 50 Mbit: the first visit shows all of it once the picture has come, after 0.3 to 0.8 seconds, where the figures came one by one until 2.2;
-// the next shows it after 0.1 to 0.2, where they came until 0.8 to 1.0. The title itself takes over after 1.5 to 2.0, and 0.6 to 0.9
+// With the sculptors begun first (src/start.js), built, over a line of 50 Mbit: the title is there after 1.5 to 2.0 seconds on the first visit, and 0.6 to 0.9 on the next, where the figures came one by one until 2.2 and 1.0.
+// Since then none of it is shown before all of it is there (src/ui/kneading.js, and test/browser-title.js to watch it), and lifting the pot away takes half a second more.
 // If a small picture takes 60 ms all of a sudden, something else is using the card: measure again.
 import * as d from './browser-debug.js';
 import * as h from './browser-ending.js';
