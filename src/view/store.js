@@ -1,13 +1,15 @@
 // The storeroom, through the wall to the left of the stand: everything that ever came out of the kiln and is not on that, on shelves as long as it takes, the newest first. See agents 41.02.
 // `hall0` is the shelf that is nearest to the stand, and the next ones are further to the left. Only those round the one that is looked at are out of the browser's store, as there may be many of them.
 import * as THREE from 'three';
+import { isShed } from '../game/venue.js';
 import { kept, drop } from './keeps.js';
 import { plaque, wipe } from './plaque.js';
+import { lookOf } from './places.js';
 import { Room } from './room.js';
 import { WALL, labelOf, lying, older } from './whoops.js';
 
 export const BAY = { w: 8.8, d: 3.2, high: 8.3, boards: [1.25, 3.05, 4.85, 6.65] }, PITCH = 9.5;
-const FILLED = [2, 1, 3, 0], INNER = BAY.w / 2 - 0.25, GAP = 0.45, SHED = 6, EDGE = 3.6, WALLED = 0.6, PIER = 4.2;      // FILLED: which board comes first. EDGE: from the wall to the first of the shelves, where the list hangs. WALLED: how thick the wall between it and the workshop is, and PIER: how much of that there is, as the rest would be in the way of whoever comes along
+const FILLED = [2, 1, 3, 0], INNER = BAY.w / 2 - 0.25, GAP = 0.45, EDGE = 3.6, WALLED = 0.6, PIER = 4.2;      // FILLED: which board comes first. EDGE: from the wall to the first of the shelves, where the list hangs. WALLED: how thick the wall between it and the workshop is, and PIER: how much of that there is, as the rest would be in the way of whoever comes along
 // How high there is room over a board, up to what the next one lies on.
 const roof = (b) => (b + 1 < BAY.boards.length ? BAY.boards[b + 1] - BAY.boards[b] - 0.46 : Infinity), wide = (o) => Math.max(o.w, 1.5);      // wide: with its label, which may be wider than it is
 
@@ -22,12 +24,12 @@ export function stored(pieces) {
 const middle = (edge, bay) => edge - EDGE - BAY.w / 2 - PITCH * bay, edgeOf = (x0) => x0 - WALLED;
 // The room round them. x0: the wall it is behind. scores: the best games, as NetHack has them (game/scores.js). There is always room for more.
 export function storeOf(step, x0, pieces, scores = []) {
-  const x1 = edgeOf(x0), bays = Math.max(2, (stored(pieces).at(-1)?.bay ?? 0) + 1), shed = step < SHED, left = middle(x1, bays - 1) - BAY.w / 2 - 5.4, things = [], put = (o, ...walls) => things.push({ y: 0, turn: 0, size: 1, walls, ...o });
-  for (let i = 0; i < bays; i++) { const x = middle(x1, i); put({ make: shed ? 'planks' : 'rack', x, z: WALL + BAY.d / 2, ...BAY, goes: `hall${i}` }, 'back'); if (shed) put({ make: 'bulb', x: x + 1.2, y: 9.6, z: 5.6, shade: step > 2 }); }
+  const x1 = edgeOf(x0), bays = Math.max(2, (stored(pieces).at(-1)?.bay ?? 0) + 1), shed = isShed(step), look = lookOf(step), left = middle(x1, bays - 1) - BAY.w / 2 - 5.4, things = [], put = (o, ...walls) => things.push({ y: 0, turn: 0, size: 1, walls, ...o });
+  for (let i = 0; i < bays; i++) { const x = middle(x1, i); put({ ...(look?.rack || { make: shed ? 'planks' : 'rack' }), x, z: WALL + BAY.d / 2, ...BAY, goes: `hall${i}` }, 'back'); if (shed) put({ make: 'bulb', x: x + 1.2, y: 9.6, z: 5.6, shade: step > 2 }); }
   if (scores.length) { put({ sign: [{ text: 'HIGH SCORES', head: true }, ...scores.slice(0, 6).map((s, i) => ({ text: `${i + 1}. ${s.points.toLocaleString('en')} ${s.name}` }))], x: x1 - 1.35, y: 5.3, z: 0.1, w: 2.1, h: 2.6, tilt: 0.02, big: 0.26, goes: 'scores' }, 'back'); }
   put({ name: 'shop-bags', x: left + 2.3, z: 1.9, turn: 0.1, size: 0.9 }, 'back'); put({ make: 'crate', x: x1 - 1.4, z: 1.4, w: 2, d: 1.9, high: 1.9, turn: -0.06 }, 'back');
-  put({ make: 'pier', x: x1 + WALLED / 2, z: PIER / 2, w: WALLED - 0.04, d: PIER, high: 21, shed });
-  return { x0: left, x1, ends: [12, 0], y0: 0, y1: 21, z0: 0, z1: 17, things, ...(shed && { built: 'planks', gaps: 0.2 }) };
+  put({ make: 'pier', x: x1 + WALLED / 2, z: PIER / 2, w: WALLED - 0.04, d: PIER, high: 21, of: shed ? 'worn' : { tent: 'cloth', museum: 'oak', hall: 'marble' }[look?.built] || 'white' });
+  return { x0: left, x1, ends: [12, 0], y0: 0, y1: 21, z0: 0, z1: 17, things, ...(shed ? { built: 'planks', gaps: 0.2 } : look && { built: look.built }) };
 }
 
 export class Store {

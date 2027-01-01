@@ -5,7 +5,8 @@
 import { ROLES } from '../game/roles.js';
 import { WHOOPS, roomOf } from './desk.js';
 import { bigOf } from './size.js';
-import { specOf } from './specs.js';
+import { dress } from './places.js';
+import { BENCH, specOf } from './specs.js';
 import { prideWith, shelfWith } from './whoops.js';
 
 // cast: which of its boards have the heroes on them, and rows: how many there are on each. sign: which board has the name of the game on it, or the first word of it. name: what stands on which board. letter, pitch: how big the letters are, and how far it is from one to the next.
@@ -51,18 +52,21 @@ export const standOf = (rack, things) => ({ x0: rack.tall ? -rack.w / 2 - 1.2 : 
 const DOWN = [['gnome', -8.95, 2.3, 0.3], ['dwarf', -9.9, 3.1, 0.5, 1], ['cockatrice', 8.95, 1.8, -0.35], ['newt', 9.9, 2.9, -0.5], ['white unicorn', 11.3, 1.5, -0.6, 1]];
 // A house stands there too, with the gnome before its door.
 export const house = (rack, on) => { if (!rack.tall) on(built('hut-red', { x: -10.9, z: rack.z + 0.9, turn: 0.5 }), 0); };
-export function classOf(rack = RACK) {
+// look: how it is made somewhere else (places.js): the paint of its sticks, and what its cards say.
+export function classOf(rack = RACK, look = null) {
   const things = [], on = (o, y) => things.push({ turn: 0, size: 1, walls: [], z: rack.z, y, ...o }), tall = !!rack.tall, low = rack.boards[0], top = rack.boards.at(-1), letters = rack.boards[rack.name.at(-1)[0]];
   // The rack. The heroes come first, since they are what is looked at.
-  on({ make: 'stand', neat: true, x: 0, w: rack.w, d: rack.d, high: rack.high, boards: rack.boards }, 0); castOn(rack, on); besideThem(rack, on); house(rack, on);
+  on({ make: 'stand', neat: true, ...(look && { paint: look.paint }), x: 0, w: rack.w, d: rack.d, high: rack.high, boards: rack.boards }, 0); castOn(rack, on); besideThem(rack, on); house(rack, on);
   if (tall) { for (const [creature, x, turn] of [['gnome', -4.2, 0.3], ['newt', 4.4, -0.5]]) set(on, creature, { x, turn }, low); on(built('market', { x: 1.9, turn: -0.2 }), low); }
   if (!tall) for (const [creature, x, z, turn, raw] of DOWN) set(on, creature, { x, z: rack.z + z, turn, raw: !!raw }, 0);
   (tall ? [['red dragon', -4.1, 0.35, 1], ['mumak', 4.2, -0.4, 1]] : [['red dragon', -6.1, 0.35, 1], ['grid bug', -4.2, 0.3], ['floating eye', 2.75, -0.2], ['minotaur', 4.4, -0.15, 1], ['mumak', 6.5, -0.4, 1]]).forEach(([creature, x, turn, raw]) => set(on, creature, { x, turn, raw: !!raw }, top));
   const card = (text, x, y, tilt, more) => on({ sign: [].concat(text).map((t, i) => ({ text: t, head: !i })), x, z: rack.z + rack.d / 2 + 0.17, tilt, ...more }, y);
-  card(["YESTERDAY'S WORK", 'please let it dry'], tall ? 0 : -0.75, top + 0.2, -0.025, { w: 5, h: 1.3, big: 0.55 }); card('LOW-FIRE WARE', tall ? 3.2 : 5.2, letters - 0.42, 0.03, { w: 3.6, h: 0.66, paper: '#a9d8ea' }); card('HANDS OFF', tall ? -3.8 : -5.6, letters - 0.4, -0.04, { w: 2.4, h: 0.66 });
+  const [first, second, third] = look?.cards || [["YESTERDAY'S WORK", 'please let it dry'], 'LOW-FIRE WARE', 'HANDS OFF'];
+  card(first, tall ? 0 : -0.75, top + 0.2, -0.025, { w: 5, h: 1.3, big: 0.55 }); card(second, tall ? 3.2 : 5.2, letters - 0.42, 0.03, { w: 3.6, h: 0.66, paper: '#a9d8ea' }); card(third, tall ? -3.8 : -5.6, letters - 0.4, -0.04, { w: 2.4, h: 0.66 });
   return standOf(rack, things);
 }
 // The class round it, in the sizes of the workshop: painted blocks, with the whoops shelf, a clock and a window. Most of the wall behind the rack is bare, for the shadows of whoever comes in.
-export const roundOf = (pieces = []) => roomOf(6, { make: 'table' }, { x0: -12.5, x1: 12.5 }, (put) => {
-  shelfWith(put, { ...WHOOPS, neat: true }); prideWith(put, pieces, 6); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 6.6, z: 0, size: 0.85 }, 'back');
+export const slotsOf = (tall) => ({ walls: tall ? [['back', -1.5, 8.2, 0.85], ['back', 1.5, 8, 0.85], ['back', -1.5, 11.6, 0.85]] : [['back', -6.4, 8.1, 0.95], ['back', -0.9, 7.3, 1], ['back', -10.9, 8, 0.95]], floors: [[10.65, 1.7, 0, 'back', 0.72], [3.9, 5.3, -0.3, BENCH, 0.8], [4.4, 7.3, 0.3, BENCH, 0.8]], strung: [0, 11.8, 21] });      // where there is space in the title for what comes with the steps (dress in places.js), which for an upright picture is nearer to the middle
+export const roundOf = (pieces = [], step = 6, tall = false) => roomOf(6, { make: 'table' }, { x0: -12.5, x1: 12.5 }, (put) => {
+  shelfWith(put, { ...WHOOPS, neat: true }); prideWith(put, pieces, step); dress(step, put, { z0: 0 }, { ...slotsOf(tall), walls: [['back', tall ? 1.4 : -3.5, tall ? 9 : 6.3, 0.85], ['back', tall ? -1.6 : -9.6, tall ? 9 : 6.9, 0.9]], floors: [[3.9, 5.3, -0.3, BENCH, 0.5]] }); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 7.6, z: 0, size: 0.85 }, 'back');
 });

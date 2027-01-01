@@ -1,12 +1,13 @@
 // The rooms the work goes on in, for as long as that is a shed: round the table and the rack (shop.js), round the kiln and under the finished sculpture (plinth.js). It is the same shed as the one of the title (shed.js), seen from somewhere else, so
 // what hangs by the door there hangs by the door here. There is one of everything, as there is one person: one stool, one mug, one key. Nobody tells how far the shed has got (game/venue.js): the room says it.
 // Sizes are those of the workshop. No three.js here.
-import { GAPS } from './shed.js';
+import { dress } from './places.js';
+import { gapsAt } from './shed.js';
 import { BENCH } from './specs.js';
 import { shelfWith } from './whoops.js';
 
 const L = Math.PI / 2, CURLS = 5;      // CURLS: how many flyers there are, each curled further than the one before
-const planks = (step) => ({ built: 'planks', gaps: GAPS[step - 1] });
+const planks = (step) => ({ built: 'planks', gaps: gapsAt(step) });
 const putter = (things, y0 = 0) => (o, ...walls) => things.push({ turn: 0, size: 1, walls, ...o, y: y0 + (o.y || 0) });
 // The door, with the key on its nail and the flyer for the class beside it, on the wall to the right, x being where that is.
 function door(put, step, x, z) {
@@ -37,6 +38,7 @@ export function shackOf(step, { rack, work, d0, d1, d3, z0, y0, y1, stand }) {
   bench(put, step, R + 4.4, work.z + 1.5); mended(put, step, z0, { patch: [R + 11.6, 13.8], sign: [R + 11.6, 10.4], rug: [R + 9, work.z + 7] }); put({ name: 'shop-stool', x: d0 + 3.4, z: d3 + 1.9, turn: 1.3, size: 1.05, seat: true });
   if (step > 3) put({ name: 'shop-window', x: x0, y: 9.2, z: mid, turn: L, size: 1.35 }, 'left');
   const leaks = drips(put, step, [[R + 9, work.z + 7], [x0 + 3, mid + 6]]);
+  dress(step, put, { x0, x1, z0, z1 }, { walls: [['back', R + 5.4, 11.2, 1.3], ['left', mid - 6, 9.6, 1.4]], floors: [[x1 - 2, z0 + 5.6, -0.6, 'right', 1], [R + 4, z1 - 2.4, 0.3, 'front', 0.95]] });      // only for whoever came back
   // What the tower stands on.
   put({ make: 'planks', x: (rack.x0 + rack.x1) / 2, z: rack.z1 - stand.deep / 2, w: rack.x1 - rack.x0 + 0.7, d: stand.deep, high: BENCH - 0.35, boards: [stand.board, BENCH] });
   return { x0, x1, y0, y1, z0, z1, things, ...planks(step), leaks, hearth };
@@ -48,11 +50,13 @@ export function trestleOf(step, { w, d, tw, td, on = [] }) {
   put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); shelfWith(put, { x: x1 - 5.4, z: z0 }); put({ make: 'bulb', x: 1, y: 14.5, z: z0 + 3.6, shade: step > 2 }, 'back'); put({ name: 'shop-bags', x: x0 + 1.8, z: 3, turn: L }, 'left'); put({ name: 'shop-apron', x: x0, y: 6, z: -4, turn: L, size: 1.15 }, 'left'); door(put, step, x1, 2);
   const cx = x1 - 3.4, cz = z1 - 3.6; bench(put, step, cx, cz, 'front'); put({ name: 'shop-stool', x: cx - 4.4, z: cz, turn: 0.5, size: 1.25 }, 'front');
   mended(put, step, z0, { patch: [x1 - 2.6, 13.4], window: [-2.4, 11], sign: [x1 - 7.2, 12.4], rug: [x0 + 3.6, z1 - 3.4] });
+  dress(step, put, { x0, x1, z0, z1 }, { walls: [['left', 9, 10, 1.4], ['right', -6, 10, 1.3]], floors: [[x1 - 2.4, -7, -0.6, 'right', 1.1], [-2, z1 - 2, 2.8, 'front', 0.9]] });
   return { x0, x1, y0: 0, y1: 30, z0, z1, things, ...planks(step), leaks: drips(put, step, [[x0 + 3.4, z1 - 3.2], [x1 - 2.6, z0 + 7.4]]) };
 }
 
 // The corner with the small kiln, which stands on trestles at x = 0, z = 0, and is the ending's own. on: how big that table is. by: what lies on it.
 export function shackCorner(step, on, by) {
   const things = [], put = putter(things), z0 = -4.2; put({ make: 'trestle', x: 0, z: 0, ...on }); things.push(...by); shelfWith(put, { x: 11.6, z: z0 }); put({ name: 'shop-bags', x: -11, z: z0 + 1.8, turn: 0.1 }, 'back'); put({ make: 'bulb', x: 6.8, y: 12.6, z: z0 + 3, shade: step > 2 }, 'back'); put({ name: 'shop-apron', x: -7, y: 6.4, z: z0, size: 1.1 }, 'back'); mended(put, step, z0, { patch: [-15.4, 14.6], window: [-12.8, 11], sign: [11.6, 11.8], rug: [-13.2, 3.6] });
+  dress(step, put, { z0 }, { walls: [['back', -7, 11.6, 1.2], ['back', 2.6, 9.4, 1.3]], floors: [[16.4, z0 + 2.2, -0.4, 'back', 0.85], [-15.9, z0 + 1.9, 0.3, 'back', 0.9]] });
   return { x0: -18, x1: 18, y0: 0, y1: 32, z0, z1: 24, things, ...planks(step), leaks: drips(put, step, [[-13.5, 3.4]]) };
 }

@@ -9,8 +9,6 @@
 import { readScores } from './scores.js';
 
 export const CLASS = 6, LAST = 30, SHELF = 100;      // SHELF: how many finished pieces are kept, at most: the last ones
-// The last step that there is a place for, so far. Whoever is further on is shown this one, and goes on all the same.
-export const BUILT = CLASS;
 // Where somebody begins who has finished games here from before there was any of this. Somebody new always begins at 1.
 export const VETERAN = 1;
 
@@ -30,8 +28,11 @@ export const placeFrom = (keep, kept) => (kept ? mended(kept) : begun(readScores
 
 // ---- for whoever builds the place ----
 const isStep = (n) => Number.isInteger(n) && n >= 1 && n <= LAST;
-// Which place belongs to a step: 1 to 5 are the sheds, and 6 is the class. Pieces from before there were any steps were made in the class.
-export const venueOf = (step) => (isStep(step) ? Math.min(step, BUILT) : CLASS);
+// Which step something was made at. Pieces from before there were any steps were made in the class.
+export const venueOf = (step) => (isStep(step) ? step : CLASS);
+// What kind of place that is. In each of them a few things change with every step. The last one is the first one again: whoever could be anywhere by then goes back to the shed, as they would rather make things than sell them.
+const PLACES = [[LAST, 'home'], [26, 'hall'], [21, 'museum'], [16, 'gallery'], [11, 'fair'], [CLASS, 'class'], [1, 'shed']];
+export const kindOf = (step) => (isStep(step) ? PLACES.find(([from]) => step >= from)[1] : 'class'), isShed = (step) => /shed|home/.test(kindOf(step));
 // Where this player is now, or null until the saved games have been read. It only changes between two games, when the title comes up or the next hero is chosen. known: the same, as soon as it is known for the first time.
 // piecesNow() is what stands on their shelf by then, the oldest first (`pieces` above), and changes together with it.
 let now = null, shelf = [], tell; export const known = new Promise((ok) => { tell = ok; });
@@ -43,8 +44,8 @@ export function settle(place) { now = venueOf(place.step); shelf = place.pieces 
 const asked = (search, key) => { const v = new URLSearchParams(search).get(key); return /^\d{1,2}$/.test(v || '') && isStep(+v) ? +v : null; };
 // The step that a shared piece was made at, for its link, and back again. A link without one is from before there were any.
 export const inLink = (step) => (isStep(step) ? `&at=${step}` : ''), fromLink = (search) => asked(search, 'at');
-// ?place=1 to 6, to try a place. Any game that is finished there leads on to the next one. Only for development, where `tried` is that place, and nothing is kept of it.
-export function trying(search) { const step = asked(search, 'place'); return step && step <= BUILT ? mended({ step, score: NEEDS[step - 1] }) : null; }
+// ?place=1 to 30, to try a place. Any game that is finished there leads on to the next one. Only for development, where `tried` is that place, and nothing is kept of it.
+export function trying(search) { const step = asked(search, 'place'); return step ? mended({ step, score: NEEDS[step - 1] ?? 0 }) : null; }
 export const tried = import.meta.env.DEV ? trying(globalThis.location?.search) : null;
 // The place to show, for whoever cannot wait until the game is there to settle it (storage.js).
 export const firstVenue = (keep, kept) => venueOf((tried || placeFrom(keep, kept)).step);

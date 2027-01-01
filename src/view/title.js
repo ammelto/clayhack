@@ -23,7 +23,7 @@ import { Shadows } from './shadows.js';
 import { BAY, Store } from './store.js';
 import { WALL, latest, prideAt, there } from './whoops.js';
 import { CLASS, placeAt } from './shed.js';
-import { piecesNow, venueNow } from '../game/venue.js';
+import { kindOf, piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
 import { Yonder, benchTop, stand as standIn } from './yonder.js';
 
@@ -61,13 +61,13 @@ export class TitleSet {
   // What there is at this step in a picture of this shape (placeAt in shed.js).
   where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect, this.made); }
   // What tells one such place from another, whatever the shape of the picture.
-  get like() { return `${Math.min(this.home ?? CLASS, CLASS)} ${JSON.stringify(latest(this.made))}`; }
+  get like() { return `${this.home ?? CLASS} ${JSON.stringify(latest(this.made))}`; }
   // Put everything where it belongs, once for a wide picture and once for a tall one (rackFor), and show the one that suits this window. The rack comes first, since that is what is looked at first.
   // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js). Then it stays like that, whatever the window is.
   furnish(room = null, y = null) {
     if (this.fixed) return; this.fixed = !!room; const at = room ? placeAt(CLASS, 2) : this.where(), { rack, step, light } = at, like = room ? '' : this.like, key = `${like} ${!!rack.tall}`; if (this.now?.key === key) return; let k = this.kept.get(key); const fresh = !k;
     if (fresh) { k = { key, like, rack, step, light, top: at.top, g: new THREE.Group(), set: new Room(() => { this.stage.dirty = true; }), far: new Room(() => this.changed()), heroes: ROLES.map(() => ({ o: null })), letters: 0 }; this.kept.set(key, k); k.g.add(k.set.g); this.root.add(k.g); this.yonder.scene.add(k.far.g); k.set.u.uHome.value.makeTranslation(-X, 0, 0); }
-    if (this.now) this.now.g.visible = this.now.far.g.visible = false; this.now = k; k.g.visible = k.far.g.visible = true; this.yonder.stale = true; this.set = k.set; this.heroes = k.heroes; this.stage.stale = true; this.shadows.g.visible = step === CLASS; this.face.stand(); if (this.on) this.stage.lens.set(rack.tall ? SHARP : SOFT); if (fresh) this.fill(k, room || at.room(), at.round(), y); if (this.kin) this.remake(...this.kin);
+    if (this.now) this.now.g.visible = this.now.far.g.visible = false; this.now = k; k.g.visible = k.far.g.visible = true; this.yonder.stale = true; this.set = k.set; this.heroes = k.heroes; this.stage.stale = true; this.shadows.g.visible = kindOf(step) === 'class'; this.face.stand(); if (this.on) this.stage.lens.set(rack.tall ? SHARP : SOFT); if (fresh) this.fill(k, room || at.room(), at.round(), y); if (this.kin) this.remake(...this.kin);
   }
   fill({ rack, top, g: into, set, far, heroes }, room, round, y) {
     const now = this.now; for (const { board, i, of, k, spec } of lettersOf(rack)) { now.letters++; this.put(spec, (o) => { now.letters--; o.position.x = -(o.userData.left + o.userData.width / 2); const g = this.stand(o, (i - (of - 1) / 2) * rack.pitch, y ?? rack.boards[board], rack.z + 0.25, 0, rack.letter, into); g.rotation.z = Math.sin(k * 2.3) * 0.045; if (this.veiled) this.stage.warm(g); }); }
@@ -190,7 +190,7 @@ export class TitleSet {
   who(x, y) { const n = ROLES.findIndex((_, i) => { const p = this.spot(i); return Math.abs(x - p.x) < p.w / 2 && y < p.y + p.h * 0.12 && y > p.y - p.h; }); return n < 0 ? null : n; }
   go(n, now = false) {
     if (this.veiled && n !== null) this.veil(false);      // nobody waits for the rest of it who wants to go on
-    if (FINISHED.test(n)) { this.store.raise(Math.min(this.home ?? CLASS, CLASS), this.now.far.room.x0, this.made, this.scores()); this.store.near(idOf(n) ? this.store.slot(idOf(n))?.bay ?? 0 : bayOf(n) || 0); }
+    if (FINISHED.test(n)) { this.store.raise(this.home ?? CLASS, this.now.far.room.x0, this.made, this.scores()); this.store.near(idOf(n) ? this.store.slot(idOf(n))?.bay ?? 0 : bayOf(n) || 0); }
     const from = this.at; this.was = this.seat; this.seat = n; const to = this.view(n); if (now || !from || this.stage.calm) { this.trip = null; this.at = to; this.dim(wants(n)); } else this.trip = { start: { ...from }, paper: this.paper ?? 1, n, t: 0, long: this.among || FINISHED.test(this.was) ? 2 : Math.min(1.5, 0.5 + 0.06 * Math.hypot(to.x - from.x, to.y - from.y, to.far - from.far)), back: Math.min(2, 0.2 * Math.abs(to.x - from.x)) };
     this.stage.dirty = true;
   }

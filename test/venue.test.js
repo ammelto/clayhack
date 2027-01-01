@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Atlas } from '../src/game/atlas.js';
 import { readScores } from '../src/game/scores.js';
 import { gameOf, grown } from '../src/game/progress.js';
-import { BUILT, CLASS, DOORS, LAST, NEEDS, SHELF, VETERAN, begun, fromLink, inLink, placeFrom, trying, venueOf } from '../src/game/venue.js';
+import { CLASS, DOORS, LAST, NEEDS, SHELF, VETERAN, begun, fromLink, inLink, placeFrom, trying, venueOf } from '../src/game/venue.js';
 import { dungeon } from './dungeon.js';
 import { play } from './player.mjs';
 
@@ -97,15 +97,15 @@ describe('the pieces on the shelf', () => {
 });
 
 describe('which place is shown', () => {
-  it('is the one of that step as far as there are any, and the class for everything that is further on or does not say', () => {
-    expect([1, 2, 3, 4, 5, 6].map(venueOf)).toEqual([1, 2, 3, 4, 5, 6]); for (let s = 7; s <= LAST; s++) expect(venueOf(s)).toBe(BUILT); for (const odd of [null, undefined, 0, -1, 31, 2.5, NaN, '3']) expect(venueOf(odd)).toBe(CLASS);
+  it('is the one of that step, and the class for whatever does not say', () => {
+    for (let s = 1; s <= LAST; s++) expect(venueOf(s)).toBe(s); for (const odd of [null, undefined, 0, -1, 31, 2.5, NaN, '3']) expect(venueOf(odd)).toBe(CLASS);
   });
   it('is known once the saved games have been read, and not before', async () => {
     vi.resetModules(); const v = await import('../src/game/venue.js'); expect(v.venueNow()).toBeNull(); expect(v.piecesNow()).toEqual([]); let said = null; v.known.then((n) => { said = n; }); await null; expect(said).toBeNull();
-    const pieces = [{ who: 'knight', kin: {}, xl: 1, fate: 'burst', step: 2 }]; v.settle(at(3, { pieces })); expect([v.venueNow(), v.piecesNow()]).toEqual([3, pieces]); expect(await v.known).toBe(3); v.settle(at(9)); expect([v.venueNow(), v.piecesNow()]).toEqual([6, []]);
+    const pieces = [{ who: 'knight', kin: {}, xl: 1, fate: 'burst', step: 2 }]; v.settle(at(3, { pieces })); expect([v.venueNow(), v.piecesNow()]).toEqual([3, pieces]); expect(await v.known).toBe(3); v.settle(at(9)); expect([v.venueNow(), v.piecesNow()]).toEqual([9, []]);
   });
-  it('can be tried, each of the six, and any game leads on from there', () => {
-    for (let s = 1; s <= 6; s++) { const p = trying(`?debug&place=${s}`); expect(p.step).toBe(s); expect(grown(p, game()).step).toBe(s + 1); expect(grown(p, game({ how: 'quit' })).step).toBe(s); } for (const odd of ['', '?place=', '?place=0', '?place=7', '?place=x', '?place=1.5', '?place=-1', '?at=3']) expect(trying(odd)).toBeNull();
+  it('can be tried, each of them, and any game leads on from there as long as there is no door', () => {
+    for (let s = 1; s <= LAST; s++) { const p = trying(`?debug&place=${s}`); expect(p.step).toBe(s); expect(grown(p, game()).step).toBe(s === LAST || DOORS[s + 1] ? s : s + 1); expect(grown(p, game({ how: 'quit' })).step).toBe(s); } for (const odd of ['', '?place=', '?place=0', '?place=31', '?place=x', '?place=1.5', '?place=-1', '?at=3']) expect(trying(odd)).toBeNull();
   });
   it('goes along in a link', () => { for (let s = 1; s <= LAST; s++) expect(fromLink(`?run=abc${inLink(s)}`)).toBe(s); for (const odd of [null, undefined, 0, 31, 'x', 1.5]) expect(inLink(odd)).toBe(''); for (const odd of ['?run=abc', '?run=abc&at=', '?run=abc&at=0', '?run=abc&at=99', '?run=abc&at=<b>']) { expect(fromLink(odd)).toBeNull(); expect(venueOf(fromLink(odd))).toBe(CLASS); } });
 });
@@ -140,7 +140,7 @@ describe('what was kept before there was any of this', () => {
   it('counts both of two games that end at once', async () => { browser(); const s = await fresh(), one = (was) => grown(was || begun(), game({ floors: 1 })); await Promise.all([s.movePlace(one), s.movePlace(one)]); expect(await s.loadPlace()).toMatchObject({ step: 1, score: 30 }); });
   it('tells at once which place to show, the one that is tried before the one that is kept', async () => {
     const piece = { who: 'valkyrie', kin: {}, xl: 4, fate: 'burst', step: 4 }; browser({ place: at(4, { pieces: [piece] }) }); const mine = await fresh(), first = mine.ask(); expect(await mine.made()).toEqual([piece]); expect(await first).toBe(4); expect((await mine.all())[2].pieces).toEqual([piece]); browser(); expect(await (await fresh()).made()).toEqual([]);
-    browser({ place: at(4) }); expect(await (await fresh()).ask()).toBe(4); browser({ place: at(17) }); expect(await (await fresh()).ask()).toBe(6); browser(); expect(await (await fresh()).ask()).toBe(1);
+    browser({ place: at(4) }); expect(await (await fresh()).ask()).toBe(4); browser({ place: at(17) }); expect(await (await fresh()).ask()).toBe(17); browser(); expect(await (await fresh()).ask()).toBe(1);
     vi.stubGlobal('location', { search: '?place=2' }); browser({ place: at(4) }); const s = await fresh(); expect(await s.ask()).toBe(2); expect((await s.all())[2]).toEqual(at(4));
   });
   it('keeps every finished piece, and lets go of the oldest when there are too many of them or the browser is full', async () => {

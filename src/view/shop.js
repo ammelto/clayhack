@@ -2,11 +2,12 @@
 // and their clay, pots and tools are all round. On the right is a table of the clay class (classroom.js), who have just left it. It is as wide as the tower needs it to be, and as high.
 // What it is built of, and what a wall is, is in room.js. Before there is a class to go to, all of this is in a shed (shack.js).
 import * as THREE from 'three';
-import { CLASS, venueHere } from '../game/venue.js';
+import { CLASS, isShed, venueHere } from '../game/venue.js';
 import { setClock } from '../models/props/classroom.js';
 import { PUSHED } from './classroom.js';
 import { daylight, paned } from './daylight.js';
 import { BENCH, Room, prepare } from './room.js';
+import { dress, hallOf, lookOf } from './places.js';
 import { shackOf } from './shack.js';
 import { REAL } from './size.js';
 import { DESK } from './table.js';
@@ -26,7 +27,7 @@ export function deskAt(work) { const [x, z] = flat(0, 0); return [work.x + x + D
 // brackets only counts for whoever looks at the slab on the table: it would be in the way. step: how far the sculptor has come (game/venue.js).
 export function shopOf(tower, desk, step = CLASS) {
   const less = (v) => v / REAL, rack = Object.fromEntries(['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].map((k) => [k, less(tower[k])])), work = desk.clone().divideScalar(REAL), [d0, d1, , d3] = deskAt(desk).map(less), hearth = Math.min(rack.x0 - 4.7, d0 - 4.6), x0 = hearth - 8.6, x1 = Math.max(rack.x1, d1) + ROOM, z0 = rack.z0 - BEHIND, z1 = d3 + BEFORE, y0 = rack.y0, y1 = Math.max(y0 + LEAST, rack.y1 + OVER), things = [], put = (name, x, y, z, turn = 0, size = 1, ...walls) => things.push({ name: `shop-${name}`, x, y: y0 + y, z, turn, size, walls });
-  const fire = new THREE.Vector3(hearth + 1.4, y0 + 2.6, z0 + 9), kiln = [hearth - 4.2, hearth + 4.2, y0, y0 + 10, z0, z0 + 9.4]; if (step < CLASS) return { ...shackOf(step, { rack, work, d0, d1, d3, z0, y0, y1, stand: STAND }), kiln, fire };
+  const fire = new THREE.Vector3(hearth + 1.4, y0 + 2.6, z0 + 9), kiln = [hearth - 4.2, hearth + 4.2, y0, y0 + 10, z0, z0 + 9.4]; if (isShed(step) || lookOf(step)) return { ...(isShed(step) ? shackOf : hallOf)(step, { rack, work, d0, d1, d3, z0, y0, y1, stand: STAND }), kiln, fire };
   const right = x1 - 6.4, L = Math.PI / 2, mid = (z0 + z1) / 2;
   // On the left the fire, and what goes into it.
   put('kiln', hearth, 0, z0 + 4.4, 0.3, 1.12, 'back', '(left)'); put('logs', x0 + 0.5, 0, z0 + 11.4, L, 1.1, 'left'); put('kiln-door', hearth - 5.7, 0, z0 + 0.1, 0, 1.1, 'back'); put('bucket-slip', hearth - 2.2, 0, z0 + 11, 0.4, 0.95);
@@ -42,6 +43,7 @@ export function shopOf(tower, desk, step = CLASS) {
   put('window', x0, 9.2, mid + 1, L, 1.35, 'left'); put('apron', x0, 6, mid + 8, L, 1.15, 'left'); put('broom', x0 + 0.1, 0, mid + 11.6, L, 1.15, 'left'); put('window', x1, 9.2, mid + 1, -L, 1.35, 'right'); put('shelf-bare', x1, 5.8, mid - 7.5, -L, 1, 'right'); more({ name: 'class-clock', x: right - 5.6, y: 14.4, z: z0, size: 1.3 }, 'back');
   put('door', -7, 0, z1 - 0.15, Math.PI, 1.15, 'front'); put('window', 4, 8.6, z1, Math.PI, 1.35, 'front'); put('shelf-raw', x1 - 7, 6.4, z1, Math.PI, 1, 'front'); put('bags', x1 - 7, 0, z1 - 1.8, Math.PI, 1.1, 'front');
   for (let y = 23; y < y1 - y0 - DUSK - 3; y += STOREY) for (const x of [hearth, right]) put('window', x, y, z0, 0, 1.35, 'back');      // the taller the tower, the more light it needs
+  dress(step, more, { x0, x1, z0, z1 }, { walls: [['back', rx + 5.2, 8, 1.3], ['back', rx - 5.6, 8, 1.4]], floors: [[rx - 6, z0 + 2, 0.1, 'back', 1]], strung: [rx - 1, 18, 22] });
   // What the tower stands on, and more of it on the low board of that.
   const sz = rack.z1 + 0.2 - STAND.deep / 2; more({ make: 'rack', x: (rack.x0 + rack.x1) / 2, y: 0, z: sz, w: rack.x1 - rack.x0 + 0.7, d: STAND.deep, high: BENCH - 0.1, boards: [STAND.board, BENCH] });
   tower.stands.map(less).forEach((x, i) => { const o = LOW[i % LOW.length]; for (const [name, dx, turn, size] of o) put(name, x + dx, STAND.board, sz, turn, size); });

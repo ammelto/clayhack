@@ -66,7 +66,7 @@ export function stand({ x, z, w, d, high, boards }) {
 
 // The bench just round the rack, where the rack throws its shadow, in the sizes of the title. It is the same bench as in the workshop, but seen so near that one sees what it is made of: the grain of a plank, or the threads of the canvas on a table of the class. Further off it
 // gives way to that one little by little. of: 'worn' or 'canvas'.
-const TOPS = { worn: 0x8f6b4a, canvas: 0xeee0cb };
+const TOPS = { worn: 0x8f6b4a, canvas: 0xeee0cb, ash: 0xd0b088, oak: 0x74492f };
 export function benchTop(of) {
   const cloth = of === 'canvas', m = clay(TOPS[of], { scale: cloth ? 0.5 : 0.35, prints: 0.25, detail: 0.7, shine: 0.1, boil: 0 }), compile = m.onBeforeCompile; m.transparent = true;
   const mark = cloth ? `vec2 t = p * 2.1 + 0.12 * vec2(tNoise(p * 0.7), tNoise(p * 0.7 + 7.0)); float clear = 1.0 - smoothstep(0.12, 0.45, max(fwidth(t.x), fwidth(t.y))), over = mod(floor(t.x) + floor(t.y), 2.0); vec2 f = abs(fract(t) - 0.5); thread = clear * mix(f.x, f.y, over); diffuseColor.rgb *= 1.07 - 0.26 * thread; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.17, 0.09), 0.24 * smoothstep(0.35, 1.2, tNoise(p * 0.045 + 3.0) + 0.4 * tNoise(p * 0.2)));`

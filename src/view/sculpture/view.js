@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
 import { closing } from '../../game/clock.js';
-import { CLASS, venueOf } from '../../game/venue.js';
+import { isShed, venueOf } from '../../game/venue.js';
 import { about } from '../../game/closing.js';
 import { nameOf } from '../../game/tower.js';
 import { RAWS, setClock } from '../../models/props/classroom.js';
@@ -46,7 +46,7 @@ export class View {
   // ---- open and shut ----
   // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely. unseen: it is only made ready, while the stage shows something else, until appear() is called.
   open(game, unseen = false) {
-    this.close(); const st = this.stage, step = venueOf(game.place), hour = daylight(this.clock(game)), day = (this.day = step < CLASS ? shedlight(hour) : hour), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
+    this.close(); const st = this.stage, step = venueOf(game.place), hour = daylight(this.clock(game)), day = (this.day = isShed(step) ? shedlight(hour) : hour), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
     const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.away = false; this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, path: null, turned: false, strayed: false, landed: -Infinity, wheeled: -Infinity, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
     // What is on the shelf already changes it while it is still being made, before there are any lamps.

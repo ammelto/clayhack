@@ -32,17 +32,22 @@ const PRIDE = {
   3: { make: 'bench', x: -4.3, w: 6.4, d: 2.6 },      // the new bench
   4: { make: 'bench', x: -2.8, w: 4.8, d: 2.6, right: -0.3, up: 2.6 },      // by the window, in the light of the day
   5: { make: 'draped', x: -6.9, w: 4.8, d: 2.6, up: 1.8 },      // under the sign, with a cloth
-  6: { make: 'plinth', x: -6.4, w: 3.4, d: 2.4, left: -12.3, up: 2.2 },      // the class shows it to everybody
+  6: { make: 'plinth', x: -6.4, w: 3.4, d: 2.4, left: -12.3, up: 2.2, show: 'STUDENT SHOW' },      // the class shows it to everybody
+  11: { make: 'draped', x: -6.4, w: 4.8, d: 2.6, left: -12.3, up: 2.2, show: 'NEW TODAY' },      // the best table of the stall
+  16: { make: 'plinth', x: -6.4, w: 3.4, d: 2.4, left: -12.3, up: 2.6, show: 'NEW WORK' },      // a white box of its own, under a lamp
+  21: { make: 'podium', x: -6.4, w: 3.6, d: 2.4, left: -12.3, up: 2.6, show: 'ON LOAN' },      // marble, and nobody gets too close
+  26: { make: 'podium', x: -6.4, w: 4.4, d: 2.6, left: -12.3, up: 2.6, show: 'THE LATEST' },
+  30: { make: 'bench', x: -2.8, w: 4.8, d: 2.6, right: -0.3, up: 2.6 },      // by the window again, for nobody but themselves
 };
 const LEFT = -9.3, RIGHT = 2.1, DEEP = 3.65;      // DEEP: as far as the workbench, which is as high, so that what is deeper than that lies on both
 // All of that for these pieces, or null if there is none: { p, make, x, z, w, d, y, up, at: { x, z, turn }, size }, with z from the wall, and size as it lies there. What it stands on is as wide as it has to be, and as deep as there is room for.
 export function prideAt(step, pieces) {
-  const p = latest(pieces), s = PRIDE[step] || PRIDE[6]; if (!p) return null; const o = lying(p.size), big = s.wide && o.w > s.most, w = Math.max(big ? 7.2 : s.w, o.w + 0.3), d = Math.min(DEEP, Math.max(s.d, o.d + 0.2)), x = Math.max((s.left ?? LEFT) + w / 2, Math.min((s.right ?? RIGHT) - w / 2, s.x)), z = d / 2 + WALL;
-  return { p, make: big ? s.wide : s.make, x, z, w, d, y: s.y ?? BENCH, low: s.low ?? 1.15, up: s.up ?? 1, size: o, at: { x, z: Math.max(z, o.d / 2 + WALL), turn: o.turn } };
+  const p = latest(pieces), s = PRIDE[Object.keys(PRIDE).findLast((n) => n <= step) ?? 6]; if (!p) return null; const o = lying(p.size), big = s.wide && o.w > s.most, w = Math.max(big ? 7.2 : s.w, o.w + 0.3), d = Math.min(DEEP, Math.max(s.d, o.d + 0.2)), x = Math.max((s.left ?? LEFT) + w / 2, Math.min((s.right ?? RIGHT) - w / 2, s.x)), z = d / 2 + WALL;
+  return { p, make: big ? s.wide : s.make, x, z, w, d, y: s.y ?? BENCH, low: s.low ?? 1.15, up: s.up ?? 1, show: s.show, size: o, at: { x, z: Math.max(z, o.d / 2 + WALL), turn: o.turn } };
 }
 export function prideWith(put, pieces, step) {
-  const s = prideAt(step, pieces); if (!s) return; const { p, make, x, z, w, d, y, low, at } = s; put({ make, x, z, w, d, high: make === 'planks' ? y - 0.3 : y, ...((make === 'planks' || make === 'bench' || make === 'draped') && { boards: [low, y] }), goes: 'pride' }, 'back');
+  const s = prideAt(step, pieces); if (!s) return; const { p, make, x, z, w, d, y, low, at, show } = s; put({ make, x, z, w, d, high: make === 'planks' ? y - 0.3 : y, ...((make === 'planks' || make === 'bench' || make === 'draped') && { boards: [low, y] }), goes: 'pride' }, 'back');
   put({ kept: p.id, goes: 'pride', size: 1, who: p.who, box: p.size, ...at, y }, 'back'); const out =      // with a large piece the label is at the left end, where the workbench does not hide it
-    { draped: 0.2, planks: 0.14 }[make] ?? 0.08, show = make === 'plinth';
-  put({ sign: [...(show ? [{ text: 'STUDENT SHOW', head: true }] : []), ...labelOf(p)], x: w > 5 ? x - w / 2 + 1.3 : x, y: y - (show ? 0.72 : 0.56), z: z + d / 2 + out, tilt: -0.015, w: 2, h: show ? 1 : 0.8, big: 0.22, goes: 'pride' }, 'back');
+    { draped: 0.2, planks: 0.14 }[make] ?? 0.08;
+  put({ sign: [...(show ? [{ text: show, head: true }] : []), ...labelOf(p)], x: w > 5 ? x - w / 2 + 1.3 : x, y: y - (show ? 0.72 : 0.56), z: z + d / 2 + out, tilt: -0.015, w: 2, h: show ? 1 : 0.8, big: 0.22, goes: 'pride' }, 'back');
 }
