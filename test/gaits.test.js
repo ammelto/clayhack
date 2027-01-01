@@ -1,0 +1,59 @@
+// How everybody gets from one square to the next (view/gaits.js), and how their clay bends for it (view/limber.js). All of it is only for show.
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { monsters } from '../src/engine/glyphs.js';
+import { build } from '../src/models/registry.js';
+import { dent } from '../src/models/bodies/dented.js';
+import { Legs } from '../src/view/feet.js';
+import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, step } from '../src/view/gaits.js';
+import { MOST, Limber, bent, measure } from '../src/view/limber.js';
+
+const of = (name, has) => gaitFor(monsters.find((m) => m.name === name), has), people = { legs: true, arms: true }, flat = (v) => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []), model = (name) => build({ kind: 'creature', name, letter: 'x', color: 7 });
+const seen = Array.from({ length: POSES + SETTLES }, (_, i) => i + 0.5);      // the poses that are really shown
+
+describe('a gait', () => {
+  it('there is for every monster, and one that suits it', () => {
+    for (const m of monsters) for (const has of [{}, people, { arms: true }]) expect(GAIT_NAMES, m.name).toContain(gaitFor(m, has));
+    expect(['jackal', 'kitten', 'sewer rat', 'horse', 'mumak', 'newt', 'giant ant', 'cockatrice'].map((n) => of(n))).toEqual(['bound', 'pounce', 'scurry', 'canter', 'plod', 'waddle', 'skitter', 'strut']);
+    expect(['cobra', 'acid blob', 'giant eel', 'long worm'].map((n) => of(n))).toEqual(['slither', 'ooze', 'swim', 'slither']); expect(['bat', 'killer bee', 'red dragon', 'ghost', 'dust vortex', 'fog cloud'].map((n) => of(n))).toEqual(['flutter', 'buzz', 'soar', 'drift', 'whirl', 'drift']);
+    expect(['hill orc', 'hill giant', 'human zombie', 'leprechaun'].map((n) => of(n, people))).toEqual(['walk', 'stomp', 'shamble', 'skip']);
+  });
+  it('is that of somebody with legs for a hero, rocks along under a robe, and hops for a letter', () => { const who = { name: 'human', letter: '@', size: 2, moves: 'feet' }; expect(gaitFor(who, people)).toBe('walk'); expect(gaitFor(who, { arms: true })).toBe('sway'); expect(gaitFor(who, { ...people, flat: true })).toBe('hop'); });
+  it('ends at rest, stays close by, and is down when it has landed', () => {
+    for (const g of GAIT_NAMES) for (const side of [1, -1]) {
+      const end = step(g, POSES + SETTLES + 0.6, side); for (const [k, v] of Object.entries(end)) { if (k === 'clay') { const { beat, waves, lift, hip, whole, long = 1, ...rest } = v; expect(long).toBe(1); for (const n of flat(rest)) expect(Math.abs(n), g).toBeLessThan(1e-9); continue; } for (const n of flat(v)) expect(Math.abs(Math.sin(k === 's' ? n - 1 : n)), `${g} ${k}`).toBeLessThan(1e-9); }
+      for (let u = 0; u < 7; u += 0.1) { const p = step(g, u, side); expect(flat(p).every(Number.isFinite), g).toBe(true); expect(p.y ?? 0).toBeGreaterThanOrEqual(0); expect(p.y ?? 0).toBeLessThan(0.3); if (u >= POSES) expect(p.y ?? 0).toBe(0); expect(p.s ?? 1).toBeGreaterThan(0.7); expect(p.s ?? 1).toBeLessThan(1.2); }
+      const shown = seen.map((u) => JSON.stringify(step(g, u, side))); expect(new Set(shown).size, g).toBe(shown.length);      // no pose is held
+    }
+  });
+  it('is as long as the step in the game', async () => { const { readFileSync } = await import('node:fs'), last = +readFileSync(new URL('../src/view/actors.js', import.meta.url), 'utf8').match(/LAST = \{ move: ([\d.]+)/)[1]; expect(POSES / RATE).toBe(last); });
+  it('pushes off, flies, and comes down heavily, one foot after the other', () => {
+    const [push, air, , land, settle] = seen.map((u) => step('walk', u, 1)); expect(push.s).toBeLessThan(1); expect(air.y).toBeGreaterThan(push.y); expect(air.s).toBeGreaterThan(1); expect(land.s).toBeLessThan(0.9); expect(settle.s).toBeGreaterThan(1);
+    expect(air.feet[0][0]).toBeGreaterThan(0.1); expect(air.feet[1][0]).toBeLessThan(-0.1); expect(Math.sign(air.right[0])).toBe(-Math.sign(air.left[0])); const other = step('walk', 1.5, -1); expect(other.right[0]).toBeCloseTo(air.left[0]); expect(other.roll).toBeCloseTo(-air.roll);
+  });
+  it('swings the legs at their joints, the first one ahead', () => {
+    for (const name of ['valkyrie', 'gnome']) { const o = model(name), legs = Legs.of(o), z = (n) => o.getObjectByName(`foot-${n}`).position.z, rest = [z('right'), z('left')]; legs.swing(step('walk', 1.5, 1).feet, 1); expect(z('right')).toBeGreaterThan(rest[0] + 0.1); expect(z('left')).toBeLessThan(rest[1] - 0.1); legs.rest(); expect([z('right'), z('left')]).toEqual(rest); }
+  });
+});
+
+const shapes = (o) => { const l = []; o.traverse((q) => q.isMesh && l.push(q.geometry)); return l; }, box = (o) => { let b = new THREE.Box3(), v = new THREE.Vector3(); o.updateMatrixWorld(true); o.traverse((q) => { const a = q.isMesh && q.geometry.attributes.position; for (let i = 0; a && i < a.count; i++) b.expandByPoint(v.fromBufferAttribute(a, i).applyMatrix4(q.matrixWorld)); }); return b; };
+describe('clay that goes along', () => {
+  it('bends every kind of body, keeps it in one piece and off the floor below, and gives it back as it was', () => {
+    for (const name of ['jackal', 'horse', 'newt', 'giant ant', 'cobra', 'acid blob', 'bat', 'ghost', 'cockatrice', 'valkyrie']) {
+      const o = model(name), was = shapes(o), eyes = [], b = box(o), high = b.max.y - b.min.y; o.traverse((q) => q.userData.pupil && eyes.push(q)); const at = eyes.map((e) => e.position.clone()), gait = of(name) && name !== 'valkyrie' ? of(name, {}) : 'walk'; let l = null, moved = false;
+      for (const side of [1, -1]) for (const u of seen) {
+        const { clay } = step(gait, u, side); l ||= new Limber(o, !!clay.whole); expect(l.pose(clay)).toBe(true); const now = box(o); moved ||= l.parts.some((p) => { const a = p.g.attributes.position.array, c = p.from.attributes.position; for (let i = 0; i < c.count; i += 7) if (Math.abs(a[i * 3] - c.getX(i)) + Math.abs(a[i * 3 + 1] - c.getY(i)) + Math.abs(a[i * 3 + 2] - c.getZ(i)) > 0.03) return true; return false; });
+        expect(now.min.y, name).toBeGreaterThan(b.min.y - 0.06); expect(now.max.y, name).toBeLessThan(b.max.y + 0.35); expect(now.max.z - now.min.z, name).toBeLessThan((b.max.z - b.min.z) * 1.3 + high * 0.4 + 0.2);
+        for (const p of l.parts) if (p.N) { const n = p.g.attributes.normal; for (let i = 0; i < n.count; i += 41) expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 3); }
+      }
+      expect(moved, name).toBe(true); l.end(); expect(shapes(o).every((g, i) => g === was[i]), name).toBe(true); eyes.forEach((e, i) => expect(e.position).toEqual(at[i]));
+    }
+  }, 60000);
+  it('leaves what hangs from a joint to the joint, and takes the eyes along when all of it winds', () => {
+    const dog = new Limber(model('jackal'), false), blob = model('acid blob'), l = new Limber(blob, true); expect(dog.parts.every(({ o }) => { for (let p = o; p; p = p.parent) if (/^(head|tail|ear)$/.test(p.name)) return false; return true; })).toBe(true); expect(l.eyes.length).toBeGreaterThan(0);
+    const z = l.eyes[0].o.position.z; l.pose(step('ooze', 1.5).clay); expect(l.eyes[0].o.position.z).toBeGreaterThan(z + 0.03); l.end(); expect(l.eyes[0].o.position.z).toBe(z);
+  });
+  it('knows when a blow has given the body another shape', () => { const o = model('jackal'), l = new Limber(o, false), { clay } = step('bound', 1.5); expect(l.fits(false)).toBe(true); l.pose(clay); expect(l.fits(false)).toBe(true); expect(l.fits(true)).toBe(false); l.rest(); dent(o, { at: [0.6, 0.25, 0], way: [-1, 0, 0] }); expect(l.fits(false)).toBe(false); l.end(); });
+  it('bends only so many at once', () => { const o = model('acid blob'), { clay } = step('ooze', 1.5), all = Array.from({ length: MOST + 1 }, () => new Limber(o.clone(), true)); expect(all.map((l) => l.pose(clay)).filter(Boolean).length).toBe(MOST); all[0].rest(); expect(all[MOST].pose(clay)).toBe(true); for (const l of all) l.end(); expect(all[0].pose(clay)).toBe(true); all[0].end(); });
+  it('swings a leg about the belly, and nothing above it', () => { const B = measure([[0, 0.3, 0, -0.1, 0, 0.2, 0.1, 0, -0.2, 0, 0.6, 0]]), o = [], c = { legs: [0.6, 0.6, -0.6, -0.6] }; expect(bent(c, B, 0.1, 0.5, 0.2, o).slice(0, 3)).toEqual([0.1, 0.5, 0.2]); expect(bent(c, B, 0.1, 0, 0.2, o)[2]).toBeGreaterThan(0.3); expect(bent(c, B, 0.1, 0, -0.2, o)[2]).toBeLessThan(-0.3); });
+});

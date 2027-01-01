@@ -32,18 +32,22 @@ export function planted(soles, x, z, turn, lead = 0, size = 1) {
   const s = Math.sin(turn), c = Math.cos(turn); return soles.map((o) => { const along = o.z * size + (o.side && lead ? STRIDE * size * (o.side === lead ? 1 : -1) : 0), side = o.x * size; return { x: x + side * c + along * s, z: z - side * s + along * c, turn, w: o.w * size, l: o.l * size, kind: o.kind, side: o.side }; });
 }
 
-// The legs of a two-legged body. Each is a joint at the hip and another at the ankle. Clay has no knees: it leans, and stretches a little.
-const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+// The legs of a two-legged body. Each is a joint at the hip and another at the ankle. Clay has no knees: it leans, and stretches a little. Some have hardly any leg, and only their feet move (leg is null).
+const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3(1, 0, 0);
 export class Legs {
-  static of(model) { const parts = [-1, 1].map((side) => { const name = side > 0 ? 'right' : 'left', leg = model.getObjectByName(`leg-${name}`), foot = model.getObjectByName(`foot-${name}`); return leg && foot && { side, leg, foot, hip: leg.position.clone(), ankle: foot.position.clone() }; }); return parts.every(Boolean) ? new Legs(model, parts) : null; }
+  static of(model) { const parts = [-1, 1].map((side) => { const name = side > 0 ? 'right' : 'left', leg = model.getObjectByName(`leg-${name}`), foot = model.getObjectByName(`foot-${name}`); return foot && { side, leg: leg || null, foot, hip: leg?.position.clone(), ankle: foot.position.clone() }; }); return parts.every(Boolean) ? new Legs(model, parts) : null; }
   constructor(model, parts) { this.model = model; this.parts = parts; }
-  rest() { for (const { leg, foot, ankle } of this.parts) { leg.quaternion.identity(); leg.scale.set(1, 1, 1); foot.position.copy(ankle); foot.quaternion.identity(); } }
+  rest() { for (const { leg, foot, ankle } of this.parts) { leg?.quaternion.identity(); leg?.scale.set(1, 1, 1); foot.position.copy(ankle); foot.quaternion.identity(); } }
+  // Somewhere in the middle of a step: where each foot is from where it hangs, [forward, up, tipped with its toes down] (gaits.js), the one that leads first.
+  swing([first, second], lead) {
+    for (const { side, leg, foot, hip, ankle } of this.parts) { const [far, up, tip] = side === lead ? first : second; foot.position.set(ankle.x, ankle.y + up, ankle.z + far); foot.quaternion.setFromAxisAngle(ACROSS, tip); if (leg) stretch(leg, A.copy(ankle).sub(hip), B.copy(foot.position).sub(hip)); }
+  }
   // Puts each foot flat on the floor at `floor`, at its own one of `spots` (as from planted), or as near as it can get. The body must be in place.
   // Returns how far the one that is furthest out still has to go.
   reach(spots, floor, size) {
     const { model } = this; model.updateWorldMatrix(true, false); N.copy(model.matrixWorld).invert(); model.matrixWorld.decompose(A, Q, S); Q.invert(); let short = 0;
     for (const { side, leg, foot, hip, ankle } of this.parts) {
-      const to = spots.find((s) => s.side === side); if (!to) continue; const back = 0.03 * size;      // the ankle is behind the middle of the foot
+      const to = spots.find((s) => s.side === side); if (!to) continue; if (!leg) { foot.position.copy(ankle); foot.quaternion.identity(); continue; } const back = 0.03 * size;      // the ankle is behind the middle of the foot
       A.copy(ankle).applyMatrix4(model.matrixWorld); B.set(to.x - Math.sin(to.turn) * back, floor + ankle.y * size, to.z - Math.cos(to.turn) * back).sub(A); const far = B.length(), most = REACH * size; if (far > most) { B.multiplyScalar(most / far); short = Math.max(short, far - most); }
       foot.position.copy(A.add(B).applyMatrix4(N)); foot.quaternion.copy(Q).multiply(T.setFromAxisAngle(UP, to.turn));
       stretch(leg, A.copy(ankle).sub(hip), B.copy(foot.position).sub(hip));
@@ -56,5 +60,3 @@ export function stretch(leg, from, to) {
   const k = Math.sqrt(Math.max(0.05, (to.lengthSq() - from.x * from.x - from.z * from.z) / (from.y * from.y))); leg.scale.set(1, k, 1);
   leg.quaternion.setFromUnitVectors(from.setY(from.y * k).normalize(), to.normalize());
 }
-// Which spots the feet go for, `p` of the way (0 to 1) through a step: the one that leads for its new place at once, the other from halfway.
-export const stepping = (was, to, lead, p) => to.map((s) => (s.side === lead || p > 0.45 || !was ? s : was.find((o) => o.side === s.side) || s));
