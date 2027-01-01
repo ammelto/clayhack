@@ -16,9 +16,9 @@ export const hides = (box, who) => { const w = (who.right - who.left) / 4, h = (
 
 let highest = 1;
 export class Carry {
-  // dock: what is carried. name: what its place is kept under. bench(): the box of the bench on the screen, or null. but: what in it is for something else. away() puts it away, moved() hears that it lies somewhere else now, near(on) that it is held over the bench, where it would be put away, or no longer.
-  constructor({ dock, name, bench, but = null, away, moved = () => {}, near = () => {} }) {
-    Object.assign(this, { dock, name, bench, but, away, moved, near }); this.held = null;
+  // dock: what is carried. name: what its place is kept under. bench(): the box of the bench on the screen, or null. but: what in it is for something else. away() puts it away, moved() hears that it lies somewhere else now.
+  constructor({ dock, name, bench, but = null, away, moved = () => {} }) {
+    Object.assign(this, { dock, name, bench, but, away, moved }); this.held = null;
     dock.addEventListener('pointerdown', (e) => { this.front(); if (e.button || !e.isPrimary || !roomy() || (but && e.target.closest(but))) return; const r = dock.getBoundingClientRect(); this.grab(e, { left: r.left, top: r.top, w: r.width, h: r.height }); });
     // What was carried was not pressed.
     dock.addEventListener('click', (e) => { if (!this.just) return; this.just = false; e.stopPropagation(); e.preventDefault(); }, true);
@@ -36,7 +36,7 @@ export class Carry {
   grab(e, from, by = {}) {
     this.drop(); this.just = false; const put = by.put || ((l, t) => this.put(l, t)), h = this.held = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, left: from.left, top: from.top }, move = (m) => {
       if (m.pointerId !== h.id) return; const dx = m.clientX - h.x, dy = m.clientY - h.y; if (!h.on) { if (Math.hypot(dx, dy) < SURE) return; h.on = true; this.dock.dataset.carried = true; }
-      h.left = Math.max(40 - from.w, Math.min(innerWidth - 40, from.left + dx)); h.top = Math.max(0, Math.min(innerHeight - 40, from.top + dy)); put(h.left, h.top); const home = this.over(m); if (home !== !!h.home) { h.home = home; this.near(home); } this.dock.dataset.home = home;
+      h.left = Math.max(40 - from.w, Math.min(innerWidth - 40, from.left + dx)); h.top = Math.max(0, Math.min(innerHeight - 40, from.top + dy)); put(h.left, h.top); this.dock.dataset.home = this.over(m);
     }, stop = (m) => {
       if (m.pointerId !== h.id) return; const on = h.on; this.drop(); if (!on) return; this.just = m.type === 'pointerup'; setTimeout(() => { this.just = false; }, 60);
       if (m.type !== 'pointerup') { put(from.left, from.top, true); if (!by.put) this.moved(); return; } if (this.over(m)) { this.spot = null; this.away(); return; }
@@ -44,6 +44,6 @@ export class Carry {
     };
     h.off = () => { removeEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) removeEventListener(t, stop); }; addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, stop);
   }
-  drop() { if (this.held?.home) this.near(false); this.held?.off(); this.held = null; delete this.dock.dataset.carried; delete this.dock.dataset.home; }
+  drop() { this.held?.off(); this.held = null; delete this.dock.dataset.carried; delete this.dock.dataset.home; }
   over({ clientX: x, clientY: y }) { const b = this.bench(); return !!b && x >= b.left && x < b.right && y >= b.top; }
 }

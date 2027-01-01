@@ -48,9 +48,9 @@ function draw(fresh = false) {
   for (const q of p.parts) { const b = q.id === 'kit' ? kit : find[q.id], [x, y, w, h] = q.hit; set(b, q.x + x, q.y - y, w, h); if (q.id === 'kit') b.setAttribute('aria-expanded', open); b.setAttribute('aria-label', names(q.id)); }
   const { compass: c, sign: s } = p, [x, y, sw, sh] = s.hit || [-s.w / 2, -0.55, s.w, 1.1]; set(find.camera, c.x - 0.55 * c.s, c.y + 0.55 * c.s, 1.1 * c.s, 1.1 * c.s); find.camera.setAttribute('aria-label', NAMES.camera); set(here, s.x + x, s.y - y, sw, sh); dock.replaceChildren(view.canvas, ...all); follow(true);
 }
-// It follows the game: what lies at the hero's feet, how they are, and whether the camera has been turned. On a phone whatever is open lies over it, but the bag, which comes up out of it.
+// It follows the game: what lies at the hero's feet, how they are, and whether the camera has been turned. On a phone whatever is open lies over it.
 function follow(force) {
-  const a = ready() ? now() : doing, sign = JSON.stringify(a); dock.hidden = document.body.dataset.screen !== 'play' || (touch.matches && !!game.dialogs.open && !game.dialogs.open.walks && !game.bag.box); if (sign !== drawn || force) { drawn = sign; doing = a; here.hidden = !a; here.setAttribute('aria-label', a?.what || ''); view.say(a?.what || ''); }
+  const a = ready() ? now() : doing, sign = JSON.stringify(a); dock.hidden = document.body.dataset.screen !== 'play' || (touch.matches && !!game.dialogs.open && !game.dialogs.open.walks); if (sign !== drawn || force) { drawn = sign; doing = a; here.hidden = !a; here.setAttribute('aria-label', a?.what || ''); view.say(a?.what || ''); }
   for (const [id, on] of [['bag', !!game.bag.box || game.bag.lies], ['fire', game.belt.open], ['cast', game.spells.open]]) { view.opens(id, on); if (find[id].getAttribute('aria-expanded') !== String(on)) find[id].setAttribute('aria-expanded', on); }
   tally(); const off = !!game.stage?.astray; if (off !== view.off || force) view.astray(off); find.camera.hidden = !off;
 }
