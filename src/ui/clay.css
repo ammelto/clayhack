@@ -100,4 +100,4 @@ kbd { min-width: 1.6em; padding: 0 .3em; border-radius: 6px; background: rgb(70 
 /* What there is to say when one comes back to the title: a card of its own beside the rack, where it covers nobody's. */
 @media (min-width: 900px) and (min-height: 601px) { #titleNote:not(:empty) { position: absolute; left: 18px; bottom: 18px; box-sizing: border-box; max-width: 250px; margin: 0; border: 9px solid transparent; border-image: var(--note, linear-gradient(#b4d9e6, #b4d9e6) 1 fill) / 9px stretch; padding: 1px 8px; color: #54301d; text-shadow: none; font-size: 17px; line-height: 1.15; text-align: left; rotate: -1.5deg; filter: drop-shadow(2px 4px 3px rgb(40 16 20 / .5)); will-change: transform; } }
 /* The bag when it lies open beside the game is smaller, and so is what is written on it. */
-.lies .label { border-width: 6px 9px; font-size: 13px; } .lies .thing i { right: 1px; bottom: 1px; font-size: 11px; }
+.lies .label { border-width: 6px 9px; font-size: calc(var(--unit, 30px) * .43); } .lies .thing i { right: 1px; bottom: 1px; font-size: 11px; }

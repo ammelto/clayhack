@@ -11,6 +11,9 @@ const share = (at, size, all) => Math.max(0, Math.min(1, (at - EDGE) / Math.max(
 export const spotOf = (left, top, w, h, all) => ({ x: share(left, w, all.wide), y: share(top, h, all.high) });
 export const placeAt = ({ x, y }, w, h, all) => ({ left: Math.round(EDGE + x * Math.max(0, all.wide - w - EDGE * 2)), top: Math.round(EDGE + y * Math.max(0, all.high - h - EDGE * 2)) });
 
+// Whether a box lies right over somebody, and not just over the tip of a hat: over any of the middle half of them.
+export const hides = (box, who) => { const w = (who.right - who.left) / 4, h = (who.bottom - who.top) / 4; return box.left < who.right - w && box.right > who.left + w && box.top < who.bottom - h && box.bottom > who.top + h; };
+
 let highest = 1;
 export class Carry {
   // dock: what is carried. name: what its place is kept under. bench(): the box of the bench on the screen, or null. but: what in it is for something else. away() puts it away, moved() hears that it lies somewhere else now.

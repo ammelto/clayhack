@@ -15,7 +15,7 @@ const CORNERS = SHAPE.flatMap(([x, z]) => [0, THICK].map((y) => new THREE.Vector
 export class Ways {
   // tall(x, y): how high whoever stands there is, or 0.
   // asked(): { ways, keys }, or null while nothing is asked. ways: which of the eight there are, on the map; keys: the letter for each step, from straight on, or null where there is no keyboard.
-  // covers(): what lies over the picture, as boxes in it in pixels.
+  // covers(body): what lies over the picture, as boxes in it in pixels. body: the box of the hero in it.
   constructor(stage, terrain) {
     Object.assign(this, { stage, terrain }); this.asked = () => null; this.tall = () => 0; this.covers = () => []; this.on = false; this.over = null; this.root = new THREE.Group(); this.root.visible = false; stage.scene.add(this.root); this.signs = '';
     this.arrows = DELTA.map(([x, y], way) => { const all = new THREE.Group(), body = new THREE.Group(), plain = new THREE.Group(), picked = new THREE.Group(), word = new THREE.Group(); all.add(body, word); body.add(plain, picked); body.rotation.y = -way * Math.PI / 4; body.scale.setScalar(UNIT); word.position.y = THICK; this.root.add(all); const far = Math.hypot(x, y); return { way, x: (x / far) * OUT * (far > 1 ? 1.22 : 1), y: (y / far) * OUT * (far > 1 ? 1.22 : 1), all, body, plain, picked, word, home: new THREE.Vector3(), made: false }; });
@@ -44,7 +44,7 @@ export class Ways {
       a.home.set(at.x + a.x + sx * t, y, at.y + a.y + sz * t);
     }
     // Then where there is room for them in the picture, clear of whatever lies over it, of the hero and of each other. As a rule they fit, and stay where they are; from right behind the hero there is little below them, and the ones towards the eye would be under the bench.
-    const [w, h] = this.size, covers = this.covers(), there = (deep, x, y) => Q.set((x / w) * 2 - 1, 1 - (y / h) * 2, deep).unproject(camera), sign = [w, h, ...here.flatMap((a) => [a.way, ...a.home]), ...covers.flatMap((c) => [c.left, c.top, c.right, c.bottom]), ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements].map((n) => n.toFixed(3)).join();
+    const [w, h] = this.size, covers = this.covers(this.body(at)), there = (deep, x, y) => Q.set((x / w) * 2 - 1, 1 - (y / h) * 2, deep).unproject(camera), sign = [w, h, ...here.flatMap((a) => [a.way, ...a.home]), ...covers.flatMap((c) => [c.left, c.top, c.right, c.bottom]), ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements].map((n) => n.toFixed(3)).join();
     if (sign !== this.laid?.sign) {
       const body = this.body(at), spots = here.map((a) => { const s = this.spot(a, a.home); s.reach = (x, y) => this.spot(a, there(s.deep, x, y)); return s; }); this.laid = { sign, spots, ...arrange(spots, clearing(w, h, covers, [(body.left + body.right) / 2, (body.top + body.bottom) / 2]), body) };
     }

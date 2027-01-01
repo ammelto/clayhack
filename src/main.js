@@ -27,7 +27,7 @@ import * as sound from './sound/player.js';
 import * as storage from './storage.js';
 import { Bag } from './ui/bag.js';
 import { Box } from './ui/box.js';
-import { roomy } from './ui/carry.js';
+import { hides, roomy } from './ui/carry.js';
 import { Cast, Chooser } from './ui/chooser.js';
 import { Drawers } from './ui/drawer.js';
 import { Dialogs } from './ui/dialogs.js';
@@ -116,7 +116,7 @@ function beltRoom() {
   if (innerHeight <= 500) return booked || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
   if (booked || r.left != null) return { left: 14, top: 176, bottom: low, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
-{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); spread.settle(); }); for (const id of ['tools', 'kit', 'corner', 'pack', 'hud', 'spells']) round.observe($(id)); }
+{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); bag.settle(); spread.settle(); }); for (const id of ['tools', 'kit', 'corner', 'pack', 'hud', 'spells']) round.observe($(id)); }
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(settle(a, extras))), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {
@@ -181,7 +181,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
   bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
   director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
-    onAnswer: (ask, a) => { if (lives(ask, a)) { actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); satchel.sent(ask); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
+    onAnswer: (ask, a) => { if (lives(ask, a)) { delete document.body.dataset.dead; actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); satchel.sent(ask); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
     onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
     turn(m) {
       if (fateful(m.ask)) waiting = [];      // a key that was meant for the fight does not answer this
@@ -206,7 +206,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       const own = window.clayBench?.asked(m.ask); if (own) { session.answer(own.answer); return; }
       const put = () => { if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || among(m.ask, extras)); if (loot.on && !l?.hold && box.el) { $('dialog').prepend(box.behind()); $('dialog').classList.add('open'); } view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); for (const p of [book, panel, bag]) p.turn(dialogs.open?.keeps?.dock && dialogs.open.keeps !== p ? { kind: 'command' } : m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through || (dialogs.open?.tablet && !document.body.dataset.pad)) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]); };
       // The hero is dead. That is seen first: they sink down, and the light that was only imagined goes out. Then comes the question.
-      if (dies(m.ask)) { later = null; falls = m.ask; const shown = () => { if (falls !== m.ask) return; falls = null; if (session?.ask === m.ask) put(); }; actors.slump(shown, () => { wake(true); sound.play('clay_die', 70); }); let seen = -1, rounds = 0; const clock = () => { if (falls !== m.ask) return; if (stage.time === seen || !actors.death || ++rounds > 4) shown(); else { seen = stage.time; setTimeout(clock, 4000); } }; clock(); return; }      // the clock is for a page where nothing is drawn, because nobody sees it, or should anything else keep the hero from getting there
+      if (dies(m.ask)) { later = null; falls = m.ask; document.body.dataset.dead = true; const shown = () => { if (falls !== m.ask) return; falls = null; if (session?.ask === m.ask) put(); }; actors.slump(shown, () => { wake(true); sound.play('clay_die', 70); }); let seen = -1, rounds = 0; const clock = () => { if (falls !== m.ask) return; if (stage.time === seen || !actors.death || ++rounds > 4) shown(); else { seen = stage.time; setTimeout(clock, 4000); } }; clock(); return; }      // the clock is for a page where nothing is drawn, because nobody sees it, or should anything else keep the hero from getting there
       put();
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
@@ -234,7 +234,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
 const FOG = 0.95;      // when it gets to the hero, in seconds: then they rise, and are up when it is gone (INWARD, RISES)
 let falls = null;      // falls: the question that waits until the hero is down. Until then nothing answers it, and until they are back nobody plays on
 const wake = (on) => { if (stage) { stage.spent = on; const at = on && actors.all.get(HERO)?.group.position; if (at) stage.heart.copy(at); stage.dirty = true; } };
-const rouse = () => { falls = null; stage?.dreaming(true); actors?.revive(); };      // nobody is dead any more, whatever comes next
+const rouse = () => { falls = null; delete document.body.dataset.dead; stage?.dreaming(true); actors?.revive(); };      // nobody is dead any more, whatever comes next
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m) {
   reading.close();
@@ -318,7 +318,7 @@ function squareAt(x, y) { return (stage.following && stage.bodyAt(x, y, (i, j) =
 // "In what direction?" The arrows round the hero (view/ways.js), and the one under the mouse.
 if (actors) actors.ways.asked = () => { const ask = session?.ask; return playable() && asksWay(ask) ? { ways: waysIn(ask.query).ways, keys: touch.matches || document.body.dataset.pad ? null : wayKeys(settings.get('controls')) } : null; };
 // What lies over the dungeon then: they keep clear of it.
-if (actors) actors.ways.covers = () => { const v = $('view').getBoundingClientRect(); return [...document.querySelectorAll('#words, #kit button, #hp, #pw, #moods, #pack, #spells, #belt, #sack')].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left - v.left, top: r.top - v.top, right: r.right - v.left, bottom: r.bottom - v.top })); };
+if (actors) actors.ways.covers = (hero) => { const v = $('view').getBoundingClientRect(), box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left - v.left, top: r.top - v.top, right: r.right - v.left, bottom: r.bottom - v.top }; }; if (hero) for (const e of $('beside').children) e.toggleAttribute('data-under', !e.hidden && hides(box(e), hero)); return [...document.querySelectorAll('#words, #kit button, #hp, #pw, #moods, #pack, #spells, #belt, #sack')].filter((e) => !e.hasAttribute('data-under') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(box).filter((r) => r.right > r.left && r.bottom > r.top); };
 $('view').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && actors) $('view').style.cursor = actors.ways.on && actors.ways.hover(e.clientX, e.clientY) ? 'pointer' : ''; });
 // Towards the square that was clicked.
 function wayTo(sq) {
