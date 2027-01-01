@@ -68,7 +68,7 @@ export class TitleSet {
   }
   // The side of the kiln, with all of its switches. From the rack the camera goes over to it. From anywhere else, as from a dungeon, it is simply there.
   kiln() { const cold = !this.on; this.open(); if (this.seat !== 'kiln') this.go('kiln', cold); return cold; }
-  // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a lump of clay that turns into a pot (ui/kneading.js), which
+  // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a lump of clay that is made into the dragon on top of the rack (ui/kneading.js), which
   // covers the page (cover) as soon as there is something to wait for, gets on as more of it is there (part), and is gone when it is done (bare). Nothing is drawn meanwhile, but the graphics card is told of all there will be (warm), and the first pictures are drawn while it is still covered.
   // However slow a machine is, it is waited for as long as something more keeps coming. Only when nothing does is what there is shown.
   get whole() { return !!this.now && !this.now.letters && !this.set.missing && (!!this.hung || this.fixed || this.seat !== null) && (this.fixed || this.also()); }      // hung: the cards with what there is to choose
