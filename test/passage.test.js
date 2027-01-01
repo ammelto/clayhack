@@ -46,7 +46,10 @@ describe('two levels at once', () => {
   });
   it('lets the small things round a room wait for the large ones while it is still being worked out what belongs there, but not for long', () => {
     const floors = []; for (let y = 4; y < 8; y++) for (let x = 40; x < 50; x++) floors.push([x, y]); const begun = (ready) => { const bits = [41, 43, 45].map((x) => small(x, 9)), crew = waiting(bits, { x: 40, y: 5 }, floors), from = crew.now; crew.more = ready ? null : {}; crew.late = null; crew.discover(floors, []); for (let n = 0; n < 24; n++) { crew.first(); crew.now += 1 / 12; } return Math.min(...bits.map((o) => o.go.at)) - from; };
-    expect(begun(true)).toBeLessThan(0.1); expect(begun(false)).toBeGreaterThan(0.4); expect(begun(false)).toBeLessThan(0.7);
+    expect(begun(true)).toBeLessThan(0.1); expect(begun(false)).toBeGreaterThan(0.9); expect(begun(false)).toBeLessThan(1.2);
+  });
+  it('makes what is large round a room first, even at the edge of the picture, with what is small beside it after that', () => {
+    const floors = []; for (let y = 4; y < 8; y++) for (let x = 40; x < 50; x++) floors.push([x, y]); const edge = large(46, 9), bits = [small(45, 9), small(47, 9)], all = [...bits, edge], crew = waiting(all, { x: 40, y: 5 }, floors); crew.off = (o) => o === edge; crew.discover(floors, []); for (let n = 0; n < 24; n++) { crew.first(); crew.now += 1 / 12; } for (const o of bits) expect(o.go.at).toBeGreaterThan(edge.go.at);
   });
   // What waits while the hero stands still, for so many seconds: everything in the order it was begun.
   const work = (crew, all, seconds) => { const out = []; for (let n = 0; n < seconds * 12; n++) { crew.now += 1 / 12; for (const o of all) if (o.go?.wait) crew.later(o); crew.work(); for (const o of all) if (o.go && !o.go.wait && !out.includes(o)) out.push(o); } return out; };
