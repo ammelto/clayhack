@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.25 (2026-12-31)
+
+- **Open-menus:** The bag is worked out of the clay of the bench and pressed back into it, and the sack on the bench is pulled open and drawn shut.
+
+## 1.8.23 (2026-12-31)
+
+- **Questions:** The usual view looks down from a little higher, so more of the floor in front of the hero shows.
+
 ## 1.8.22 (2026-12-31)
 
 - **Open-menus:** The button that says Open now always opens the chest, also on stairs, where it used to climb them.

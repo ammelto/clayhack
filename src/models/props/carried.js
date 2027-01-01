@@ -15,8 +15,8 @@ export default [
   }),
   // The spell book, shut: a slab, its pages, and one round of gold.
   one('carried-book', (F) => { F.put(PAPER, F.box(0.09, -1.45, 0.2, 0.58, 0.72, 0.13, 0.05), { d: 18, shine: 0.1 }); F.put(BOOK, [F.box(0, -1.45, 0.35, 0.62, 0.84, 0.09, 0.08), F.box(0, -1.45, 0.05, 0.62, 0.84, 0.08, 0.07), F.rod([-0.54, -2.12, 0.2], [-0.54, -0.78, 0.2], 0.17)], { k: 0.04, d: 18, shine: 0.25 }); F.put(GOLD, F.coin(0.06, -1.45, 0.45, 0.27, 0.07, 0.05), { d: 26, shine: 0.5 }); }),
-  // The same three while what they open is open. The sack: its neck is undone, and one looks into it.
-  one('carried-sack-open', (F) => { const hole = F.ball(0, -0.86, 0.5, 0.5, 0.27, 0.42); F.put(SACK, F.cut(F.melt(0.18, F.ball(0, -1.62, 0.2, 0.74, 0.68, 0.5), F.ball(0, -0.94, 0.24, 0.66, 0.44, 0.4)), hole, 0.06), { d: 18, shine: 0.12, paint: (x, y, z) => (Math.hypot(x / 0.5, (y + 0.86) / 0.27, (z - 0.5) / 0.42) < 1.1 ? INSIDE : SACK) }); }),
+  // The same three while what they open is open. The sack: its neck is undone, its cord lies loose about its shoulders, and one looks into it.
+  one('carried-sack-open', (F) => { const hole = F.ball(0, -0.86, 0.5, 0.5, 0.27, 0.42); F.put(SACK, F.cut(F.melt(0.18, F.ball(0, -1.62, 0.2, 0.74, 0.68, 0.5), F.ball(0, -0.94, 0.24, 0.66, 0.44, 0.4)), hole, 0.06), { d: 18, shine: 0.12, paint: (x, y, z) => (Math.hypot(x / 0.5, (y + 0.86) / 0.27, (z - 0.5) / 0.42) < 1.1 ? INSIDE : SACK) }); F.put(DARK, F.coil(Array.from({ length: 17 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return [0.66 * Math.sin(a), -1.26 - 0.07 * Math.cos(a), 0.2 + 0.49 * Math.cos(a)]; }), 0.085), { d: 24 }); }),
   // The arrow is back among others, in a quiver: a long tube with a collar, aslant as it hangs on a back, and the feathers of three arrows.
   one('carried-arrow-open', (F) => {
     const lean = { z: -0.36 }, at = [-0.06, -1.5, 0.2], put = (color, forms, o) => F.put(color, [forms].flat().map((f) => F.at(f, at, lean)), o), three = [[-0.27, 0.86], [0.02, 1.0], [0.3, 0.84]];
