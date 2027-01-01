@@ -37,8 +37,8 @@ export class Passage {
   start(plan, atlas, trip, { sound, done }) {
     this.actors.finish(); const { stage: s, terrain: T } = this, kept = T.kept; if (!kept?.hero || !this.actors.all.get(HERO) || s.calm) { this.end(); return false; } this.warm(); T.hurry();
     this.waiting = true; const run = ++this.run; this.know(run); const since = performance.now(), begin = () => {
-      if (this.run !== run) return; if (shelf.busy() && performance.now() - since < 350) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
-      this.waiting = false; if (!this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
+      if (this.run !== run) return; const held = TOOLS.every((name) => shelf.get(spec(name))), late = performance.now() - since; if ((shelf.busy() && late < 350) || (!held && late < 1500)) { setTimeout(begin, 16); return; }      // the next level may still be on the sculptors' bench
+      this.waiting = false; if (!held || !this.begin(plan, atlas, trip, kept, sound, () => { this.end(true); done(); })) { this.end(); done(); }
     }; begin(); return true;
   }
   // What is on the next level is there some time before its slab is brought in, and comes to be known in that time.
