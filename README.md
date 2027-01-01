@@ -422,6 +422,7 @@ After changing how a hero, a creature or the building of a class looks, `node sc
 - `node test/commands.mjs` runs every command NetHack has and says what came of each.
 - `test/browser-debug.js` starts a wizard-mode game in the page, to wish for things and visit any level:
   `const d = await import('/test/browser-debug.js'); await d.start({ role: 'Wizard' })`. These games are never saved.
+- `npm run debug` starts a dev server with a debug mode: `/debug` on the message tablet gives every spell, no death, no weight, a plan of what is unexplored, and a test place with all the gear and every creature. It is in no other build and its games never count: see [debug/README.md](debug/README.md).
 - `test/browser-perf.js` says how long every frame takes, in play, on the stairs, at the end of a game and on the title, and what made a slow one slow. `test/browser-same.js` says how far two pictures of the same moment are apart.
 - `test/browser-underfoot.js` shows the hero looking over one of everything: `await u.start(); await u.sheet()`.
 - `test/browser-pocket.js` shows the hero picking things up, pose by pose: `await p.start(); await p.sheet(['apple'], ['long sword', 'gold piece'])`.

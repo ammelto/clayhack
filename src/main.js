@@ -356,7 +356,7 @@ const gamepad = new Gamepad({
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'i' && bag.lies && !bag.box) { bag.away(); return; } if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } if (b.dataset.key === 'i' && !half && !dialogs.open && session?.ask?.kind === 'command' && bag.warm() && bag.open()) return; press(dialogs.open?.bag ? '\x1b' : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
-$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (session && inTutorial()) leaveTutorial(); else if (!session?.save()) hud.say(['Answer the question first, then save.']); };
+$('save').onclick = $('saveStop').onclick = () => { card.card.close(); if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => $('save').click()); return; } if (session && inTutorial() && playing?.playmode !== 'debug') leaveTutorial(); else if (!session?.save()) hud.say(['Answer the question first, then save.']); };
 $('mapButton').onclick = openMap;
 // The view as it was to begin with: from above, from the south, and from the usual distance. The button is faint while it is that already.
 $('cameraButton').onclick = () => { if (!stage || map.away || map.box || trip) return; stage.home(); settings.set('view', 'third'); };
@@ -446,7 +446,7 @@ card.box.inside.note = () => (!session && saved ? 'These are for new games. To c
 let boxed = false; function boxUp() { if (boxed || !stage) return; boxed = true; shelf.ahead(() => card.box.on(titleSet.face)); } afterwards(boxUp);      // or as soon as somebody wants to see it
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.body.dataset.kneading && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
+window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 
 if (stage) {
   title('', true);
