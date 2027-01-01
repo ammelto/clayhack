@@ -21,7 +21,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 ## What is here
 
 - Every role, race, gender and alignment NetHack allows. Whoever dies may keep playing in practice (explore) mode, but then the game does not count for the high scores.
-- A tutorial of our own at the start of every game, unless it is switched off in the settings: two short levels that show how ClayHack is played, with a portal beside the start that skips them, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
+- A tutorial of our own at the start of a game, until it has been played through once, after which it switches itself off (the settings can bring it back): two short levels that show how ClayHack is played, with a portal beside the start that skips them, with its signs in words for a mouse or for fingers. With the classic controls it is NetHack's own tutorial, which teaches its keys. A tutorial that is left starts over: NetHack does not save the hero's own things while they are in it.
 - A hero who is who you chose: each of the 73 ways NetHack lets you put a role, a race, a gender and an alignment together has a figure of its own. If your alignment or gender changes on the way, so do they.
 - A hero who wears what you wear: every helmet, suit, cloak, shirt, glove, boot and blindfold shows on them, in the bag and in the dungeon.
 - What lies under the hero, a pet or a monster still shows, beside them. Stand on it for a moment and the hero looks it over: they read a scroll, sniff at food, knock on a chest, poke a corpse.

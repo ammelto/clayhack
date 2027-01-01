@@ -5,7 +5,7 @@ import { Atlas } from '../src/game/atlas.js';
 import { MOST, open, seal } from '../src/game/run.js';
 import { State } from '../src/game/state.js';
 import { Director } from '../src/game/director.js';
-import { FIRST, SECOND, lessons } from '../src/game/tutorial.js';
+import { FIRST, SECOND, lessons, taken } from '../src/game/tutorial.js';
 import { pageIn, withPages } from '../src/engine/pages.js';
 import { kept } from '../src/settings.js';
 import { read, stepKey } from '../src/ui/controls/schemes.js';
@@ -54,6 +54,14 @@ describe('our tutorial', () => {
     expect(log.crash).toBeNull(); expect(places).toEqual(['Tutorial:1', 'Tutorial:2', 'Dlvl:1']); expect(signs.sort()).toEqual(wanted(!!touch).sort());
     const said = d.state.messages.join('|'), pack = log.turns.at(-1).ask; expect(said).not.toMatch(/disorder|rotten/i); expect(JSON.stringify(pack.items || pack.lines)).toMatch(own); expect(+d.state.status.time).toBeLessThan(10);
   }, 70000);
+  it('is the first thing that is ever seen of a game, and not the level that NetHack has built before it', async () => {
+    const d = new Director(new State()), shown = []; await play((ask, m) => { const { steps } = d.take(m.events); shown.push(...steps.flat()); return null; }, { options: { role: 'Valkyrie', tutorial: true }, pages: lessons({}), seed: 6, number: 77, timeout: 60000 });
+    const resets = shown.filter((c) => c.do === 'reset'), levels = shown.filter((c) => c.do === 'level'); expect(resets.length).toBe(1); expect(levels.map((c) => c.name)).toEqual(['Tutorial:1']); expect(levels[0].style).toBe('main');
+    expect(shown.some((c) => c.do === 'gear')).toBe(true); expect(shown.filter((c) => c.do === 'enter' && c.who.hero).length).toBe(1); expect(shown.filter((c) => c.do === 'cell').length).toBeGreaterThan(20);
+  }, 60000);
+  it('is done with once all of it has been played, but not for whoever skips it', () => {
+    expect(taken('Tutorial:2', 'Dlvl:1', 'clayhack')).toBe(true); for (const [was, now] of [['Tutorial:1', 'Dlvl:1'], ['Tutorial:1', 'Tutorial:2'], [null, 'Dlvl:1'], ['Dlvl:1', 'Dlvl:2']]) expect(taken(was, now, 'clayhack')).toBe(false); expect(taken('Tutorial:1', 'Dlvl:1')).toBe(true);
+  });
   it('can be left from the start, by the portal beside it', async () => {
     const { log, places } = await follow(function* (d) { let ask = yield 'h'; ask = yield 'b'; for (let n = 0; /^Tutorial/.test(d.state.place) && n < 9; n++) ask = yield ask.kind === 'command' ? 's' : { key: 'y' }; });
     expect(log.crash).toBeNull(); expect(places).toEqual(['Tutorial:1', 'Dlvl:1']);
