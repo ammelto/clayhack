@@ -8,13 +8,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clay } from 'claymation/kit';
 import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
-import { dioramaOf } from './pieces.js';
+import { kept } from './keeps.js';
 import { plaque, wipe } from './plaque.js';
 import { BENCH, PLY, specOf } from './specs.js';
 import { NOISE, swap } from './table.js';
 
 export { BENCH, specOf };
 export const SIDES = { back: [0, 0, 1], left: [1, 0, 0], right: [-1, 0, 0], front: [0, 0, -1] };      // the way each wall faces
+const PART = 3.2;      // how wide and deep a board is at the most that a part of a finished piece stands on
 const PAST = 12, DUSK = 12, BLOCK = [2.5, 1.25], TILE = 2.6, SKIRT = 0.7;      // PAST: how far the walls and the floor go on past the corners, where they are lost in the dark, as the walls are DUSK below their tops. BLOCK: how wide and high the blocks of the walls are
 const PLANK = 1.8, BOARDS = 2.3, LEAKS = 3;      // how wide the planks of a shed are, in its walls and in its floor, and in how many places the rain may come in
 const PAINT = 0xe6ddca, STONE = 0x8d8790, RUBBER = 0x5d6678, STEEL = 0x7f93ad, BOARD = 0xb98452, CANVAS = 0xeee0cb, WEATHERED = 0x8d7968, TRODDEN = 0x74655c;
@@ -74,14 +75,15 @@ export const FURNITURE = {
     const nx = Math.ceil(w / 9), nz = Math.ceil(d / 5.4), out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const [geo, of] of FURNITURE.table({ w: w / nx - 0.03, d: d / nz - 0.03 })) out.push([geo.translate((i + 0.5) * (w / nx) - w / 2, 0, (j + 0.5) * (d / nz) - d / 2), of]); return out;
   },
   // What something big is carried on.
-  board({ w, d }) { return [[lump(-w / 2, w / 2, 0, PLY, -d / 2, d / 2, 0.04, { step: 0.2, flat: true }), 'ply']]; },
+  // What a finished piece stands on. A small one has one board. A larger one was made in parts, each on a board that one person can carry, and those are pushed together.
+  board({ w, d }) { const nx = Math.ceil(w / PART), nz = Math.ceil(d / PART), x = w / nx, z = d / nz, out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push([lump(-w / 2 + i * x + (i && 0.012), -w / 2 + (i + 1) * x - (i < nx - 1 && 0.012), 0, PLY, -d / 2 + j * z + (j && 0.012), -d / 2 + (j + 1) * z - (j < nz - 1 && 0.012), 0.04, { step: 0.2, flat: true }), 'ply']); return out; },
   // Steel posts with boards on them, for what has to dry. boards: how high the top of each is.
   rack({ w, d, high, boards }) {
     const x = w / 2, z = d / 2, out = [], P = 0.15; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * x - P, a * x + P, 0, high, b * z - P, b * z + P, 0.07, S), 'steel']);
     for (const y of boards) { out.push([lump(-x + P, x - P, y - 0.2, y, -z + 0.05, z - 0.05, 0.07, { step: 0.3, flat: true }), 'board']); for (const b of [-1, 1]) out.push([lump(-x, x, y - 0.42, y - 0.18, b * z - 0.1, b * z + 0.1, 0.06, S), 'steel']); for (const a of [-1, 1]) out.push([lump(a * x - 0.1, a * x + 0.1, y - 0.42, y - 0.18, -z, z, 0.06, S), 'steel']); }
     return out;
   },
-  // What the heroes stand on at the title (classroom.js): the same thing for somebody six millimetres high. It is glued together out of matchsticks, and a board is a lolly stick, so this is in the sizes of the title, where everything real is K times as big
+  // What the heroes stand on at the title (classroom.js): the same thing for somebody eight millimetres high. It is glued together out of matchsticks, and a board is a lolly stick, so this is in the sizes of the title, where everything real is K times as big
   // as in the workshop (desk.js). Two matches make a post, side by side where one ends and the next begins. neat: how the class does it, with long straight sticks that have been painted.
   stand({ w, d, high, boards, neat }) {
     const x = w / 2, z = d / 2, P = 0.19, T = 0.34, deep = z - P - 0.03, far = x + (w > 12 ? 0.8 : 0.3), out = [], off = (i) => 0.13 * Math.sin(i * 2.7 + 1), wood = neat ? 'painted' : 'match'; let i = 0;
@@ -130,14 +132,12 @@ export const FURNITURE = {
     for (let i = 0; i < 2; i++) out.push([lump(-x, x, high - 0.36, high, -z + i * z + 0.02, -z + (i + 1) * z - 0.02, 0.08, { step: 0.3, flat: true }), top || (i ? 'plank' : 'old')]); for (const b of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, high - 0.86, high - 0.34, b * (z - 0.36) - 0.1, b * (z - 0.36) + 0.1, 0.05, S), 'old']);
     for (const a of [-1, 1]) out.push([lump(a * (x - 0.42) - 0.1, a * (x - 0.42) + 0.1, low - 0.42, low - 0.18, -z + 0.4, z - 0.4, 0.05, S), 'timber']); out.push([lump(-x + 0.3, x - 0.3, low - 0.2, low, -z + 0.62, z - 0.62, 0.06, { step: 0.3, flat: true }), 'plank']); return out;
   },
-  // Boards on the wall, each on two brackets.
-  ledge({ w, d, boards }) { const x = w / 2, z = d / 2, out = []; for (const y of boards) { out.push([lump(-x, x, y - 0.2, y, -z, z, 0.06, { step: 0.3, flat: true }), 'plank']); for (const a of [-1, 1]) { const at = a * (x - 0.55); out.push([lump(at - 0.11, at + 0.11, y - 1.25, y - 0.18, -z, -z + 0.2, 0.05, S), 'timber'], [lump(-0.1, 0.1, -0.72, 0.72, -0.09, 0.09, 0.05, S).rotateX(0.82).translate(at, y - 0.66, -0.12), 'timber']); } } return out; },
   // One bulb, on its cord, and later a shade over it. Nobody ever sees what it hangs from.
   bulb({ shade }) { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 32); return [[at(new THREE.SplineCurve([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(28).map((p) => [Math.max(0, p.x), p.y])), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord'], ...(shade ? [[at([[1.3, -0.02], [1.34, 0.04], [0.62, 0.66], [0.26, 0.92], [0.2, 0.9], [0.24, 0.84], [0.55, 0.6], [1.3, -0.02]]), 'enamel']] : [])]; },
 };
 const SHADES = new Set(['tube', 'wire', 'cord', 'lit', 'enamel']);      // what throws no shadow
 // Have all of it made, before anyone comes to look.
-export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) for (const s of t.parts || [t.spec || specOf(t)]) shelf.get(s); }
+export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign && !t.kept) shelf.get(t.spec || specOf(t)); }
 
 export class Room {
   // changed() is called when something more has been put in it.
@@ -154,7 +154,7 @@ export class Room {
     return (this.wood ||= { wall: drawn('planks', WEATHERED, { scale: 1.1, prints: 0.45, detail: 1.1, shine: 0.1 }, u, WALL, '0.07', WOOD), floor: drawn('boards', TRODDEN, { scale: 1.2, prints: 0.5, shine: 0.15 }, u, FLOOR, '0.05', WOOD), foot: drawn('sill', 0x6f5038, { scale: 1.6, prints: 0.6, shine: 0.1 }, u) });
   }
   // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
-  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or something that came out of the kiln (piece, pieces.js, with all there is to sculpt for it in parts), and has x, y, z,
+  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or a finished piece (kept: which one, keeps.js), and has x, y, z,
   // turn, size, and the walls it goes with. bare: there is no floor and there are no walls, only the things. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
     this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
@@ -164,12 +164,11 @@ export class Room {
       add(g, new THREE.PlaneGeometry(long, h).translate(0, h / 2, 0), of.wall); add(g, lump(-long / 2, long / 2, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), of.foot);
     }
     for (const t of room.things) {
-      const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || []]); this.g.add(o); placed(o, t); this.changed(); };
+      const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || [], t]); this.g.add(o); placed(o, t); this.changed(); };
       if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], !SHADES.has(mat)); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
       if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.bare ? null : t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150, ...(t.ink && { ink: t.ink, rim: t.ink, bold: true }) }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
-      // A piece is made of several models, and is put in when the last of them is there.
-      const specs = t.parts || [t.spec || specOf(t)], have = [], come = (late) => { if (this.room !== room) return; if (late) this.missing--; const all = have.map((m) => m.clone()), o = t.piece ? dioramaOf(all, t.piece) : all[0]; for (const geometry of o.userData.made || []) this.own.push({ geometry }); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); };
-      let left = 0; specs.forEach((s, i) => { have[i] = shelf.get(s, (model) => { have[i] = model; if (!--left) come(true); }); if (!have[i]) left++; }); if (left) this.missing++; else come();
+      if (t.kept) { this.missing++; kept(t.kept).then((o) => { if (this.room !== room) return; this.missing--; if (o) { o.castShadow = o.receiveShadow = true; put(o); } else this.changed(); }); continue; }
+      const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = model.clone(); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, now = shelf.get(t.spec || specOf(t), (model) => come(model, true)); if (now) come(now); else this.missing++;
     }
     this.changed();
   }

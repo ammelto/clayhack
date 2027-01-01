@@ -3,7 +3,7 @@
 //
 //   Place { step, score, firsts, entries, pieces }      kept in this browser (storage.js)
 //      step: how far they have come, from 1 to LAST. score: what they have made since they came there. firsts: which of the small firsts they have had. entries: which of the pieces they have that open a door (DOORS)
-//      pieces: what came out of the kiln, the oldest first, for the shelf: [{ who, kin, xl, fate, step, floors }]. who: the model of their class. kin: { race, gender, align }. fate: 'burst', 'cracked' or 'glazed'. step: where it was made. floors: how many they saw, which the first pieces do not say
+//      pieces: what came out of the kiln, the oldest first, for the shelf: [{ who, id, kin, xl, fate, step, floors, size }]. who: the model of their class. kin: { race, gender, align }. fate: 'burst', 'cracked' or 'glazed'. step: where it was made. floors: how many they saw, which the first pieces do not say. id, size: of the piece itself, if it is still there (storage.js), and only then it is on the shelf (view/whoops.js)
 //
 // A piece remembers the step it was made at (run.place), and so does its link (ui/share.js).
 import { readScores } from './scores.js';

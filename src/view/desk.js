@@ -8,9 +8,10 @@ export const K = 1.4 * MINI, SPOT = { x: 0, y: BENCH, z: 8.6 };      // K: how m
 // The small kiln, which turns its side to us, with the settings on it (kiln.js), and its mouth away from the rack. size, and shut, where its door is: as in the ending (KILN in models/props/mini.js). from: the middle of that side, seen from where the kiln stands, and high, wide: how much room there is on it, all three in the sizes of the model.
 export const KILN = { x: -1.3, y: BENCH, z: 6.1, turn: -L, size: 0.6, shut: [0.47, 1.105], from: [-0.02, 1.39, 1.25], high: 2.06, wide: 1.9 };
 // How far the room goes, from wall to wall and up. What is further down than the bench is never seen, and what is past the walls neither.
-const ROOM = { x0: -8.5, x1: 8.5, y0: 0, y1: 21, z0: 0, z1: 17 }, TOP = { x: -0.4, z: 7.6, w: 11, d: 6.8 };      // TOP: the bench itself
+const ROOM = { x0: -9.5, x1: 9.5, y0: 0, y1: 21, z0: 0, z1: 17 }, TOP = { x: -0.4, z: 7.6, w: 11, d: 6.8 };      // TOP: the bench itself
 // What lies round the rack: [what, to the right, to the front, turned], and from which step on it is there (shed.js). 6 is the class.
-const ROUND = [['brushes', 1.5, -2.4, 0.4, 1], ['paints', 0.95, -0.8, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.5, -1.1, 0.5, 5]];
+const ROUND = [['brushes', 1.8, -2.3, 0.4, 1], ['paints', 0.95, -0.8, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.5, -1.1, 0.5, 5]];
+export const WHOOPS = { x: 5.7, z: 0 }, PRIDE = { x: -4.3, z: 0 };      // where at the back the finished pieces are (whoops.js): the shelf to the right of the rack, and the table to the left of it
 // The one thing that lies so near to the rack that it is as sharp as that: a brush. In the sizes of the title.
 export const BY = { name: 'mini-brush', x: 21.6, y: 0.55, z: 13.5, turn: 2.2, size: K };
 

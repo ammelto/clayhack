@@ -12,13 +12,13 @@ export const TALL = 46 * REAL, DESK = { x0: -60, x1: 145, z0: EDGE.z0 - 18.2, z1
 const THICK = 9, LEG = 12, INSET = 6, PLANK = 15;
 // What lies on the table: which, where, how it is turned and how big. It is what somebody needs who makes miniatures (models/props/mini.js), and all of it is as big next to the slab as it really is (size.js): a brush is as long as thirty squares, and its handle is as thick as a hero is high and more.
 // What lies behind the slab is low, because there the slabs go to and from the rack; what stands up high is past its ends. In front of it there is only what is in HAND, where the peel comes in (journey.js).
-const REALLY = MINI, CLAY = 8.5;
+const REALLY = MINI, CLAY = 0.34 * MINI;
 export const HAND = 'mini-picks', TOOLS = [[HAND, 30, 36, 0.12, REALLY], ['mini-brush-broad', 11, -4.2, 0.03, REALLY], ['mini-paints', 38.6, -11.4, 0, REALLY], ['mini-knife', 70.2, -3.8, -0.04, REALLY], ['mini-brush', -4.6, 13, 1.53, REALLY], ['mini-brushes', -19, -2, 0.4, REALLY], ['mini-helper', 104, 0, -0.3, REALLY], ['mini-palette', 95, 26, 0.25, REALLY], ['table-water-bowl', -30, 36, 0.6, CLAY], ['table-lump', 122, 58, -0.2, CLAY]];
 // On the map somebody has been at work since the last time (tower.js). What changes with each step of that: something else was taken up and put down, or is needed now. null: put away.
 // A step is a room or so that is found, so there are never two of them close together, and nothing changes for whoever only shuts the map and opens it again. It goes by what is known of the level and by nothing else.
 const CHUNK = 80, STEPS = [
-  { [HAND]: [13, 40, -0.4, REALLY], 'table-scraps': [50, 34.5, 0.3, 8] }, { 'mini-brush': [66, 46, 0.3, REALLY] }, { 'mini-magnifier': [46, 64, 0.15, REALLY] },
-  { [HAND]: [-8, 20.5, 1.5, REALLY], 'mini-knife': [36, 47, 0.3, REALLY], 'class-balls': [14, 38, 0.6, 8] }, { 'mini-brush': [84, 56, 0.9, REALLY], 'table-scraps': [66, 34.5, 2.2, 8] }, { 'mini-magnifier': [16, 64, -0.15, REALLY], 'class-balls': null, [HAND]: [24, 38, 0.5, REALLY], 'mini-knife': [70.2, -3.8, -0.04, REALLY] },
+  { [HAND]: [13, 40, -0.4, REALLY], 'table-scraps': [50, 34.5, 0.3, CLAY] }, { 'mini-brush': [66, 46, 0.3, REALLY] }, { 'mini-magnifier': [46, 64, 0.15, REALLY] },
+  { [HAND]: [-8, 20.5, 1.5, REALLY], 'mini-knife': [36, 47, 0.3, REALLY], 'class-balls': [14, 38, 0.6, CLAY] }, { 'mini-brush': [84, 56, 0.9, REALLY], 'table-scraps': [66, 34.5, 2.2, CLAY] }, { 'mini-magnifier': [16, 64, -0.15, REALLY], 'class-balls': null, [HAND]: [24, 38, 0.5, REALLY], 'mini-knife': [70.2, -3.8, -0.04, REALLY] },
 ];
 export const MOST = STEPS.length, stepOf = (level) => { let n = 0; if (level) for (const k of level.squares) if (k) n++; return Math.min(MOST, Math.floor(n / CHUNK)); };
 // All that lies there after so many steps, as in TOOLS.

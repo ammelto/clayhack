@@ -24,7 +24,7 @@ import { FPS } from './stage.js';
 import { Shop, deskAt } from './shop.js';
 import { REAL } from './size.js';
 import { stepOf, table } from './table.js';
-import { SIZE, SQUARE, figureOf, flat, standing, tablet, tones } from './tablet.js';
+import { SIZE, SQUARE, flat, standing, tablet, tones } from './tablet.js';
 import { themeFor } from './themes.js';
 import { LONG, PAST, crossing, farOff, hidden, most } from './cross.js';
 import { Students } from './students.js';
@@ -35,7 +35,7 @@ const LIGHT = [0xffe6c6, 2.5, [-1.9, 2.8, 5.2], 0xe2dcff, 0xb09490, 1.35, 0xffd9
 export const NEAREST = 1.8;      // how little of a slab can fill the picture
 const MAX_PIXELS = 3e6, LENS = 14, TILT = 0.5, TURN = 0.34, MOST_TURN = 1.2, GAME = 30, LOW = 0.3, HIGH = 1.5, ROUND = 2 * Math.PI, ROOMY = 560, NIGHT = 0x1d1726, CREAM = 0xe9dcc4;      // GAME: the lens of the game (rigs.js). TILT: how far the camera looks down. TURN: how far round the tower stands, and MOST_TURN the furthest it goes. LOW and HIGH: how far down it can look at the slab on the table
 export const WORK = 4.9;      // how far in front of the tower the slab lies that is being worked on
-// Which model stands for each kind of place, drawn larger than life so that it can be found.
+// Which model stands for each kind of place, as big as it is in the game.
 const MARKS = { up: 'S_upstair', down: 'S_dnstair', 'branch up': 'S_brupstair', 'branch down': 'S_brdnstair', altar: 'S_altar', fountain: 'S_fountain', throne: 'S_throne', sink: 'S_sink', grave: 'S_grave', portal: 'S_magic_portal' };
 const DOORS = { door: 0x3f9bf0, doorway: 0x6fd06a };      // a dot of dough where a hallway is stuck on: blue for a shut door, green for a way through
 export const PIPS = { weapon: 0xc9cfd8, armor: 0x8fa7c4, ring: 0xf3cd4b, amulet: 0xf0a83c, tool: 0xb4733a, food: 0x8fcf72, potion: 0xe88fb0, scroll: 0xf6f0e4, spellbook: 0x8a5ab0, wand: 0x7fe0d8, coin: 0xf3cd4b, gem: 0x7fb8f0, rock: 0x9a95a3, boulder: 0x8a8590, corpse: 0xc8806a, statue: 0xb5aeb8 };
@@ -85,10 +85,10 @@ class Slab {
   }
   rich(n) { return n >= 3; }
   is(level, theme, n, room = null) { return !!this.mesh && this.level === level && this.n === n && this.lit === litBy(room) && this.theme.wall === theme.wall; }
-  // Clay that is held by its ends hangs through in the middle, with all that stands on it. 0: flat. size: how big what stands on it is drawn.
-  bend(much, size = 1) {
-    if (!this.mesh || (!much && size === 1 && !this.flat)) return; const down = (x) => much * Math.max(0, 1 - (x / SIZE.x1) ** 2), p = this.mesh.geometry.attributes.position; this.flat ||= p.array.slice(); for (let i = 0; i < p.count; i++) p.array[i * 3 + 1] = this.flat[i * 3 + 1] - down(this.flat[i * 3]); p.needsUpdate = true;
-    for (const g of [this.marks, this.pips, this.world]) g.traverse((m) => { if (!m.isInstancedMesh) return; const a = m.instanceMatrix.array, was = m.userData.flat ||= a.slice(); for (let i = 0; i < m.count; i++) { for (let k = 0; k < 12; k++) a[i * 16 + k] = was[i * 16 + k] * size; a[i * 16 + 13] = was[i * 16 + 13] - down(was[i * 16 + 12]); } m.instanceMatrix.needsUpdate = true; });
+  // Clay that is held by its ends hangs through in the middle, with all that stands on it. 0: flat.
+  bend(much) {
+    if (!this.mesh || (!much && !this.flat)) return; const down = (x) => much * Math.max(0, 1 - (x / SIZE.x1) ** 2), p = this.mesh.geometry.attributes.position; this.flat ||= p.array.slice(); for (let i = 0; i < p.count; i++) p.array[i * 3 + 1] = this.flat[i * 3 + 1] - down(this.flat[i * 3]); p.needsUpdate = true;
+    for (const g of [this.marks, this.pips, this.world]) g.traverse((m) => { if (!m.isInstancedMesh) return; const a = m.instanceMatrix.array, was = m.userData.flat ||= a.slice(); for (let i = 0; i < m.count; i++) a[i * 16 + 13] = was[i * 16 + 13] - down(was[i * 16 + 12]); m.instanceMatrix.needsUpdate = true; });
   }
   // What is in its rooms: all of it (interior.js) if the theme is given, or a dot of dough for each door and thing, which is what can still be told apart from far off.
   furnish(level, theme = null) {
@@ -98,7 +98,7 @@ class Slab {
       const sets = new Map(); for (const { spec, x, y, z, turn, size, color } of interior(level, theme)) { const key = shelf.keyOf(spec), [X, Z] = flat(x, z); if (!sets.has(key)) sets.set(key, { spec, spots: [] }); sets.get(key).spots.push([X, y * SQUARE - 0.003, Z, size * SQUARE, color, turn]); }
       for (const { spec, spots } of sets.values()) put(spec.kind === 'object' ? this.pips : this.marks, spec, spots, true); return;
     }
-    const doors = []; level.squares.forEach((k, i) => { const kind = KINDS[k]; if (!DOORS[kind] && !MARKS[kind]) return; const [x, z] = flat(i % COLS, Math.floor(i / COLS)), y = standing(kind); if (DOORS[kind]) { doors.push([x, y - 0.01, z, 0.75, DOORS[kind]]); return; } if (!at.has(kind)) at.set(kind, []); at.get(kind).push([x, y - 0.005, z, SQUARE * (/up|down|portal/.test(kind) ? 2.6 : 2.1)]); });
+    const doors = []; level.squares.forEach((k, i) => { const kind = KINDS[k]; if (!DOORS[kind] && !MARKS[kind]) return; const [x, z] = flat(i % COLS, Math.floor(i / COLS)), y = standing(kind); if (DOORS[kind]) { doors.push([x, y - 0.01, z, 0.75, DOORS[kind]]); return; } if (!at.has(kind)) at.set(kind, []); at.get(kind).push([x, y - 0.005, z, SQUARE]); });
     level.items.forEach((k, i) => { if (!k) return; const [x, z] = flat(i % COLS, Math.floor(i / COLS)), kind = ITEMS[k]; pips.push([x, standing(KINDS[level.squares[i]]) + 0.005, z, kind === 'boulder' ? 1.15 : 0.95, PIPS[kind] ?? 0xb4733a]); });
     if (doors.length) put(this.marks, { kind: 'prop', name: 'pip' }, doors); for (const [kind, spots] of at) put(this.marks, { kind: 'terrain', sym: MARKS[kind], color: 7 }, spots); if (pips.length) put(this.pips, { kind: 'prop', name: 'pip' }, pips);
   }
@@ -162,8 +162,8 @@ export class TowerView {
   stand(who, x, y, kind) {
     if (!who) { this.hero.visible = false; return; } this.hero.visible = true; this.spot = { x, y, at: this.spotOn(x, y, kind) }; this.hero.position.copy(this.spot.at); this.dirty = true;
     const spec = { kind: 'creature', name: who.name, letter: who.letter, color: who.color, level: who.level, kin: who.kin, ...(who.wears && { wears: who.wears }) }, key = shelf.keyOf(spec); if (key === this.who) return; this.who = key;
-    const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone(), b = new THREE.Box3().setFromObject(o).getSize(P); this.little = figureOf(b.x, b.y, b.z);      // as big as every figure is in the finished sculpture
-      o.scale.setScalar(this.little); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
+    const put = (m) => { if (this.who !== key) return; this.hero.clear(); const o = m.clone();
+      o.scale.setScalar(SQUARE); this.hero.add(o); this.dirty = true; this.wake(); }, m = shelf.get(spec, put); if (m) put(m);
   }
   // Where on a slab somebody at a square of it stands.
   spotOn(x, y, kind) { const [px, pz] = flat(x, y); return new THREE.Vector3(px, standing(kind), pz); }

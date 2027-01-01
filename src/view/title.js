@@ -14,13 +14,13 @@ import { KilnFace } from './kiln.js';
 import { Room } from './room.js';
 import { STILL, narrowOf } from './arrivals.js';
 import { RACK, classOf, lettersOf, petAt, seatOf } from './classroom.js';
-import { BY } from './desk.js';
+import { BY, K, PRIDE, SPOT, WHOOPS } from './desk.js';
 import { daylight, paned } from './daylight.js';
 import { plaque, wipe } from './plaque.js';
 import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
-import { sorted } from './kept.js';
+import { SHELF, TABLE, shownOf } from './whoops.js';
 import { CLASS, placeAt } from './shed.js';
 import { piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
@@ -33,10 +33,12 @@ export const CLEAR = 0.38;
 const SUN = [-1.1, 0.42, 1], FAR = 46, REACH = 120, SPREAD = 0.0095, ROUND = 11;
 const LENS = Math.tan(THREE.MathUtils.degToRad(15)), DAY = 0xd9cbbd, SOFT = { focus: 0.5, band: 0.42, blur: 1.1, vignette: 0.16 }, SHARP = { ...SOFT, band: 0.9, blur: 0.4 };      // SHARP: for the tall rack, which goes from the top of the picture to the bottom
 const NEAR = 0.4, CLOSEST = 5;      // the lens for a hero close by where there is little room, and how far off the camera stays
+const ray = new THREE.Raycaster(), MID = new THREE.Vector3();
 const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
 
-const wants = (seat) => (seat === null || seat === 'kiln' ? 1 : 0);      // whether the cards of the title are there, from where one looks
+const ROUND_THE = new Set(['kiln', 'shelf', 'pride']);      // what there is to go to in the workshop itself: the settings, and the finished pieces (whoops.js)
+const wants = (seat) => (seat === null || ROUND_THE.has(seat) ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
     Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: venueNow, pieces: piecesNow, home: CLASS, made: [], since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
@@ -49,7 +51,7 @@ export class TitleSet {
   // What there is at this step in a picture of this shape (placeAt in shed.js).
   where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect, this.made); }
   // What tells one such place from another, whatever the shape of the picture.
-  get like() { return `${Math.min(this.home ?? CLASS, CLASS)} ${JSON.stringify(sorted(this.made, 6, 3))}`; }
+  get like() { return `${Math.min(this.home ?? CLASS, CLASS)} ${JSON.stringify(shownOf(this.made))}`; }
   // Put everything where it belongs, once for a wide picture and once for a tall one (rackFor), and show the one that suits this window. The rack comes first, since that is what is looked at first.
   // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js). Then it stays like that, whatever the window is.
   furnish(room = null, y = null) {
@@ -83,6 +85,13 @@ export class TitleSet {
   }
   // The side of the kiln, with all of its switches. From the rack the camera goes over to it. From anywhere else, as from a dungeon, it is simply there.
   kiln() { const cold = !this.on; this.open(); if (this.seat !== 'kiln') this.go('kiln', cold); return cold; }
+  // The shelf with the finished pieces, or the table of those who got out. Whether there is one to go to, and what of the two is at this place on the page, if nothing stands before it.
+  has(what) { return what === 'shelf' || (what === 'pride' && shownOf(this.made).won.length > 0); }
+  visit(what) { if (!this.on || this.veiled || this.fixed || !this.has(what)) return false; if (this.seat !== what) this.go(what); return true; }
+  goesTo(x, y) {
+    if (!this.on || this.veiled || this.trip || this.fixed) return null; const e = this.stage.renderer.domElement, at = new THREE.Vector2((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2); if (this.seat === null) { ray.setFromCamera(at, this.stage.camera); if (this.now.set.things.some(([o, , t]) => !t.make && ray.ray.intersectsBox((o.userData.around ||= new THREE.Box3().setFromObject(o))))) return null; }
+    ray.setFromCamera(at, this.yonder.camera); let far = Infinity, what = null; for (const [o, , t] of this.now.far.things) { if (t.sign) continue; const d = ray.ray.intersectBox((o.userData.around ||= new THREE.Box3().setFromObject(o)), MID)?.distanceTo(ray.ray.origin) ?? Infinity; if (d < far) { far = d; what = t.goes || null; } } return what;
+  }
   // lacks: how much of it is still to come.
   // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a lump of clay that is made into one of those who stand about here (ui/kneading.js), which
   // covers the page (cover) as soon as there is something to wait for, gets on as more of it is there (part), and is gone when it is done (bare). Nothing is drawn meanwhile, but the graphics card is told of all there will be (warm), and the first pictures are drawn while it is still covered.
@@ -108,6 +117,8 @@ export class TitleSet {
   view(n) {
     const a = this.stage.camera.aspect, { rack } = this.where(a), tall = !!rack.tall, shed = !!rack.shed, five = rack.boards.length > 4, { boards, cast } = rack;
     if (n === 'kiln') { const { x, y, z, w, h } = this.face.frame, small = Math.min(innerWidth, innerHeight) < 560; return { x, y: y + (small ? 0 : 0.25), z, yaw: -0.13, tilt: 0.045, lens: LENS, far: Math.max(h / (2 * LENS * (small ? 0.88 : 0.68)), w / (2 * LENS * a * (small ? 0.93 : 0.6))) }; }
+    // The finished pieces, looked at a little from the side and from above, from so far off that all of the shelf is in the picture, or all of the table.
+    if (n === 'shelf' || n === 'pride') { const low = n === 'shelf', at = low ? { ...WHOOPS, y: 5.1, d: 1.2, w: SHELF.w + 1, h: 5.6, yaw: 0.3, tilt: 0.2 } : { ...PRIDE, y: 4.7, d: TABLE.d / 2, w: Math.max(TABLE.w, ...shownOf(this.made).won.map((p) => Math.max(p.size[0], p.size[2]))) + 1.4, h: 4, yaw: -0.12, tilt: 0.62 }; return { x: (at.x - SPOT.x) * K, y: (at.y - SPOT.y) * K, z: (at.z + at.d - SPOT.z) * K, yaw: at.yaw, tilt: at.tilt, lens: LENS, far: K * Math.max(at.h / (2 * LENS), at.w / (2 * LENS * a)) }; }
     // The rack, or the boards with the heroes: as big as fits in what the buttons leave free. What is left over goes to what stands on top of the rack first, and then to what is under them.
     if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[rack.kept] - 0.45, hi: 23.1, up: 1.5, down: 2.2 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: five ? 15.4 : 13 });
     // Otherwise there is enough to either side for what is on the bench.
@@ -149,7 +160,7 @@ export class TitleSet {
   who(x, y) { const n = ROLES.findIndex((_, i) => { const p = this.spot(i); return Math.abs(x - p.x) < p.w / 2 && y < p.y + p.h * 0.12 && y > p.y - p.h; }); return n < 0 ? null : n; }
   go(n, now = false) {
     if (this.veiled && n !== null) this.veil(false);      // nobody waits for the rest of it who wants to go on
-    const from = this.at; this.seat = n; const to = this.view(n); if (now || !from || this.stage.calm) { this.trip = null; this.at = to; this.dim(wants(n)); } else this.trip = { start: { ...from }, paper: this.paper ?? 1, n, t: 0, long: Math.min(1.5, 0.5 + 0.06 * Math.hypot(to.x - from.x, to.y - from.y, to.far - from.far)), back: Math.min(2, 0.2 * Math.abs(to.x - from.x)) };
+    const from = this.at; this.was = this.seat; this.seat = n; const to = this.view(n); if (now || !from || this.stage.calm) { this.trip = null; this.at = to; this.dim(wants(n)); } else this.trip = { start: { ...from }, paper: this.paper ?? 1, n, t: 0, long: ROUND_THE.has(n) && n !== 'kiln' || ROUND_THE.has(this.was) && this.was !== 'kiln' ? 2 : Math.min(1.5, 0.5 + 0.06 * Math.hypot(to.x - from.x, to.y - from.y, to.far - from.far)), back: Math.min(2, 0.2 * Math.abs(to.x - from.x)) };
     this.stage.dirty = true;
   }
 

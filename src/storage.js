@@ -1,6 +1,7 @@
 // Saved games: NetHack's own save files, kept in the browser's IndexedDB. If that is blocked (some private
 // windows), the game still plays, it just cannot be resumed.
-import { firstVenue, placeFrom, tried } from './game/venue.js';
+import { firstVenue, mended, placeFrom, tried } from './game/venue.js';
+import { shownOf } from './view/whoops.js';
 
 const open = () => new Promise((resolve, reject) => {
   const r = indexedDB.open('clayhack', 1);
@@ -26,6 +27,11 @@ export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => 
 export const loadPlace = () => run('readonly', (s) => s.get('place')).then((p) => p || null, () => null);
 // to(place) gives the new one. It is read and written in one go, so that of two games in two tabs both count. Gives what is kept now, or null if nothing can be.
 export const movePlace = (to) => { let now = null; return run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => { now = to(r.result || null); s.put(now, 'place'); }; }).then(() => now, () => null); };
+// A finished piece itself (view/keepsake.js), each in a place of its own, as it is large. Its size is noted with what is known of it, and from then on it is out. Those that have had to make room for it are thrown away. Gives the place as it is then, or null if nothing can be kept.
+export const savePiece = (id, piece) => { let now = null; return run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => {
+  if (!r.result?.pieces?.some((p) => p.id === id)) return; now = mended(r.result); now.pieces = now.pieces.map((p) => (p.id === id ? { ...p, size: piece.size } : p)); s.put(piece, `piece:${id}`); const { lost, won } = shownOf(now.pieces), out = new Set([...lost, ...won].map((p) => p.id)); for (const p of now.pieces) if (p.size && !out.has(p.id)) { delete p.size; s.delete(`piece:${p.id}`); } s.put(now, 'place');
+}; }).then(() => now, () => null); };
+export const loadPiece = (id) => run('readonly', (s) => s.get(`piece:${id}`)).then((p) => p || null, () => null);
 // The title wants them all, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
 let asked = null; const wanted = () => [loadGame(), loadKeep(), loadPlace()];
 // Promises which place there is to show, from 1 to 6, out of the same answers. Where nothing can be kept, it is the one that somebody new has.
