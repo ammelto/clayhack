@@ -1,13 +1,12 @@
-// Where the finished sculpture stands (sculpture/view.js), and where the kiln is that the hero goes into (ending.js): the clay class again (classroom.js), when the day's work is done. The tables
-// are pushed together under the sculpture, whatever its size, and the room is as big round it as a room is round something of the size of a table: `k` times as big as the workshop.
+// Where the finished sculpture stands (sculpture/view.js), and where the kiln is that the hero goes into (ending.js): the clay class again (classroom.js), when the day's work is done. It is a miniature, and stands in the
+// middle of a table, where somebody has put it down: whoever made it can carry it in their arms. So the room is a great deal bigger than it: `k` times as big as the workshop.
 // Everything else is along a wall and belongs to it, so that it is gone when the camera is on the other side: nothing ever stands before the sculpture. No three.js here.
 import { CLASS } from '../game/venue.js';
 import { PUSHED } from './classroom.js';
 import { BENCH } from './room.js';
 import { shackCorner, trestleOf } from './shack.js';
-import { REAL } from './size.js';
 
-const TABLE = 6, LEAST = 37, MARGIN = 2.6, SIDE = 11, BEHIND = 13, BEFORE = 13, L = Math.PI / 2;      // TABLE: how far the sculpture goes from its middle at most, in the sizes of the workshop: it is a miniature, for one table. LEAST: how wide the room is at least. MARGIN: the table round it. SIDE, BEHIND and BEFORE: from the tables to the walls.
+const SMALL = { from: 24, half: 1.1, most: 2.2 }, LEAST = 37, MARGIN = 2.3, SIDE = 11, BEHIND = 13, BEFORE = 13, L = Math.PI / 2;      // SMALL: how far the sculpture goes from its middle, in the sizes of the workshop, where a hand is 1.2 long: `half` for a game that saw a single level, whose sculpture goes `from` that far in its own, and `most` for all there is. A longer game makes a larger piece, but not by as much as there is more in it. LEAST: how wide the room is at least. MARGIN: the table round it. SIDE, BEHIND and BEFORE: from the tables to the walls.
 const rack = (things, wall, x, z, turn, on) => {
   const boards = [2.5, 5.4, 8.3], along = (d) => [x + Math.cos(turn) * d, z - Math.sin(turn) * d]; things.push({ make: 'rack', x, y: 0, z, turn, size: 1, w: 8.4, d: 2.4, high: 11.2, boards, walls: [wall] });
   on.forEach((row, i) => row.forEach(([what, d, size = 1, raw]) => { const [px, pz] = along(d); things.push({ ...(/^(class|shop)-/.test(what) ? { name: what } : { creature: what }), x: px, y: boards[i], z: pz, turn: turn + d * 0.07, size, raw: !!raw, walls: [wall] }); }));
@@ -17,10 +16,17 @@ const OTHERS = [[['class-slab', -2.2], ['class-balls', 1.8]], [['newt', -2.8, 1.
 // Half done: [what, from the middle of the table, towards us, turned, size, still without colour].
 const LEFT = [[{ creature: 'white unicorn' }, -4.7, 0.6, 0.4, 1.4], [{ creature: 'dwarf' }, 0.3, 0.7, -0.2, 1.4, 1], [{ creature: 'little dog' }, 4.7, 0.6, -0.4, 1.4], [{ name: 'class-mug' }, -2.6, 0.2, 0.5, 1], [{ name: 'class-specs' }, 2.3, 1.4, -0.3, 1], [{ name: 'class-sketch' }, 2.2, -1.15, 0.2, 0.9], [{ name: 'class-tools' }, -1.6, -1.2, 0.3, 0.8]];
 
+// How big the room is next to a sculpture that is so wide and deep.
+export const roomFor = (wide, deep) => { const reach = Math.hypot(wide, deep) / 2; return reach / Math.min(SMALL.most, SMALL.half * Math.sqrt(Math.max(1, reach / SMALL.from))); };
+// What lies on the table round it, and is as big there as it is on the one the levels were made on (table.js). It goes with a wall like all the rest, so none of it is ever between the sculpture and whoever looks. w, d: the sculpture, in the sizes of the workshop.
+export const beside = (w, d) => { const x = w / 2 + 1.35, z = d / 2; return [
+  { name: 'table-brush-jar', x: -x + 0.1, z: -z - 1.1, turn: 0.4, size: 0.64, walls: ['back'] }, { name: 'class-mug', x: x - 0.05, z: -z - 0.9, turn: 0.5, size: 0.8, walls: ['back'] },
+  { name: 'table-sponge', x: -x - 0.1, z: z * 0.35, turn: 1.2, size: 0.56, walls: ['left'] }, { name: 'table-loop-tool', x: x + 0.1, z: z * 0.3, turn: 1.35, size: 0.48, walls: ['right'] },
+].map((o) => ({ y: BENCH, ...o })); };
 // wide, deep: the sculpture. step: how far the sculptor had come when it was made (game/venue.js): before the class it was in a shed (shack.js). Returns { k, room }: how much bigger the room has to be made, and what is in it, with the middle of the tables at x = 0, z = 0.
 export function plinthOf(wide, deep, step = CLASS) {
-  const k = Math.max(REAL, Math.hypot(wide, deep) / 2 / TABLE), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = []; if (step < CLASS) return { k, room: trestleOf(step, { w, d, tw, td }) }; const put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
-  put({ make: 'tables', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.9, d: d + 0.9 });
+  const k = roomFor(wide, deep), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = []; if (step < CLASS) return { k, room: trestleOf(step, { w, d, tw, td, on: beside(w, d).filter((t) => t.name !== 'class-mug') }) }; const put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
+  put({ make: 'tables', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.5, d: d + 0.5 }); things.push(...beside(w, d));
   // At the back: the kiln, what has been made, and a table somebody has just got up from.
   put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); rack(things, 'back', x0 + 15.4, z0 + 1.6, 0, WORKS); put({ name: 'class-clock', x: x0 + 22, y: 13, z: z0, size: 1.4 }, 'back');
   const cx = x1 - 9.4, cz = z0 + 7.6; put({ make: 'table', x: cx, z: cz, w: 13.8, d: 4.6 }, 'back'); for (const [what, dx, dz, turn, size, raw] of LEFT) put({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn, size, raw: !!raw }, 'back');

@@ -10,7 +10,7 @@ import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
 import { pieceOf } from './pieces.js';
 import { plaque, wipe } from './plaque.js';
-import { BENCH, specOf } from './specs.js';
+import { BENCH, PLY, specOf } from './specs.js';
 import { NOISE, swap } from './table.js';
 
 export { BENCH, specOf };
@@ -64,7 +64,7 @@ export const FURNITURE = {
     const nx = Math.ceil(w / 9), nz = Math.ceil(d / 5.4), out = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const [geo, of] of FURNITURE.table({ w: w / nx - 0.03, d: d / nz - 0.03 })) out.push([geo.translate((i + 0.5) * (w / nx) - w / 2, 0, (j + 0.5) * (d / nz) - d / 2), of]); return out;
   },
   // What something big is carried on.
-  board({ w, d }) { return [[lump(-w / 2, w / 2, 0, 0.24, -d / 2, d / 2, 0.08, { step: 0.4, flat: true }), 'ply']]; },
+  board({ w, d }) { return [[lump(-w / 2, w / 2, 0, PLY, -d / 2, d / 2, 0.04, { step: 0.2, flat: true }), 'ply']]; },
   // Steel posts with boards on them, for what has to dry. boards: how high the top of each is.
   rack({ w, d, high, boards }) {
     const x = w / 2, z = d / 2, out = [], P = 0.15; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * x - P, a * x + P, 0, high, b * z - P, b * z + P, 0.07, S), 'steel']);
