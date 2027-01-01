@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.107 (2027-01-01)
+
+- **Open-menus:** The note about your quest now appears when you come out of the tutorial onto the first level, not before it.
+
 ## 1.13.106 (2027-01-01)
 
 - **Shed:** High scores now takes you to your newest finished piece on its stand, and from there to a storeroom with all the others.
