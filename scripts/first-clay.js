@@ -1,17 +1,20 @@
-// The page behind scripts/card-art.mjs that photographs what there is to see until the title is there (src/ui/kneading.js): on a table of the class, by the light of one lamp, a lump of clay becomes the dragon that stands on top
-// of the title's rack to dry. The room, the light and the clay are those of the title (src/view/title.js), and at the end it is that very dragon (bodies/drake.js). ?keep only shows it, and does not send it.
+// The page behind scripts/card-art.mjs that photographs what there is to see until the title is there (src/ui/kneading.js): on a table of the class, by the light of one lamp, a lump of clay becomes one of a dozen creatures, all of which stand about on
+// the title. The room, the light and the clay are those of the title (src/view/title.js), and so is what stands there in the end, except that nothing is painted yet. ?keep only shows it, and does not send it. ?of=newt,eye makes only those, and leaves the server running.
 //
-// It is made the way one is made: all of the clay is there from the start, and what is pulled out of it is missing in the lump. The big things come first: the neck and the tail are drawn out, then the head, the legs and the wings are pinched,
-// and the small things, scales and horns, are pressed on last. Nobody is seen doing it. What is seen is where the fingers go in.
+// The dragon (bodies/drake.js) is made here by hand, the way one is made: all of the clay is there from the start, and what is pulled out of it is missing in the lump. The big things come first: the neck and the tail are drawn out, then the head, the legs and
+// the wings are pinched, and the small things, scales and horns, are pressed on last. All the others are roughed out of the lump (roughed.js). Nobody is seen doing it. What is seen is where the fingers go in.
 import * as THREE from 'three';
 import { drake } from '../src/models/bodies/drake.js';
 import { figure, unsculpted } from '../src/models/form/figure.js';
 import { ball, both, cl, hypot, join, limb, mix, noise3, press, pull, roll, sm, tri } from '../src/models/form/shapes.js';
 import { RAWS } from '../src/models/props/classroom.js';
+import { build } from '../src/models/registry.js';
 import { BENCH } from '../src/view/specs.js';
 import { Stage } from '../src/view/stage.js';
 import { HOLDS, ROWS } from '../src/ui/kneading.js';
+import { tint } from '../src/view/tint.js';
 import { TitleSet } from '../src/view/title.js';
+import { filled, ROOM, roughed } from './roughed.js';
 
 // ---- the clay ----
 const RAW = RAWS[0], BOX = [-0.6, 0, -0.44, 0.6, 1.02, 0.44];
@@ -51,7 +54,23 @@ const pieces = unsculpted(() => drake({ coat: RAW, belly: RAW })), last = []; pi
 const ALL = volume((x, y, z) => { let d = 9; for (const { f, bounds: b } of last) if (x > b[0] && y > b[1] && z > b[2] && x < b[3] && y < b[4] && z < b[5]) d = Math.min(d, f(x, y, z)); return d; });
 const LAID = [1, 6, 7], dragon = (bare) => figure((P) => { last.forEach(({ f, bounds }, i) => { if (!bare || !LAID.includes(i)) P.add(RAW, bounds, f, { melt: 0, detail: 64 }); }); P.eyes([0.074, 0.75, 0.1], [0.021, 0.021, 0.026], 0x8a4f39); });
 // The rows of the sheet, n of them (kneading.js), from the lump to the dragon.
-const row = (i, hold, turned) => (i >= ROWS - 2 ? dragon(i < ROWS - 1) : figure((P) => P.add(RAW, BOX, formed(i / (ROWS - 2), hold, turned, ALL), { detail: 60, melt: 0 })));
+const TURN = 0.3, lumped = (hold, turned) => formed(0, hold, turned, ALL), sculpted = (f, box) => figure((P) => P.add(RAW, box, f, { detail: 60, melt: 0 }));
+const ofDragon = () => (i, hold, turned) => (i >= ROWS - 2 ? dragon(i < ROWS - 1) : sculpted(formed(i / (ROWS - 2), hold, turned, ALL), BOX));
+// Nothing is painted yet: whatever colours it has are all of the one clay. Only its eyes are a little darker, as holes are.
+function raw(o) {
+  const c = new THREE.Color(RAW); o.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.color; if (!a) return; m.geometry = m.geometry.clone(); const b = a.clone(); for (let i = 0; i < b.count; i++) b.setXYZ(i, c.r, c.g, c.b); m.geometry.setAttribute('color', b); }); tint(o, RAW);
+}
+// Everybody else who stands about on the title is roughed out (roughed.js). turn: how they are turned to be known best. Each has as much clay in it as the lump, unless it would then be too big for the board.
+const ACROSS = 0.66, UP = 1.12;
+function ofAnybody({ name, letter, turn }) {
+  const o = new THREE.Group(), by = new THREE.Group(), box = new THREE.Box3(), it = build({ kind: 'creature', name, letter, color: 7, level: 1 }); raw(it); by.add(it); o.add(by); by.rotation.y = turn - TURN;
+  const size = (v) => { by.position.set(0, 0, 0); by.scale.setScalar(v); o.updateMatrixWorld(true); box.setFromObject(o, true); by.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2); return box.getSize(new THREE.Vector3()); };
+  const s = size(1), most = Math.min((2 * ACROSS) / Math.max(s.x, s.z), UP / s.y); size(most); const clay = clayIn(o), now = most * Math.min(1, Math.cbrt(ALL / clay)); size(now); o.updateMatrixWorld(true);
+  const r = roughed(o, lumped(0, false), ROWS - 1, TURN); said.push(`${name}: ${now.toFixed(2)} times its size, clay ${r.clay.map((v) => v.toFixed(3)).join(' to ')}`);
+  return (i, hold, turned) => (i === ROWS - 1 ? o : i ? sculpted(r.form(i, hold, turned), ROOM) : sculpted(lumped(hold, turned), BOX));
+}
+const said = [], clayIn = (o) => filled(o).reduce((a, b) => a + b, 0) * 0.0125 ** 3;
+const MODELS = { dragon: ofDragon, ...Object.fromEntries([['minotaur', 'H', 0.3], ['mumak', 'q', 0.65], ['dwarf', 'h', 0.3], ['white unicorn', 'u', 0.75], ['kitten', 'f', 0.32], ['little dog', 'd', -0.45], ['gnome', 'G', 0.25], ['newt', ':', 0.8], ['cockatrice', 'c', 0.6], ['floating eye', 'e', 0.15], ['grid bug', 'x', 0.4]].map(([name, letter, turn]) => [name.split(' ').at(-1), () => ofAnybody({ name, letter, turn })])) };
 
 // ---- the picture ----
 const asked = new URLSearchParams(location.search), Z = 13, WIDE = 1680, HIGH = 1260, VIEW = { x: 0, y: BENCH + 1.2, z: Z, yaw: 0, tilt: 0.24, far: 14, lens: Math.tan((15 * Math.PI) / 180) }, note = document.getElementById('note');
@@ -63,10 +82,17 @@ while (title.set.missing || title.now.letters || title.veiled) await new Promise
 title.shadows.show = () => {}; title.root.traverse((o) => { if (o.position.y > 50) o.visible = false; }); for (const o of title.root.children) if (o !== g && o !== title.now.g) o.visible = false;      // no name and nobody at the window: nothing else is to move here
 stage.renderer.setPixelRatio(1); stage.renderer.setSize(WIDE, HIGH, false); stage.camera.aspect = WIDE / HIGH; stage.lens.setSize(); stage.set.key.shadow.normalBias = 0.008; stage.stale = true;
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-const pose = (i, hold = 0, turned = false) => { g.clear(); const o = row(i, hold, turned); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(o); stage.stale = true; stage.tick(0.1); stage.tick(0.1); return stage.still(); };
+let row = null; const pose = (i, hold = 0, turned = false) => { g.clear(); const o = row(i, hold, turned); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); g.add(o); stage.stale = true; stage.tick(0.1); stage.tick(0.1); return stage.still(); };
 // The sheet: a row for each step, and in each row what the fingers do. CUT: the part of the picture that it is of, which has to have all in it that changes. It is WIDE / CUT[2] times as wide as that (index.html).
-const CUT = [560, 410, 560, 560], SIZE = 480, sheet = canvas(SIZE * HOLDS.length, SIZE * ROWS), x = sheet.getContext('2d'); x.imageSmoothingQuality = 'high'; let first = null;
-for (let i = 0; i < ROWS; i++) for (const [j, [hold, turned]] of HOLDS.entries()) { const c = pose(i, hold, turned); x.drawImage(c, ...CUT, j * SIZE, i * SIZE, SIZE, SIZE); first ||= c; await new Promise((r) => setTimeout(r)); }
-const small = canvas(1080, 810); small.getContext('2d').imageSmoothingQuality = 'high'; small.getContext('2d').drawImage(first, 0, 0, 1080, 810);
-const blob = (c, q) => new Promise((ok) => c.toBlob(ok, 'image/webp', q)), made = { 'kneading.webp': await blob(sheet, 0.72), 'first.webp': await blob(small, 0.66) }; note.textContent = Object.entries(made).map(([n, b]) => `${n}: ${Math.round(b.size / 1000)} KB`).join(', '); document.body.append(small, sheet); window.made = made;
-if (!asked.has('keep')) { for (const [n, body] of Object.entries(made)) await fetch(`/card-art/${n}`, { method: 'POST', body }); await fetch('/card-art/done', { method: 'POST' }); } document.title = 'Done';
+const CUT = [560, 410, 560, 560], SIZE = 480, made = {}, blob = (c, q) => new Promise((ok) => c.toBlob(ok, 'image/webp', q)), wanted = asked.get('of')?.split(',') || Object.keys(MODELS);
+for (const name of wanted) {
+  row = MODELS[name](); const sheet = canvas(SIZE * HOLDS.length, SIZE * ROWS), x = sheet.getContext('2d'); x.imageSmoothingQuality = 'high'; note.textContent = `Sculpting: ${name}`;
+  for (let i = 0; i < ROWS; i++) for (const [j, [hold, turned]] of HOLDS.entries()) {
+    if (i >= ROWS - 2 && j) { x.drawImage(sheet, 0, i * SIZE, SIZE, SIZE, j * SIZE, i * SIZE, SIZE, SIZE); continue; }      // by now nobody has hold of it
+    const c = pose(i, hold, turned); x.drawImage(c, ...CUT, j * SIZE, i * SIZE, SIZE, SIZE); await new Promise((r) => setTimeout(r));
+    if (name === 'dragon' && !i && !j) { const small = canvas(1080, 810), y = small.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, 1080, 810); made['first.webp'] = await blob(small, 0.66); }
+  }
+  made[`${name}.webp`] = await blob(sheet, 0.72);
+}
+note.textContent = [...said, ...Object.entries(made).map(([n, b]) => `${n}: ${Math.round(b.size / 1000)} KB`)].join(', ');
+if (!asked.has('keep')) { for (const [n, body] of Object.entries(made)) await fetch(`/card-art/${n}`, { method: 'POST', body }); if (!asked.has('of')) await fetch('/card-art/done', { method: 'POST' }); } document.title = 'Done';

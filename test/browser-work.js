@@ -10,3 +10,12 @@ export async function poses(view, act, n, { cut = { x: 0, y: 0, w: 1, h: 1 }, wi
   return times;
 }
 export const clear = () => document.getElementById('film')?.remove();
+// One icon as it is in many states, side by side, once it lies still: w.icons('kick', [[{ by: 'low' }]]), w.icons('bag', [[{ stage: 3 }, true]]), w.icons('fire', [[{ by: 'dart', count: 4 }]]). Each is what the bench is told, and whether what it opens is open.
+export async function icons(id, states, { wide = 110, keep = false } = {}) {
+  const v = window.clayBench.view, e = v.items.get(id), c = v.canvas, k = c.width / c.clientWidth, u = v.unit * k, W = 2 * e.s * u, H = 3.5 * e.s * u, old = document.getElementById('film'); if (!keep) old?.remove(); const box = (keep && old) || document.body.appendChild(document.createElement('div')); box.id = 'film'; box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#111;display:flex;flex-wrap:wrap;align-content:start;align-items:start;gap:3px';
+  const tell = id === 'fire' ? 'holds' : 'shows', own = v[tell]; for (const n of ['holds', 'shows', 'opens']) v[n] = () => {}; v.start = () => {};      // the game goes on telling the bench how things are
+  try { for (const [load, open = false] of states) {
+    own.call(v, id, load); for (let i = 0; i < 100 && e.sign !== `${v.loads[id]?.by || ''}:${v.loads[id]?.stage || 0}`; i++) await nap(50); Object.getPrototypeOf(v).opens.call(v, id, open); v.on = false; for (let i = 0; i < 24; i++) { v.time += 1 / 12; v.dirty = true; v.tick(); }
+    const o = document.createElement('canvas'), x = o.getContext('2d'); o.width = W; o.height = H; Object.assign(o.style, { width: `${wide}px`, height: `${(wide * H) / W}px` }); x.fillStyle = '#4a4058'; x.fillRect(0, 0, W, H); x.drawImage(c, (e.x + v.p.left + 0.4 - e.s) * u, (v.p.top + 0.4 - e.y - 0.6 * e.s) * u, W, H, 0, 0, W, H); box.append(o);
+  } } finally { for (const n of ['holds', 'shows', 'opens', 'start']) delete v[n]; v.start(); } return states.length;
+}
