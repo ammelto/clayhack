@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ROLES } from '../src/game/roles.js';
 import { build, propNamed } from '../src/models/registry.js';
-import { BY, K, SPOT } from '../src/view/desk.js';
+import { KILN as MODEL } from '../src/models/props/mini.js';
+import { BY, K, KILN, SPOT } from '../src/view/desk.js';
 import { partsOf, sorted } from '../src/view/kept.js';
 import { HERO } from '../src/view/size.js';
 import { BENCH } from '../src/view/specs.js';
@@ -70,7 +71,7 @@ describe('the workshop behind the rack', () => {
   it('is seen from the very place from which the heroes are, so that a thing on the bench is where it would be beside them', () => {
     for (const aspect of [1.6, 0.66]) { const s = stage(aspect), y = new Yonder(s), c = s.camera; c.position.set(-157, 9, 31); c.lookAt(-160, 7, 1.5); c.updateMatrixWorld(); y.aim(c, -160, 29); for (const [a, b, d] of [[0, 0, 0], [7.8, 14, 1.5], [-40, 30, -200]]) { const here = new THREE.Vector3(a - 160, b, d).project(c), there = Yonder.at(a, b, d).project(y.camera); expect(there.x).toBeCloseTo(here.x, 5); expect(there.y).toBeCloseTo(here.y, 5); } }
   });
-  it('has everything in the one size of the workshop, where a hero is as high as in play', () => { expect(1.4 / K).toBeCloseTo(HERO); for (const { round } of sheds) for (const t of round.things) if (/^mini-/.test(t.name || '')) expect(t.size, t.name).toBe(1); expect(BY.size).toBe(K); });
+  it('has everything in the one size of the workshop, where a hero is as high as in play', () => { expect(1.4 / K).toBeCloseTo(HERO); expect(KILN.size).toBe(MODEL.size); for (const { round } of sheds) for (const t of round.things) if (/^mini-/.test(t.name || '')) expect(t.size, t.name).toBe(/^mini-kiln/.test(t.name) ? MODEL.size : 1); expect(BY.size).toBe(K); });
   it('has as many lamps as the stage, or nothing made of clay could share its program with what is there', async () => {
     const src = (await import('node:fs')).readFileSync(new URL('../src/view/stage.js', import.meta.url), 'utf8'), y = new Yonder(stage(1)); let points = 0; y.scene.traverse((o) => { if (o.isPointLight) points++; }); const [, many] = src.match(/this\.lamps = Array\.from\({ length: (\d+) }, \(\) => { const l = new THREE\.PointLight/); expect(points).toBe(1 + +many);
   });
