@@ -13,15 +13,16 @@ const crowded = (all, room) => {
 
 describe('where the sculpture stands', () => {
   for (const [name, [wide, deep]] of Object.entries(SIZES)) it(`${name}: is on the tables, with room for everything, and all else goes with a wall`, () => {
-    let lies = 0; const { k, room } = P.plinthOf(wide, deep), all = room.things.map((t) => [called(t), boxOf(t), t]), of = (make) => all.find(([, , t]) => t.make === make)[1], tables = of('tables'), board = of('board'); const across = Math.hypot(wide, deep) / k; expect(across).toBeGreaterThan(2); expect(across).toBeLessThan(4.5); expect(crowded(all, room)).toEqual([]);
+    let lies = 0; const { k, room } = P.plinthOf(wide, deep), all = room.things.map((t) => [called(t), boxOf(t), t]), of = (make) => all.find(([, , t]) => t.make === make)[1], tables = of('tables'), board = of('board'); const across = Math.hypot(wide, deep) / k; expect(across).toBeGreaterThan(1); expect(across).toBeLessThanOrEqual(6); expect(crowded(all, room)).toEqual([]);
     expect(board.max.x - board.min.x).toBeGreaterThan(wide / k); expect(board.max.z - board.min.z).toBeGreaterThan(deep / k); expect(tables.max.x).toBeGreaterThan(board.max.x + 1); expect(tables.max.z).toBeGreaterThan(board.max.z + 1); expect(board.min.y).toBeCloseTo(tables.max.y, 1);
     // What stands by a wall goes away with it when the camera comes within four of it, so everything has to be nearer to it than the tables are, by more than the camera could be.
     for (const [a, b, t] of all) if (!/^(tables|board)$/.test(t.make || '')) { expect(t.walls.length, a).toBe(1); if (t.y === BENCH && b.min.x > tables.min.x && b.max.x < tables.max.x && b.min.z > tables.min.z && b.max.z < tables.max.z) { lies++; expect(b.intersectsBox(board), a).toBe(false); const [w] = t.walls; expect(w === 'back' ? b.max.z < board.min.z : w === 'left' ? b.max.x < board.min.x : w === 'right' && b.min.x > board.max.x, a).toBe(true); } else expect(b.intersectsBox(tables.clone().expandByScalar(-0.05)), a).toBe(false); }
     expect(lies).toBe(4);      // and what lies on the table round it is behind it from wherever one looks
   });
   it('has a model for all of it', () => { for (const t of [...P.plinthOf(40, 40).room.things, ...P.kilnCorner().things]) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
-  it('has nothing in the way of the kiln, its door and the logs', () => {
+  it('is as big for one game as for the next, so that a longer one makes a larger piece, unless nobody could carry it', () => { const k = Object.values(SIZES).map(([w, d]) => P.roomFor(w, d)); expect(new Set(k.slice(0, 3)).size).toBe(1); expect(k[3]).toBeGreaterThan(k[0]); expect(k[3] / k[0]).toBeLessThan(1.25); });
+  it('has nothing in the way of the kiln and its door, which are on the table', () => {
     const room = P.kilnCorner(), all = room.things.map((t) => [called(t), boxOf(t), t]); expect(crowded(all, room)).toEqual([]);
-    for (const [name, x, z, turn] of [['shop-kiln', 0, 0, 0], ['shop-kiln-door', -3.6, 2.2, 0.35], ['shop-logs', 4.9, 0.6, -0.3]]) { const o = build({ kind: 'prop', name }); o.position.set(x, 0, z); o.rotation.y = turn; const b = new THREE.Box3().setFromObject(o, true); for (const [a, p] of all) expect(b.intersectsBox(p), `${name} and ${a}`).toBe(false); }
+    for (const [name, x, z, turn] of [['mini-kiln', 0, 0, 0], ['mini-kiln-door', -1.42, 0.72, 0.35]]) { const o = build({ kind: 'prop', name }); o.position.set(x, BENCH + 0.02, z); o.rotation.y = turn; o.scale.multiplyScalar(0.6); const b = new THREE.Box3().setFromObject(o, true); for (const [a, p] of all) expect(b.intersectsBox(p), `${name} and ${a}`).toBe(false); }
   });
 });

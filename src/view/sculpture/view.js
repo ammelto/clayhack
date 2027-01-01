@@ -26,7 +26,7 @@ import { Trophy } from './trophy.js';
 
 const FOV = 24, ROUND = 1.02, TALL = 0.9, BRIGHT = 1.08, TILT = [0.04, 1.45], NEAR = 2.2, RUNS = 700, BESIDE = 10, V = new THREE.Vector3();      // RUNS: how long a wheel that runs on by itself, in milliseconds, is stopped at each stop. BESIDE: how many dots beside a treasure still are a click on it
 const PAPER = 0xf3e2c4, ROWS = 13, LETTERS = 34, FAR = 1, SEEN = { turn: 0.2, tilt: 0.44, off: 0.9, up: 0.01, part: 0.3 };      // SEEN: from where the picture for others is taken, and how much of it is the hero's. the tablet: how many lines go on it, how long they are, how far from the camera it is held at the least
-const MACRO = { band: 0.27, blur: 1.5 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const MACRO = { band: 0.27, blur: 1.5 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); export const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 // What is still to be painted is the colour of its clay.
 const dry = (o, t) => { if (t.raw) tint(o, RAWS[Math.abs(Math.round(t.x * 7 + t.z)) % RAWS.length]); };
 // An angle as near to another as it can be.

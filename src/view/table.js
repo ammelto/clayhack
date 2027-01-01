@@ -51,7 +51,7 @@ function below() {
 }
 
 // What lies there does not go under in the dark round the hero as the clay does. Big as it is, it still stands out of it, dim and far off. HAZE: how much of the dark there is before it at the most.
-const HAZE = 0.62, looms = new WeakMap(), looming = (from) => {
+const HAZE = 0.5, looms = new WeakMap(), looming = (from) => {
   let m = looms.get(from); if (m) return m; m = from.clone(); m.customProgramCacheKey = () => `${from.customProgramCacheKey()}looms`; looms.set(from, m);
   m.onBeforeCompile = (s, r) => { from.onBeforeCompile(s, r); swap(s, 'fragmentShader', '#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb = mix(', `fogFactor = min(fogFactor, ${HAZE.toFixed(2)});\n\tgl_FragColor.rgb = mix(`)); }; return m;
 };
