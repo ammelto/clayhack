@@ -19,5 +19,5 @@ export const BY = { name: 'mini-brush', x: 21.6, y: 0.55, z: 13.5, turn: 2.2, si
 export function roomOf(step, bench, more, fill) {
   const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }); put({ ...TOP, ...bench });
   put({ name: 'mini-kiln', x: KILN.x, y: KILN.y, z: KILN.z, turn: KILN.turn, size: KILN.size }); put({ name: 'mini-kiln-door', x: KILN.x - KILN.shut[1] * KILN.size, y: BENCH + KILN.shut[0] * KILN.size, z: KILN.z, turn: KILN.turn, size: KILN.size }); for (const [name, dx, dz, turn, from] of ROUND) if (step >= from) put({ name: `mini-${name}`, x: SPOT.x + dx, y: BENCH, z: SPOT.z + dz, turn });
-  fill(put); return { ...ROOM, ...more, things };
+  fill(put); return { ...ROOM, ends: [0, 12], ...more, things };      // the storeroom is to the left of it (store.js)
 }

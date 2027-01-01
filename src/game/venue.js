@@ -3,12 +3,12 @@
 //
 //   Place { step, score, firsts, entries, pieces }      kept in this browser (storage.js)
 //      step: how far they have come, from 1 to LAST. score: what they have made since they came there. firsts: which of the small firsts they have had. entries: which of the pieces they have that open a door (DOORS)
-//      pieces: what came out of the kiln, the oldest first, for the shelf: [{ who, id, kin, xl, fate, step, floors, size }]. who: the model of their class. kin: { race, gender, align }. fate: 'burst', 'cracked' or 'glazed'. step: where it was made. floors: how many they saw, which the first pieces do not say. id, size: of the piece itself, if it is still there (storage.js), and only then it is on the shelf (view/whoops.js)
+//      pieces: what came out of the kiln, the oldest first, for the shelf: [{ who, id, kin, xl, fate, step, floors, size }]. who: the model of their class. kin: { race, gender, align }. fate: 'burst', 'cracked' or 'glazed'. step: where it was made. floors: how many they saw, which the first pieces do not say. name, points, end: for its label. id, size: of the piece itself, if it is still there (storage.js), and only then it is out (view/whoops.js, view/store.js)
 //
 // A piece remembers the step it was made at (run.place), and so does its link (ui/share.js).
 import { readScores } from './scores.js';
 
-export const CLASS = 6, LAST = 30;
+export const CLASS = 6, LAST = 30, SHELF = 100;      // SHELF: how many finished pieces are kept, at most: the last ones
 // The last step that there is a place for, so far. Whoever is further on is shown this one, and goes on all the same.
 export const BUILT = CLASS;
 // Where somebody begins who has finished games here from before there was any of this. Somebody new always begins at 1.

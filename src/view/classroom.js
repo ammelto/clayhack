@@ -64,5 +64,5 @@ export function classOf(rack = RACK) {
 }
 // The class round it, in the sizes of the workshop: painted blocks, with the whoops shelf, a clock and a window. Most of the wall behind the rack is bare, for the shadows of whoever comes in.
 export const roundOf = (pieces = []) => roomOf(6, { make: 'table' }, { x0: -12.5, x1: 12.5 }, (put) => {
-  shelfWith(put, pieces, { ...WHOOPS, neat: true }); prideWith(put, pieces, 6); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 6.6, z: 0, size: 0.85 }, 'back');
+  shelfWith(put, { ...WHOOPS, neat: true }); prideWith(put, pieces, 6); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 6.6, z: 0, size: 0.85 }, 'back');
 });

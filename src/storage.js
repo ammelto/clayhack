@@ -1,6 +1,6 @@
 // Saved games and what outlives them, in the browser's IndexedDB. See agents 11.04 before changing what is kept.
-import { firstVenue, mended, placeFrom, tried } from './game/venue.js';
-import { shownOf } from './view/whoops.js';
+import { SHELF, firstVenue, mended, placeFrom, tried } from './game/venue.js';
+import { there } from './view/whoops.js';
 
 const open = () => new Promise((resolve, reject) => {
   const r = indexedDB.open('clayhack', 1);
@@ -25,10 +25,15 @@ export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => 
 export const loadPlace = () => run('readonly', (s) => s.get('place')).then((p) => p || null, () => null);
 // to(place) gives the new one. In one go, for the sake of two tabs. Gives what is kept now, or null.
 export const movePlace = (to) => { let now = null; return run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => { now = to(r.result || null); s.put(now, 'place'); }; }).then(() => now, () => null); };
-// A finished piece itself. Its size in the place says that it is out, and those that had to make room for it are thrown away. Gives the place as it is then, or null.
-export const savePiece = (id, piece) => { let now = null; return run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => {
-  if (!r.result?.pieces?.some((p) => p.id === id)) return; now = mended(r.result); now.pieces = now.pieces.map((p) => (p.id === id ? { ...p, size: piece.size } : p)); s.put(piece, `piece:${id}`); const { lost, won } = shownOf(now.pieces), out = new Set([...lost, ...won].map((p) => p.id)); for (const p of now.pieces) if (p.size && !out.has(p.id)) { delete p.size; s.delete(`piece:${p.id}`); } s.put(now, 'place');
-}; }).then(() => now, () => null); };
+// A finished piece itself. Its size in the place says that it is there. If the browser has no room for it, the oldest ones go, half of them at a time. Gives the place as it is then, or null.
+export async function savePiece(id, piece) {
+  for (let most = SHELF; most; most >>= 1) {
+    let now = null; const ok = await run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => {
+      if (!r.result?.pieces?.some((p) => p.id === id)) return; now = mended(r.result); now.pieces = now.pieces.map((p) => (p.id === id ? { ...p, size: piece.size } : p)); for (const p of there(now.pieces).slice(0, -most)) delete p.size;
+      const keys = s.getAllKeys(), out = new Set(there(now.pieces).map((p) => `piece:${p.id}`)); keys.onsuccess = () => { for (const k of keys.result) if (`${k}`.startsWith('piece:') && !out.has(k)) s.delete(k); s.put(piece, `piece:${id}`); s.put(now, 'place'); };
+    }; }).then(() => true, () => false); if (ok) return now;
+  } return null;
+}
 export const loadPiece = (id) => run('readonly', (s) => s.get(`piece:${id}`)).then((p) => p || null, () => null);
 // The title wants them all, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
 let asked = null; const wanted = () => [loadGame(), loadKeep(), loadPlace()];

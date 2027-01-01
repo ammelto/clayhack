@@ -1,7 +1,7 @@
 // Where the finished sculpture stands (sculpture/view.js), and where the kiln is that the hero goes into (ending.js): the clay class again (classroom.js), when the day's work is done. It is a miniature, and stands in the
 // middle of a table, where somebody has put it down: whoever made it can carry it in their arms. So the room is a great deal bigger than it: `k` times as big as the workshop.
 // Everything else is along a wall and belongs to it, so that it is gone when the camera is on the other side: nothing ever stands before the sculpture. No three.js here.
-import { CLASS, piecesNow } from '../game/venue.js';
+import { CLASS } from '../game/venue.js';
 import { PUSHED } from './classroom.js';
 import { BENCH } from './room.js';
 import { shackCorner, trestleOf } from './shack.js';
@@ -28,11 +28,11 @@ export const beside = (w, d) => { const x = w / 2 + 1.35, z = d / 2; return [
 // And what lies round the small kiln, to the right of it. The door and the shelf are the ending's own.
 export const FIRED = { w: 7.4, d: 3.8 }, byKiln = [{ name: 'mini-brushes', x: 1.75, z: -0.55, turn: 1.1 }, { name: 'mini-paints', x: 1.9, z: 0.75, turn: -0.35 }, { name: 'mini-brush', x: -2.7, z: -0.7, turn: 0.5 }].map((o) => ({ y: BENCH, size: 1, walls: [], ...o }));
 // wide, deep: the sculpture. step: how far the sculptor had come when it was made (game/venue.js): before the class it was in a shed (shack.js). big: how big the hero is on it. Returns { k, room }: how much bigger the room has to be made, and what is in it, with the middle of the tables at x = 0, z = 0.
-export function plinthOf(wide, deep, step = CLASS, big = 1.45, pieces = piecesNow()) {
-  const k = roomFor(big), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = []; if (step < CLASS) return { k, room: trestleOf(step, { w, d, tw, td, on: beside(w, d), pieces }) }; const put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
+export function plinthOf(wide, deep, step = CLASS, big = 1.45) {
+  const k = roomFor(big), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = []; if (step < CLASS) return { k, room: trestleOf(step, { w, d, tw, td, on: beside(w, d) }) }; const put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
   put({ make: 'tables', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.3, d: d + 0.3 }); things.push(...beside(w, d));
   // At the back: the kiln, what has been made, and a table somebody has just got up from.
-  put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); shelfWith(put, pieces, { x: x0 + 15.4, z: z0, neat: true }); put({ name: 'class-clock', x: x0 + 22, y: 13, z: z0, size: 1.4 }, 'back');
+  put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); shelfWith(put, { x: x0 + 15.4, z: z0, neat: true }); put({ name: 'class-clock', x: x0 + 22, y: 13, z: z0, size: 1.4 }, 'back');
   const cx = x1 - 9.4, cz = z0 + 7.6; put({ make: 'table', x: cx, z: cz, w: 13.8, d: 4.6 }, 'back'); for (const [what, dx, dz, turn, size] of LEFT) put({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn, size }, 'back');
   for (const [dx, dz, turn] of [[-4.2, 1.7, 0.5], [2.4, 2.2, 1.9]]) put({ name: 'shop-stool', x: cx + dx, z: cz - 2.3 - dz, turn, size: PUSHED }, 'back'); const by = { x: cx - 8.6, z: cz + 0.7, turn: 0.5 }; put({ name: 'shop-stool', size: PUSHED, ...by }, 'back'); put({ name: 'class-cardigan', y: 2.28 * PUSHED, ...by }, 'back');
   put({ name: 'shop-window', x: cx, y: 11.4, z: z0, size: 1.35 }, 'back');
@@ -44,8 +44,8 @@ export function plinthOf(wide, deep, step = CLASS, big = 1.45, pieces = piecesNo
 }
 
 // The corner with the small kiln, which stands on a table at x = 0, z = 0, and is the ending's own.
-export function kilnCorner(step = CLASS, pieces = piecesNow()) {
-  if (step < CLASS) return shackCorner(step, FIRED, byKiln, pieces);
-  const z0 = -4.2, things = [{ make: 'table', x: 0, y: 0, z: 0, turn: 0, size: 1, walls: [], ...FIRED }, ...byKiln]; shelfWith((o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: [wall], ...o }), pieces, { x: 11.6, z: z0, neat: true }); rack(things, 'back', -12.6, z0 + 1.6, 0, OTHERS); things.push({ name: 'class-clock', x: 5.6, y: 9.4, z: z0, turn: 0, size: 1.2, walls: ['back'] });
+export function kilnCorner(step = CLASS) {
+  if (step < CLASS) return shackCorner(step, FIRED, byKiln);
+  const z0 = -4.2, things = [{ make: 'table', x: 0, y: 0, z: 0, turn: 0, size: 1, walls: [], ...FIRED }, ...byKiln]; shelfWith((o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: [wall], ...o }), { x: 11.6, z: z0, neat: true }); rack(things, 'back', -12.6, z0 + 1.6, 0, OTHERS); things.push({ name: 'class-clock', x: 5.6, y: 9.4, z: z0, turn: 0, size: 1.2, walls: ['back'] });
   return { x0: -26, x1: 26, y0: 0, y1: 32, z0, z1: 30, things };
 }

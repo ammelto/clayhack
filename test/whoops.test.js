@@ -5,37 +5,28 @@ import { clay } from 'claymation/kit';
 import { bisque, dip } from '../src/view/sculpture/glaze.js';
 import { WHOOPS } from '../src/view/desk.js';
 import { HERO, MINI } from '../src/view/size.js';
-import { LOST, SHELF, WON, placed, prideAt, prideWith, shelfWith, shownOf } from '../src/view/whoops.js';
+import { SHELF, latest, older, prideAt, prideWith, shelfWith } from '../src/view/whoops.js';
 import { dice } from './dungeon.js';
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 const piece = (id, size, fate = 'burst') => ({ id, who: 'wizard', fate, size });
-const box = (o) => new THREE.Box3(new THREE.Vector3(o.x - (o.turn ? o.piece.size[2] : o.piece.size[0]) / 2, SHELF.boards[o.board], o.z - (o.turn ? o.piece.size[0] : o.piece.size[2]) / 2), new THREE.Vector3(o.x + (o.turn ? o.piece.size[2] : o.piece.size[0]) / 2, SHELF.boards[o.board] + o.piece.size[1], o.z + (o.turn ? o.piece.size[0] : o.piece.size[2]) / 2));
 
 describe('the whoops shelf', () => {
-  it('has the newest few that were lost, and apart from it those who got out, and nothing that there is no piece of', () => {
-    const list = Array.from({ length: 20 }, (_, i) => piece(`${i}`, [1, 0.3, 1], i % 4 ? 'burst' : 'glazed')); delete list[19].size; const { lost, won } = shownOf(list); expect(lost.map((p) => p.id)).toEqual(['18', '17', '15', '14', '13', '11']); expect(won.map((p) => p.id)).toEqual(['16', '12']); expect([lost.length, won.length]).toEqual([LOST, WON]); expect(shownOf()).toEqual({ lost: [], won: [] });
-  });
-  it('has room for them, whatever their sizes: each on a board, with its middle over it, none in another or in the board above', () => {
-    const r = dice(5); for (let n = 0; n < 300; n++) {
-      const list = Array.from({ length: LOST }, (_, i) => piece(`${i}`, r() < 0.7 ? [1 + r(), 0.3 + 0.3 * r(), 1 + r()] : [2 + 3.5 * r(), 0.4 + 0.5 * r(), 1.5 + 1.5 * r()])), set = placed(list), all = set.map((o) => [box(o), o]); expect(set[0].piece).toBe(list[0]); expect(set.length).toBeGreaterThanOrEqual(4);
-      for (const [b, o] of all) { expect(Math.abs(o.x)).toBeLessThan(SHELF.w / 2); expect(o.z).toBeLessThan(SHELF.d); expect(b.min.z).toBeGreaterThan(0); const up = SHELF.boards[o.board + 1]; if (up) expect(b.max.y).toBeLessThan(up - 0.44); for (const [c, q] of all) if (o !== q) expect(b.intersectsBox(c)).toBe(false); }
-    }
-  });
-  it('has whoever got out somewhere else at each step, away from the shelf, and on something as large as it has to be', () => {
+  it('has only what went wrong, on every board, and nothing to go to', async () => { const { propNamed } = await import('../src/models/registry.js'), things = []; shelfWith((o) => things.push(o), { x: 0, z: 0 }); expect(things.some((t) => t.goes || t.kept)).toBe(false); const ware = things.filter((t) => t.name); for (const t of ware) expect(propNamed(t.name), t.name).toBeTruthy(); expect(new Set(ware.map((t) => t.y))).toEqual(new Set(SHELF.boards)); });
+  it('leaves the newest piece to the stand, and the rest to the storeroom', () => { const list = ['a', 'b', 'c', 'd'].map((id) => piece(id, [1, 0.3, 1])); delete list[3].size; delete list[1].id; expect(latest(list).id).toBe('c'); expect(older(list).map((p) => p.id)).toEqual(['a']); expect([latest([]), latest(), older()]).toEqual([null, null, []]); });
+  it('has the newest piece somewhere else at each step, away from the shelf, and on something as large as it has to be', () => {
     const sizes = [[1.3, 0.3, 1.7], [4.6, 0.65, 2.5], [7.9, 0.7, 4.4]], seen = new Set(); for (const step of [1, 2, 3, 4, 5, 6]) for (const size of sizes) {
       const things = []; prideWith((o) => things.push(o), [piece('a', [2, 0.4, 1.5], 'glazed'), piece('b', size, 'glazed')], step); const [on, me] = things, s = prideAt(step, [piece('b', size, 'glazed')]); expect(me.kept).toBe('b'); expect(on.w).toBeGreaterThan(size[me.turn ? 2 : 0]); expect(on.d).toBeGreaterThan(Math.min(3.6, size[me.turn ? 0 : 2])); expect(Math.abs(me.x - on.x)).toBeLessThan(on.w / 2); expect(me.z).toBeGreaterThanOrEqual(on.z); expect(me.z).toBeLessThan(on.z + on.d / 2); expect(me.z - size[me.turn ? 0 : 2] / 2).toBeGreaterThan(0.3); expect(on.x + on.w / 2).toBeLessThan(WHOOPS.x - SHELF.w / 2 - 0.3); expect(s.y).toBe(me.y); if (size === sizes[0]) seen.add([on.make, s.x, s.y].join());
     }
-    expect(seen.size).toBe(6); const none = []; prideWith((o) => none.push(o), [piece('a', [1, 1, 1])], 3); expect(none).toEqual([]); expect(prideAt(3, [])).toBe(null); expect(prideAt(17, [piece('b', sizes[0], 'glazed')])).toEqual(prideAt(6, [piece('b', sizes[0], 'glazed')]));
+    expect(seen.size).toBe(6); const none = []; prideWith((o) => none.push(o), [], 3); expect(none).toEqual([]); expect(prideAt(3, [])).toBe(null); expect(prideAt(17, [piece('b', sizes[0], 'glazed')])).toEqual(prideAt(6, [piece('b', sizes[0], 'glazed')]));
   });
-  it('has pots on the boards that no piece is on yet', () => { const count = (pieces) => { const things = []; shelfWith((o) => things.push(o), pieces, { x: 0, z: 0 }); return things.filter((t) => t.name).length; }; expect(count([])).toBeGreaterThan(5); expect(count([piece('a', [1, 0.3, 1])])).toBeLessThan(count([])); });
 });
 
 describe('a click on the title', () => {
-  it('goes to the shelf through whatever small thing is before it, and to nothing that is behind the kiln, the bench or the heroes', async () => {
+  it('goes to the stand through whatever small thing is before it, and to nothing that is behind the kiln, the bench or the heroes', async () => {
     globalThis.Worker ??= class { postMessage() {} terminate() {} }; const { TitleSet } = await import('../src/view/title.js'), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100); camera.position.z = 10; camera.updateMatrixWorld();
-    const thing = (z, t) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); o.position.z = z; return [o, [], t]; }, shelf = thing(0, { make: 'planks', goes: 'shelf' }), to = (far, near = []) => Object.assign(Object.create(TitleSet.prototype), { on: true, seat: null, stage: { camera, renderer: { domElement: { clientWidth: 100, clientHeight: 100 } } }, yonder: { camera }, now: { set: { things: near, missing: 0 }, far: { things: far, missing: 0 }, letters: 0 } }).goesTo(50, 50);
-    expect(to([shelf])).toBe('shelf'); for (const t of [{ name: 'mini-brushes' }, { make: 'bulb' }, { sign: [] }]) expect(to([shelf, thing(3, t)])).toBe('shelf'); for (const t of [{ name: 'mini-kiln' }, { make: 'bench' }]) expect(to([shelf, thing(3, t)])).toBe(null); expect(to([shelf, thing(-3, { make: 'bench' })])).toBe('shelf'); expect(to([shelf], [thing(5, { hero: 1 })])).toBe(null); expect(to([shelf], [thing(5, { make: 'stand' })])).toBe('shelf'); expect(to([])).toBe(null);
+    const thing = (z, t) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); o.position.z = z; return [o, [], t]; }, shelf = thing(0, { make: 'planks', goes: 'pride' }), to = (far, near = []) => Object.assign(Object.create(TitleSet.prototype), { on: true, seat: null, stage: { camera, renderer: { domElement: { clientWidth: 100, clientHeight: 100 } } }, yonder: { camera }, store: { key: null }, now: { set: { things: near, missing: 0 }, far: { things: far, missing: 0 }, letters: 0 } }).goesTo(50, 50);
+    expect(to([shelf])).toBe('pride'); for (const t of [{ name: 'mini-brushes' }, { make: 'bulb' }, { sign: [] }]) expect(to([shelf, thing(3, t)])).toBe('pride'); for (const t of [{ name: 'mini-kiln' }, { make: 'bench' }]) expect(to([shelf, thing(3, t)])).toBe(null); expect(to([shelf, thing(-3, { make: 'bench' })])).toBe('pride'); expect(to([shelf], [thing(5, { hero: 1 })])).toBe(null); expect(to([shelf], [thing(5, { make: 'stand' })])).toBe('pride'); expect(to([])).toBe(null);
   });
 });
 

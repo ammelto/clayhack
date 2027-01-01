@@ -24,7 +24,7 @@ export function shedOf(step, rack) { const things = [], on = (o, y) => things.pu
 // 1: where it drips there is a pail. 2: the roof is mended, and where the pail was the clay stays dry. 3: a bench, a shade for the bulb, and a glaze. 4: a window. 5: a sign.
 export const shackRound = (step, tall = false, pieces = []) => roomOf(step, step < 3 ? { make: 'trestle', top: 'worn' } : { make: 'bench', boards: [1.15, 4.6], top: 'worn' }, { built: 'planks', gaps: GAPS[step - 1], leaks: DROPS.map((l) => [...l, step < 2 ? 1 : 0]) }, (put) => {
   put({ make: 'bulb', x: tall ? -0.6 : 0.5, y: tall ? 6.5 : 6.2, z: 2.6, shade: step > 2 }); put({ name: 'shed-key', x: -5.1, y: 7.1, z: 0, size: 0.95 }, 'back');
-  shelfWith(put, pieces, WHOOPS); prideWith(put, pieces, step);
+  shelfWith(put, WHOOPS); prideWith(put, pieces, step);
   const F = { x: 1.6, y: 5.85, size: 0.8 }; put({ name: `shed-flyer-${Math.min(step, 5)}`, x: F.x, y: F.y, z: 0.02, size: F.size }, 'back'); put({ sign: [{ text: 'CLAY', head: true }, { text: 'CLASS', head: true }, { text: 'all welcome' }], bare: true, x: F.x, y: F.y + 0.1, z: 0.16, w: 1.2, h: 1.2, big: 0.4 }, 'back');
   const [, [x, z]] = DROPS; put({ make: 'crate', x, z, w: 2.4, d: 2.4, high: 4 }); if (step < 2) { put({ name: 'shed-pail', x, y: 4, z, turn: 0.3, size: 0.95 }); }
   else { put({ name: 'shed-patch', x: -7.1, y: 9.2, z: 0 }, 'back'); put({ name: 'shop-bags', x: x + 0.1, y: 4, z: z - 0.4, turn: 0.05, size: 0.42 }); if (step > 2) put({ name: 'shop-bucket-glaze', x: x - 0.5, y: 4, z: z + 0.6, turn: 0.5, size: 0.42 }); }

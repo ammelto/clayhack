@@ -28,7 +28,7 @@ import * as storage from './storage.js';
 import { gameOf, grown } from './game/progress.js';
 import * as venue from './game/venue.js';
 import { comesFrom, fresh, only } from './view/keeps.js';
-import { shownOf } from './view/whoops.js';
+import { latest } from './view/whoops.js';
 import { Bag } from './ui/bag.js';
 import { Box } from './ui/box.js';
 import { hides, roomy } from './ui/carry.js';
@@ -253,7 +253,7 @@ comesFrom(storage.loadPiece); const pieceId = () => `${Date.now().toString(36)}$
 async function shelve(id, piece, real) { await moved; if (!next?.pieces.some((p) => p.id === id)) return; fresh(id, piece); next = (real && (await storage.savePiece(id, piece))) || { ...next, pieces: next.pieces.map((p) => (p.id === id ? { ...p, size: piece.size } : p)) }; }
 // Have what is new there sculpted while the finished piece is looked at, so that nobody waits for it afterwards.
 const moveIn = () => { if (next) for (const spec of sculptsAt(venue.venueOf(next.step), innerWidth / innerHeight, next.pieces)) shelf.get(spec); };
-const arrive = (kept = null) => { place = (!venue.tried && kept) || next || place || venue.tried || venue.placeFrom(keep, kept); next = null; venue.settle(place); const { lost, won } = shownOf(place.pieces); only([...lost, ...won].map((p) => p.id)); };      // kept: as the browser has it, where another tab may have been at it too
+const arrive = (kept = null) => { place = (!venue.tried && kept) || next || place || venue.tried || venue.placeFrom(keep, kept); next = null; venue.settle(place); only([latest(place.pieces)?.id]); };      // kept: as the browser has it, where another tab may have been at it too
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m, shelved = null) {
   reading.close();
@@ -384,18 +384,18 @@ let strayed = null; stage?.onPose.push(() => { if (stage.astray !== strayed) $('
 let then = null, warning = null; const ask = (go) => { if (!saved) { go(); return; } then = go; const about = document.activeElement?.closest?.('.btn'), tag = $('sure').querySelector('.hangtag'), from = about?.getBoundingClientRect(); $('sure').showModal(); warning ||= new Strings(tag); if (!from?.width) { warning.draw([]); return; }
   // It is tied to what was pressed, above it, or wherever there is room for it.
   const w = tag.offsetWidth, h = tag.offsetHeight, x = Math.max(8, Math.min(innerWidth - w - 8, from.left + from.width * 0.6)), y = Math.max(8, from.top - h - 34); Object.assign(tag.style, { left: `${x}px`, top: `${y}px`, translate: 'none' }); warning.draw([[from.left + from.width / 2, from.top + 9, x + HOLE_AT, y + HOLE_AT]]); }; $('play').onclick = () => ask(() => choose());
-// Whoever presses the shelf at the back, or the table, goes there to have a look at the finished pieces (view/whoops.js), and anywhere else back again. A phone shows less of the room: there a stroke to the side does it too.
-const atShelf = () => titleSet.seat === 'shelf' || titleSet.seat === 'pride', homeward = () => { titleSet.show(); frame(); }, along = (by) => { const row = ['pride', null, 'shelf'].filter((s) => s === null || titleSet.has(s)), to = row[row.indexOf(titleSet.seat) + by]; if (to === undefined) return; if (to) titleSet.visit(to); else homeward(); };
+// The finished pieces (view/store.js): High scores goes to the stand with the newest, and from there one goes on, by pressing something, with a stroke to the side or with the arrow keys. Without any there is only the list.
+const homeward = () => { titleSet.show(); frame(); }, lead = (to) => { if (to === undefined) return; if (to === 'scores') scores(); else if (to) titleSet.visit(to); else homeward(); }, along = (by) => lead(titleSet.beyond(by)), back = () => { const id = /^piece:(.*)/.exec(titleSet.seat)?.[1]; lead(id ? titleSet.homeOf(id) : null); };
 let stroke = null; $('titleScreen').addEventListener('pointerdown', (e) => { stroke = [e.clientX, e.clientY]; }); $('titleScreen').addEventListener('pointerup', (e) => { const by = stroke ? e.clientX - stroke[0] : 0, far = stroke && Math.abs(by) > 48 && Math.abs(by) > 2 * Math.abs(e.clientY - stroke[1]); stroke = far ? 'aside' : null; if (far && !titleSet.trip) along(by < 0 ? 1 : -1); });
 $('titleScreen').onclick = (e) => {
-  if (stroke === 'aside') { stroke = null; return; } if (e.target !== $('titleScreen') || titleSet.trip) return; const { clientX: x, clientY: y } = e, to = titleSet.goesTo(x, y); if (atShelf()) { if (to && to !== titleSet.seat) titleSet.visit(to); else if (!to) homeward(); return; }
-  const n = small() ? titleSet.who(x, y) : null; if (n !== null) choose(n, true); else if (to) titleSet.visit(to);
+  if (stroke === 'aside') { stroke = null; return; } if (e.target !== $('titleScreen') || titleSet.trip) return; const { clientX: x, clientY: y } = e, to = titleSet.leads(x, y); if (titleSet.among) { lead(to); return; }
+  const n = small() ? titleSet.who(x, y) : null; if (n !== null) choose(n, true); else lead(to);
 };
 $('titleScreen').addEventListener('pointermove', (e) => { const on = e.pointerType === 'mouse' && e.target === $('titleScreen') && titleSet?.goesTo(e.clientX, e.clientY); $('titleScreen').style.cursor = on && on !== titleSet.seat ? 'pointer' : ''; });
 $('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
 $('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching() }) : begin(saved.options || {}, saved));
 let signup = null;      // the clipboard with the best games on it
-$('again').onclick = () => choose(); $('scores').onclick = () => scores(); for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); title(); };
+$('again').onclick = () => choose(); $('scores').onclick = () => { if (!titleSet?.visit('pride')) scores(); }; for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); if (shown() === 'scores' && titleSet?.among) { show('title'); frame(); } else title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // The game does not wait for the camera, and the camera hurries when somebody plays on.
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stage?.dial.moving && !map.box) stage.dial.hurry = true; }, { capture: true });
@@ -414,13 +414,13 @@ function frame() {
   const on = shown(); if ((on !== 'title' && on !== 'hero') || card.open) return; const e = on === 'title' ? $('titleScreen').querySelector('.choices') : $('heroScreen'), box = { left: e.offsetLeft, top: e.offsetTop }, side = small() ? innerWidth > innerHeight : on === 'hero' && e.dataset.step !== 'cast', px = side ? Math.round(innerWidth - box.left) : 0;
   Object.assign(titleSet, { small: small(), beside: px / innerWidth, under: side ? 0 : Math.max(0, Math.min(0.8, (innerHeight - box.top) / innerHeight)) }); stage.aside(px);
 }
-titleSet.placed = () => { hang(); if (titleSet.seat === 'kiln') { if (!titleSet.trip) card.box.there(); } else if (shown() === 'hero') { requestAnimationFrame(() => cast.lay()); } };
+titleSet.scores = () => readScores(keep['/record']); titleSet.placed = () => { hang(); if (titleSet.seat === 'kiln') { if (!titleSet.trip) card.box.there(); } else if (shown() === 'hero') { requestAnimationFrame(() => cast.lay()); } };
 for (const b of document.querySelectorAll('#titleScreen .btn')) for (const [t, on] of [['pointerenter', true], ['focus', true], ['pointerleave', false], ['blur', false]]) b.addEventListener(t, () => titleSet.near(on ? [...document.querySelectorAll('#titleScreen .btn')].filter((e) => !e.hidden).indexOf(b) : -1));
 document.fonts?.ready.then(() => { if (titleSet?.on) stage.dirty = true; });
 // What there is to choose on the title is on cards, like the others on the rack: the first hangs from the last board with heroes on it, and the rest from the one below. On a phone on its side they lie at the right. The page
 // says where they are without that, so that the camera can keep clear of them (frame).
 function hang() {
-  const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip; page.dataset.among = atShelf();
+  const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip; page.dataset.among = titleSet.among;
   const side = small() && innerWidth > innerHeight, first = $('resume').hidden ? $('play') : $('resume'), choices = page.querySelector('.choices'), all = [...choices.querySelectorAll('.btn')].filter((b) => !b.hidden); choices.dataset.rest = all.length - 1;
   for (const b of all) { b.classList.toggle('first', b === first); const row = b === first || (!small() && b === $('play')) ? 0 : 1, to = side || !titleSet.now ? '' : `0px ${Math.round(Math.min(titleSet.edge(row), innerHeight - b.offsetHeight - 6) - b.offsetTop)}px`; if (b.style.translate !== to) b.style.translate = to; }
   // They are real cards in the room, and the buttons of the page lie unseen on top. Beside the rack, on a phone on its side, there is nothing to hang them on.
@@ -470,7 +470,7 @@ let cut = false; const card = new SettingsCard({ wiring: { wires, enter: rewire,
 settings.onChange((k) => { if (k === 'view') view(); });
 card.box.inside.note = () => (!session && saved ? 'These are for new games. To change the one you have going, open this while you play it.' : '');
 let boxed = false; function boxUp() { if (boxed || !stage) return; boxed = true; shelf.ahead(() => card.box.on(titleSet.face)); } afterwards(boxUp);      // or as soon as somebody wants to see it
-addEventListener('keydown', (e) => { if (document.body.dataset.screen !== 'title' || document.body.dataset.kneading || document.querySelector('dialog[open]')) return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') { e.preventDefault(); if (atShelf()) homeward(); else card.show(); } else if (by && titleSet && !titleSet.trip) { e.preventDefault(); along(by); } });
+addEventListener('keydown', (e) => { if (document.body.dataset.screen !== 'title' || document.body.dataset.kneading || document.querySelector('dialog[open]')) return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') { e.preventDefault(); if (titleSet.among) back(); else card.show(); } else if (by && titleSet && !titleSet.trip) { e.preventDefault(); along(by); } });
 // For tests and tinkering.
 window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { const id = pieceId(); session?.stop(); session = null; dialogs.close(); if (venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); farewell(m, venue.tried && ((piece) => shelve(id, piece, false))); }, HERO };
 

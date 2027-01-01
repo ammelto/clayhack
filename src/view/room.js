@@ -114,6 +114,8 @@ export const FURNITURE = {
     const [lo, hi] = [boards[0], boards.at(-1) - 0.3], long = Math.hypot(w, hi - lo); out.push([lump(-long / 2, long / 2, -0.2, 0.2, -0.07, 0.07, 0.05, S).rotateZ(Math.atan2(hi - lo, w)).translate(0, (lo + hi) / 2, -z - 0.24), 'old']); return out;
   },
   // A crate that fruit came in, which stands on its open side. Whatever is being worked on stands on it.
+  // The end of a wall between two rooms, as one sees it from before both of them.
+  pier({ w, d, high, shed }) { return [[lump(-w / 2, w / 2, 0, high, -d / 2, d / 2, 0.06, { step: 0.5, flat: true }), shed ? 'worn' : 'white']]; },
   crate({ w, d, high }) {
     const x = w / 2, z = d / 2, out = [], T = 0.1, rows = Math.round(high / 0.95); for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.3) - 0.17, a * (x - 0.3) + 0.17, 0, high - 0.16, b * (z - 0.3) - 0.17, b * (z - 0.3) + 0.17, 0.05, S), 'timber']);
     for (let i = 0; i < rows; i++) { const y0 = 0.06 + (i * (high - 0.2)) / rows, y1 = y0 + (high - 0.2) / rows - 0.16, mat = i % 2 ? 'old' : 'plank'; for (const s of [-1, 1]) out.push([lump(-x, x, y0, y1, s * (z - 0.08) - T, s * (z - 0.08) + T, 0.05, S), mat], [lump(s * (x - 0.08) - T, s * (x - 0.08) + T, y0, y1, -z + 0.14, z - 0.14, 0.05, S), mat]); }
@@ -160,15 +162,15 @@ export class Room {
     if (built !== 'planks') return { wall: this.plaster, floor: this.stone, foot: this.rubber }; const { u } = this;
     return (this.wood ||= { wall: drawn('planks', WEATHERED, { scale: 1.1, prints: 0.45, detail: 1.1, shine: 0.1 }, u, WALL, '0.07', WOOD), floor: drawn('boards', TRODDEN, { scale: 1.2, prints: 0.5, shine: 0.15 }, u, FLOOR, '0.05', WOOD), foot: drawn('sill', 0x6f5038, { scale: 1.6, prints: 0.6, shine: 0.1 }, u) });
   }
-  // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
+  // ends: how far its back goes on past the corners, to the left and to the right, if another room is next to it (store.js). built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
   // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or a finished piece (kept: which one, keeps.js), and has x, y, z,
   // turn, size, and the walls it goes with. bare: there is no floor and there are no walls, only the things. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
-    this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
-    if (!room.bare) add(this.g, new THREE.PlaneGeometry(w + 2 * PAST, d + 2 * PAST).rotateX(-Math.PI / 2), of.floor).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
+    this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const [endL, endR] = room.ends || [PAST, PAST], w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
+    if (!room.bare) add(this.g, new THREE.PlaneGeometry(w + endL + endR, d + 2 * PAST).rotateX(-Math.PI / 2).translate((endR - endL) / 2, 0, 0), of.floor).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
     if (!room.bare) for (const [name, n] of Object.entries(SIDES)) {
-      const g = new THREE.Group(), long = (n[0] ? d : w) + 2 * PAST; g.position.set(n[0] > 0 ? x0 : n[0] < 0 ? x1 : (x0 + x1) / 2, y0, n[2] > 0 ? z0 : n[2] < 0 ? z1 : (z0 + z1) / 2); g.rotation.y = Math.atan2(n[0], n[2]); this.g.add(g); this.walls.set(name, g);
-      add(g, new THREE.PlaneGeometry(long, h).translate(0, h / 2, 0), of.wall); add(g, lump(-long / 2, long / 2, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), of.foot);
+      const g = new THREE.Group(), back = name === 'back', lo = -(n[0] ? d : w) / 2 - (back ? endL : PAST), hi = (n[0] ? d : w) / 2 + (back ? endR : PAST); g.position.set(n[0] > 0 ? x0 : n[0] < 0 ? x1 : (x0 + x1) / 2, y0, n[2] > 0 ? z0 : n[2] < 0 ? z1 : (z0 + z1) / 2); g.rotation.y = Math.atan2(n[0], n[2]); this.g.add(g); this.walls.set(name, g);
+      add(g, new THREE.PlaneGeometry(hi - lo, h).translate((lo + hi) / 2, h / 2, 0), of.wall); add(g, lump(lo, hi, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), of.foot);
     }
     for (const t of room.things) {
       const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || [], t]); this.g.add(o); placed(o, t); this.changed(); };
