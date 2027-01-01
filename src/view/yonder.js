@@ -29,7 +29,7 @@ const buffer = (more) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFlo
 export class Yonder {
   constructor(stage) {
     Object.assign(this, { stage, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), stale: true, focus: 1, soft: [0, 0], lamp: null, seen: '', size: new THREE.Vector2() }); const { scene } = this; scene.background = new THREE.Color(0); scene.fog = new THREE.Fog(0, 40, 110);
-    const key = (this.key = new THREE.DirectionalLight(0xffffff, 1)); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.035; key.target.position.set(0, 0, 5);
+    const key = (this.key = new THREE.DirectionalLight(0xffffff, 1)); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.00012; key.shadow.normalBias = 0.012; key.target.position.set(0, 0, 5);
     this.fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); this.rim = new THREE.DirectionalLight(0xffffff, 1); this.torch = new THREE.PointLight(0xffffff, 0, 9, 1.6); scene.add(key, key.target, this.fill, this.rim, this.torch); for (let i = 0; i < LAMPS; i++) scene.add(new THREE.PointLight(0xffffff, 0, 1, 1.5));
     this.sharp = buffer({ depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.halves = [buffer(), buffer()];
     this.passes = { ready: pass(READY, ['tColor', 'tDepth', 'uFocus', 'uOpen', 'uMost']), gather: pass(GATHER, ['tColor', 'uMost', 'uWide']), smooth: pass(SMOOTH, ['tColor', 'uWide']), shown: pass(SHOWN, ['tColor', 'tDepth', 'tSoft', 'uFocus', 'uOpen', 'uMost']) };

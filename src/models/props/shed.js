@@ -10,7 +10,7 @@ export const CURLS = 5;      // how many flyers there are, each with its corner 
 export default [
   // A tin pail that has been dropped, full to where a leak has filled it. The last drop has only just gone in: rings go out from it.
   one('pail', (F) => {
-    F.put(TIN, F.thumbs(F.cut(F.cone(0, 0, 0, 0.72, 0.98, 1.5, 0.07), F.cone(0, 0.9, 0, 0.74, 0.88, 1.0, 0.03), 0.05), [[0.7, 0.6, 0.6, 0.5, 0.1], [-0.85, 1.0, 0.2, 0.34, 0.07]]), { d: 15, ...METAL }); F.put(TIN, [F.ring(0, 1.46, 0, 0.97, 0.08), F.ring(0, 0.12, 0, 0.74, 0.07)], { d: 15, ...METAL });
+    F.put(TIN, F.thumbs(F.cut(F.cone(0, 0, 0, 0.72, 0.98, 1.5, 0.07), F.cone(0, 0.9, 0, 0.74, 0.88, 1.0, 0.03), 0.05), [[0.7, 0.6, 0.6, 0.5, 0.1], [-0.85, 1.0, 0.2, 0.34, 0.015]]), { d: 15, ...METAL }); F.put(TIN, [F.ring(0, 1.46, 0, 0.97, 0.08), F.ring(0, 0.12, 0, 0.74, 0.07)], { d: 15, ...METAL });
     F.put(WATER, F.worn(F.disc(0, 1.14, 0, 0.87, 0.1, 0.04), (x, y, z) => (y > 1.18 ? 0.05 * finger(hypot(x - 0.1, z + 0.05) * 3.2) * max(0, 1 - hypot(x - 0.1, z + 0.05) * 0.9) : 0)), { d: 16, shine: 0.9 });
     F.put(0x6a6472, F.coil([[-0.99, 1.4, 0], [-0.9, 1.2, 0.66], [0, 1.04, 1.06], [0.9, 1.2, 0.66], [0.99, 1.4, 0]], 0.06), { d: 18, ...METAL });
   }),

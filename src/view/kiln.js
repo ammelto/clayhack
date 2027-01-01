@@ -5,7 +5,7 @@ import { K, KILN, SPOT } from './desk.js';
 import { Parts, calm } from './object.js';
 import { wipe } from './plaque.js';
 
-const HINGE = -0.34, { from: [RIGHT, MID, FRONT], high: HIGH, wide: WIDE } = KILN, AT = [KILN.x + RIGHT, KILN.y + MID, KILN.z + FRONT];      // AT: where the middle of its face is
+const HINGE = -0.34, [RIGHT, MID, FRONT, HIGH, WIDE] = [...KILN.from, KILN.high, KILN.wide].map((v) => v * KILN.size), AT = [KILN.x + RIGHT, KILN.y + MID, KILN.z + FRONT];      // AT: where the middle of its face is
 export class KilnFace extends Parts {
   constructor(set) { super(); this.set = set; this.unit = 48; this.root = new THREE.Group(); set.yonder.scene.add(this.root); this.spots = []; this.until = 0; this.time = 0; this.move = () => {}; set.stage.onPose.push((t) => { this.time = t; if (set.on && (t <= this.until || this.fresh)) { this.fresh = false; this.move(t, calm.matches); set.changed(); } }); }
   // The door of it (lid) hangs on its left side, and has what is put `onto` it; `inside` is what there is behind.
@@ -16,7 +16,7 @@ export class KilnFace extends Parts {
   // Put it on the kiln, as big as there is room for it.
   stand() { const { w, h } = this; if (!w) return; const s = (this.s = Math.min(HIGH / h, WIDE / w)); this.root.scale.setScalar(s); this.root.position.set(AT[0] - (w * s) / 2, AT[1] + (h * s) / 2, AT[2]); this.root.updateMatrixWorld(true); }
   // What of it has to be in the picture, in the sizes of the title: its middle, and how wide and high it is.
-  get frame() { const s = K * (this.s || 0.148); return { x: (AT[0] - SPOT.x) * K, y: (AT[1] - SPOT.y) * K, z: (AT[2] - SPOT.z) * K, w: (this.w || 10) * s, h: (this.h || 14) * s }; }
+  get frame() { const s = K * (this.s || 0.148 * KILN.size); return { x: (AT[0] - SPOT.x) * K, y: (AT[1] - SPOT.y) * K, z: (AT[2] - SPOT.z) * K, w: (this.w || 10) * s, h: (this.h || 14) * s }; }
   over(e, x, y, w, h, z = 0.3) { this.spots.push([e, x, y, w, h, z]); return e; }
   // Lays the buttons where the camera sees what they are for, once it has got there.
   settle() {
