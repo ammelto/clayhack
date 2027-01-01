@@ -1,6 +1,6 @@
 // Saved games: NetHack's own save files, kept in the browser's IndexedDB. If that is blocked (some private
 // windows), the game still plays, it just cannot be resumed.
-import { firstVenue } from './game/venue.js';
+import { firstVenue, placeFrom, tried } from './game/venue.js';
 
 const open = () => new Promise((resolve, reject) => {
   const r = indexedDB.open('clayhack', 1);
@@ -30,6 +30,8 @@ export const movePlace = (to) => { let now = null; return run('readwrite', (s) =
 let asked = null; const wanted = () => [loadGame(), loadKeep(), loadPlace()];
 // Promises which place there is to show, from 1 to 6, out of the same answers. Where nothing can be kept, it is the one that somebody new has.
 export const ask = () => Promise.all((asked = wanted())).then(([, keep, place]) => firstVenue(keep, place));
+// What they have made so far, as the same answer says it.
+export const made = () => (asked || wanted()).then(([, keep, place]) => (tried || placeFrom(keep, place)).pieces);
 export const all = () => { const was = asked || wanted(); asked = null; return Promise.all(was); };
 export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
 export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});

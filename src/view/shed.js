@@ -14,7 +14,7 @@ const DROPS = { wide: [[-9.1, 0, 0.95], [-6.5, 4.1, 0.6], [5.3, 4, 0.55]], tall:
 // The light of it: one bulb, and what comes in between the planks, and from the fourth step on the morning, through a window. from: where the light seems to come from, lower than the bulb, as it does from a wall that is lit by it, or the
 // boards would leave those below them in the dark. key, fill, rim, dark: as in title.js. torch: the colour of the bulb itself, how bright it is, and how far its light goes.
 const BULB = { key: [0xffd6a2, 2.1], from: [0.62, 0.52, 1], fill: [0xbcb8c6, 0x745e52, 1.1], rim: [0x9fb6e0, 0.35], dark: 0x2a1f1c, torch: [0xffc888, 52, 26] }, SHADED = { ...BULB, torch: [0xffd090, 66, 24] }, WINDOW = { ...BULB, key: [0xffe8c8, 2.5], fill: [0xc2cee6, 0x846c5e, 1.35], rim: [0xd4e6ff, 1.5], dark: 0x3a302c, torch: [0xffd090, 36, 24] };
-const LIGHTS = [BULB, BULB, SHADED, WINDOW, WINDOW], GAPS = [1, 0.55, 0.4, 0.28, 0.2];      // GAPS: how much of the day still shows between the planks, as more and more of them are stopped up
+const LIGHTS = [BULB, BULB, SHADED, WINDOW, WINDOW]; export const GAPS = [1, 0.55, 0.4, 0.28, 0.2];      // GAPS: how much of the day still shows between the planks, as more and more of them are stopped up
 
 // What the player has made so far (game/venue.js): { who, kin, xl, fate, step }, the oldest first. Only the newest few are out. With many, what went wrong with the pots makes room for them.
 const FEW = 3, MANY = 6, APART = 1.72;

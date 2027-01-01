@@ -166,7 +166,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   of them and goes from any to any other through nothing, and that those who walk past are put together like people.
 - `src/game/venue.js` is where the sculptor works. Everybody begins in a leaky shed, and what their heroes do takes the sculptor on from there, one step at most for each game: the shed is looked after (1 to 5), and then there is the clay class (6).
   `src/game/progress.js` has what a finished game is worth. It changes nothing in the dungeon, and nobody is ever told: no number, no name and no announcement, only another room when the next game begins. A piece remembers where it was made, and so does its link.
-  `src/view/shed.js` is the shed of the title, and `src/view/shack.js` the same one round the table, the kiln and the finished diorama. `?place=1` to `6` shows each of them while developing.
+  `src/view/shed.js` is the shed of the title, and `src/view/shack.js` the same one round the table, the kiln and the finished diorama. What came out of the kiln stands on the lowest shelf of the title (`src/view/pieces.js`). `?place=1` to `6` shows each step while developing.
 - `src/view/room.js` is what the class and the workshop are both built of: walls of painted block, tables, racks and cards with words on them.
 - The game ends in the same class. `src/view/plinth.js` has the corner with the kiln, and the room the finished diorama stands in: on all the tables pushed together, with the room made as
   big as the diorama needs, so that it always looks like something a class could make. A shared link opens on the same table. All else stands along a wall and goes away with it, so nothing
