@@ -7,7 +7,7 @@ import { glazed, sized } from '../form/prop.js';
 export const RAW = 0xa8644a, RAWS = [0xa8644a, 0xb06c50, 0x9c5c44];
 const { PI, abs, atan2, cos, hypot, max, min, sin } = Math, OAK = 0xc99a62, STEEL = 0xaab4c2, WHITE = 0xf6f1e6, BLUE = 0x3f86cc, YELLOW = 0xf2c230, CREAM = 0xf0dca8, RED = 0xb8443a, METAL = { shine: 0.6 };
 
-const big = sized(5), small = sized(2.6), one = (name, make, o) => small(`class-${name}`, make, o), clay = { d: 17, shine: 0.25 }, finger = (v) => { const t = 2 * (((v % 1) + 1) % 1) - 1; return 1 - t * t; };
+const small = sized(2.6), one = (name, make, o) => small(`class-${name}`, make, o), clay = { d: 17, shine: 0.25 }, finger = (v) => { const t = 2 * (((v % 1) + 1) % 1) - 1; return 1 - t * t; };
 // Rolled out under the pin, which left its strokes across it.
 const rolled = (F, pts) => F.worn(F.flat(pts, { y: 0.08, t: 0.08, rim: 0.055, bevel: 0.14, soft: 0.05 }), (x, y, z) => (y > 0.05 ? 0.022 * finger(x * 1.7 + 0.1 * sin(z * 2)) : 0));
 // Sets the hands of a clock (class-clock). hour: 0 to 24, with the minutes behind the dot.
@@ -53,12 +53,6 @@ export default [
     F.put(wool, F.worn(all, (x, y, z) => hem(x, y) ? 0.04 * (1 - finger((x + (x > 0.9 ? z : 0)) * 4.6)) : 0.05 * finger(x * 0.8 + z * 0.5 + 0.2) * finger(x * 0.3 - z * 0.7)), { d: 15, shine: 0.1, paint: (x, y) => (hem(x, y) ? rib : wool) }); F.put(CREAM, F.many(3, (i) => F.thumbs(F.ball(0.42, -0.1 - i * 0.32, 1.15, 0.1, 0.1, 0.06), [[0.42, -0.1 - i * 0.32, 1.22, 0.06, 0.03]])), { d: 26 });
   }, { hung: true }),
   // ---- round the room ----
-  // A round kiln with a lid, in steel with bands round it. The box that keeps an eye on it is made by itself (kilnbox.js).
-  big('class-kiln', (F) => {
-    F.put(0x5a5660, F.round(4, (c, s) => F.rod([c * 1.9, 0, s * 1.9], [c * 1.8, 0.75, s * 1.8], 0.18), 0.78), { k: 0.02, d: 10 }); F.put(STEEL, F.disc(0, 2.95, 0, 2.5, 2.25, 0.12), { d: 8, ...METAL }); F.put(0x7a8492, [[0.9, 2.2, 3.65].map((y) => F.ring(0, y, 0, 2.5, 0.12)), F.box(0, 5.5, -2.55, 0.5, 0.9, 0.16, 0.06), F.both((s) => F.box(s * 0.3 - 0.9, 2.95, 2.36, 0.1, 2.0, 0.14, 0.06))], { k: 0.03, d: 10, ...METAL });
-    F.put(CREAM, F.wall(F.disc(0, 5.42, 0, 2.56, 0.26, 0.12), 2.56, 11, { h: 4, edge: 0.13, deep: 0.05, from: 3 }), { d: 9 }); F.put(STEEL, [F.ring(0, 5.42, 0, 2.55, 0.11), F.coil([[-0.5, 5.4, 2.6], [-0.45, 5.5, 3.0], [0.45, 5.5, 3.0], [0.5, 5.4, 2.6]], 0.11)], { k: 0.03, d: 12, ...METAL });
-    F.put(0xffb46a, F.many(2, (i) => F.ball(-0.1, 2.0 + i * 1.9, 2.52, 0.18, 0.18, 0.12)), { d: 18 });
-  }),
   // Posts to stand the shelves of a kiln on: little blocks with a hole through them.
   one('bricks', (F) => { const at = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 6 - y; x++) if ((x * 3 + y * 5) % 7) at.push([-1.5 + x * 0.6 + y * 0.28 + 0.03 * ((x * 7) % 3), 0.28 + y * 0.55]); for (const [c, own] of [[CREAM, (i) => i % 3], [0xe6c98c, (i) => !(i % 3)]]) F.put(c, at.filter((_, i) => own(i)).map(([x, y]) => F.cut(F.box(x, y, 0, 0.27, 0.26, 0.42, 0.08), F.rod([x, y, -0.6], [x, y, 0.6], 0.13), 0.03)), { k: 0.001, d: 17, shine: 0.1 }); }),
   // What did not come out as it was meant to: a vase that sat down, a mug whose handle fell off, and half a bowl.

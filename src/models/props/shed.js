@@ -1,21 +1,13 @@
-// What is in the shed that it all begins in (src/view/shed.js): a small kiln that somebody has mended, a door, and the few things whoever works here has. Sizes are those of the workshop (shop.js).
+// What is in the shed that it all begins in (src/view/shed.js): a door, a sign, and the few things whoever works here has. Sizes are those of the workshop (shop.js).
 // Things stand at y = 0; what hangs on a wall has the wall at z = 0. All of it is old and has been used for something else before, and all of it is looked after.
 import { sized } from '../form/prop.js';
 
 const { PI, abs, hypot, max, sin } = Math, big = sized(5), small = sized(2.6), one = (name, make, o) => small(`shed-${name}`, make, o), METAL = { shine: 0.5 }, HUNG = { hung: true };
-const OAK = 0xa87848, DARK = 0x6e4c34, PLANK = 0x8e7460, TIN = 0x98a2ac, RUST = 0xa8694a, BRICK = 0xb9603f, CREAM = 0xf0e0c0, WATER = 0x6fa3b8, PAPER = 0xfbf0d4, RED = 0xc8503c, GREEN = 0x6c9a54, YELLOW = 0xf2c230, BRASS = 0xd8a848;
+const OAK = 0xa87848, DARK = 0x6e4c34, PLANK = 0x8e7460, TIN = 0x98a2ac, RUST = 0xa8694a, CREAM = 0xf0e0c0, WATER = 0x6fa3b8, PAPER = 0xfbf0d4, RED = 0xc8503c, GREEN = 0x6c9a54, YELLOW = 0xf2c230, BRASS = 0xd8a848;
 const finger = (v) => { const t = 2 * (((v % 1) + 1) % 1) - 1; return 1 - t * t; };
 export const CURLS = 5;      // how many flyers there are, each with its corner curled further (shed-flyer-1 to -5)
 
 export default [
-  // A small kiln out of an old drum, on four bricks. One side of it was patched, and its lid is held down by a stone. The box with the settings is on its front, where that of the class is as well (class-kiln).
-  big('shed-kiln', (F) => {
-    F.put(BRICK, F.both((s) => F.both((t) => [F.box(s * 1.35, 0.28, t * 1.25, 0.62, 0.27, 0.42, 0.1)])), { k: 0.001, d: 11, shine: 0.1 }); F.put(BRICK, [F.at(F.box(0, 0, 0, 0.66, 0.16, 0.4, 0.08), [-1.35, 0.7, 1.25]), F.at(F.box(0, 0, 0, 0.66, 0.16, 0.4, 0.08), [1.35, 0.7, 1.25]), F.both((s) => F.box(s * 1.35, 0.7, -1.25, 0.66, 0.16, 0.4, 0.08))], { k: 0.001, d: 11, shine: 0.1 });
-    F.put(0xa08a78, F.thumbs(F.disc(0, 2.95, 0, 2.5, 2.1, 0.14), [[-2.4, 3.9, 0.9, 0.7, 0.12], [2.3, 1.9, 1.1, 0.8, 0.14]]), { d: 8, ...METAL, paint: (x, y, z) => (y + 0.25 * sin(x * 2.1 + z) + 0.15 * sin(z * 3.7) < 1.35 ? RUST : 0xa08a78) });
-    F.put(0x80746c, [1.5, 4.5].map((y) => F.ring(0, y, 0, 2.5, 0.13)), { d: 10, ...METAL }); F.put(TIN, F.thumbs(F.at(F.box(0, 0, 0, 0.1, 0.62, 0.7, 0.08), [2.18, 3.5, 1.15], { y: -0.48 }), []), { d: 14, ...METAL }); F.put(0x6a6472, [-1, 1].flatMap((a) => [-1, 1].map((b) => F.ball(2.18 + 0.1 + 0.25 * -b * 0.9, 3.5 + a * 0.46, 1.15 + b * 0.46 + 0.05, 0.08))), { k: 0.001, d: 22, ...METAL });
-    F.put(CREAM, F.wall(F.disc(0, 5.28, 0, 2.58, 0.26, 0.12), 2.58, 11, { h: 4, edge: 0.13, deep: 0.05, from: 3 }), { d: 9, shine: 0.1 }); F.put(0x8f8894, F.thumbs(F.ball(0.7, 5.84, 0.3, 0.72, 0.36, 0.55), [[0.4, 6.1, 0.6, 0.4, 0.08]]), { d: 13, shine: 0.1 });
-    F.put(0xffb46a, F.ball(-1.2, 1.35, 2.25, 0.2, 0.2, 0.14), { d: 18, glow: [0xff7a20, 0.8] });
-  }),
   // A tin pail that has been dropped, full to where a leak has filled it. The last drop has only just gone in: rings go out from it.
   one('pail', (F) => {
     F.put(TIN, F.thumbs(F.cut(F.cone(0, 0, 0, 0.72, 0.98, 1.5, 0.07), F.cone(0, 0.9, 0, 0.74, 0.88, 1.0, 0.03), 0.05), [[0.7, 0.6, 0.6, 0.5, 0.1], [-0.85, 1.0, 0.2, 0.34, 0.07]]), { d: 15, ...METAL }); F.put(TIN, [F.ring(0, 1.46, 0, 0.97, 0.08), F.ring(0, 0.12, 0, 0.74, 0.07)], { d: 15, ...METAL });

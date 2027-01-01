@@ -1,0 +1,22 @@
+// The bench that the title is on (title.js): what stands on it round the tiny rack with the heroes, and the rest of the workshop behind it, all in the sizes of the workshop (size.js). It is needed before anything else is there (start.js), so there is no three.js here.
+// Whoever works there makes miniatures, and has the things for it. In the shed there are few of them at first, and then more and better ones.
+import { MINI } from './size.js';
+import { BENCH } from './specs.js';
+
+const L = Math.PI / 2;
+export const K = 1.4 * MINI, SPOT = { x: 0, y: BENCH, z: 8.6 };      // K: how many times as big everything is where the heroes are as high as on the title. SPOT: where on the bench the rack stands: the middle of it, at the back
+// The small kiln, which turns its side to us, with the settings on it (kiln.js), and its mouth away from the rack. from: the middle of that side, seen from where the kiln stands, and high, wide: how much room there is on it.
+export const KILN = { x: -1.74, y: BENCH, z: 5.35, turn: -L, size: 1, from: [-0.02, 1.39, 1.25], high: 2.06, wide: 1.9 };
+// How far the room goes, from wall to wall and up. What is further down than the bench is never seen, and what is past the walls neither.
+const ROOM = { x0: -8.5, x1: 8.5, y0: 0, y1: 21, z0: 0, z1: 17 }, TOP = { x: -0.4, z: 7.6, w: 11, d: 6.8 };      // TOP: the bench itself
+// What lies round the rack: [what, to the right, to the front, turned], and from which step on it is there (shed.js). 6 is the class.
+const ROUND = [['brushes', 1.5, -2.4, 0.4, 1], ['paints', 0.95, -0.8, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.5, -1.1, 0.5, 5]];
+// The one thing that lies so near to the rack that it is as sharp as that: a brush. In the sizes of the title.
+export const BY = { name: 'mini-brush', x: 21.6, y: 0.55, z: 13.5, turn: 2.2, size: K };
+
+// A room with that in it: { ...room, things }. put(o, ...walls) adds something, and has to be told what the bench is like: `make` and what goes with it.
+export function roomOf(step, bench, more, fill) {
+  const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }); put({ ...TOP, ...bench });
+  put({ name: 'mini-kiln', x: KILN.x, y: KILN.y, z: KILN.z, turn: KILN.turn }); put({ name: 'mini-kiln-door', x: KILN.x - 1.12, y: BENCH, z: KILN.z, turn: KILN.turn }); for (const [name, dx, dz, turn, from] of ROUND) if (step >= from) put({ name: `mini-${name}`, x: SPOT.x + dx, y: BENCH, z: SPOT.z + dz, turn });
+  fill(put); return { ...ROOM, ...more, things };
+}
