@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.85 (2027-01-01)
+
+- **Shed:** The sculptor begins in a leaky shed, and what your heroes do takes them on to the clay class, without a word about it.
+
 ## 1.10.44 (2027-01-01)
 
 - **Questions:** Every time the title loads, another of twelve creatures is made from the lump of clay, and it is always finished before the lights come up.
