@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.28 (2026-12-31)
+
+- **Open-menus:** The book and the arrow on the bench are worked in the clay when they open and shut, as the sack is. The menus themselves come and go as before.
+
 ## 1.8.25 (2026-12-31)
 
 - **Open-menus:** The sack on the bench is pulled open and drawn shut in the clay.
