@@ -8,7 +8,7 @@ Yes, this is entirely vibecoded. It's not meant to be a serious game as much as 
 
 [Give it a try here](https://clayhack.melton.io)
 
-[![The title screen: the name of the game and all thirteen heroes on a little shelf made of matchsticks](docs/title.jpg)](https://clayhack.melton.io)
+[![The title screen: the name of the game and all thirteen heroes in a flat wooden box on a workbench](docs/title.jpg)](https://clayhack.melton.io)
 
 I tried my best to keep all the original nethack mechanics in the game, with just tweaks on UX. I use WASD controls along with some helpers for firing and spellcasting, definitely makes ranger and wizard way more fun to play.
 
@@ -35,7 +35,7 @@ Another thing that's immediately obvious when having AI help with art direction 
 
 The hands were very hard to get right, so I ended up removing them in the final game and having implied shadows of work instead
 
-![Tweezers set the hero down on the stairs as a miniature, and throw a long shadow over the floor](docs/miniature.jpg)
+![Tweezers set the hero down in the dungeon as a miniature, and throw a long shadow over the wall](docs/miniature.jpg)
 
 I'm not an artist, I'm a programmer. But I do respect artists quite a lot, it's hard to get right. I'm also not a purist when it comes to usage of AI in art.
 
