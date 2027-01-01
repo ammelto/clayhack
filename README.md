@@ -35,7 +35,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right behind the hero, where the camera goes along with them.
+- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right up to the hero.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: `textmap`, among NetHack's own options (`O`, `/options` on the tablet, or More options in the settings). It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -88,15 +88,14 @@ chest. Walking on leaves it all there. `,` brings it back, with NetHack's letter
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
 
-As close as it goes, the camera follows right behind the hero's head, and comes round as they turn. Everything else is as it is from above: the same keys, clicks, taps and cards. Up is always where the camera looks, and a key that is
-held keeps its way while the camera comes round, so holding `D` goes along a wall to the right and not round in a circle. A step or two back does not turn the camera; a third does. Drag to look round, and it is behind the hero again
-when they go on. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
+As close as it goes, the camera is right up to the hero and goes along with them. Everything else is as it is from above: the same keys, clicks, taps and cards. It never turns by itself: it looks the way it did from further off, so `D` is
+always to the right in the picture, whichever way the hero walks. Drag to turn it, and it stays like that, close by and further off. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms, and pressing it
-goes right behind the hero or up again.
+goes right up to the hero or up again.
 
-The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right behind the hero, and up again the other way; at the far end a little more opens the map.
+The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right up to the hero, and up again the other way; at the far end a little more opens the map.
 
 ## How it fits together
 
@@ -262,7 +261,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), and the tag that says "You are here" is tied to them. Paper flags on skewers
   (`src/view/flags.js`) say what the rooms are: the entrance, the exit, a shop and what it sells, a temple. The names come from `src/game/rooms.js`: what NetHack says on the way in, a shopkeeper seen among the wares, and the stairs, so they never say more than the player knows (`test/rooms.test.js`). A click on one, on the hero's own level, walks there. The rooms keep what is in them, there and in the
   sculpture: `src/view/tiles.js` lays their floors with the same tiles, patterns and turns as in the game, and `src/view/interior.js` puts up the same decor, doors and furniture, only where the hero has seen it.
-- Behind the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. `trail` in `stage.js` keeps it behind them, `hold` keeps the way of a key that is held, and `thumb.js` does the same for a thumb.
+- Right up to the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. It used to come round behind the hero at every turn, which made the same key mean another way after each step, so only the player turns it now.
   What stands on the slab between the camera and the hero is pressed flat (`before` in `crew.js`). `test/orbit.test.js` checks that the clay never hides the hero, from any side. `test/browser-follow.js` walks about like that in a browser.
 - `src/ui/prompts.js` says what can be done with what is underfoot, for the button under a thumb, from what the player can already see. `hotkey` in `schemes.js` says which key does a thing, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
@@ -346,7 +345,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
-  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models. The title's are begun before the game has even been fetched: `src/start.js` is the first thing that runs, and `early.js` hires the workers for it.
   A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
   dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
   What somebody waits for is made before what is only made ahead of time.
@@ -394,7 +393,7 @@ pictures of the real clay in `server/art`: the building of each class at every s
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed.
+A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed. The same script prints the address that makes `src/first.webp` (`scripts/first-art.js`), the picture of the title that is there while the title itself is still being made. **Make it again whenever anything on the title looks different**, or players see it change. It is only shown in windows where it fits exactly; elsewhere, as on a phone, the class is dark until all of it is there, or for a little over a second at the most (`veil` in `src/view/title.js`).
 
 After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them, `?only=heroes,statues` those that show a hero or a creature, and `?only=halls&who=wizard,knight` only those of some classes. There are pictures of each hero early, midway and late, and a card takes the one for the level they got to.
 

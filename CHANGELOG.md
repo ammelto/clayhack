@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.14 (2026-12-31)
+
+- **Death:** When the game asks which way, all the arrows can be seen and clicked, even right behind the hero and whichever way the camera looks.
+
+## 1.7.12 (2026-12-31)
+
+- **Title-load:** The title is there from the first moment, with everyone on it, instead of filling up figure by figure. On a phone it comes up all at once.
+
+## 1.6.11 (2026-12-31)
+
+- **Camera:** At the closest zoom the camera keeps its direction, so the same key always goes the same way on the screen. Drag to turn it.
+
+## 1.5.10 (2026-12-31)
+
+- **Ghost:** Whoever dies is now a ghost in the next dungeon, on the level where they fell and with what they had. If the next hero never gets that far, the ghost waits for one who does.
+
 ## 1.4.9 (2026-12-31)
 
 - **Questions:** The heart is no longer partly covered while the game asks you something.

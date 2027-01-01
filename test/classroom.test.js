@@ -1,5 +1,5 @@
 // The clay class of the title: every hero there is to be stands on the rack, there is room for all of it, the camera gets from each to each, and nobody of the class is ever seen: only their shadows are, on the wall.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { ROLES } from '../src/game/roles.js';
 import { build, propNamed } from '../src/models/registry.js';
@@ -91,4 +91,13 @@ describe('those who take the class', () => {
   it('do not slide: a foot that stands stays where it is', () => {
     const trip = DAY[2], { tall } = CLASS[trip.who]; let stood = 0; for (let i = 24; i < 48; i++) { const a = along(trip, i / 24), b = along(trip, (i + 1) / 24), f = figure({ ...a, who: trip.who }), g = figure({ ...b, who: trip.who }); if (a.near < 1 || b.near < 1) continue; f.legs.forEach((l, n) => { const m = g.legs[n]; if (l.ankle[1] < 0.0401 && m.ankle[1] < 0.0401) { stood++; expect(Math.abs(a.x + a.way * l.ankle[0] * tall * CAST - b.x - b.way * m.ankle[0] * tall * CAST)).toBeLessThan(0.02 * tall); } }); } expect(stood).toBeGreaterThan(5);
   });
+});
+describe('while the title is still being made', () => {
+  const made = (more) => { const marks = new Set(), t = title(1.6, { now: { letters: 0 }, set: { missing: 3 }, hung: {}, rise() {}, placed: vi.fn(), ...more }); t.stage.renderer = { domElement: { toggleAttribute: (k, on) => (on ? marks.add(k) : marks.delete(k)) } }; vi.stubGlobal('requestAnimationFrame', () => {}); t.veil(true); return { t, marks }; };
+  afterEach(() => vi.unstubAllGlobals());
+  it('nothing of it is shown until all of it is there', () => { const { t, marks } = made(); t.wait(); expect([t.veiled, marks.has('data-veiled')]).toEqual([true, true]); t.set.missing = 0; t.now.letters = 1; t.wait(); expect(t.veiled).toBe(true); t.now.letters = 0; t.hung = null; t.wait(); expect(t.veiled).toBe(true); t.hung = {}; t.wait(); expect([t.veiled, marks.size]).toEqual([false, 0]); });
+  it('whoever is in the dark gets what there is after a while', () => { const { t } = made(); t.until = 0; t.wait(); expect(t.veiled).toBe(false); });
+  it('whoever has the picture keeps it, and gets the buttons of the page', () => { const { t } = made({ pictured: () => true }); t.until = 0; t.wait(); t.wait(); expect([t.veiled, t.late]).toEqual([true, true]); expect(t.placed).toHaveBeenCalledTimes(1); t.set.missing = 0; t.wait(); expect([t.veiled, t.late]).toEqual([false, false]); });
+  it('nobody waits who goes on to the heroes', () => { const { t } = made(); t.stage.calm = true; t.view = () => ({}); t.dim = () => {}; t.go('cast'); expect(t.veiled).toBe(false); });
+  it('the picture is only for windows where the camera always looks from the same place', () => { for (const a of [1.25, 1.6, 2.4]) expect(title(a).view(null)).toEqual(title(1.5).view(null)); });
 });

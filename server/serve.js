@@ -9,7 +9,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { answer } from './node.js';
 import { shelfIn } from './shelf.js';
-const root = resolve(process.env.DIST ?? fileURLToPath(new URL('../dist', import.meta.url))), port = process.env.PORT ?? 8080, TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const root = resolve(process.env.DIST ?? fileURLToPath(new URL('../dist', import.meta.url))), port = process.env.PORT ?? 8080, TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const shelf = shelfIn(process.env.SHARED || join(tmpdir(), 'clayhack-shared')), page = () => readFile(join(root, 'trophies.html'), 'utf8');
 export const server = createServer(async (req, res) => {
   try {

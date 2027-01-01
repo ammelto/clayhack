@@ -1,5 +1,6 @@
 // Finished models, made once and copied. get() answers at once with a model, or null while it is being sculpted.
 import { sculpted } from 'claymation/kit';
+import { handOver, hire as worker, most as mostOf } from './early.js';
 import { toned } from './form/figure.js';
 import { build, modelKey } from './registry.js';
 export { modelKey as keyOf };
@@ -14,14 +15,13 @@ function finish(key, { pieces, tones, made, less } = {}) {
   done.set(key, model);
   for (const f of w.then) f(model);
 }
-// How many sculpt at a time. In play the page and the game need their share; on the title nothing else is going on (busier).
-const most = () => { const cores = navigator.hardwareConcurrency || 2; return Math.max(1, all ? Math.min(6, cores - 1) : Math.min(3, cores - 2)); };
-function hire() {
-  const w = new Worker(new URL('./sculptor.js', import.meta.url), { type: 'module' }), hand = { w, has: 0 };
-  w.onmessage = ({ data }) => { hand.has--; give(); finish(data.key, data); };
-  w.onerror = () => { broken = true; first = []; later = []; for (const key of [...waiting.keys()]) finish(key); };     // no workers: sculpt here
+const most = () => mostOf(all);
+function lead(hand) {
+  hand.w.onmessage = ({ data }) => { hand.has--; give(); finish(data.key, data); };
+  hand.w.onerror = () => { broken = true; first = []; later = []; for (const key of [...waiting.keys()]) finish(key); };     // no workers: sculpt here
   hands.push(hand);
 }
+function hire() { lead({ w: worker(), has: 0 }); }
 // Whoever has the least to do gets the next one.
 function give() {
   if (broken) { const keys = [...first, ...later]; first = []; later = []; setTimeout(() => keys.forEach((key) => finish(key))); return; }
@@ -45,5 +45,10 @@ export function get(spec, ready) {
 export function ahead(f) { const was = hushed; hushed = true; try { return f(); } finally { hushed = was; } }
 export const want = (spec) => new Promise((ok) => { const m = get(spec, ok); if (m) ok(m); });
 export const busy = () => waiting.size;
+// Those who began before the page was there (early.js), with all that they have done and what they are still at.
+{
+  const { hands: early, left, given, done: made, broken: lost } = handOver(); if (early.length) all = true; for (const spec of [...given, ...left]) waiting.set(modelKey(spec), { spec, then: [] }); first.push(...left.map(modelKey));
+  if (lost) { broken = true; first = []; for (const key of [...waiting.keys()]) finish(key); } else { early.forEach(lead); for (const data of made) finish(data.key, data); if (early.length) give(); }
+}
 // On the title, more of them are at work.
 export function busier(on) { if (all === on) return; all = on; give(); }
