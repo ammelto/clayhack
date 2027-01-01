@@ -60,12 +60,17 @@ describe('our tutorial', () => {
     const resets = shown.filter((c) => c.do === 'reset'), levels = shown.filter((c) => c.do === 'level'); expect(resets.length).toBe(1); expect(levels.map((c) => c.name)).toEqual(['Tutorial:1']); expect(levels[0].style).toBe('main');
     expect(shown.some((c) => c.do === 'gear')).toBe(true); expect(shown.filter((c) => c.do === 'enter' && c.who.hero).length).toBe(1); expect(shown.filter((c) => c.do === 'cell').length).toBeGreaterThan(20);
   }, 60000);
-  it('has the note of a game read in it, with nothing of the real first level seen behind that', async () => {
-    vi.stubGlobal('Worker', function () { return workers.worker(); }); const d = new Director(new State()), turns = []; let session;
-    await new Promise((ok, no) => { session = new Session({ onCrash: no, onOver: no, onTurn(m) { turns.push({ kind: m.ask.kind, place: null, ...d.take(m.events) }); turns.at(-1).place = d.state.place; if (m.ask.kind === 'command') ok(); else session.answer({}); } }); session.start({ options: { role: 'Valkyrie', legacy: true, tutorial: true }, pages: lessons({}), seed: 6, number: 77 }, { taught: true }); });
-    const shown = turns.flatMap((t) => t.steps.flat()); expect(turns.map((t) => [t.kind, t.place])).toEqual([['text', 'Tutorial:1'], ['command', 'Tutorial:1']]); expect(shown.filter((c) => c.do === 'level').map((c) => c.name)).toEqual(['Tutorial:1']); expect(shown.filter((c) => c.do === 'reset').length).toBe(1); expect(turns[0].steps.flat().some((c) => c.do === 'enter' && c.who.hero)).toBe(true);
-    expect(turns[0].messages).toEqual([]); expect(turns[1].messages.length).toBeGreaterThan(0);
-    const time = +d.state.status.time, went = await new Promise((ok) => { session.onTurn = (m) => { d.take(m.events); ok(m.ask.kind); }; session.answer({ key: 's' }); }); expect(went).toBe('command'); expect(time).toBe(1); session.stop(); vi.unstubAllGlobals();      // and the engine goes on from there
+  it('comes before the note of a game, which is read where the real one begins, and no level is seen before its time', async () => {
+    vi.stubGlobal('Worker', function () { return workers.worker(); }); const d = new Director(new State()), turns = []; let session, keys = 0;
+    await new Promise((ok, no) => {
+      session = new Session({ onCrash: no, onOver: no, onTurn(m) {
+        const t = { kind: m.ask.kind, note: /^It is written/.test(m.ask.lines?.join(' ').trim() || ''), ...d.take(m.events), place: d.state.place }; turns.push(t); if (turns.length > 40) return no(new Error('it never ends'));
+        if (m.ask.kind === 'command' && turns.at(-2)?.note) return ok(); session.answer(m.ask.kind === 'command' ? { key: 'hbssssss'[keys++] || 's' } : m.ask.kind === 'text' ? {} : { key: 'y' });      // to the portal beside the start
+      } }); session.start({ options: { role: 'Valkyrie', legacy: true, tutorial: true }, pages: lessons({}), seed: 6, number: 77 }, { taught: true });
+    });
+    const shown = turns.flatMap((t) => t.steps.flat()), note = turns.findIndex((t) => t.note); expect(turns[0]).toMatchObject({ kind: 'command', place: 'Tutorial:1' }); expect(turns.filter((t) => t.note).length).toBe(1); expect(turns.slice(0, note).every((t) => t.place === 'Tutorial:1')).toBe(true);
+    expect([...new Set(shown.filter((c) => c.do === 'level').map((c) => c.name))]).toEqual(['Tutorial:1', 'Dlvl:1']); expect(turns[0].messages.join()).toMatch(/You read/); expect(turns[note]).toMatchObject({ place: 'Dlvl:1', messages: [] }); expect(turns[note].steps.flat().some((c) => c.do === 'enter' && c.who.hero)).toBe(true); expect(session.opening).toBeNull();
+    const kind = await new Promise((ok) => { session.onTurn = (m) => ok(m.ask.kind); session.answer({ key: 's' }); }); expect(kind).toBe('command'); session.stop(); vi.unstubAllGlobals();      // and the engine goes on from there
   }, 60000);
   it('can be left from the start, by the portal beside it', async () => {
     const { log, places } = await follow(function* (d) { let ask = yield 'h'; ask = yield 'b'; for (let n = 0; /^Tutorial/.test(d.state.place) && n < 9; n++) ask = yield ask.kind === 'command' ? 's' : { key: 'y' }; });

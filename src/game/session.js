@@ -9,11 +9,11 @@ export class Session {
     this.worker.onmessage = ({ data: said }) => { const data = renamed(said); if (data.type === 'checkpoint') onCheckpoint?.(data); else if (data.type === 'kept') onKept?.(data.keep); else if (data.type === 'turn') this.turn(data); else { this.ask = null; this.stop(); (data.type === 'over' ? onOver : onCrash)(data); } };
     this.worker.onerror = (e) => { this.stop(); onCrash({ error: e.message || 'The game engine could not be loaded.' }); };
   }
-  // taught: it begins with a tutorial, which is then the first thing of it to be seen.
+  // taught: it begins with a tutorial, which is then the first thing of it to be seen (opening.js).
   start(game, { taught = false } = {}) { this.opening = taught ? new Opening() : null; this.worker.postMessage({ type: 'start', ...game }); }
   turn(m) {
     const turns = this.opening ? this.opening.hear(m) : [m]; if (!turns) { this.worker.postMessage({ type: 'answer', n: m.ask.n }); return; }
-    this.opening = null; this.due = turns; this.next();
+    if (this.opening?.done) this.opening = null; this.due = turns; this.next();
   }
   next() { const m = this.due.shift(); if (!m) return; this.ask = m.ask; this.onTurn(m); }
   // Ask for the game so far, to keep in case the tab is closed. The player can go on at once.
