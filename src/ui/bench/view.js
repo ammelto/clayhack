@@ -6,9 +6,10 @@ import * as shelf from '../../models/shelf.js';
 import { plaque, wipe } from '../../view/plaque.js';
 import { placeOf, STAGES } from '../../models/props/bench.js';
 import { FPS } from '../../view/stage.js';
+import { Turned } from '../../view/work.js';
 import { wideOf } from '../../view/strokes.js';
 import { CUT, Etching, HEAL, HURRY } from './etch.js';
-import { OPEN } from './places.js';
+import { OPEN, WORKED } from './places.js';
 
 const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const cut = (text, w, size, o = {}) => plaque([{ text, head: true }], w, size * 1.7, { size, align: 'center', middle: true, bold: true, fine: 240, ...o });
@@ -25,7 +26,7 @@ export class BenchView {
     this.laid = {}; this.p = p; this.unit = unit; const W = p.w + ROOM * 2, H = p.h + ROOM * 2, w = Math.round(W * unit), h = Math.round(H * unit); Object.assign(this.canvas.style, { width: `${w}px`, height: `${h}px`, left: `${-ROOM * unit}px`, top: `${-ROOM * unit}px` }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(MAX_PIXELS / (w * h)))); this.renderer.setSize(w, h, false);
     const x = p.w / 2 - p.left, y = p.top - p.h / 2, d = H / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2)), c = this.camera; c.aspect = w / h; c.position.set(x, y, d); c.lookAt(x, y, 0); c.updateProjectionMatrix(); c.updateMatrixWorld();
     const { key } = this.set, reach = Math.max(p.w, p.h) * 0.62 + 1; key.position.set(x - 14, y + 18, 24); key.target.position.set(x, y, 0); key.target.updateMatrixWorld(); Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 80 }); key.shadow.camera.updateProjectionMatrix();
-    for (const g of [this.still, this.things]) { wipe(g); g.clear(); } this.items = new Map(); this.hover = this.press = null; this.etch?.dispose(); this.etch = p.lip ? new Etching(p.lip) : null; if (this.etch) this.root.add(this.etch.mesh); for (const c of this.counts) c.dispose(); this.counts = []; if (fresh && !calm.matches) this.began = this.time;
+    for (const e of this.items.values()) e.work?.end(); for (const g of [this.still, this.things]) { wipe(g); g.clear(); } this.items = new Map(); this.hover = this.press = null; this.etch?.dispose(); this.etch = p.lip ? new Etching(p.lip) : null; if (this.etch) this.root.add(this.etch.mesh); for (const c of this.counts) c.dispose(); this.counts = []; if (fresh && !calm.matches) this.began = this.time;
     for (const s of p.still) { const g = new THREE.Group(); g.position.set(s.x, s.y, s.z); g.scale.setScalar(s.s || 1); this.still.add(g); this.put(g, { kind: 'prop', name: s.prop, cols: s.cols }); }
     for (const s of [...p.parts, { id: 'camera', prop: 'carried-compass', ...p.compass }]) {
       const g = new THREE.Group(), in_ = new THREE.Group(), e = { ...s, g, in: in_, at: -9 }; g.position.set(s.x, s.y, s.z); g.add(in_); this.things.add(g); this.items.set(s.id, e);
@@ -35,8 +36,10 @@ export class BenchView {
     this.ail(this.ill || []); const said = this.said; this.said = null; this.say(said || ''); this.stir(1.4);
   }
   // Whether what it opens is open. It shows by its shape: the sack undone, the book open, the arrow back in its quiver.
-  opens(id, on) { if (on === this.out.has(id)) return; if (on) this.out.add(id); else this.out.delete(id); const e = this.items.get(id); if (e) { e.turned = this.time; this.swap(e); this.stir(0.4); } }
-  swap(e) { const name = this.out.has(e.id) ? OPEN[e.id] : e.prop, add = (m) => { if (this.items.get(e.id) !== e || (this.out.has(e.id) ? OPEN[e.id] : e.prop) !== name) return; e.in.clear(); e.in.add(m.clone()); this.wake(); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
+  opens(id, on) { if (on === this.out.has(id)) return; if (on) this.out.add(id); else this.out.delete(id); const e = this.items.get(id); if (!e) return; if (e.work) { e.work.go(on, this.time); this.wake(); return; } e.turned = this.time; this.swap(e); this.stir(0.4); }
+  // One that is worked from the one into the other (view/work.js) has both of them at hand.
+  swap(e) { if (WORKED[e.id]) { this.both(e); return; } const name = this.out.has(e.id) ? OPEN[e.id] : e.prop, add = (m) => { if (this.items.get(e.id) !== e || (this.out.has(e.id) ? OPEN[e.id] : e.prop) !== name) return; e.in.clear(); e.in.add(m.clone()); this.wake(); }, m = shelf.get({ kind: 'prop', name }, add); if (m) add(m); }
+  both(e) { const all = [e.prop, OPEN[e.id]].map((name) => shelf.get({ kind: 'prop', name }, () => this.both(e))); if (e.work || this.items.get(e.id) !== e || !all.every(Boolean)) return; e.work = new Turned(e.in, all, WORKED[e.id]); if (this.out.has(e.id)) e.work.steps.set(e.work.steps.last); this.wake(); }
   // How much is left of the heart or the star, and the number that is cut into it: { stage, text }. What is lost is bitten out, and what comes back closes up; the number heals over and is cut anew.
   tellOf(id, stat) { const was = this.stats[id]; if (was && was.stage === stat.stage && was.text === stat.text) return; this.stats[id] = stat; const e = this.items.get(id); if (!e) return; if (was) { e.at = this.time; e.hurt = +stat.text < +was.text; } this.fill(e, !was); this.stir(CUT + HEAL); }
   fill(e, now) {
@@ -64,13 +67,14 @@ export class BenchView {
   point(id, name) { if (id === this.hover) return; this.hover = id; const e = this.items.get(id); if (e) e.at = this.time; if (this.etch) { if (e && !e.rolls && name) this.etch.write(name, e.x, this.time); else this.etch.leave(this.time); } this.stir(this.etch ? CUT + HEAL : 0.4); }
   push(id) { this.press = id; this.stir(0.12); }
   stir(s) { this.until = Math.max(this.until, this.time + s); this.wake(); }
-  wake() { this.dirty = true; if (this.on || !this.showing) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; this.time += Math.min(0.1, (now - this.last) / 1000); this.last = now; this.tick(); if (this.showing && (this.dirty || this.time < this.until)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
+  wake() { this.dirty = true; if (this.on || !this.showing) return; this.on = true; this.last = performance.now(); const loop = (now) => { if (!this.on) return; this.time += Math.min(0.1, (now - this.last) / 1000); this.last = now; this.tick(); if (this.showing && (this.dirty || this.time < this.until || this.working)) requestAnimationFrame(loop); else this.on = false; }; requestAnimationFrame(loop); }
+  get working() { for (const e of this.items.values()) if (e.work?.busy) return true; return false; }
   start() { this.showing = true; this.wake(); } stop() { this.showing = this.on = false; }
   tick() {
-    const frame = Math.floor(this.time * FPS), last = this.time >= this.until; if (frame === this.frame && !this.dirty && !last) return; this.frame = frame; this.dirty = false; const t = last ? this.time : frame / FPS, age = t - this.began;
+    const frame = Math.floor(this.time * FPS), last = this.time >= this.until && !this.working; if (frame === this.frame && !this.dirty && !last) return; this.frame = frame; this.dirty = false; const t = last ? this.time : frame / FPS, age = t - this.began;
     for (const [id, e] of this.items) {
       const on = this.hover === id, since = t - e.at, down = this.press === id; let x = e.x, y = e.y, z = e.z, s = e.s, r = e.turn || 0, wide = 1, tall = 1;
-      if (id === 'camera') e.g.visible = !!this.off;
+      e.work?.at(t); if (id === 'camera') e.g.visible = !!this.off;
       if (e.rolls) { if (on) z += 0.1; } else if (e.meter) { if (!calm.matches && since < 0.34) [wide, tall] = (e.hurt ? [[1.09, 0.86], [0.95, 1.04], [1.03, 0.97]] : [[0.97, 1.05], [1.04, 0.98], [1, 1]])[Math.floor(since * FPS)] || [1, 1]; if (on) z += 0.08; }
       else { const a = age - 0.03 * e.x; const c = t - (e.turned ?? -9); s *= a < 0 ? 0.001 : a < 0.09 ? 0.7 : a < 0.17 ? 1.08 : 1; if (!calm.matches) s *= c < 0.09 ? 0.86 : c < 0.17 ? 1.1 : 1; if (on) { z += 0.25; y += 0.22 * e.s; if (!calm.matches && since < 0.3) r += [0.08, -0.05, 0.02][Math.floor(since * FPS)] ?? 0; } if (down) { z -= 0.2; y -= 0.08; wide = 1.05; tall = 0.94; } }
       e.g.position.set(x, y, z); e.g.rotation.z = r; e.in.scale.set(s * wide, s * tall, s);
