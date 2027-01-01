@@ -84,14 +84,14 @@ export class Bag {
     for (const id of Object.keys(SLOTS)) { const e = place(el('div', 'slot'), v.rect('hero', slotBox(id, cols))); e.title = SLOTS[id][4]; this.slots.set(id, e); this.ui.append(e); }
     for (const [id, item] of p.worn) this.thing(item, id, v.rect('hero', slotBox(id, cols)));
     for (const l of p.loose) this.thing(l.item, 'sack', v.rect('grid', l), l);
-    const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })); this.label = el('p', 'label'); const row = el('div', 'bagrow');
+    (lies ? this.dock : this.box).style.setProperty('--unit', `${v.unit}px`); const foot = place(el('div', 'bagfoot'), v.rect('grid', { x: 0, y: p.rows + 0.2, w: cols, h: s.label })); this.label = el('p', 'label'); const row = el('div', 'bagrow');
     for (const o of p.others) { const b = this.button(o.text.replace(/^\((.*)\)$/, '$1'), () => this.pick(o)); row.append(b); }
     if (this.title) row.append(this.button('Never mind', () => this.cancel())); foot.append(this.label, ...(row.firstChild ? [row] : [])); this.ui.append(foot, bow(v, () => (lies ? this.away() : this.cancel()), (on) => { if (on) { this.label.textContent = 'Pull the bow to close it'; paint(this.label, null); } else this.say(); })); this.say();
   }
   // The same, where it lies: in a box of its own, no bigger than it is.
   lay(still) {
     if (!this.answer) this.ask = { kind: 'menu', items: this.satchel.list, how: 'one' }; Object.assign(this, { title: '', whole: true, count: '' }); const { dock, view: v } = this, p = this.packed = pack(this.ask.items, COLS, this.places, 4), s = this.size(p.rows);
-    if (!this.lie) { this.lie = el('div'); dock.setAttribute('aria-label', 'Your bag'); } this.ui = this.lie; if (v.canvas.parentNode !== dock) dock.replaceChildren(v.canvas, this.ui); dock.hidden = false; this.within = JSON.stringify(this.carry.room); dock.style.setProperty('--unit', `${s.unit}px`); Object.assign(dock.style, { width: `${s.wide}px`, height: `${s.high}px` }); this.carry.place(s.wide, s.high); const r = dock.getBoundingClientRect();
+    if (!this.lie) { this.lie = el('div'); dock.setAttribute('aria-label', 'Your bag'); } this.ui = this.lie; if (v.canvas.parentNode !== dock) dock.replaceChildren(v.canvas, this.ui); dock.hidden = false; this.within = JSON.stringify(this.carry.room); Object.assign(dock.style, { width: `${s.wide}px`, height: `${s.high}px` }); this.carry.place(s.wide, s.high); const r = dock.getBoundingClientRect();
     v.from = { x: r.left, y: r.top }; v.fit(Math.round(s.wide), Math.round(s.high), COLS, p.rows, false, { unit: s.unit, cx: s.wide / 2, top: s.top }); v.show(p, this.hero(), still, true);
   }
   button(text, onClick) { const b = el('button', 'btn', text); b.type = 'button'; b.onclick = onClick; return b; }

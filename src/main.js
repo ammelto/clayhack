@@ -397,6 +397,7 @@ function hang() {
   }));
 }
 new ResizeObserver(() => frame()).observe($('heroScreen')); addEventListener('resize', () => frame());
+addEventListener('resize', () => { if (spells.open && belt.open && tight() && !placed()) (panel.choice ? book : panel).close(); });      // in a window that has become small there is room for one of them, as when they are opened
 // Whatever comes up for fingers can be pulled away again. For most of it that is what Escape does; a number that was begun, or something being typed, goes first then, so it may take two.
 const leave = () => { document.activeElement?.blur?.(); const o = dialogs.open; if (!o) return; dialogs.key('\x1b'); if (dialogs.open === o) dialogs.key('\x1b'); };
 const lower = () => (roomy() ? null : 'down');      // where there is room these are carried about instead, and back to the bench (ui/carry.js)
