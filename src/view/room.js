@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clay } from 'claymation/kit';
 import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
-import { pieceOf } from './pieces.js';
+import { dioramaOf } from './pieces.js';
 import { plaque, wipe } from './plaque.js';
 import { BENCH, specOf } from './specs.js';
 import { NOISE, swap } from './table.js';
@@ -48,7 +48,7 @@ const FLOOR = `float n = floor(vMap.x / ${BOARDS.toFixed(2)}), own = sHash(vec2(
 for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(length(vRoom.xz - l.xy) + 0.5 * tNoise(vRoom.xz * 0.9), 2.0 * l.z, l.w); diffuseColor.rgb *= (1.0 - 0.4 * s.x) * (1.0 - 0.14 * s.y); }`;
 // These are the same in every room, so they are made once.
 let stuff = null;
-const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), enamel: clay(0x3f7f78, { scale: 2, prints: 0.3, shine: 0.6, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
+const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), enamel: clay(0x3f7f78, { scale: 2, prints: 0.3, shine: 0.6, boil: 0 }), bat: clay(0xc99a78, { scale: 3, prints: 0.7, shine: 0.1, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
 
 // Furniture that is made to measure, with its middle at x = 0, z = 0 and its feet at y = 0. Each is a list of [shape, what it is made of].
 const S = { step: 0.45 };
@@ -73,6 +73,9 @@ export const FURNITURE = {
   },
   // A light that hangs from the ceiling, w long. Nobody ever sees the ceiling.
   lamp({ w }) { const x = w / 2, out = [[lump(-x, x, 0.1, 0.42, -0.42, 0.42, 0.1, S), 'white'], ...[-0.2, 0.2].map((z) => [lump(-x + 0.2, x - 0.2, -0.08, 0.14, z - 0.1, z + 0.1, 0.09, S), 'tube'])]; for (const a of [-1, 1]) out.push([lump(a * (x - 0.6) - 0.04, a * (x - 0.6) + 0.04, 0.4, 24, -0.04, 0.04, 0.03, { step: 6 }), 'wire']); return out; },
+
+  // What a figure stands on, on a shelf: a bat of clay, patted flat.
+  foot({ r, high }) { const k = 0.045, g = new THREE.LatheGeometry([[0, 0], [r - k, 0], [r, k], [r - 0.01, high - k], [r - k, high], [0, high]].map(([x, y]) => new THREE.Vector2(x, y)), 28), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), q = 1 + 0.018 * Math.sin(a * 3 + 1) + 0.012 * Math.sin(a * 5); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } g.computeVertexNormals(); return [[g, 'bat']]; },
 
   // ---- of a shed ----
   // Shelves knocked together out of what there was: posts that were never cut to one length, two planks to a board, no two of them alike, and a batten across the back so that it does not lean.
@@ -106,7 +109,7 @@ export const FURNITURE = {
 };
 const SHADES = new Set(['tube', 'wire', 'cord', 'lit', 'enamel']);      // what throws no shadow
 // Have all of it made, before anyone comes to look.
-export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(t.spec || specOf(t)); }
+export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) for (const s of t.parts || [t.spec || specOf(t)]) shelf.get(s); }
 
 export class Room {
   // changed() is called when something more has been put in it.
@@ -123,7 +126,7 @@ export class Room {
     return (this.wood ||= { wall: drawn('planks', WEATHERED, { scale: 1.1, prints: 0.45, detail: 1.1, shine: 0.1 }, u, WALL, '0.07', WOOD), floor: drawn('boards', TRODDEN, { scale: 1.2, prints: 0.5, shine: 0.15 }, u, FLOOR, '0.05', WOOD), foot: drawn('sill', 0x6f5038, { scale: 1.6, prints: 0.6, shine: 0.1 }, u) });
   }
   // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
-  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or something that came out of the kiln (piece, pieces.js), and has x, y, z,
+  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or something that came out of the kiln (piece, pieces.js, with all there is to sculpt for it in parts), and has x, y, z,
   // turn, size, and the walls it goes with. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
     this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
@@ -136,7 +139,9 @@ export class Room {
       const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || []]); this.g.add(o); placed(o, t); this.changed(); };
       if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], !SHADES.has(mat)); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
       if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.bare ? null : t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150, ...(t.ink && { ink: t.ink, rim: t.ink, bold: true }) }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
-      const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = t.piece ? pieceOf(model.clone(), t.piece, 1, t.seed) : model.clone(); for (const geometry of o.userData.made || []) this.own.push({ geometry }); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(t.spec || specOf(t), (model) => come(model, true)); if (have) come(have); else this.missing++;
+      // A piece is made of several models, and is put in when the last of them is there.
+      const specs = t.parts || [t.spec || specOf(t)], have = [], come = (late) => { if (this.room !== room) return; if (late) this.missing--; const all = have.map((m) => m.clone()), o = t.piece ? dioramaOf(all, t.piece) : all[0]; for (const geometry of o.userData.made || []) this.own.push({ geometry }); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); };
+      let left = 0; specs.forEach((s, i) => { have[i] = shelf.get(s, (model) => { have[i] = model; if (!--left) come(true); }); if (!have[i]) left++; }); if (left) this.missing++; else come();
     }
     this.changed();
   }

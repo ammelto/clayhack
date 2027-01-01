@@ -86,7 +86,7 @@ describe('what NetHack says at the end', () => {
 describe('the pieces on the shelf', () => {
   const who = { who: 'samurai', kin: {} };
   it('are those that came out of the kiln, with what it did to them', () => {
-    const of = (o) => gameOf(ended({ main: 2 }, o)).piece; expect(of({ xl: 2 })).toEqual({ ...who, xl: 2, fate: 'burst' }); expect(of({ xl: 9 })).toEqual({ ...who, xl: 9, fate: 'cracked' }); for (const how of ['escaped', 'ascended']) expect(of({ how })).toEqual({ ...who, xl: 9, fate: 'glazed' }); expect(of({ how: 'quit' })).toBeNull();
+    const of = (o) => gameOf(ended({ main: 2 }, o)).piece; expect(of({ xl: 2 })).toEqual({ ...who, xl: 2, fate: 'burst', floors: 2 }); expect(of({ xl: 9 })).toEqual({ ...who, xl: 9, fate: 'cracked', floors: 2 }); for (const how of ['escaped', 'ascended']) expect(of({ how })).toEqual({ ...who, xl: 9, fate: 'glazed', floors: 2 }); expect(of({ how: 'quit' })).toBeNull();
     const e = ended({ main: 2 }); e.atlas.begun = { number: 5, role: 'Samurai', race: 'human', gender: 'female', align: 'lawful' }; expect(gameOf(e).piece.kin).toEqual({ race: 'human', gender: 'female', align: 'lawful' });
   });
   it('are kept in the order they were made, each with the place it was made in, and only the last of very many', () => {

@@ -14,14 +14,14 @@ const WORTH = new Map(DEEDS.map(([name, worth]) => [name, worth]));
 // Practice mode, in NetHack's words: among the attributes, and where the list of scores would be. Either of them will do.
 const PRACTICE = /^\s*You were running in explore mode\b|^Since you were in discover mode\b/;
 
-// Game { how, practice, xl, floors, deeds, piece }      piece: { who, kin, xl, fate } as it came out of the kiln, or null
+// Game { how, practice, xl, floors, deeds, piece }      piece: { who, kin, xl, fate, floors } as it came out of the kiln, or null. floors: how many of them were seen, which says how much there is on it
 // m: what the engine gave when the game was over. atlas: its maps.
 export function gameOf({ m, atlas }) {
   const won = earned({ m, atlas }), said = [[m.text || []].flat(), ...(m.pages || []).map((p) => p.lines || []), (m.events || []).filter((e) => e.t === 'message').map((e) => e.text)].flat();
   const { floors, sky } = dungeonOf({ m, atlas }), seen = [...floors, ...sky].filter((f) => !f.blank && !/^(The )?Tutorial/.test(f.dungeon) && !/^Tutorial/.test(f.title));
   const fate = won.end || (won.posed ? 'glazed' : null), who = won.role || (atlas.begun?.role && roleOf(atlas.begun.role).model) || null, did = (re) => won.cups.some((c) => re.test(c));
   return {
-    how: won.how, piece: fate && who && { who, kin: atlas.begun ? kinOf({ status: {} }, atlas.begun) : {}, xl: won.xl, fate }, practice: said.some((l) => PRACTICE.test(l)), xl: won.xl, floors: seen.length,
+    how: won.how, piece: fate && who && { who, kin: atlas.begun ? kinOf({ status: {} }, atlas.begun) : {}, xl: won.xl, fate, floors: seen.length }, practice: said.some((l) => PRACTICE.test(l)), xl: won.xl, floors: seen.length,
     deeds: [...FIRSTS.filter(([, re]) => did(re)), ...DEEDS.filter(([, , id, re]) => atlas.won?.has(id) || did(re))].map(([name]) => name),
   };
 }
