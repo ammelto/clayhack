@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.20 (2026-12-31)
+
+- **Open-menus:** On an upright phone the spell book no longer covers the hero.
+
 ## 1.8.19 (2026-12-31)
 
 - **Open-menus:** On small screens only one of the spell book and the belt stays open, and the bag is easier to read on a phone held sideways.
