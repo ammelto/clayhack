@@ -5,7 +5,7 @@ import { kindOf } from '../game/venue.js';
 import { BENCH } from './specs.js';
 import { shelfWith } from './whoops.js';
 
-const L = Math.PI / 2, poster = (head, text, more) => ({ sign: [...head.map((t) => ({ text: t, head: true })), { text }], w: 2, h: 2.5, big: 0.5, off: 0.1, ...more }), prop = (name, more) => ({ name: `place-${name}`, ...more }), banner = (of, head, ink = '#f3e4bd') => ({ make: 'banner', w: 2.5, h: 4.4, of, says: { sign: head.map((t) => ({ text: t, head: true })), bare: true, ink, w: 2.2, h: 2.8, big: 0.62 } });
+const L = Math.PI / 2, poster = (head, text, more) => ({ sign: [...head.map((t) => ({ text: t, head: true })), { text, small: 0.6 }], w: 2, h: 2.5, big: 0.5, margin: 0.2, off: 0.1, ...more }), prop = (name, more) => ({ name: `place-${name}`, ...more }), banner = (of, head, ink = '#f3e4bd') => ({ make: 'banner', w: 2.5, h: 4.4, of, says: { sign: head.map((t) => ({ text: t, head: true })), bare: true, ink, w: 2.2, h: 2.8, big: 0.62 } });
 // What hangs on the walls: [from which step on, what]. The first one has the best place.
 export const WALLS = {
   class: [[7, poster(['ART', 'FAIR'], 'tables free', { paper: '#f2c96a' })], [8, prop('rosette')]],
