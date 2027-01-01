@@ -6,8 +6,8 @@ const make = sized(2.4), one = (name, f) => make(`tool-${name}`, f, { hung: true
 // The peel. BLADE: how far a slab may lie on it, to each side and to the front and back, and how thick it is. NECK: where its handle begins, and END where that ends: the blade goes under a slab, the neck comes up right in front of it.
 export const BLADE = { x: 1.34, z: 0.46, thick: 0.03 }, NECK = [[0, -0.01, 0.56], [0, 0.15, 0.59], [-0.01, 0.31, 0.72], [-0.1, 0.39, 1.2]], END = [-2, 1.3, 9.6];
 // The tweezers: their tips are at the middle of everything, and bent, so that they get at something from above. JOINT: where the two legs are one. CLOSED: how far the middle of each tip is from the other's when they touch.
-export const JOINT = [0, 2.3, 7.4], CLOSED = 0.012, TAIL = [0, 2.95, 9.8];
-const LEG = [[0, 0, 0, 0.01], [0.006, 0.14, 0.012, 0.014], [0.016, 0.36, 0.07, 0.02], [0.032, 0.6, 0.32, 0.028], [0.062, 0.84, 1.05, 0.036], [0.1, 1.28, 3, 0.046], [0.085, 1.86, 5.4, 0.054], [0.03, 2.22, 7, 0.058], [0, 2.3, 7.4, 0.064]];
+export const JOINT = [0, 2.3, 7.4], CLOSED = 0.016, TAIL = [0, 2.95, 9.8];
+const LEG = [[0, 0, 0, 0.016], [0.006, 0.14, 0.012, 0.018], [0.016, 0.36, 0.07, 0.02], [0.032, 0.6, 0.32, 0.028], [0.062, 0.84, 1.05, 0.036], [0.1, 1.28, 3, 0.046], [0.085, 1.86, 5.4, 0.054], [0.03, 2.22, 7, 0.058], [0, 2.3, 7.4, 0.064]];
 
 export default [
   one('peel', (F) => {
