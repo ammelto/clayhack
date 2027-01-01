@@ -1,7 +1,7 @@
 // The lump of clay that turns into a pot while the title is being made (src/ui/kneading.js).
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DONE, potAt, shapeAt } from '../src/ui/kneading.js';
+import { DONE, potAt, shapeAt, turnAt } from '../src/ui/kneading.js';
 
 describe('the pot', () => {
   it('begins as the lump that the page itself has, so that nothing jumps', () => { expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toContain(`<g id="pot">${potAt(0, 0)}</g>`); });
@@ -18,14 +18,20 @@ describe('the pot', () => {
 describe('on the page', () => {
   let all, body, k; const shown = () => body.kneading ?? null;
   beforeEach(async () => {
-    vi.useFakeTimers(); body = { kneading: 'on', screen: 'title' }; all = Object.fromEntries(['kneading', 'pot', 'kneadingNote'].map((id) => [id, { dataset: {}, innerHTML: '', textContent: '', had: {}, setAttribute(n, v) { this.had[n] = v; } }]));
+    vi.useFakeTimers(); body = { kneading: 'on', screen: 'title' }; all = Object.fromEntries(['kneading', 'pot', 'turns', 'kneadingNote'].map((id) => [id, { dataset: {}, ran: [], animate(frames, how) { const a = { frames, how, pause: vi.fn(), cancel: vi.fn() }; this.ran.push(a); return a; }, innerHTML: '', textContent: '', had: {}, setAttribute(n, v) { this.had[n] = v; } }]));
     vi.stubGlobal('document', { getElementById: (id) => all[id] ?? null, body: { dataset: body } }); vi.resetModules(); k = await import('../src/ui/kneading.js');
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   it('goes as far as the title has got, and never back', () => { k.to(0.5); vi.advanceTimersByTime(5000); const half = all.pot.innerHTML; expect(all.kneading.had['aria-valuenow']).toBe(50); k.to(0.2); expect(all.kneading.had['aria-valuenow']).toBe(50); expect(half).not.toBe(''); expect(shown()).toBe('on'); });
-  it('is finished before it is lifted, and only then is the title free', async () => { let free = false; k.done().then(() => { free = true; }); vi.advanceTimersByTime(200); expect(shown()).toBe('on'); vi.advanceTimersByTime(200); expect(shown()).toBe('leaves'); await Promise.resolve(); expect(free).toBe(false); await vi.advanceTimersByTimeAsync(600); expect([shown(), free]).toEqual([null, true]); });
-  it('takes less than a second for that', async () => { const go = k.done(); await vi.advanceTimersByTimeAsync(999); await go; expect(shown()).toBe(null); });
-  it('comes back when something has to be made again', async () => { const go = k.done(); await vi.advanceTimersByTimeAsync(2000); await go; await k.done(); k.again(); expect(shown()).toBe('on'); expect(all.pot.innerHTML).toBe(potAt(0, 0)); });
+  it('is finished before it is lifted, and only then is the title free', async () => { let free = false; vi.advanceTimersByTime(2000); k.done().then(() => { free = true; }); vi.advanceTimersByTime(200); expect(shown()).toBe('on'); vi.advanceTimersByTime(200); expect(shown()).toBe('leaves'); expect(all.pot.innerHTML).toBe(turnAt(DONE)); await Promise.resolve(); expect(free).toBe(false); await vi.advanceTimersByTimeAsync(600); expect([shown(), free]).toEqual([null, true]); });
+  it('has the wheel turned by the browser, which goes on while the page is busy', () => {
+    const [{ frames, how }] = all.turns.ran; expect(how.iterations).toBe(Infinity); expect([frames[0].offset, frames.at(-1).offset]).toEqual([0, 1]); frames.slice(1).forEach((f, i) => expect(f.offset).toBeGreaterThan(frames[i].offset));
+    expect(new Set(frames.map((f) => f.transform)).size).toBe(12); const turn = all.pot.innerHTML; expect(turn.match(/<g transform/g)).toHaveLength(12); expect(new Set(turn.match(/clipPath id="\w+"/g)).size).toBe(12);
+    vi.advanceTimersByTime(3000); expect(all.pot.innerHTML).toBe(turn); k.to(0.5); vi.advanceTimersByTime(200); expect(all.pot.innerHTML).not.toBe(turn);      // and it is drawn again only when it has changed
+  });
+  it('takes less than a second for that', async () => { vi.advanceTimersByTime(2000); const go = k.done(); await vi.advanceTimersByTimeAsync(999); await go; expect(shown()).toBe(null); });
+  it('does not keep anybody who has hardly waited: the lump is taken away as it is', async () => { vi.advanceTimersByTime(500); const go = k.done(); expect(shown()).toBe('leaves'); await vi.advanceTimersByTimeAsync(450); await go; expect(shown()).toBe(null); });
+  it('comes back when something has to be made again', async () => { const go = k.done(); await vi.advanceTimersByTimeAsync(2000); await go; await k.done(); k.again(); expect(shown()).toBe('on'); expect(all.pot.innerHTML).toBe(turnAt(0)); });
   it('stands still for whoever wants less motion, but still shows how far it is', async () => { vi.stubGlobal('matchMedia', () => ({ matches: true })); vi.clearAllTimers(); vi.resetModules(); k = await import('../src/ui/kneading.js'); k.to(0.5); const half = all.pot.innerHTML; expect(half).toBe(potAt(DONE / 2, 0)); vi.advanceTimersByTime(3000); expect(all.pot.innerHTML).toBe(half); await k.done(); expect(shown()).toBe(null); });
   it('says so when the game cannot be fetched', () => { k.fail(); expect(all.kneadingNote.textContent).toMatch(/reload/); });
 });
