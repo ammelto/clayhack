@@ -20,7 +20,7 @@ export function plinthOf(wide, deep) {
   const k = Math.max(REAL, Math.hypot(wide, deep) / 2 / TABLE), w = wide / k, d = deep / k, tw = w + 2 * MARGIN, td = d + 2 * MARGIN, x1 = Math.max(tw / 2 + SIDE, LEAST / 2), x0 = -x1, z0 = -td / 2 - BEHIND, z1 = td / 2 + BEFORE, things = [], put = (o, wall) => things.push({ y: 0, turn: 0, size: 1, walls: wall ? [wall] : [], ...o });
   put({ make: 'tables', x: 0, z: 0, w: tw, d: td }); put({ make: 'board', x: 0, y: BENCH, z: 0, w: w + 0.9, d: d + 0.9 });
   // At the back: the kiln, what has been made, and a table somebody has just got up from.
-  put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); rack(things, 'back', x0 + 15.4, z0 + 1.6, 0, WORKS); put({ name: 'class-clock', x: x0 + 23, y: 13, z: z0, size: 1.4 }, 'back');
+  put({ name: 'shop-kiln', x: x0 + 5.6, z: z0 + 4.6, turn: 0.3 }, 'back'); rack(things, 'back', x0 + 15.4, z0 + 1.6, 0, WORKS); put({ name: 'class-clock', x: x0 + 22, y: 13, z: z0, size: 1.4 }, 'back');
   const cx = x1 - 9.4, cz = z0 + 7.6; put({ make: 'table', x: cx, z: cz, w: 13.8, d: 4.6 }, 'back'); for (const [what, dx, dz, turn, size, raw] of LEFT) put({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn, size, raw: !!raw }, 'back');
   for (const [dx, dz, turn] of [[-4.2, 1.7, 0.5], [2.4, 2.2, 1.9]]) put({ name: 'shop-stool', x: cx + dx, z: cz - 2.3 - dz, turn, size: PUSHED }, 'back'); const by = { x: cx - 8.6, z: cz + 0.7, turn: 0.5 }; put({ name: 'shop-stool', size: PUSHED, ...by }, 'back'); put({ name: 'class-cardigan', y: 2.28 * PUSHED, ...by }, 'back');
   put({ name: 'shop-window', x: cx, y: 11.4, z: z0, size: 1.35 }, 'back');

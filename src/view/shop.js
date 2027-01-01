@@ -10,7 +10,7 @@ import { REAL } from './size.js';
 import { DESK } from './table.js';
 import { SIZE, SQUARE, flat } from './tablet.js';
 
-const BEHIND = 4.2, ROOM = 29, BEFORE = 13, LEAST = 32, OVER = 14, DUSK = 12, STOREY = 15, SCHOOL = 7.6, DEEP = 4.6;      // from the tower to the back wall, on the right of it, and from the table to the front wall. LEAST: the lowest the walls are, and OVER how far they go past the tower, where they are lost in the dark for the last DUSK of it. STOREY: from one row of windows to the next. SCHOOL: from the sculptors' table to that of the class, which is DEEP from side to side
+const BEHIND = 4.2, ROOM = 29, BEFORE = 18, LEAST = 32, OVER = 14, DUSK = 12, STOREY = 15, SCHOOL = 7.6, DEEP = 4.6;      // from the tower to the back wall, on the right of it, and from the table to the front wall. LEAST: the lowest the walls are, and OVER how far they go past the tower, where they are lost in the dark for the last DUSK of it. STOREY: from one row of windows to the next. SCHOOL: from the sculptors' table to that of the class, which is DEEP from side to side
 const STAND = { deep: 2.5, board: 1.5 }, LOW = [[['block', -0.86, -0.12, 0.66], ['bucket-glaze', 0.9, 2.4, 0.66]], [['bucket-slip', -0.88, 0.6, 0.66], ['block', 0.88, 0.1, 0.66]]];      // what the tower stands on: how deep it is, and how high its low board. On that, for each column: which, how far from the middle, how it is turned and how big
 const FIGURES = ['kitten', 'gnome leader', 'newt', 'floating eye', 'little dog'];      // trials, not yet fired
 
@@ -33,7 +33,7 @@ export function shopOf(tower, desk) {
   more({ name: 'class-bricks', x: rx - 2, y: boards[0], z: rz }, 'back'); more({ name: 'class-cylinder', x: rx + 1.4, y: boards[0], z: rz }, 'back'); more({ name: 'class-cylinder', x: rx + 3, y: boards[0], z: rz, turn: 1, size: 0.8 }, 'back'); more({ name: 'class-whoops', x: rx, y: boards[1], z: rz }, 'back');
   RACKED.forEach((name, i) => more({ creature: name, x: rx + (i - 1.5) * 1.95, y: boards[2], z: rz, turn: 0.2 - i * 0.12, size: 1.4 }, 'back')); more({ sign: [{ text: 'WHOOPS SHELF', head: true }], w: 3.4, h: 0.8, x: rx, y: boards[1] - 0.45, z: rz + 1.42, tilt: 0.03 }, 'back'); more({ sign: [{ text: 'LEAVE TO DRY', head: true }], w: 3.4, h: 0.8, x: rx - 0.4, y: boards[2] - 0.45, z: rz + 1.42, tilt: -0.03 }, 'back');
   // The table of the class, as they left it.
-  const cx = d1 + SCHOOL + DEEP / 2, cz = work.z + 2.2; more({ make: 'table', x: cx, y: 0, z: cz, turn: L, w: LONG, d: DEEP }); for (const [what, dx, dz, turn, size] of LEFT) more({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn: turn - L, size });
+  const cx = d1 + SCHOOL + DEEP / 2, cz = work.z + 5; more({ make: 'table', x: cx, y: 0, z: cz, turn: L, w: LONG, d: DEEP }); for (const [what, dx, dz, turn, size] of LEFT) more({ ...what, x: cx + dx, y: BENCH, z: cz + dz, turn: turn - L, size });
   STOOLS.forEach(([dx, dz, turn], i) => { const at = { x: cx + DEEP / 2 + dx, z: cz + dz, turn }; more({ name: 'shop-stool', y: 0, size: PUSHED, ...at }); if (i === 1) more({ name: 'class-cardigan', y: 2.28 * PUSHED, ...at }); });
   // The wheel, where whoever sits at it has the light from the window, and stools at it and at the table.
   put('wheel', x1 - 6, 0, work.z + 2.6, -0.5, 1.15); put('stool', x1 - 7.8, 0, work.z + 6.3, 0.5, 1.05); more({ name: 'shop-stool', x: d0 + 3.4, y: 0, z: d3 + 1.9, turn: 1.3, size: 1.05, seat: true }); put('bucket-slip', x1 - 1.6, 0, work.z + 5.4, 2, 0.8, 'right');
