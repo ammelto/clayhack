@@ -69,6 +69,9 @@ describe('the death of the hero', () => {
   it('is over when they rise, and one that comes meanwhile waits for that', () => {
     const { actors, run, told } = start(); run(40); actors.rise(); run(3); actors.slump(() => told.push('again')); run(3); expect(actors.death.down).toBe(false); run(50); expect(told.at(-1)).toBe('again'); actors.rise(); run(20); expect(actors.death).toBe(null);
   });
+  it('does not wait for the clay to settle after the last step, and begins from a body at rest', () => {
+    const s = scene(), told = []; s.actors.play([enter]); s.run(14); s.actors.play([[{ do: 'move', key: HERO, who: { ...me, x: 5 }, from: { x: 4, y: 4 }, to: { x: 5, y: 4 } }]]); s.run(1); s.actors.slump(() => {}, () => told.push('begins')); const a = s.actors.all.get(HERO); let n = 0; while (!told.length && n < 20) { s.run(1); n++; } expect(n).toBeLessThanOrEqual(4); expect(a.group.position.x).toBe(5); expect(a.acts).toEqual([]); expect(a.limber?.on).toBeFalsy(); s.run(3); expect(a.limber?.on).toBeFalsy();
+  });
   it('gives the figure back as it was sculpted', () => { const { actors, run } = start(), a = actors.all.get(HERO); let m = null; a.me.traverse((o) => { if (o.isMesh) m ||= o; }); const own = m.geometry; run(40); expect(actors.model()).not.toBe(null); actors.revive(); expect(m.geometry).toBe(own); });
 });
 

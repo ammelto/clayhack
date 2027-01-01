@@ -11,7 +11,7 @@ import { REAL } from './size.js';
 export const TALL = 46 * REAL, DESK = { x0: -48.5, x1: 127.5, z0: EDGE.z0 - 18.2, z1: EDGE.z1 + 43.4 };
 const THICK = 9, LEG = 12, INSET = 6, PLANK = 15;
 // What lies on the table: which, where, how it is turned and how big. All of it is as big as it is next to a hand, so a brush is half as long as a level. The loop tool is the only one where the peel comes in (journey.js).
-export const TOOLS = [['table-loop-tool', 25, 34, 0.12, 8], ['table-water-bowl', 106, 2, 0.6, 12], ['table-brush-jar', -35, 9, 0.4, 11], ['table-rolling-pin', -13.5, 33, 1.45, 12], ['table-lump', 106, 35, -0.3, 12], ['table-cutter', 106, 58, 0.3, 11]];
+export const TOOLS = [['table-loop-tool', 25, 34, 0.12, 8], ['table-water-bowl', 106, 0, 0.6, 11], ['table-brush-jar', -35, 9, 0.4, 11], ['table-rolling-pin', -13.5, 33, 1.45, 12], ['table-lump', 107, 31, -0.2, 11], ['table-cutter', 106, 55.5, 0.15, 11]];
 // On the map somebody has been at work since the last time (tower.js). What changes with each step of that: something else was taken up and put down, or is needed now. null: put away.
 // A step is a room or so that is found, so there are never two of them close together, and nothing changes for whoever only shuts the map and opens it again. It goes by what is known of the level and by nothing else.
 const CHUNK = 80, STEPS = [

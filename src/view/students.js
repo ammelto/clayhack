@@ -13,7 +13,7 @@ import { Shadow } from './shadows.js';
 import { SIZE } from './tablet.js';
 
 // HIGH: how far over the slab the bodies are that throw the shadows. TALL: how high somebody of the usual height is. ASIDE: how far past the edge of the picture they sit, and FLOOR how far in front of the middle of the slab their feet are. SOFT: how much softer a shadow gets for each step from what throws it
-const FPS = 12, HIGH = 3.2, TALL = 8.5, ASIDE = 0.58, FLOOR = 5.6, SOFT = 0.012, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
+const FPS = 12, HIGH = 4.2, TALL = 17, ASIDE = 5, FLOOR = 10.3, SOFT = 0.012, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
 // The two: [who of the class, on which side of the slab, what they work with]. The other one has only their fingers.
 export const PAIR = [[2, -1, 'tool'], [3, 1, null]];
 

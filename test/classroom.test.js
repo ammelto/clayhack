@@ -53,7 +53,7 @@ describe('the clay class', () => {
 
 describe('those who take the class', () => {
   it('are never seen anywhere: there is no model of them', async () => {
-    const { shopOf } = await import('../src/view/shop.js'), { plinthOf } = await import('../src/view/plinth.js'), shop = shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: -10, boards: [0, 0] }, new THREE.Vector3()); for (const t of [...room.things, ...shop.things, ...plinthOf(40, 40).room.things]) expect(t.name || '').not.toMatch(/^student/); expect(propNamed('student-0')).toBeFalsy();
+    const { shopOf } = await import('../src/view/shop.js'), { plinthOf } = await import('../src/view/plinth.js'), shop = shopOf({ x0: -5, x1: 5, y0: 0, y1: 0, z0: -10, z1: -7.6, stands: [0, 0] }, new THREE.Vector3()); for (const t of [...room.things, ...shop.things, ...plinthOf(40, 40).room.things]) expect(t.name || '').not.toMatch(/^student/); expect(propNamed('student-0')).toBeFalsy();
     for (const [where, things] of [['title', room.things], ['workshop', shop.things], ['sculpture', plinthOf(40, 40).room.things]]) for (const left of ['shop-stool', 'class-cardigan', 'class-mug', 'class-specs', 'class-sketch']) expect(things.some((t) => t.name === left), `${left} in the ${where}`).toBe(true);
   });
   // t: seconds. Everything there is to know about the shadows for two rounds of them.
