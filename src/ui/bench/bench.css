@@ -2,7 +2,7 @@
 #kit { position: absolute; pointer-events: none; transition: opacity .25s; } #kit[hidden], body:not([data-screen=play]) #kit { display: none; }
 #kit button { position: absolute; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; font-size: 0; color: transparent; pointer-events: auto; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } #kit button > :not(.hot) { display: none; } #kit button[hidden] { display: none; } #kit .hot { position: absolute; right: 2px; top: 2px; margin: 0; font-size: 11px; color: var(--ink); }
 .benchview { position: absolute; max-width: none; height: auto; pointer-events: none; filter: drop-shadow(0 5px 6px rgb(12 6 18 / .5)); }
-body :is(#tools, #corner, #quick) { display: none !important; } #game:has(.bag:not(.lies), .towerbox) :is(#kit, #words) { visibility: hidden; }
+body :is(#tools, #corner, #quick) { display: none !important; } #game:has(.bag:is(.box, .counter, .pouch), .towerbox) :is(#kit, #words) { visibility: hidden; }
 /* There is no card: it is still there to be read aloud, and for the panels to keep clear of. On a phone a touch on a lump brings it back. */
 #hud#hud:not(.open) { left: auto; right: 0; top: auto; bottom: 0; width: var(--bench-w, 0px); max-width: none; height: var(--bench-h, 0px); padding: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 @media (pointer: coarse) { #hud#hud:not(.open) { top: 0; bottom: auto; height: 0; } }
