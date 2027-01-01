@@ -42,13 +42,11 @@ describe('the bag that lies open', () => {
 });
 
 describe('the picture of the bag', () => {
-  // A chest is put away after each turn, open or not, and the picture of the bag used to stand still from then on.
   const stops = async (home) => {
     globalThis.matchMedia ??= () => ({ matches: false }); const { Bag } = await import('../src/ui/bag.js'), { Box } = await import('../src/ui/box.js'); let n = 0; const dock = {}, bag = Object.create(Bag.prototype, { satchel: { value: { open: true } }, dock: { value: dock }, view: { value: { canvas: { parentNode: home ? dock : {} }, stop: () => n++ } } }); Box.prototype.stop.call({ bag }); return n;
   };
   it('goes on when a chest is put away that had not borrowed it', async () => { expect(await stops(true)).toBe(0); });
   it('stops when the chest had it', async () => { expect(await stops(false)).toBe(1); });
-  // The bar finds its place only after the window has changed, and the bag stood where the bar had been.
   it('is laid out anew when there is other room above the bar, and not each time somebody looks', async () => {
     const { Bag } = await import('../src/ui/bag.js'), room = { wide: 1180, high: 660 }; let n = 0; const bag = Object.create(Bag.prototype, { home: { value: true }, carry: { value: { room } }, draw: { value() { n++; this.within = JSON.stringify(room); } } });
     bag.settle(); bag.settle(); expect(n).toBe(1); room.high = 640; bag.settle(); expect(n).toBe(2); bag.held = true; room.high = 600; bag.settle(); expect(n).toBe(2);

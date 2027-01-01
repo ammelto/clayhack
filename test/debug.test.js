@@ -1,4 +1,4 @@
-// Debug mode (debug/README.md): what it can do, and that nothing of it is in the game that ships.
+// Debug mode (agents 13.03): what it can do, and that nothing of it is in the game that ships.
 // The engine of a debug build is made here and not kept in git. Where it has not been built (npm run debug), what needs it is skipped; the rest always runs.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';

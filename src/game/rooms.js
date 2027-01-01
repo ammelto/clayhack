@@ -1,6 +1,4 @@
-// What the rooms of a level are called, as far as the hero knows: what NetHack says on the way into one ("Welcome to Asidonhopo's general store!"), a shopkeeper
-// seen among the wares or a priest by the altar, and the stairs. The map has a flag in each of them (view/flags.js). It never says more than the player has been told or shown. No page and
-// no three.js here.
+// What the rooms of a level are called, as far as the hero knows. No page and no three.js. See agents 23.02.
 import { COLS } from '../protocol.js';
 import { roomTrims } from '../view/rooms.js';
 

@@ -131,7 +131,7 @@ describe('what was kept before there was any of this', () => {
     const old = OLD(), b = browser(old), s = await fresh(); const first = s.ask(), [game1, keep, place] = await s.all(); expect(await first).toBe(VETERAN); expect(placeFrom(keep, place)).toEqual(begun(true)); expect(placeFrom({}, null)).toEqual(begun()); expect(placeFrom(keep, at(4))).toEqual(at(4)); expect(game1).toEqual(old.game); expect(keep).toEqual(old.keep); expect(readScores(keep['/record'])).toMatchObject([{ name: 'Zed', points: 1204 }]); expect(place).toBeNull();
     // A game ends: the place moves on, and touches nothing else.
     const now = await s.movePlace((was) => grown(was || begun(true), game({ floors: 6 }))); expect(now.step).toBe(VETERAN + (NEEDS[VETERAN - 1] <= 40 ? 1 : 0)); expect(b.files.get('game')).toEqual(old.game); expect(b.files.get('keep')).toEqual(old.keep); expect(await s.all()).toEqual([old.game, old.keep, now]);
-    // The same database as ever, or a page from before could not open it any more.
+    // Never another version of the database: see agents 11.04.
     expect(new Set(b.opened.map(String))).toEqual(new Set(['clayhack,1'])); expect(b.files.size).toBe(3);
   });
   it('and the place outlives what a new game and its end do to the rest', async () => {

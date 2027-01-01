@@ -319,7 +319,7 @@ const fingers = new Fingers({
   look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(actors.ways.square(e.clientX, e.clientY) || touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
 });
 const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind !== 'command' || dialogs.open) return; if (k === LOOT) session.answer(pile.reach()); else press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
-// Safari takes a finger that comes in from the side of the screen for one that wants to go back to the last page. On the dungeon, the map and the rack it does not.
+// Or Safari would go back a page.
 document.addEventListener('touchstart', (e) => { const { clientX: x } = e.changedTouches[0]; if (e.cancelable && (x < 28 || x > innerWidth - 28 || e.touches.length > 1) && !e.target.closest('button, input, a, .card, dialog') && e.target.closest('#view, .floors, #cast')) e.preventDefault(); }, { passive: false });
 // What is under the thumb follows where the hero stands.
 const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || (playing?.lessons && inTutorial()) || session?.ask?.kind !== 'command' || !!dialogs.open; };
