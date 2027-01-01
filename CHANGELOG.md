@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.95 (2027-01-01)
+
+- **Questions:** On a phone the heart and star are smaller and in the left corner, the bag and kit in the right, and the middle of the screen is clear.
+
 ## 1.12.85 (2027-01-01)
 
 - **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.
