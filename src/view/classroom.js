@@ -3,7 +3,7 @@
 // Nobody of the class is ever seen. It is early in the morning, and they are just coming in: their shadows are on the wall (arrivals.js). What rooms and racks are built of is in room.js.
 // Sizes are those of the title, where a hero is 1.4 high and a matchstick 0.4 thick. The top of the bench is at y = 0, and the middle of the rack at x = 0. The class itself (roundOf) is in the sizes of the workshop, where a table is 4.6 high.
 import { ROLES } from '../game/roles.js';
-import { PRIDE, WHOOPS, roomOf } from './desk.js';
+import { WHOOPS, roomOf } from './desk.js';
 import { bigOf } from './size.js';
 import { specOf } from './specs.js';
 import { prideWith, shelfWith } from './whoops.js';
@@ -64,5 +64,5 @@ export function classOf(rack = RACK) {
 }
 // The class round it, in the sizes of the workshop: painted blocks, with the whoops shelf, a clock and a window. Most of the wall behind the rack is bare, for the shadows of whoever comes in.
 export const roundOf = (pieces = []) => roomOf(6, { make: 'table' }, { x0: -12.5, x1: 12.5 }, (put) => {
-  shelfWith(put, pieces, { ...WHOOPS, neat: true }); prideWith(put, pieces, { ...PRIDE, neat: true }); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 6.6, z: 0, size: 0.85 }, 'back');
+  shelfWith(put, pieces, { ...WHOOPS, neat: true }); prideWith(put, pieces, 6); put({ name: 'class-clock', x: -0.7, y: 6.1, z: 0, size: 1.1 }, 'back'); put({ name: 'shop-window', x: -6.4, y: 6.6, z: 0, size: 0.85 }, 'back');
 });

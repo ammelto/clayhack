@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { clay } from 'claymation/kit';
 import { bisque, dip } from '../src/view/sculpture/glaze.js';
+import { WHOOPS } from '../src/view/desk.js';
 import { HERO, MINI } from '../src/view/size.js';
-import { LOST, SHELF, TABLE, WON, placed, prideWith, shelfWith, shownOf } from '../src/view/whoops.js';
+import { LOST, SHELF, WON, placed, prideAt, prideWith, shelfWith, shownOf } from '../src/view/whoops.js';
 import { dice } from './dungeon.js';
 
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
@@ -12,7 +13,7 @@ const piece = (id, size, fate = 'burst') => ({ id, who: 'wizard', fate, size });
 const box = (o) => new THREE.Box3(new THREE.Vector3(o.x - (o.turn ? o.piece.size[2] : o.piece.size[0]) / 2, SHELF.boards[o.board], o.z - (o.turn ? o.piece.size[0] : o.piece.size[2]) / 2), new THREE.Vector3(o.x + (o.turn ? o.piece.size[2] : o.piece.size[0]) / 2, SHELF.boards[o.board] + o.piece.size[1], o.z + (o.turn ? o.piece.size[0] : o.piece.size[2]) / 2));
 
 describe('the whoops shelf', () => {
-  it('has the newest few that were lost, and the table those who got out, and nothing that there is no piece of', () => {
+  it('has the newest few that were lost, and apart from it those who got out, and nothing that there is no piece of', () => {
     const list = Array.from({ length: 20 }, (_, i) => piece(`${i}`, [1, 0.3, 1], i % 4 ? 'burst' : 'glazed')); delete list[19].size; const { lost, won } = shownOf(list); expect(lost.map((p) => p.id)).toEqual(['18', '17', '15', '14', '13', '11']); expect(won.map((p) => p.id)).toEqual(['16', '12']); expect([lost.length, won.length]).toEqual([LOST, WON]); expect(shownOf()).toEqual({ lost: [], won: [] });
   });
   it('has room for them, whatever their sizes: each on a board, with its middle over it, none in another or in the board above', () => {
@@ -21,7 +22,12 @@ describe('the whoops shelf', () => {
       for (const [b, o] of all) { expect(Math.abs(o.x)).toBeLessThan(SHELF.w / 2); expect(o.z).toBeLessThan(SHELF.d); expect(b.min.z).toBeGreaterThan(0); const up = SHELF.boards[o.board + 1]; if (up) expect(b.max.y).toBeLessThan(up - 0.44); for (const [c, q] of all) if (o !== q) expect(b.intersectsBox(c)).toBe(false); }
     }
   });
-  it('gives a massive one all of the table, and the table is as wide as it has to be, and under its middle', () => { const things = []; prideWith((o) => things.push(o), [piece('a', [2, 0.4, 1.5], 'glazed'), piece('b', [7.9, 0.7, 4.4], 'glazed')], { x: 0, z: 0 }); const [table, ...rest] = things; expect(rest.map((t) => t.kept)).toEqual(['b']); expect(table.w).toBeGreaterThan(7.9); expect(table.d / 2 + table.z).toBeGreaterThan(rest[0].z); things.length = 0; prideWith((o) => things.push(o), [], { x: 0, z: 0 }); expect(things).toEqual([]); expect(TABLE.w).toBeLessThan(8); });
+  it('has whoever got out somewhere else at each step, away from the shelf, and on something as large as it has to be', () => {
+    const sizes = [[1.3, 0.3, 1.7], [4.6, 0.65, 2.5], [7.9, 0.7, 4.4]], seen = new Set(); for (const step of [1, 2, 3, 4, 5, 6]) for (const size of sizes) {
+      const things = []; prideWith((o) => things.push(o), [piece('a', [2, 0.4, 1.5], 'glazed'), piece('b', size, 'glazed')], step); const [on, me] = things, s = prideAt(step, [piece('b', size, 'glazed')]); expect(me.kept).toBe('b'); expect(on.w).toBeGreaterThan(size[me.turn ? 2 : 0]); expect(on.d).toBeGreaterThan(Math.min(3.6, size[me.turn ? 0 : 2])); expect(Math.abs(me.x - on.x)).toBeLessThan(on.w / 2); expect(me.z).toBeGreaterThanOrEqual(on.z); expect(me.z).toBeLessThan(on.z + on.d / 2); expect(me.z - size[me.turn ? 0 : 2] / 2).toBeGreaterThan(0.3); expect(on.x + on.w / 2).toBeLessThan(WHOOPS.x - SHELF.w / 2 - 0.3); expect(s.y).toBe(me.y); if (size === sizes[0]) seen.add([on.make, s.x, s.y].join());
+    }
+    expect(seen.size).toBe(6); const none = []; prideWith((o) => none.push(o), [piece('a', [1, 1, 1])], 3); expect(none).toEqual([]); expect(prideAt(3, [])).toBe(null); expect(prideAt(17, [piece('b', sizes[0], 'glazed')])).toEqual(prideAt(6, [piece('b', sizes[0], 'glazed')]));
+  });
   it('has pots on the boards that no piece is on yet', () => { const count = (pieces) => { const things = []; shelfWith((o) => things.push(o), pieces, { x: 0, z: 0 }); return things.filter((t) => t.name).length; }; expect(count([])).toBeGreaterThan(5); expect(count([piece('a', [1, 0.3, 1])])).toBeLessThan(count([])); });
 });
 

@@ -14,13 +14,13 @@ import { KilnFace } from './kiln.js';
 import { Room } from './room.js';
 import { STILL, narrowOf } from './arrivals.js';
 import { RACK, classOf, lettersOf, petAt, seatOf } from './classroom.js';
-import { BY, K, PRIDE, SPOT, WHOOPS } from './desk.js';
+import { BY, K, SPOT, WHOOPS } from './desk.js';
 import { daylight, paned } from './daylight.js';
 import { plaque, wipe } from './plaque.js';
 import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
-import { SHELF, TABLE, shownOf } from './whoops.js';
+import { SHELF, prideAt, shownOf } from './whoops.js';
 import { CLASS, placeAt } from './shed.js';
 import { piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
@@ -38,6 +38,8 @@ const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
 
 const ROUND_THE = new Set(['kiln', 'shelf', 'pride']);      // what there is to go to in the workshop itself: the settings, and the finished pieces (whoops.js)
+// All of a finished piece that stands for itself, with what is over it: the steeper the less of that there is.
+const prideView = ({ x, y, d, w, up }) => ({ x, y: y + up / 4, z: 0, d: d / 2 + 0.3, w: w + 1, h: 2.4 + up, yaw: -0.12, tilt: up > 1 ? 0.4 : 0.55 });
 const wants = (seat) => (seat === null || ROUND_THE.has(seat) ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
@@ -85,7 +87,7 @@ export class TitleSet {
   }
   // The side of the kiln, with all of its switches. From the rack the camera goes over to it. From anywhere else, as from a dungeon, it is simply there.
   kiln() { const cold = !this.on; this.open(); if (this.seat !== 'kiln') this.go('kiln', cold); return cold; }
-  // The shelf with the finished pieces, or the table of those who got out. Whether there is one to go to, and what of the two is at this place on the page, if nothing stands before it.
+  // The shelf with the finished pieces, or the place of those who got out. Whether there is one to go to, and what of the two is at this place on the page, if nothing stands before it.
   has(what) { return what === 'shelf' || (what === 'pride' && shownOf(this.made).won.length > 0); }
   visit(what) { if (!this.on || this.veiled || this.fixed || !this.has(what)) return false; if (this.seat !== what) this.go(what); return true; }
   goesTo(x, y) {
@@ -118,8 +120,8 @@ export class TitleSet {
   view(n) {
     const a = this.stage.camera.aspect, { rack } = this.where(a), tall = !!rack.tall, shed = !!rack.shed, five = rack.boards.length > 4, { boards, cast } = rack;
     if (n === 'kiln') { const { x, y, z, w, h } = this.face.frame, small = Math.min(innerWidth, innerHeight) < 560; return { x, y: y + (small ? 0 : 0.25), z, yaw: -0.13, tilt: 0.045, lens: LENS, far: Math.max(h / (2 * LENS * (small ? 0.88 : 0.68)), w / (2 * LENS * a * (small ? 0.93 : 0.6))) }; }
-    // The finished pieces, looked at a little from the side and from above, from so far off that all of the shelf is in the picture, or all of the table.
-    if (n === 'shelf' || n === 'pride') { const low = n === 'shelf', at = low ? { ...WHOOPS, y: 5.1, d: 1.2, w: SHELF.w + 1, h: 5.6, yaw: 0.3, tilt: 0.2 } : { ...PRIDE, y: 4.7, d: TABLE.d / 2, w: Math.max(TABLE.w, ...shownOf(this.made).won.map((p) => Math.max(p.size[0], p.size[2]))) + 1.4, h: 4, yaw: -0.12, tilt: 0.62 }; return { x: (at.x - SPOT.x) * K, y: (at.y - SPOT.y) * K, z: (at.z + at.d - SPOT.z) * K, yaw: at.yaw, tilt: at.tilt, lens: LENS, far: K * Math.max(at.h / (2 * LENS), at.w / (2 * LENS * a)) }; }
+    // The finished pieces, looked at a little from the side and from above, from so far off that all of the shelf is in the picture, or all of what the best one is on.
+    if (n === 'shelf' || n === 'pride') { const low = n === 'shelf', at = low ? { ...WHOOPS, y: 5.1, d: 1.2, w: SHELF.w + 1, h: 5.6, yaw: 0.3, tilt: 0.2 } : prideView(prideAt(this.where(a).step, this.made)); return { x: (at.x - SPOT.x) * K, y: (at.y - SPOT.y) * K, z: (at.z + at.d - SPOT.z) * K, yaw: at.yaw, tilt: at.tilt, lens: LENS, far: K * Math.max(at.h / (2 * LENS), at.w / (2 * LENS * a)) }; }
     // The rack, or the boards with the heroes: as big as fits in what the buttons leave free. What is left over goes to what stands on top of the rack first, and then to what is under them.
     if (n === 'cast') return this.fit({ w: tall ? 5.35 : 7.6, lo: boards[cast.at(-1)] - 0.65, hi: boards[cast[0]] + 2.7 }); if (n === null && tall) return this.fit({ w: 5.95, lo: boards[rack.kept] - 0.45, hi: 23.1, up: 1.5, down: 2.2 }); if (n === null && this.small) return this.fit({ w: 8.2, lo: 3.4, hi: five ? 15.4 : 13 });
     // Otherwise there is enough to either side for what is on the bench.

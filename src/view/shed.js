@@ -2,7 +2,7 @@
 // that whoever chooses one finds them in the same places, and the camera goes the same ways (title.js). What is different is what it is made of, and all that is round it. It is poor, but it is warm, and somebody takes care of it.
 // It gets better in steps, 1 to 5, and nobody is told: the room says it. After that comes the class. What the shed is built of is in room.js, and what is in it in models/props/shed.js. This is needed before anything else is there (start.js), so nothing big may be imported here.
 import { RACK, TALL, besideThem, castOn, classOf, house, rackFor, roundOf, sculptsOf, standOf } from './classroom.js';
-import { BY, PRIDE, WHOOPS, roomOf } from './desk.js';
+import { BY, WHOOPS, roomOf } from './desk.js';
 import { prideWith, shelfWith } from './whoops.js';
 
 export const CLASS = 6;      // the step at which one goes to the class
@@ -23,12 +23,12 @@ export function shedOf(step, rack) { const things = [], on = (o, y) => things.pu
 // pieces: what the player has made so far (game/venue.js), which is on the shelf at the back.
 // 1: where it drips there is a pail. 2: the roof is mended, and where the pail was the clay stays dry. 3: a bench, a shade for the bulb, and a glaze. 4: a window. 5: a sign.
 export const shackRound = (step, tall = false, pieces = []) => roomOf(step, step < 3 ? { make: 'trestle', top: 'worn' } : { make: 'bench', boards: [1.15, 4.6], top: 'worn' }, { built: 'planks', gaps: GAPS[step - 1], leaks: DROPS.map((l) => [...l, step < 2 ? 1 : 0]) }, (put) => {
-  put({ make: 'bulb', x: tall ? -0.6 : 0.5, y: tall ? 6.5 : 6.2, z: 2.6, shade: step > 2 }); put({ name: 'shed-key', x: -4.6, y: 7.1, z: 0, size: 0.95 }, 'back');
-  shelfWith(put, pieces, WHOOPS); prideWith(put, pieces, PRIDE);
+  put({ make: 'bulb', x: tall ? -0.6 : 0.5, y: tall ? 6.5 : 6.2, z: 2.6, shade: step > 2 }); put({ name: 'shed-key', x: -5.1, y: 7.1, z: 0, size: 0.95 }, 'back');
+  shelfWith(put, pieces, WHOOPS); prideWith(put, pieces, step);
   const F = { x: 1.6, y: 5.85, size: 0.8 }; put({ name: `shed-flyer-${Math.min(step, 5)}`, x: F.x, y: F.y, z: 0.02, size: F.size }, 'back'); put({ sign: [{ text: 'CLAY', head: true }, { text: 'CLASS', head: true }, { text: 'all welcome' }], bare: true, x: F.x, y: F.y + 0.1, z: 0.16, w: 1.2, h: 1.2, big: 0.4 }, 'back');
   const [, [x, z]] = DROPS; put({ make: 'crate', x, z, w: 2.4, d: 2.4, high: 4 }); if (step < 2) { put({ name: 'shed-pail', x, y: 4, z, turn: 0.3, size: 0.95 }); }
-  else { put({ name: 'shed-patch', x: -6.6, y: 7.6, z: 0 }, 'back'); put({ name: 'shop-bags', x: x + 0.1, y: 4, z: z - 0.4, turn: 0.05, size: 0.42 }); if (step > 2) put({ name: 'shop-bucket-glaze', x: x - 0.5, y: 4, z: z + 0.6, turn: 0.5, size: 0.42 }); }
-  if (step > 3) put({ name: 'shop-window', x: -1.6, y: 7.5, z: 0, size: 0.85 }, 'back'); if (step > 4) { const [sx, sy, k] = [3.7, 7.75, 0.8]; put({ name: 'shed-sign', x: sx, y: sy, z: 0, size: k }, 'back'); put({ sign: [{ text: 'POTTERY', head: true }], bare: true, ink: '#f3e4bd', x: sx, y: sy, z: 0.28 * k, w: 4.5 * k, h: 1.3 * k, big: 1.25 * k }, 'back'); }
+  else { put({ name: 'shed-patch', x: -7.1, y: 9.2, z: 0 }, 'back'); put({ name: 'shop-bags', x: x + 0.1, y: 4, z: z - 0.4, turn: 0.05, size: 0.42 }); if (step > 2) put({ name: 'shop-bucket-glaze', x: x - 0.5, y: 4, z: z + 0.6, turn: 0.5, size: 0.42 }); }
+  if (step > 3) put({ name: 'shop-window', x: -2.8, y: 7.6, z: 0, size: 0.85 }, 'back'); if (step > 4) { const [sx, sy, k] = [-7.4, 6.5, 0.8]; put({ name: 'shed-sign', x: sx, y: sy, z: 0, size: k }, 'back'); put({ sign: [{ text: 'POTTERY', head: true }], bare: true, ink: '#f3e4bd', x: sx, y: sy, z: 0.28 * k, w: 4.5 * k, h: 1.3 * k, big: 1.25 * k }, 'back'); }
 });
 
 // Everything about the place at some step, for a picture of this shape, with what has been made so far: { step, rack, light, top, room(), round() }. room: the rack, and round: the workshop. light is only said for the shed: the class has the sun. top: what the bench is like (yonder.js).

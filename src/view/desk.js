@@ -11,7 +11,7 @@ export const KILN = { x: -1.3, y: BENCH, z: 6.1, turn: -L, size: 0.6, shut: [0.4
 const ROOM = { x0: -9.5, x1: 9.5, y0: 0, y1: 21, z0: 0, z1: 17 }, TOP = { x: -0.4, z: 7.6, w: 11, d: 6.8 };      // TOP: the bench itself
 // What lies round the rack: [what, to the right, to the front, turned], and from which step on it is there (shed.js). 6 is the class.
 const ROUND = [['brushes', 1.8, -2.3, 0.4, 1], ['paints', 0.95, -0.8, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.5, -1.1, 0.5, 5]];
-export const WHOOPS = { x: 5.7, z: 0 }, PRIDE = { x: -4.3, z: 0 };      // where at the back the finished pieces are (whoops.js): the shelf to the right of the rack, and the table to the left of it
+export const WHOOPS = { x: 5.7, z: 0 };      // where the shelf with the finished pieces is at the back (whoops.js), to the right of the rack
 // The one thing that lies so near to the rack that it is as sharp as that: a brush. In the sizes of the title.
 export const BY = { name: 'mini-brush', x: 21.6, y: 0.55, z: 13.5, turn: 2.2, size: K };
 
