@@ -7,6 +7,7 @@
 //   other()           the same, for everything else, which can be thrown too. NetHack is asked to list all of it, and `wants` is then that list, for the pouch
 //                     (ui/pouch.js) to show and answer
 import { slotOf } from './pack.js';
+import { clearOf } from './spells.js';
 const WHICH = { quiver: /^What do you want to ready\?/, throw: /^What do you want to throw\?/ }, ASKS = /^What do you want to fire\?/, ALL = '*';      // ALL: NetHack's key for a list of everything, not only of what it thinks best
 
 // "24 +0 arrows (in quiver pouch)" -> "24 +0 arrows". What is said of its price stays.
@@ -73,11 +74,14 @@ export function fit(n, room, most) {
 // edge, and what hangs on it slides along under a finger and goes behind the quiver. Half of a thing shows at the edge, to say that there is more.
 // room.width is up to the edge of the screen, `margin` is what to leave there when everything fits; FINGER is the least a square may be, in pixels.
 export const FINGER = 28;
-export function fitRow(n, room, most, margin = 8) {
+// strict: it may not be higher than the room, even if that leaves no half of a thing at the edge.
+export function fitRow(n, room, most, margin = 8, strict = false) {
   const all = beltShape(Math.max(LEAST, n), 1), best = Math.max(FINGER, Math.min(most, room.height / all.height)), snug = Math.min(best, (room.width - margin) / all.width); if (snug >= FINGER) return { ...all, unit: snug };
-  let unit = 0; for (let k = 2; k < 30; k++) { const u = room.width / (all.left + FIRST + k * LOOP); if (u >= FINGER && Math.abs(u - best) < Math.abs(unit - best)) unit = u; } unit ||= FINGER;
+  const top = strict ? Math.max(FINGER, room.height / all.height) : Infinity; let unit = 0; for (let k = 2; k < 30; k++) { const u = room.width / (all.left + FIRST + k * LOOP); if (u >= FINGER && u <= top && Math.abs(u - best) < Math.abs(unit - best)) unit = u; } unit ||= FINGER;
   const width = room.width / unit, edge = width - all.left; let long = LEAST; while (beltShape(long, 1).strap < edge + 0.3) long++;
   return { ...all, cols: n, long, strap: beltShape(long, 1).strap, middle: (2.6 + edge) / 2, width, unit, slides: true };
 }
+// On an upright phone the row goes below the hero, or else above, as the book does (clearOf). Which of the two does not depend on how much is carried, or it would change sides when the last arrow is gone.
+export function clearRow(n, { tall, width, over, bottom }, most) { const at = clearOf(beltShape(LEAST, 1).height * most, { tall, top: over, bottom }); return { ...fitRow(n, { width, height: at.high }, most, 8, true), over: at.top ?? null }; }
 // How far it slides, in squares, and from where a thing is out of sight behind the quiver.
 export const slideOf = (n, s) => (s.slides ? Math.max(0, FIRST + (n - 1) * LOOP + 0.9 - (s.width - s.left)) : 0), BEHIND = 1.2;

@@ -8,7 +8,7 @@ const at = (here) => { const s = new State(); s.apply({ t: 'cell', x: 3, y: 3, t
 
 describe('prompts', () => {
   it('offer what lies at the hero\'s feet', () => {
-    expect(at({})).toEqual(['s: Search']); expect(at({ thing: item('dagger', 'weapon') })).toEqual([',: Pick up']); expect(at({ thing: item('apple', 'food') })).toContain('e: Eat'); expect(at({ thing: item('chest', 'tool') })[0]).toBe('null: Open');
+    expect(at({})).toEqual(['s: Search']); expect(at({ thing: item('dagger', 'weapon') })).toEqual([',: Pick up']); expect(at({ thing: item('apple', 'food') })).toContain('e: Eat'); expect(at({ thing: item('chest', 'tool') })[0]).toBe('#loot: Open');
     expect(at({ terrain: { sym: 'S_dnstair' } })).toEqual(['>: Go down']); expect(at({ terrain: { sym: 'S_brupladder' } })).toEqual(['<: Go up']); expect(at({ terrain: { sym: 'S_fountain' } })).toEqual(['q: Drink']);
   });
   it('never say what a thing is, since it may not be identified', () => { expect(at({ thing: item('bag of tricks', 'tool') })).toEqual(at({ thing: item('sack', 'tool') })); });

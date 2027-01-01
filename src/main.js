@@ -54,6 +54,7 @@ import { Pointer } from './ui/controls/pointer.js';
 import { Fingers } from './ui/controls/fingers.js';
 import { Thumb } from './ui/controls/thumb.js';
 import { bend, stops, watch } from './game/footing.js';
+import { LOOT } from './ui/prompts.js';
 import { Quick } from './ui/quick.js';
 import { Gamepad } from './ui/controls/gamepad.js';
 import { move, reachable } from './ui/focus.js';
@@ -93,10 +94,12 @@ const belt = new Belt(), panel = new BeltPanel({ dock: $('belt'), belt, shots: (
 const pouch = new Pouch({ belt, view: () => (box.warm() ? box.view : null), room: beltRoom, tossed: () => panel.view?.cheer('else') });
 // Where the book may go: at the right, between the top of the window and the buttons. A list of what the hero carries that is always open is in the way
 // there. Then the book goes beside it, or, where that would hide the hero in the middle of the window, at the left, between the messages and the hero's card.
+let bench = null;      // how far up the bench comes, in a window of that size. On a phone it is out of sight while something is asked, and what is open must not take its place for that
 function clear() {
   const box = (id) => { const e = $(id), r = e.getBoundingClientRect(); return e.hidden || !r.width ? null : r; }, tools = box('kit') || box('tools'), pack = box('pack'), small = innerWidth <= 700, beside = (r) => (r ? innerWidth - r.left + 10 : 0);
   // On a touch screen the hero's card is a strip at the top, and at the bottom are only the corners.
-  if (touch.matches) return { top: Math.max($('hud').classList.contains('open') ? 0 : box('hud')?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 8, right: Math.max(8, small ? 0 : beside(pack)), bottom: innerHeight - (box('kit')?.top ?? innerHeight) + 10 };
+  const kit = touch.matches && box('kit'), size = `${innerWidth} ${innerHeight}`, high = kit ? innerHeight - kit.top : small && innerHeight > innerWidth && bench?.size === size ? bench.high : 0; if (kit) bench = { size, high };
+  if (touch.matches) return { top: Math.max($('hud').classList.contains('open') ? 0 : box('hud')?.bottom ?? 0, small ? pack?.bottom ?? 0 : 0) + 8, right: Math.max(8, small ? 0 : beside(pack)), bottom: high + 10 };
   if (pack && !small && innerWidth / 2 - beside(pack) < 350) return { left: 14, top: 176, bottom: innerHeight - (box('hud')?.top ?? innerHeight) + 12 };
   return { top: (small ? pack?.bottom ?? 0 : 0) + 12, right: Math.max(small ? 8 : 14, small ? 0 : beside(pack)), bottom: innerHeight - (tools?.top ?? innerHeight) + 12 };
 }
@@ -106,13 +109,12 @@ function soon(make) { const go = () => session.answer(make()); if (session?.ask?
 function placed() { return !!(book.carry.spot || panel.carry.spot); }
 function benchBox() { const r = $('kit').getBoundingClientRect(); return r.width ? r : null; }
 // The belt goes there too, but it is wide, and must not hide the hero in the middle. With the book open it goes to the other side, unless there is no
-// room for both: then the one opened last is there. On a phone it is one
-// row that slides, below the hero.
+// room for both: then the one opened last is there. On a phone it is one row that slides, below the hero, or on an upright one above them (over: how far down that begins).
 const tight = () => innerWidth <= 1000 || !$('pack').hidden;
 function beltRoom() {
   const r = clear(), half = innerWidth / 2, low = touch.matches ? r.bottom : innerHeight - $('hud').getBoundingClientRect().top + 12, booked = spells.open && book.home;      // booked: also when it has been carried off since, or the belt would change sides under the player's hand
   if (panel.carry.spot) { const b = $('belt').getBoundingClientRect(), far = b.left + b.width / 2 > half; return { ...(far ? { right: Math.max(14, innerWidth - b.right) } : { left: Math.max(14, b.left) }), top: 12, bottom: low, width: half - 84 }; }
-  if (innerWidth <= 700) return { left: 8, top: innerHeight / 2 + 34, bottom: r.bottom, width: innerWidth - 8, slides: true };
+  if (innerWidth <= 700) return { left: 8, top: innerHeight / 2 + 34, bottom: r.bottom, width: innerWidth - 8, slides: true, over: innerHeight > innerWidth ? r.top : null };
   if (innerHeight <= 500) return booked || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
   if (booked || r.left != null) return { left: 14, top: 176, bottom: low, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
@@ -299,7 +301,7 @@ const fingers = new Fingers({
   thumb, walks: () => { tray(false); return playable(); }, zoom: zoomed, grip: (on) => stage?.dial.grip(on), twist: (a) => looked(a, 0),
   look: (dx, dy) => looked(dx, dy), tap: (e) => { if (map.away) map.skip(); else if (trayed()) tray(false); else at(actors.ways.square(e.clientX, e.clientY) || touched(e.clientX, e.clientY)); }, hold: (e) => { document.body.dataset.pressing = true; if (map.away) map.skip(); else at(touched(e.clientX, e.clientY), true); },
 });
-const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind === 'command' && !dialogs.open) press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
+const quick = new Quick({ dock: $('quick'), press: (k) => { if (session?.ask?.kind !== 'command' || dialogs.open) return; if (k === LOOT) session.answer(pile.reach()); else press(k); }, here: () => { if (session?.ask?.kind === 'command') at(director.state.cursor); }, rest: () => { if (session?.ask?.kind === 'command' && !dialogs.open) for (const k of [...(digitsOn() ? 'n10s' : '10s')]) press(k); }, picture });
 // Safari takes a finger that comes in from the side of the screen for one that wants to go back to the last page. On the dungeon, the map and the rack it does not.
 document.addEventListener('touchstart', (e) => { const { clientX: x } = e.changedTouches[0]; if (e.cancelable && (x < 28 || x > innerWidth - 28 || e.touches.length > 1) && !e.target.closest('button, input, a, .card, dialog') && e.target.closest('#view, .floors, #cast')) e.preventDefault(); }, { passive: false });
 // What is under the thumb follows where the hero stands.
