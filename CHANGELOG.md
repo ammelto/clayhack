@@ -3,6 +3,7 @@
 ## 1.12.85 (2027-01-01)
 
 - **Shed:** The sculptor begins in a leaky shed, and what your heroes do takes them on to the clay class, without a word about it.
+- **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.
 
 ## 1.10.44 (2027-01-01)
 
