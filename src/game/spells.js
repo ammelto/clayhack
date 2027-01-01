@@ -48,6 +48,12 @@ export function bookShape(cols, rows) {
   const k = cols / 4, left = 0.66 * k, right = 0.42 * k, head = 0.98 * k, foot = 1.62 * k; return { k, left, head, foot, width: left + cols + right, height: head + rows + foot };
 }
 export const rowsFor = (n, cols) => Math.max(3, Math.ceil(n / cols));
+// On a narrow screen there is no room beside the hero, who stands in the middle of it, so the book goes below them, near the thumb, or else above. high: how high it would like to be; tall: how high the window is; top and bottom: what
+// it has to keep clear of at either end. HAT and FEET: how far the hero reaches from the middle, in pixels. SNUG: how much smaller it gets rather than go above. Gives how high it can be, and how far it is from the top or from the bottom.
+export const HAT = 48, FEET = 34; const SNUG = 0.85;
+export function clearOf(high, { tall, top, bottom }) {
+  const over = tall / 2 - HAT - top, under = tall / 2 - FEET - bottom; return under >= high * SNUG || under > over ? { high: Math.min(high, under), bottom } : { high: Math.min(high, over), top };
+}
 // Where a picture's own z = 0 is, on a square whose face is FACE high. lift: how far it is held off the square. When it is pressed flat it goes flat against that face,
 // so that no more of it is inside the square than before.
 export const FACE = 0.115, REST = 0.02; export const seat = (flat, lift = 0) => FACE - (FACE - REST) * flat + lift;
