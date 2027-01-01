@@ -1030,13 +1030,6 @@ clay_ghostfile(const char *name, int mode)
     }
     return viable_nhfile(nhfp);
 }
-
-/* ClayHack: what the bones of this level are called */
-void
-clay_bonesname(char *name, d_level *lev)
-{
-    (void) set_bonesfile_name(name, lev);
-}
 #endif /* !SFCTOOL */
 
 /* ----------  END BONES FILE HANDLING ----------- */

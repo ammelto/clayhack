@@ -45,7 +45,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
 - A building in the middle of it that belongs to the hero's class: a tower for the Wizard, a cave for the Caveman, a city for the Tourist, thirteen in all. It starts as a ruin and grows with each of NetHack's eight great deeds, and so does the land of that class around it. All eight make it a rainbow, and vows kept change that one further. Everything NetHack says at the end is on some treasure there.
 - `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building. It is copied with a name, as Discord writes links (`[Ann the Valkyrie ascended](…)`), so that nobody there sees how long it is. Under it is a button for the plain link.
-- Whoever dies is a ghost in the next dungeon, always, on the level where they fell and with what they had.
+- Whoever dies is a ghost in the next dungeon, always, on one of its first three levels and with what they had. There is a switch for it in the settings.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -440,10 +440,11 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 
 One game rule, the ghosts, and nothing else about how it plays. [clayhack.patch](clayhack.patch) has it all:
 
-- `src/bones.c`: whoever dies is a ghost in the next dungeon. NetHack leaves bones on some levels only, never on the first three, and a later game finds one in three of them. Its bones and their dice stay as they are, but every hero who
-  dies also leaves a small file, `ghost<dungeon>.<level>`, with themselves and their things in it. The next one to come to that level meets them there: in their bones if NetHack brings those, or else on the level as it was newly made,
-  where they can be walked to. Then both files are gone, so nobody is met twice, and whoever is not met waits on. Whoever fell in the quest, in Fort Ludios or on the planes is as deep in the main dungeon. Four functions in `save.c` and
-  `restore.c` are no longer private for it, and `files.c`, `mklev.c` and `end.c` call it. The ghosts come after a level is made and do not touch its dice, so shared links are as they were. `test/ghost.test.js` keeps to all that.
+- `src/bones.c`: whoever dies is a ghost early in the next dungeon. NetHack leaves bones on some levels only, never on the first three, and a later game finds one in three of them. So every hero who dies also leaves a small file,
+  `ghost0.<depth>`, with themselves and their things in it. The depth is where they fell, or the second or third level if that was deeper. The next hero meets them on the first new level that is as deep as that, whichever way they went.
+  Then the file is gone, so nobody is met twice, and whoever is not met waits on. NetHack's bones still come with the same dice, but without that hero and their things, which would be there twice. The ghosts come after a level is made and
+  do not touch its dice, so shared links are as they were. With the switch for ghosts off in the settings all of it is as in NetHack (`clay_ghosts_on`). Four functions in `save.c` and `restore.c` are no longer private for it, and
+  `files.c`, `mklev.c` and `end.c` call it. `test/ghost.test.js` keeps to all that.
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor. Those in `dothrow.c`, `mthrowu.c`,
   `potion.c` and `uhitm.c` say who lets go of something, whom it hits, and whether it breaks, as far as the hero can see it.

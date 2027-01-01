@@ -227,7 +227,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onCrash(m) { rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
-  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed });
+  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') });
 }
 
 // Awake, the dungeon is only clay on a table. From the hero on the dream blows away, or comes back to them (view/waking.js).
@@ -422,6 +422,7 @@ const extras = [{ name: 'textmap', about: 'the map in letters', get on() { retur
 const letters = () => { const on = !!settings.get('text'); textMap.show(on); if (session) textMap.draw(director.state, session.ask?.kind === 'position' ? director.state.cursor : null); }; letters();
 $('showTutorial').checked = settings.get('tutorial'); $('showTutorial').onchange = (e) => settings.set('tutorial', e.target.checked);
 $('showStairs').checked = settings.get('stairs'); $('showStairs').onchange = (e) => settings.set('stairs', e.target.checked);
+$('showGhosts').checked = settings.get('ghosts'); $('showGhosts').onchange = (e) => { settings.set('ghosts', e.target.checked); session?.haunt(e.target.checked); };
 // The settings are on the kiln, in the class. From the rack the camera goes over there; from a dungeon one is simply there, and back again afterwards.
 // NetHack's own options, inside that box (ui/wiring.js). Only a game can say what they are and change them: the one that is being played, or, on the title, one that is begun for it, which nobody sees and which is not kept. What was changed is for the next games too.
 const wires = new Wiring(); wires.game = null;

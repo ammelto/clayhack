@@ -62,6 +62,7 @@ export class Host {
 
   receive(msg) {
     if (msg.type === 'start') return this.start(msg);
+    if (msg.type === 'ghosts') { globalThis.clayGhosts = !!msg.on; return; }
     const p = this.pending;
     if (msg.type === 'rebuild') { if (p?.ask.kind === 'command') this.rebuild(msg); return; }
     if (msg.type === 'checkpoint') { if (p?.ask.kind === 'command') this.checkpoint(); return; }
@@ -75,8 +76,9 @@ export class Host {
   // Settings kept from an earlier game win over the ones a new player starts with.
   // number: this game's own. The dungeon comes out of it, and nothing else does. seed: for tests, which want everything else to be the same again too.
   // pages: levels of our own, in place of NetHack's (pages.js).
-  async start({ options = {}, choices = {}, files = {}, pages = null, seed, number = seed, said = [] } = {}) {
-    this.said = [...said];
+  // ghosts: whoever dies is a ghost early in the next dungeon (clay_leave_ghost in bones.c). NetHack asks each time it matters, so it can be switched at any moment.
+  async start({ options = {}, choices = {}, files = {}, pages = null, seed, number = seed, said = [], ghosts = false } = {}) {
+    this.said = [...said]; globalThis.clayGhosts = !!ghosts;
     this.recover = !Object.keys(files).some((f) => f.startsWith('/save/')) && Object.keys(files).some((f) => LEVEL.test(f));
     const chance = Number.isInteger(seed) ? () => (seed = (Math.imul(seed, 1103515245) + 12345) | 0) : () => globalThis.crypto.getRandomValues(new Int32Array(1))[0], fresh = !Object.keys(files).some((f) => f.startsWith('/save/') || LEVEL.test(f));
     this.resuming = !fresh; this.empty = hollow(files);

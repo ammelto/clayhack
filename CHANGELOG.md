@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.15 (2026-12-31)
+
+- **Ghost:** The ghost of whoever died now waits on one of the first three levels of the next dungeon, whichever way the hero goes, so every new game meets them early.
+- **Ghost:** A switch in Settings turns ghosts off, and bones are then as in NetHack.
+
 ## 1.7.14 (2026-12-31)
 
 - **Death:** When the game asks which way, all the arrows can be seen and clicked, even right behind the hero and whichever way the camera looks.
