@@ -28,7 +28,7 @@ export class Passage {
     warm(s.renderer, s.scene, { root: v.tower });
   }
   // The workshop round it, which is another one once the sculptor has gone somewhere else (game/venue.js). It stays as it is otherwise, and while it is to be seen, as the map is made ready some seconds into a game, whatever goes on.
-  room() { const step = venueHere(); if (this.on || step === this.step) return; this.step = step; this.view.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, V()); }
+  room() { const step = venueHere(); if (this.on || step === this.venue) return; this.venue = step; this.view.shop.fit({ x0: -5, x1: 5, y0: 0, y1: 0, z0: SIZE.z0, z1: SIZE.z1, stands: [0, 0] }, V()); }
   // The hero is about to go: what is on the stage now is to stay there (Terrain.leave).
   leave() { this.end(); this.stage.follow(this.stage.following, true); this.terrain.keeping = true; }
 
