@@ -15,7 +15,7 @@ export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
 const EXPOSURE = 1, SET = 14, HASTE = 0.9;      // SET: how big it is. HASTE: how many hours go by in a second when it has become later (tell)
 
-const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.21, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
+const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.123, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
 const wrap = (a) => a - TURN * Math.round(a / TURN);
 export class Stage {
   constructor(canvas) {
