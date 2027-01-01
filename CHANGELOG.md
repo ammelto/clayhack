@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.35 (2026-12-31)
+
+- **Process:** The world on the clay is now made the way a sculptor would make it: one place at a time, the large things first and the small ones last.
+
 ## 1.9.33 (2026-12-31)
 
 - **Questions:** When the title is ready, the pot is lifted away and a cloth is pulled up off the shelf, with everything already standing there. The potter's wheel turns evenly while the game loads.
