@@ -6,7 +6,7 @@ import { build } from '../src/models/registry.js';
 import { dent } from '../src/models/bodies/dented.js';
 import { Legs } from '../src/view/feet.js';
 import { GAIT_NAMES, POSES, RATE, SETTLES, gaitFor, plain, step } from '../src/view/gaits.js';
-import { MOST, Limber, bent, measure } from '../src/view/limber.js';
+import { MOST, Limber, bent, measure, rowed } from '../src/view/limber.js';
 
 const of = (name, has) => gaitFor(monsters.find((m) => m.name === name), has), people = { legs: true, arms: true }, flat = (v) => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(flat) : []), model = (name) => build({ kind: 'creature', name, letter: 'x', color: 7 });
 const seen = Array.from({ length: POSES + SETTLES }, (_, i) => i + 0.5);      // the poses that are really shown
@@ -61,4 +61,24 @@ describe('clay that goes along', () => {
     for (const gait of ['ooze', 'slither', 'bound', 'canter', 'swim']) for (const u of seen) { const c = { ...step(gait, u).clay, legs: null }; for (const p of [[0.1, 0.4, 0.2], [-0.2, 0.7, -0.1]]) { const was = f(c, ...p), [x, y, z] = [0, 1, 2].map((i) => f(c, ...p.map((v, k) => v + (k === i ? e : 0))).sub(was).divideScalar(e)); expect(Math.abs(x.dot(y.cross(z)) - 1), `${gait} ${u}`).toBeLessThan(0.02); } }
   });
   it('swings a leg about the belly, and nothing above it', () => { const B = measure([[0, 0.3, 0, -0.1, 0, 0.2, 0.1, 0, -0.2, 0, 0.6, 0]]), o = [], c = { legs: [0.6, 0.6, -0.6, -0.6] }; expect(bent(c, B, 0.1, 0.5, 0.2, o).slice(0, 3)).toEqual([0.1, 0.5, 0.2]); expect(bent(c, B, 0.1, 0, 0.2, o)[2]).toBeGreaterThan(0.3); expect(bent(c, B, 0.1, 0, -0.2, o)[2]).toBeLessThan(-0.3); });
+});
+
+// How thick each leg is in a pose, against what it was: pairs of points across it, close to each other and far from where it begins.
+const across = (l, which) => {
+  const list = []; l.parts.forEach(({ P }, j) => { const by = new Map(); for (let i = 0; i < P.length / 3; i++) { const k = which(j, i); if (k === null) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(i); } for (const [leg, own] of by) for (let n = 0; n < own.length; n += 5) { const a = own[n]; let far = 0, to = -1; for (const b of own) { const d = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]); if (d < 0.07 && d > far) { far = d; to = b; } } if (far > 0.03) list.push({ j, a, b: to, far, leg }); } });
+  return () => Math.max(...list.map(({ j, a, b, far }) => { const { g } = l.parts[j], at = g.attributes.position, v = (i) => new THREE.Vector3().fromBufferAttribute(at, i), up = new THREE.Matrix4().fromArray(l.parts[j].back).invert(); return Math.abs(v(a).applyMatrix4(up).distanceTo(v(b).applyMatrix4(up)) / far - 1); }));
+};
+describe('a leg', () => {
+  it('keeps its thickness in every pose, however many there are', () => {
+    for (const [name, many] of [['giant ant', 6], ['giant beetle', 6], ['cave spider', 8], ['giant spider', 8], ['centipede', 16], ['scorpion', 6], ['grid bug', 4], ['newt', 4], ['gecko', 4], ['crocodile', 4]]) {
+      const l = new Limber(model(name), false), row = l.limbs(), legs = row.legs.filter((q) => !q.none); expect(legs.length, name).toBe(many); let worst = null, went = 0;
+      for (const side of [1, -1]) for (const u of seen) { const { clay } = step(of(name), u, side); l.pose({ ...clay, wind: 0 }); worst ||= across(l, (j, i) => (row.much[j][i] > 0.97 ? row.of[j][i] : null)); expect.soft(worst(), `${name} ${u}`).toBeLessThan(0.05); for (const q of legs) went = Math.max(went, Math.abs(rowed(clay, q)[0])); } expect(went, name).toBeGreaterThan(0.2); l.end();
+    }
+  }, 60000);
+  it('does so on whoever has it under them too', () => {
+    for (const name of ['jackal', 'kitten', 'horse', 'mumak', 'sewer rat', 'cockatrice']) {
+      const l = new Limber(model(name), false), B = l.body, hip = name === 'cockatrice' ? B.y0 + 0.36 * B.high : B.belly; let worst = null;
+      for (const side of [1, -1]) for (const u of seen) { const { clay } = step(of(name), u, side); l.pose({ ...clay, long: 1, lift: 0 }); worst ||= across(l, (j, i) => { const { P } = l.parts[j]; return P[i * 3 + 1] < hip * 0.5 && Math.abs(P[i * 3]) > 0.03 && (name === 'cockatrice' || Math.abs(P[i * 3 + 2] - B.split) > B.gap) ? `${P[i * 3] > 0} ${P[i * 3 + 2] > B.split}` : null; }); expect.soft(worst(), `${name} ${u}`).toBeLessThan(0.06); } l.end();
+    }
+  }, 60000);
 });
