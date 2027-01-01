@@ -8,15 +8,15 @@ import { BOTTOM, EDGE } from './dig.js';
 import { REAL } from './size.js';
 
 // How high the table is, and its edges. It is a table for people, and the slab on it is a miniature (size.js). The slab lies at the back, next to the rack, and there is room in front of it for whoever sits there.
-export const TALL = 46 * REAL, DESK = { x0: -48.5, x1: 127.5, z0: EDGE.z0 - 18.2, z1: EDGE.z1 + 43.4 };
+export const TALL = 46 * REAL, DESK = { x0: -60, x1: 145, z0: EDGE.z0 - 18.2, z1: EDGE.z1 + 60 };
 const THICK = 9, LEG = 12, INSET = 6, PLANK = 15;
-// What lies on the table: which, where, how it is turned and how big. All of it is as big as it is next to a hand, so a brush is half as long as a level. The loop tool is the only one where the peel comes in (journey.js).
-export const TOOLS = [['table-loop-tool', 25, 34, 0.12, 8], ['table-water-bowl', 106, 0, 0.6, 11], ['table-brush-jar', -35, 9, 0.4, 11], ['table-rolling-pin', -13.5, 33, 1.45, 12], ['table-lump', 107, 31, -0.2, 11], ['table-cutter', 106, 55.5, 0.15, 11]];
+// What lies on the table: which, where, how it is turned and how big. All of it is as big next to the slab as the same things are in the room round it: a loop tool is half as long as a level, and a rolling pin nearly as long as all of it. The loop tool is the only one where the peel comes in (journey.js).
+export const TOOLS = [['table-loop-tool', 30, 36, 0.12, 12], ['table-water-bowl', 111, 2, 0.6, 16], ['table-brush-jar', -42, 6, 0.4, 16], ['table-rolling-pin', -18, 36, 1.45, 17], ['table-lump', 117, 48, -0.2, 16], ['table-cutter', -45, 43, 1.4, 16]];
 // On the map somebody has been at work since the last time (tower.js). What changes with each step of that: something else was taken up and put down, or is needed now. null: put away.
 // A step is a room or so that is found, so there are never two of them close together, and nothing changes for whoever only shuts the map and opens it again. It goes by what is known of the level and by nothing else.
 const CHUNK = 80, STEPS = [
-  { 'table-loop-tool': [15, 35, -0.4, 8], 'table-scraps': [42, 32.5, 0.3, 8] }, { 'table-sponge': [70, 33, 0.5, 10] }, { 'class-tools': [46, 54.5, 0.15, 10] },
-  { 'table-loop-tool': [58, -10.5, 0.1, 8], 'class-balls': [17, 34, 0.6, 9] }, { 'table-sponge': [10, -11, 0.2, 10], 'table-scraps': [66, 34, 2.2, 8] }, { 'class-tools': [22, 54.5, -0.15, 10], 'class-balls': null, 'table-loop-tool': [28, 34, 0.5, 8] },
+  { 'table-loop-tool': [16, 40, -0.4, 12], 'table-scraps': [50, 34.5, 0.3, 10] }, { 'table-sponge': [77, 36, 0.5, 14] }, { 'class-tools': [58, 65, 0.15, 16] },
+  { 'table-loop-tool': [58, -11, 0.1, 12], 'class-balls': [20, 38, 0.6, 13] }, { 'table-sponge': [10, -11, 0.1, 14], 'table-scraps': [68, 36.5, 2.2, 10] }, { 'class-tools': [24, 67, -0.15, 16], 'class-balls': null, 'table-loop-tool': [30, 38, 0.5, 12] },
 ];
 export const MOST = STEPS.length, stepOf = (level) => { let n = 0; if (level) for (const k of level.squares) if (k) n++; return Math.min(MOST, Math.floor(n / CHUNK)); };
 // All that lies there after so many steps, as in TOOLS.
