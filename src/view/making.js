@@ -1,5 +1,5 @@
 // In what order the world on the clay is made. It is the work of one sculptor, though nobody is seen: there is one pair of hands, and they are always somewhere. They do not jump about, and they go from what is large to what is small.
-//   - Where a room is found they go round it. The first time round the large forms are blocked in, well apart, so that every side of it has something, and the second time the small things are set between them (roundFor).
+//   - Where a room is found they go round it. The houses go up first. Then the large forms are blocked in, well apart, so that every side of it has something, and when the houses stand the small things are set between them (roundFor).
 //   - In a passage they go along beside the hero, and stay on the side they are on for as long as there is something to do there (besideOf).
 //   - And while the hero stands still they work at one spot until it is finished (spotFor, nextAt): its ground is worked, the largest thing is made in the middle of it, lesser ones are set against that, a path is laid from its door, and the small things come last, one beside the other. Then they stand back for a moment,
 //     and go on with a spot next to it.
