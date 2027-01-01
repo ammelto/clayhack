@@ -4,6 +4,7 @@
 //   await o.watch(3, { from: 120 })          the same, and what comes up at the next step that lets a building come up, filmed pose by pose
 //   await o.pace(3, { from: 60, steps: 60 })  how well it keeps step with the hero: how far off from them things come up, and how many poses after the wall they are behind began to open
 //   const { log, ...is } = await o.order(3, { from: 60 })   whether it looks like somebody at work: how far it is from one thing to the next, and what comes before what
+//   await o.rooms(3)                         the hero stands still for a while in every room they find: what comes up there, in what order, and when
 //   await o.along(3, { from: 20 })           the hero walks on, and what comes up along the way is filmed
 //   o.dig('hut')                             a floor is found under a building: it melts, and comes up somewhere else
 //   o.claim('wizard', 3)                     that class has done so many great deeds, all at once; o.win('wizard', 3) films the nearest building in the picture turning into theirs
@@ -40,6 +41,16 @@ export async function order(name = 3, { from = 60, steps = 60, poses = 3, rest =
   for (let n = 0; n < steps && step(); n++) for (let i = 0; i < poses; i++) pose(); walked = log.length; const stood = c.now; await ready(); for (let i = 0; i < rest * 12; i++) { pose(); if (i % 24 === 0) await nap(0); const waits = c.shown.some((o) => o.go?.wait && !c.out(o)); if (!waits) done ??= +(c.now - stood).toFixed(1); else done = null; }
   const of = (l) => { const hops = l.slice(1).map((e, i) => Math.hypot(e.x - l[i].x, e.z - l[i].z)), big = l.map((e, i) => [e, i]).filter(([e]) => e.what === 'large' || e.what === 'home'); return { n: l.length, hop: [mid(hops, 0.5), mid(hops, 0.9)], found: l.filter((e) => e.quick).length, seen: l.filter((e) => e.seen).length, off: mid(l.map((e) => e.off), 0.5), back: `${big.filter(([e, i]) => l.slice(0, i).some((s) => s.what === 'small' && Math.hypot(s.x - e.x, s.z - e.z) < e.r + s.r + 1)).length} of ${big.length}`, gap: mid(l.slice(1).map((e, i) => e.t - l[i].t), 0.5) }; };
   return { walking: of(log.slice(0, walked)), after: of(log.slice(walked)), together: [mid(busy.filter(Boolean), 0.5), Math.max(...busy)], still: +still.toFixed(1), done, log };
+}
+// What comes up where a room was found, while the hero stands still in it for so many seconds: one line for each room. H a building or a column, L something large and s something small, each with how many seconds after the room was found it began. What lies out of the picture is in brackets, and * is what does not belong to the room.
+//   first: how many small things began before the last of the buildings round that room that could be seen; homes: how many of those there were
+export async function rooms(name = 3, { steps = 400, rest = 9, poses = 3, game = 4242, ...more } = {}) {
+  crew().game = () => game; await begin(name, more); const c = crew(), out = [], near = (w, o) => !o.step && [...w.sq].some((q) => Math.hypot(q % N - o.x, Math.floor(q / N) - o.z) - o.r <= 6); let last = null;
+  for (let n = 0; n < steps && step(); n++) {
+    for (let i = 0; i < poses; i++) L.run(1 / 12); const w = c.wave; if (!w || w.from === last) { if (n % 20 === 0) await ready(); continue; } last = w.from; const begun = new Set(c.shown.filter((o) => o.put && !(o.go && o.go.at >= w.from))), log = [], floors = [...w.sq].filter((q) => c.seen.get(q) === 'floors').length;
+    for (let i = 0; i < rest * 12; i++) { if (i % 12 === 0) await ready(); for (const o of c.shown) if (!begun.has(o) && o.go && !o.go.wait && !c.pathOf(o)) { begun.add(o); if (!o.go.now) log.push({ t: +(o.go.at - w.from).toFixed(1), what: o.small ? 's' : o.step ? 'L' : 'H', off: c.off(o), by: w.sq.has(c.behind(o).sq) || near(w, o) }); } L.run(1 / 12); }
+    log.sort((a, b) => a.t - b.t); const homes = log.filter((e) => e.by && !e.off && e.what === 'H'), end = Math.max(-1, ...homes.map((e) => e.t)); out.push({ n, me: [c.me.x, c.me.z], floors, homes: homes.length, first: log.filter((e) => e.what === 's' && e.t < end).length, waits: c.shown.filter((o) => o.go?.wait && !o.step && !c.off(o) && near(w, o)).length, log: log.map((e) => { const s = `${e.what}${e.by ? '' : '*'}${e.t}`; return e.off ? `(${s})` : s; }).join(' ') });
+  } return out;
 }
 // The hero walks on, a square every so many poses, filmed.
 export async function along(name = 3, { from = 60, n = 20, every = 1, pace = 3, wide = 860, high = 620, across = 5, by = 0.297, ...more } = {}) {
