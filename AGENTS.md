@@ -18,6 +18,7 @@ All of NetHack 5.0.1 in a browser, made of clay. NetHack's C code runs as WebAss
 - **Before** you change something, read its document.
 - **Work is done when its document is right, in the same commit.** That goes for decisions made in conversation too: put them there, not in your own memory. [Adding](agents/00-09-system/00-index/00.02-adding.md).
 - Take out what is no longer so, whenever you see it. [Maintaining and pruning](agents/00-09-system/00-index/00.03-maintaining-and-pruning.md).
+- Comments in the code stay thin and point to a document by its number (`see agents 23.01`). Learnings and caveats go into the document.
 - Then run `node scripts/agents.mjs`, which fills in the links between documents and says what is wrong.
 - `README.md` is written by hand by its author. Don't write in it.
 

@@ -1,6 +1,4 @@
-// The way from the slab on the table to the rack behind it, and back. Two students sit at that table (students.js), of whom there is only ever their shadow: so the camera may never see where they would be. It does as one does on a film set,
-// where what the camera has gone past is carried off. It looks up from the slab and goes on over the table towards the rack, no wider than before, until all of the table is below the picture. Only then does it see more and more, and from there on
-// the table is not there: it is behind the camera, and so are they. The way back is the same.
+// The way from the slab on the table to the rack behind it, and back, without ever seeing where the two students sit. See agents 23.03.
 //   A picture is { at: what is in the middle of it, yaw, tilt, one: how much of the world a pixel is there, shift: where in the window its middle is, lens }.
 import * as THREE from 'three';
 

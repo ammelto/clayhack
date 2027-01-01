@@ -1,4 +1,4 @@
-// Keeps the documents in agents/ tied together (see 00.01 there): `node scripts/agents.mjs` fills in what follows from the index, and says what is wrong.
+// Keeps the documents in agents/ tied together (see 00.01 there): `node scripts/agents.mjs` fills in what follows from the index, and says what is wrong, also with the numbers that the code points to.
 // The index has the names of areas and categories and when to read each document. From it come the line at the top of every document and the text of its
 // Related links, which go both ways. test/agents.test.js fails when this would still change something.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -51,6 +51,10 @@ export function tidy(root) {
   for (const [f, t] of all) {
     for (const [, to] of t.matchAll(/\]\(([^)#\s]+)\)/g)) if (!/^\w+:/.test(to) && !existsSync(resolve(root, dirname(f), to))) wrong.push(`${f}: ${to} leads nowhere`);
     for (const [, p] of t.replace(/```[^]*?```/g, '').matchAll(/`([^`\n]+)`/g)) if (PATH.test(p) && !existsSync(join(root, p))) wrong.push(`${f}: there is no ${p}`);
+  }
+  // The code points to documents by number: `see agents 23.01`.
+  for (const dir of ['src', 'test', 'scripts', 'server', 'debug']) for (const f of readdirSync(join(root, dir), { recursive: true }).map(String)) if (/\.(m?js|css|sh|c|h)$/.test(f) && !/node_modules|wasm/.test(f)) {
+    for (const [, id] of readFileSync(join(root, dir, f), 'utf8').matchAll(/\bagents (\d\d\.\d\d)\b/g)) if (!docs.has(id)) wrong.push(`${dir}/${f}: there is no agents ${id}`);
   }
   return { wrong, notes, changed: [...texts].filter(([f, t]) => readFileSync(join(base, f), 'utf8') !== t) };
 }
