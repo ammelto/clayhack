@@ -1,4 +1,4 @@
-// The settings, as the box on the side of the kiln in the clay class (view/kiln.js), which the camera goes over to: turn the dial, flip a lever, point a knob the other way, press the red button to stop, turn the latch to open it (wiring.js). Every one of them is a plain slider, box to tick or button of the page
+// The settings, as the box on the side of the small kiln on the bench of the title (view/kiln.js), which the camera goes over to: turn the dial, flip a lever, point a knob the other way, press the red button to stop, turn the latch to open it (wiring.js). Every one of them is a plain slider, box to tick or button of the page
 // (index.html) that lies unseen over the clay; settings-card.js knows what they do, and this only where they are and how they look.
 import { calm } from '../view/object.js';
 import { wideOf } from '../view/strokes.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOORS, TOP, floorOf } from '../src/models/form/floor.js';
 import { COPIES, WALLS, joined, wall } from '../src/models/form/wall.js';
 import { build } from '../src/models/registry.js';
-import { SCULPTORS } from '../src/models/props/hands.js';
+import { HABITS } from '../src/view/sculptor.js';
 import { Terrain } from '../src/view/terrain.js';
 import { CREST, FACE, THEME_NAMES, markFor, themeFor } from '../src/view/themes.js';
 import { TOOLS } from '../src/view/worked.js';
@@ -44,5 +44,5 @@ describe('floors', () => {
 });
 
 describe('the marks along the foot of a wall', () => {
-  it('are those of the sculptor\'s own tool, and not of the place', () => { for (const [who, s] of Object.entries(SCULPTORS)) expect(TOOLS, who).toContain(s.tool); for (const n of THEME_NAMES) expect(themeFor(n, n).tool, n).toBeUndefined(); });
+  it('are those of the sculptor\'s own tool, and not of the place', () => { for (const [who, s] of Object.entries(HABITS)) expect(TOOLS, who).toContain(s.tool); for (const n of THEME_NAMES) expect(themeFor(n, n).tool, n).toBeUndefined(); });
 });

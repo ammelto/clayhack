@@ -56,7 +56,7 @@ const outfit = (worn) => Object.entries(seen(Object.fromEntries(Object.entries(w
 //   { kind: 'terrain', sym, color, variant, form }                    { kind: 'mark', letter, color }
 //   { kind: 'sign', letter, color }                                   a letter of the title
 //   { kind: 'prop', name, cols, rows }                                the hero's sack and its pockets
-//   { kind: 'prop', name: 'hand-…', by }                              a hand, of the sculptor of that hero
+//   { kind: 'prop', name, by }                                        by: which kind of it, as what is in the quiver, or which boots
 //   { kind: 'decor', name }                                           only for show: src/view/themes.js says where
 //   { kind: 'scenery', name }                                         what the sculptors build on the slab: src/view/diorama.js says where. own:…, a building only one game has (form/bespoke.js), or center:…, a part of a column, a stair or a tower (form/landmark.js)
 //   { kind: 'effect', name, color }                                   a beam, a bang, a puff of smoke

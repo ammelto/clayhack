@@ -17,6 +17,8 @@ import { share } from '../server/share.js';
 import { hunter, play } from './player.mjs';
 import { saysOf } from '../src/view/sculpture/portrait.js';
 import { SKY } from '../src/game/tower.js';
+import { CLASS, fromLink, venueOf } from '../src/game/venue.js';
+import { linkTo } from '../src/ui/share.js';
 
 const art = (name) => readFile(new URL(`../server/art/${name}`, import.meta.url)), seeded = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // How big a creature is and how it fights are not in a link, and nothing in the treasure room depends on them.
@@ -56,6 +58,13 @@ describe('a run in a link', () => {
     expect(createHash('sha256').update(phrases.text).digest('hex')).toBe('5ea816e33ec198eb9362d94f7b95ffd4232842fea440050ab6015c39a338d135'); const old = '1ADxpOByeKOAc-AjzyLVwZg29vUOsRqFWtF344Gbd4KoAGQQCP9D5S_45MIsPM6cjcuxu7sStw0qwHeuhtqGI0GOpcuJ4cxPXegAisMQvTrQUJw9kKptDIh1TMDeTEMP9bdkrw_3MNa9wka2H7dPlBn4Wy98awDiHAnpLANLLuzQKSccqYgcdVVjCsPHVsWQawyo_wIJL-cuHU-eLUB5IQahI2t5nHbM3';
     const back = unpack(old), at = facts(back); expect(at).toMatchObject({ name: 'Zoë <b>', title: 'Wizard', end: 'Killed by a newt', points: 1204, turns: 2187, level: 4, cups: 1 }); expect(seen(back.m)).toEqual(seen(RUN.m)); expect(back.atlas.get(3)).toEqual(room()); expect(at).toMatchObject(unpackFacts('1ADxpOByeKOAc-AjruDSlsxLIgkeuGfQpEUPQrr4Dx9151_Q0NKgxNEW5YwESVko'));      // the card of that day, which says nothing of a treasure room
   });
+  it('says where the piece was made, beside the run and not in it', async () => {
+    const from = 'https://clay.test/play/', plain = await linkTo(RUN, from), made = await linkTo({ ...RUN, place: 3 }, from), code = (l) => new URL(l.url).searchParams.get('run'), search = (l) => new URL(l.url).search;
+    expect(made.url).toBe(`${plain.url}&at=3`); expect(code(made)).toBe(code(plain)); expect(fromLink(search(made))).toBe(3); expect(unpack(code(made)).who).toEqual(RUN.who); expect(made.named.endsWith(`](${made.url})`)).toBe(true);
+    // Nothing was said of it before, and then it was the class.
+    expect(fromLink(search(plain))).toBeNull(); expect(venueOf(fromLink(search(plain)))).toBe(CLASS);
+    const long = { ...RUN, place: 30, atlas: new Atlas({ seed: 1, levels: Array.from({ length: 30 }, (_, i) => level(i + 1)) }) }; expect((await linkTo(long, from)).named.length).toBeLessThanOrEqual(1950);
+  });
   it('knows a broken link', () => { for (const bad of [null, '', '1', '2abc', '1zzzz', '1!!', 'x'.repeat(9000), `${pack(RUN).code[0]}${'A'.repeat(300)}`]) expect(() => earned(unpack(bad)) && facts(unpack(bad)).wings.length && unpack(bad)).not.toThrow(RangeError); expect(() => unpack('2abc')).toThrow(); expect(() => unpack(null)).toThrow(); });
 });
 
@@ -65,6 +74,7 @@ describe('the card of a run', () => {
     const r = await ask(`trophies?run=${pack(RUN).code}`), html = await r.text(), tag = (n) => new RegExp(`"${n}" content="([^"]*)"`).exec(html)?.[1]; expect(tag('og:title')).toBe('Zoë &#60;b&#62; the Wizard reached dungeon level 3'); expect(tag('og:description')).toContain('Killed by a newt. 1,204 points, 2,187 turns'); expect(tag('twitter:card')).toBe('summary_large_image'); expect(html).not.toMatch(/<b>|Old/);
     const at = tag('og:image'); expect(at).toMatch(/^https:\/\/clay\.test\/play\/trophies\.jpg\?card=/); expect(at.length).toBeLessThan(300); const p = await share(new Request(at), { art }), b = new Uint8Array(await p.arrayBuffer()); expect(p.headers.get('content-type')).toBe('image/jpeg'); expect([b[0], b[1], b.at(-2), b.at(-1)]).toEqual([0xff, 0xd8, 0xff, 0xd9]); expect(b.length).toBeLessThan(300000);
   });
+  it('is the same wherever the piece was made', async () => { const code = pack(RUN).code, of = async (more) => (await ask(`trophies?run=${code}${more}`)).text(); expect(await of('&at=3')).toBe(await of('')); });
   it('is the plain page for a broken link, and nothing for other pages', async () => { expect(await (await ask('trophies?run=2x')).text()).toContain('Old'); expect((await ask('trophies.jpg?card=2x')).status).toBe(404); expect(await ask('index.html')).toBeNull(); });
   it('can be made of any run', async () => {
     const f = facts(RUN); expect(unpackFacts(packFacts(f))).toEqual(f); const D = 'The Dungeons of Doom', w = (name, col, from, to, here = null) => ({ name, col, from, to, here, n: to });

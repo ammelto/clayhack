@@ -1,4 +1,4 @@
-// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | own (&only=mines,crypt&game=7) | lots | hands | sculptors | class | spells, or ?name=newt
+// Every model on one shelf, for checking the art. gallery.html?show=creatures | letters | objects | terrain | effects | decor | scenery | own (&only=mines,crypt&game=7) | lots | tools | class | spells, or ?name=newt
 // ?show=ranks&hero=tourist is a hero at each of their nine rank titles, for those who grow.
 // ?show=fired has creatures next to what the sculptor really made of them, at both sizes. &who=newt,gnome
 // ?show=boots is the Kick button's foot in all there is, and ?show=sacks the Bag button's sack at every burden, shut and then open.
@@ -6,10 +6,9 @@
 // ?show=kin is everybody a player can be: every role in each race, gender and alignment that goes with it. &hero=wizard is only those, &level= and &wear= as for ?show=heroes.
 // ?show=ways has the doors and stairs of every part of the dungeon, or those in &syms=S_hcdoor,S_upstair.
 // ?show=fixtures has the furniture of every part of the dungeon, or that in &syms=S_altar,S_throne.
-// ?show=surfaces has the same shapes from the hands of several sculptors, a row for each: &by=none,tourist,monk,valkyrie (or all)&who=…&stand=hut-red. &grey=1 is all in one grey, &near=2 closer, &side=3 three of them side by side, &back=1 from behind.
+// ?show=surfaces has the same shapes in the styles of several heroes, a row for each: &by=none,tourist,monk,valkyrie (or all)&who=…&stand=hut-red. &grey=1 is all in one grey, &near=2 closer, &side=3 three of them side by side, &back=1 from behind.
 // &apart=1.1 puts the rows closer together and looks down on them as the game does; &only=blades is only the objects in that file.
 // ?show=outfits puts sets of clothes on every hero, and ?show=worn&hero=knight every single thing there is to wear on one, and ?show=held everything there is to wield.
-import { SCULPTORS } from './models/props/hands.js';
 import { KINDS, MOST } from './models/props/quiver.js';
 import * as THREE from 'three';
 import { boil, claySet, setupRenderer } from 'claymation/kit';
@@ -26,6 +25,7 @@ import { creatures, decor, effects, objects, props, scenery, terrain } from './m
 import * as shelf from './models/shelf.js';
 import { BITS, LOTS, STYLES, WILD, WORLDS, workOf } from './view/diorama.js';
 import { arm } from './view/hands.js';
+import { HABITS } from './view/sculptor.js';
 import { tones } from './view/tablet.js';
 import { THEME_NAMES, themeFor } from './view/themes.js';
 
@@ -60,8 +60,8 @@ const all = q.get('name') ? [{ kind: 'creature', name: q.get('name'), letter: '@
   : show === 'letters' ? [..."abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ@ '&;:~]"].map((letter, i) => ({ kind: 'creature', name: `letter ${letter}`, letter, color: [1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14, 15][i % 12] }))
   : show === 'objects' ? objects.filter((d) => new RegExp(q.get('only') || '.').test(d.file)).map((d) => ({ kind: 'object', name: first(d.name) || first(d.cls), cls: first(d.cls), color: COLOR[first(d.cls)] ?? (/^(blades|hafted|shot)$/.test(d.file) ? 6 : 3) }))
   : show === 'effects' ? effects.flatMap((d) => (/beam|burst|blast|gullet/.test(d.name) ? [9, 1, 15, 12, 5, 10] : [2]).map((color) => ({ kind: 'effect', name: d.name, color })))
-  : show === 'hands' ? ['hand-hold', 'hand-pinch', 'hand-carry', 'arm-fore', 'arm-upper', 'hand-set', 'hand-smooth', 'hand-fork', 'hand-brush', 'hand-rib', 'hand-wire'].map((name) => ({ kind: 'prop', name }))
-  : show === 'sculptors' ? Object.keys(SCULPTORS).map((by) => ({ kind: 'prop', name: q.get('hand') || 'hand-brush', by, label: by }))
+  // What the sculptor carries things with (view/carry.js).
+  : show === 'tools' ? ['tool-peel', 'tool-tweezer', 'tool-hook'].map((name) => ({ kind: 'prop', name }))
   // What a class builds where it has taken the dungeon over: ?show=holds&who=wizard
   : show === 'holds' ? scenery.filter((d) => d.file === ({ 'cave dweller': 'caveman' }[q.get('who')] || q.get('who') || 'wizard')).map((d) => ({ kind: 'scenery', name: d.name }))
   : show === 'own' ? (q.get('only') || 'mines,cellar,garden,crypt').split(',').flatMap((kind) => ROLES.map((role) => ({ kind: 'scenery', name: nameOf(kind, +(q.get('game') || 1), role) })))
@@ -86,7 +86,7 @@ const cols = +q.get('cols') || (show === 'surfaces' && specs.length) || Math.cei
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: show === 'surfaces' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.1, 100);
 scene.background = new THREE.Color(0x3a3046); const set = claySet(scene, { light: 'studio', size: Math.max(6, cols * 1.3), backdrop: 0x8f82b0, shadowSize: Math.max(cols, rows * 1.5) }); setupRenderer(r, set);
 r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false);
-const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'sculptors' ? 0.3 : 1, wide = cols * 1.25 + 0.2, apart = +q.get('apart') || 1.9, tall = rows * apart * 0.79, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
+const big = show === 'class' ? +(q.get('big') || 0.16) : show === 'tools' ? 0.12 : 1, wide = cols * 1.25 + 0.2, apart = +q.get('apart') || 1.9, tall = rows * apart * 0.79, dist = Math.max(wide / cam.aspect, tall * 0.86) / 2 / Math.tan(THREE.MathUtils.degToRad(12)) + 0.6;
 cam.position.set(0, dist * (show === 'floors' ? 0.75 : 0.42) + 0.3, dist * (show === 'floors' ? 0.66 : 0.9)); if (q.get('apart')) cam.position.set(0, dist * 0.72, dist * 0.72); cam.lookAt(0, q.get('apart') ? 0 : 0.3, 0); if (front) { set.backdrop.visible = false; cam.position.set(0, 0, Math.max(wide / cam.aspect, rows * 1.3) / 2 / Math.tan(THREE.MathUtils.degToRad(12))); cam.lookAt(0, 0, 0); } cam.updateMatrixWorld(); let left = specs.length;
 const hands = show === 'surfaces' ? (q.get('by') === 'all' ? ['none', ...HEROES] : (q.get('by') || 'none,tourist,monk,valkyrie').split(',')) : null, side = +q.get('side') || 1, deep = hands && Math.ceil(hands.length / side), eye = hands && new THREE.PerspectiveCamera(20, 1, 0.1, 100);
 specs.forEach(async (s, i) => {
@@ -94,10 +94,10 @@ specs.forEach(async (s, i) => {
   const n = document.createElement('span'), p = (front ? new THREE.Vector3(x, ((rows - 1) / 2 - Math.floor(i / cols)) * 1.3 - 0.5, 0) : new THREE.Vector3(x, 0, z + (q.get('apart') ? 0.42 : 0.5))).project(cam); n.textContent = s.label || s.name; n.style.left = `${(p.x + 1) * 50}%`; n.style.top = `${(1 - p.y) * 50}%`; if (show !== 'surfaces') document.getElementById('names').append(n); left--; document.title = left ? `${left} to go` : 'All models';
 });
 // One row of the picture for each sculptor: the shapes are there once, and only the hand changes.
-if (hands) { document.getElementById('names').textContent = ''; hands.forEach((by, i) => { const n = document.createElement('span'); n.textContent = by === 'none' ? 'plain' : `${by}: ${SCULPTORS[by].finish}`; n.style.transform = 'none'; n.style.left = `${((i % side) + 0.02) / side * 100}%`; n.style.top = `${((Math.floor(i / side) + 0.03) / deep) * 100}%`; document.getElementById('names').append(n); }); }
+if (hands) { document.getElementById('names').textContent = ''; hands.forEach((by, i) => { const n = document.createElement('span'); n.textContent = by === 'none' ? 'plain' : `${by}: ${HABITS[by].finish}`; n.style.transform = 'none'; n.style.left = `${((i % side) + 0.02) / side * 100}%`; n.style.top = `${((Math.floor(i / side) + 0.03) / deep) * 100}%`; document.getElementById('names').append(n); }); }
 function rowsOf() {
   const w = innerWidth / side, h = innerHeight / deep, to = q.get('back') ? -1 : 1; r.setScissorTest(true); eye.aspect = w / h; const far = Math.max((cols * 1.25) / eye.aspect, 1.15) / 2 / Math.tan(THREE.MathUtils.degToRad(10)) / (+q.get('near') || 1); eye.position.set(+q.get('x') || 0, far * 0.34 + 0.35, far * 0.94 * to); eye.lookAt(+q.get('x') || 0, +q.get('y') || 0.42, 0); eye.updateProjectionMatrix(); if (to < 0) set.backdrop.visible = false;
   if (q.get('grey')) scene.traverse((o) => { if (o.isMesh && o.geometry.attributes.color && o.parent && !o.userData.grey) { o.userData.grey = true; const c = o.geometry.attributes.color; o.geometry = o.geometry.clone(); o.geometry.attributes.color.array.fill(c.normalized ? 200 : 0.42); o.material.color?.set(0xffffff); } });
-  hands.forEach((by, i) => { const x = (i % side) * w, y = innerHeight - h * (Math.floor(i / side) + 1); useFinish(SCULPTORS[by]?.finish); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.render(scene, eye); });
+  hands.forEach((by, i) => { const x = (i % side) * w, y = innerHeight - h * (Math.floor(i / side) + 1); useFinish(HABITS[by]?.finish); r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.render(scene, eye); });
 }
 let f = 0; setInterval(() => { boil(f++); if (hands) rowsOf(); else r.render(scene, cam); }, 1000 / 12);
