@@ -11,7 +11,7 @@ async function fill() { for (;;) { const free = (n) => n.pack.find((i) => !/^[a-
 // A container on the floor (chest, large box, ice box), with some things in it.
 export async function chest(kind = 'chest', things = THINGS, trap = 'untrapped') {
   await d.start({ role: 'Valkyrie' }); await d.wish(`empty unlocked ${trap} ${kind}`); await d.keys('i'); const it = g().session.ask.items.find((i) => i.thing?.name === kind); await say({ picks: null });
-  await say({ key: 'd' }); await say({ key: it.key }); for (const t of things) await d.wish(t); await say({ key: '#' }); g().session.answer({ name: 'loot' }); await settled(); return fill();
+  await say({ key: 'd' }); await say({ key: it.key }); for (const t of things) await d.wish(t); g().session.answer(g().pile.reach()); await settled(); return fill();
 }
 export async function sack(kind = 'sack', things = THINGS) {
   await d.start({ role: 'Valkyrie' }); await d.wish(`empty ${kind}`); await d.keys('i'); const it = g().session.ask.items.find((i) => /sack|bag/.test(i.thing?.name)); await say({ picks: null });

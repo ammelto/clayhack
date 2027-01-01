@@ -16,7 +16,7 @@ const get = (path, headers = {}, method = 'GET', body = undefined) => new Promis
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'clayhack-serve-')); await mkdir(join(dir, 'assets'));
   await writeFile(join(dir, 'index.html'), 'the title'); await writeFile(join(dir, 'trophies.html'), '<head><!--card--><title>Old</title><!--/card--></head>');
-  await writeFile(join(dir, 'assets', 'main.js'), 'play()'); await writeFile(join(dir, 'assets', 'game.wasm'), WASM); await writeFile(join(dir, 'assets', 'game.wasm.br'), brotliCompressSync(WASM));
+  await writeFile(join(dir, 'assets', 'main.js'), 'play()'); await writeFile(join(dir, 'assets', 'first.webp'), 'the rack'); await writeFile(join(dir, 'assets', 'game.wasm'), WASM); await writeFile(join(dir, 'assets', 'game.wasm.br'), brotliCompressSync(WASM));
   Object.assign(process.env, { DIST: dir, PORT: '0', SITE: 'https://clay.test', SHARED: join(dir, 'shared') }); ({ server } = await import('../server/serve.js')); if (!server.listening) await new Promise((r) => server.once('listening', r));
 });
 afterAll(async () => { process.env = was; await new Promise((r) => server.close(r)); await rm(dir, { recursive: true }); });
@@ -30,6 +30,7 @@ describe('the server', () => {
   });
   it('leaves everything else as it is', async () => {
     const js = await get('/assets/main.js', { 'accept-encoding': 'br' }); expect(js.headers['content-encoding']).toBeUndefined(); expect(js.headers.vary).toBeUndefined(); expect(js.body.toString()).toBe('play()');
+    const first = await get('/assets/first.webp'); expect(first.headers['content-type']).toBe('image/webp'); expect(first.headers['cache-control']).toContain('immutable');
     const title = await get('/'); expect(title.body.toString()).toBe('the title'); expect(title.headers['cache-control']).toBe('no-cache');
     expect((await get('/nothing')).status).toBe(404); expect((await get('/..%2f..%2fetc%2fpasswd')).status).toBe(404); expect((await get('/', {}, 'POST')).status).toBe(405);
   });

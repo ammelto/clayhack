@@ -188,7 +188,7 @@ export class Actors {
           m.finish(this.terrain); this.rush(m, c.far); m.face(c.to.x - c.from.x, c.to.y - c.from.y);
           if (c.far) this.put(m, c.to.x, c.to.y); else { // Carry on from where it is seen, unless it has fallen behind: then from the last square, not through walls.
             if (m.seen.distanceTo(m.to) < 0.7) m.from.copy(m.seen); else m.from.copy(m.to); m.to.set(c.to.x, c.to.y); m.acts = m.acts.filter((x) => x.kind !== 'move'); m.act('move'); m.lead = -m.lead; m.next = m.plan(this.terrain.under(c.to.x, c.to.y), m.lead); need('move'); if (c.key === HERO) this.terrain.memory.tick(); if (!m.aloft) this.terrain.brush(c.to.x, c.to.y); this.meet(c.who); if (!m.aloft) this.terrain.spring(c.to.x, c.to.y, hurry ? 0 : LAST.move); }
-          if (c.key === HERO) { this.follow(m, c.far && m.from.distanceTo(m.to) > 14); if (!c.far) this.stage.trail(c.to.x - c.from.x, c.to.y - c.from.y); } break;
+          if (c.key === HERO) { this.follow(m, c.far && m.from.distanceTo(m.to) > 14); } break;
         }
         case 'attack': {
           this.terrain.crew?.hold();
@@ -282,10 +282,10 @@ export class Actors {
   mark(at) { this.aiming = !!at; const was = this.marker.visible, me = this.all.get(HERO); this.marker.visible = !!at; if (at) { this.marker.position.set(at.x, 0.12 + this.terrain.clay(at.x, at.y), at.y); this.stage.look(at.x, at.y); } else if (was && me) this.follow(me); this.stage.dirty = true; }
 
   // The ring on the square beside the hero where a step, a kick or a throw would go: a gamepad's stick, or a thumb, points there. step: 0 to 7, clockwise from straight on, or null. up: which way straight on is on the map, or it goes by the picture.
-  point(step, up = null) { this.pointed = step === null ? null : { step, up }; if (step === null) { this.stage.kept = null; if (!this.aiming) this.marker.visible = false; } this.stage.dirty = true; }
-  ahead(a) { const { step, up } = this.pointed, [dx, dy] = DELTA[(step + (up ?? this.stage.hold(step) ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming && !this.ways.on; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
+  point(step, up = null) { this.pointed = step === null ? null : { step, up }; if (step === null) { if (!this.aiming) this.marker.visible = false; } this.stage.dirty = true; }
+  ahead(a) { const { step, up } = this.pointed, [dx, dy] = DELTA[(step + (up ?? this.stage.facing ?? 0)) % 8], x = a.to.x + dx, y = a.to.y + dy; this.marker.visible = !this.aiming && !this.ways.on; this.marker.position.set(x, 0.05 + this.terrain.height(x, y), y); }
   // The same as one of the eight ways on the map, for the arrows (ways.js).
-  get way() { const p = this.pointed; return p ? (p.step + (p.up ?? this.stage.hold(p.step) ?? 0)) % 8 : null; }
+  get way() { const p = this.pointed; return p ? (p.step + (p.up ?? this.stage.facing ?? 0)) % 8 : null; }
   // How high whoever stands on a square is, or 0, for a click on them.
   tall(x, y) { let most = 0; for (const a of this.all.values()) if (a.to.x === x && a.to.y === y && !this.hidden?.has(a.who.key)) most = Math.max(most, 0.95 * Math.min(1.35, SIZE[a.who.size] ?? 1) + (a.who.steed ? 0.35 : 0) + (a.aloft ? 0.32 : 0)); return most; }
 
@@ -342,7 +342,6 @@ export class Actors {
       if (a.aside) { x -= a.room.x * MAKE_ROOM * a.aside; z -= a.room.z * MAKE_ROOM * a.aside; } if (look) { lean += look.lean || 0; roll += look.roll || 0; y += look.y || 0; s *= look.s ?? 1; bent ||= look; }
       if (a.aloft) { const to = set || (hero && this.death?.down && this.death.start !== null) ? 0 : 1; a.high = this.stage.calm ? to : a.high + Math.max(-0.34, Math.min(0.34, to - a.high)); base += (1 - a.high) * this.terrain.height(a.to.x, a.to.y, swims); y += (0.32 + 0.05 * Math.sin(now * 2.4)) * (1 - (a.down || 0)) * a.high; } a.set = set && (!a.aloft || !a.high);
       if (hero && this.death) this.dying(a, now); const limp = hero && !!this.death?.body, still = a.fallen || limp ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0 || set, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
-      if (hero && this.stage.following && !this.stage.wake.length) a.facing = Math.PI + this.stage.angleGoal;      // whoever has not gone anywhere yet looks the way the camera does behind them
       a.group.visible = !unseen && !this.hidden?.has(a.who.key);
       a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
       a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }

@@ -34,8 +34,9 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - What is engraved on the floor is cut into that very tile, as you last read it. When you read it, a piece of the tile with the words is held up at the side.
 - Gravestones, scraps of paper, prophecies and passages from books are shown carved in clay.
 - A spell book in clay: `Z` or the Cast button opens it, a click or a letter casts, and it can stay open while you walk about.
+- The bag, the spell book and the belt can be carried to wherever they are least in the way, and stay open there while you play. Their things on the bar show which of them are open.
 - All of NetHack's commands, menus and options, by keyboard, mouse, touch or gamepad. `More` finds any command by name.
-- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right behind the hero, where the camera goes along with them.
+- Controls that need no knowledge of NetHack's keys, and those keys for whoever knows them: Settings, or Esc at any time, has the choice. Zoom from a view from above to right up to the hero.
 - The sounds NetHack can ask for, made in the browser as they play. There are no sound files.
 - NetHack's always-open inventory list, for those who like it: turn on `perm_invent` in the options.
 - A text map, for those who read letters better: `textmap`, among NetHack's own options (`O`, `/options` on the tablet, or More options in the settings). It uses NetHack's own symbol sets (`symset`, `roguesymset`, `S_...`).
@@ -44,6 +45,7 @@ npm start          # serves dist/, with a picture for every shared dungeon (see 
 - A game is one day of the clay class: it is early morning while you choose who to be, and the further down you get, the later it is.
 - A building in the middle of it that belongs to the hero's class: a tower for the Wizard, a cave for the Caveman, a city for the Tourist, thirteen in all. It starts as a ruin and grows with each of NetHack's eight great deeds, and so does the land of that class around it. All eight make it a rainbow, and vows kept change that one further. Everything NetHack says at the end is on some treasure there.
 - `Share` makes a link that holds the whole game. Whoever opens it can go round that diorama, and in a chat the link shows a picture of that building. It is copied with a name, as Discord writes links (`[Ann the Valkyrie ascended](…)`), so that nobody there sees how long it is. Under it is a button for the plain link.
+- Whoever dies is a ghost in the next dungeon, always, on one of its first three levels and with what they had. There is a switch for it in the settings.
 - High scores, bones, and a game that saves itself as you go. All of it stays in that browser.
 
 ## Controls
@@ -79,7 +81,10 @@ The Fire button puts your belt on the screen, and takes it away again. The quive
 ready it and fire it; NetHack then asks which way. What is in your hands is thrown from there. The pouch at the end opens on everything else you carry: click a thing, or press its
 letter, to toss it. Gold goes all at once, unless you type how many first. When nothing is readied, `f`
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
-On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
+On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver. Click its buckle to roll it up, to the quiver alone: a click on that fires, and another on the buckle rolls it out again.
+
+With a mouse or on a tablet, drag the belt, the spell book or the bag to wherever you want it. Take the bag by its cloth: it gets smaller, and stays open where you let go, while you go about. Click or drag things in it as always; Esc, its bow or the Bag button
+puts it away. They open where you left them, in the next game too. Let go over the bar to put one away, and it opens where it used to after that.
 
 Step onto a pile and a copy of the tile slides in with what lies there. Click things to gather them and then `Take these`, or press Enter for everything. A double click takes just that one, or opens it if it is a
 chest. Walking on leaves it all there. `,` brings it back, with NetHack's letters and counts. It comes up for five things and more too, where NetHack itself only says that there are several. It never comes up when only one thing lies there, while you type ahead, or right after you have been hurt.
@@ -87,15 +92,14 @@ chest. Walking on leaves it all there. `,` brings it back, with NetHack's letter
 The spell book opens with `Z`. Click a spell, or press its letter while the book asks `Cast which one?`. Any other key or click does what it always does and leaves the
 book open; then a click on a spell casts it, and letters mean what they usually do. `Z` twice, the Cast button or the red pebble shuts it. Spells there is too little power for are grey.
 
-As close as it goes, the camera follows right behind the hero's head, and comes round as they turn. Everything else is as it is from above: the same keys, clicks, taps and cards. Up is always where the camera looks, and a key that is
-held keeps its way while the camera comes round, so holding `D` goes along a wall to the right and not round in a circle. A step or two back does not turn the camera; a third does. Drag to look round, and it is behind the hero again
-when they go on. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
+As close as it goes, the camera is right up to the hero and goes along with them. Everything else is as it is from above: the same keys, clicks, taps and cards. It never turns by itself: it looks the way it did from further off, so `D` is
+always to the right in the picture, whichever way the hero walks. Drag to turn it, and it stays like that, close by and further off. When NetHack asks for a spot on the map, the camera goes up for as long as that takes.
 
 A gamepad works in both: point with the left stick and press A to step (hold LT to run), or walk with the D-pad. B is the
 menu for that square, or back; X waits and searches; Y is the bag; hold LB for a ring of actions; Start is Settings; the right stick looks or zooms, and pressing it
-goes right behind the hero or up again.
+goes right up to the hero or up again.
 
-The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right behind the hero, and up again the other way; at the far end a little more opens the map.
+The wheel, or two fingers, brings the camera closer and lower, or further off and higher. At the near end a little more goes right up to the hero, and up again the other way; at the far end a little more opens the map.
 
 ## How it fits together
 
@@ -113,7 +117,9 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - `src/ui/graphics.js` looks, before anything is made, whether the browser draws with a graphics card. Without one the game would hardly move or not start at all, so the player is told where to switch on hardware acceleration. `main.js`, `visit.js` and `ui/bench` wait for their answer.
 - `src/ui/bag.js` is the hero's sack: NetHack's inventory menu, laid out by `src/game/pack.js` and drawn by
   `src/view/sack.js`. It is only a picture: every click or drag picks from NetHack's own menus, nothing takes up room
-  that NetHack does not count, and what an item really is stays secret until NetHack names it.
+  that NetHack does not count, and what an item really is stays secret until NetHack names it. Put down beside the game it stays open: `src/game/satchel.js` then keeps it true, with NetHack's own `i`
+  (which takes no time) whenever something may have changed. NetHack's `^A` then repeats that look.
+- `src/ui/carry.js` is how the bag, the spell book and the belt are dragged about, and where they were put: a share of the window, kept in the settings. On a phone they are drawers instead.
 - `src/ui/box.js` is an open chest, box, ice box or bag, beside the hero's sack. Things are dragged (or clicked) from one to the other,
   or dropped on the floor; a number typed first moves that many. In the ClayHack scheme a right-click lists what else can be done with a thing: for what the hero
   has, that is NetHack's own list with the container on top. `src/game/loot.js` does it all by answering NetHack's own container
@@ -261,7 +267,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
 - The map belongs to the real world. The hero stands still on it, as big as in the finished sculpture (`figureOf` in `tablet.js`), and the tag that says "You are here" is tied to them. Paper flags on skewers
   (`src/view/flags.js`) say what the rooms are: the entrance, the exit, a shop and what it sells, a temple. The names come from `src/game/rooms.js`: what NetHack says on the way in, a shopkeeper seen among the wares, and the stairs, so they never say more than the player knows (`test/rooms.test.js`). A click on one, on the hero's own level, walks there. The rooms keep what is in them, there and in the
   sculpture: `src/view/tiles.js` lays their floors with the same tiles, patterns and turns as in the game, and `src/view/interior.js` puts up the same decor, doors and furniture, only where the hero has seen it.
-- Behind the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. `trail` in `stage.js` keeps it behind them, `hold` keeps the way of a key that is held, and `thumb.js` does the same for a thumb.
+- Right up to the hero the camera is the one from above, only closer: the walls, the clay and the controls know nothing of it. It used to come round behind the hero at every turn, which made the same key mean another way after each step, so only the player turns it now.
   What stands on the slab between the camera and the hero is pressed flat (`before` in `crew.js`). `test/orbit.test.js` checks that the clay never hides the hero, from any side. `test/browser-follow.js` walks about like that in a browser.
 - `src/ui/prompts.js` says what can be done with what is underfoot, for the button under a thumb, from what the player can already see. `hotkey` in `schemes.js` says which key does a thing, and a test presses every one.
 - `src/sound/recipes.js` says how each sound is made, and `player.js` plays it.
@@ -345,7 +351,7 @@ engine/ (C, wasm) → src/engine/host.js → src/protocol.js → src/game/ → s
   Bodies have joints (`F.part` in `src/models/bodies/tools.js`) for the arms, head or tail to turn on. A trap brings its own
   `move`. `src/view/liquid.js` makes lava and water flow, and `src/view/heat.js` is the shimmer over lava.
 - `src/models/` holds the clay. `bodies/` has shared body plans (two legs, four legs, scales, bugs) and the sculpting
-  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models.
+  bench; `effects/` has beams, blasts and clouds. Carving happens in workers (`sculptor.js`); `shelf.js` keeps finished models. The title's are begun before the game has even been fetched: `src/start.js` is the first thing that runs, and `early.js` hires the workers for it.
   A finished model is thinned out (`form/thin.js`): points that nobody can tell from their neighbours go, and a tile, a creature or a building gets lists of fewer triangles for when it is far off, which `terrain.js` picks by how many
   dots there are to a square. `test/browser-thin.js` compares all of them with how they were sculpted. The site keeps what was sculpted in the browser for the next visit (`larder.js`), for as long as the build stays the same.
   What somebody waits for is made before what is only made ahead of time.
@@ -393,7 +399,7 @@ pictures of the real clay in `server/art`: the building of each class at every s
 - Some hosts serve files and also run functions: send `/trophies` and `/trophies.jpg` to `share()` and leave the rest to them.
 - On a host that only serves files, a shared dungeon still opens if `/trophies` gives `trophies.html`, but every link has the same plain card.
 
-A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed.
+A link to the game itself shows `public/title.jpg`: the rack of the title, with the heroes together under the name as for a class photograph. `node scripts/card-art.mjs` prints the address that makes it again (`scripts/title-art.js`), after a hero or the title has changed. The same script prints the address that makes `src/first.webp` (`scripts/first-art.js`), the picture of the title that is there while the title itself is still being made. **Make it again whenever anything on the title looks different**, or players see it change. It is only shown in windows where it fits exactly; elsewhere, as on a phone, the class is dark until all of it is there, or for a little over a second at the most (`veil` in `src/view/title.js`).
 
 After changing how a hero, a creature or the building of a class looks, `node scripts/card-art.mjs` makes the pictures again: open the address it prints and wait a few minutes. `?only=halls` there makes only some of them, `?only=heroes,statues` those that show a hero or a creature, and `?only=halls&who=wizard,knight` only those of some classes. There are pictures of each hero early, midway and late, and a card takes the one for the level they got to.
 
@@ -432,8 +438,13 @@ After changing anything in `engine/`, run `./engine-build.sh`, then `scripts/mak
 
 ## What we change in NetHack
 
-No game rules. [clayhack.patch](clayhack.patch) has it all:
+One game rule, the ghosts, and nothing else about how it plays. [clayhack.patch](clayhack.patch) has it all:
 
+- `src/bones.c`: whoever dies is a ghost early in the next dungeon. NetHack leaves bones on some levels only, never on the first three, and a later game finds one in three of them. So every hero who dies also leaves a small file,
+  `ghost0.<depth>`, with themselves and their things in it. The depth is where they fell, or the second or third level if that was deeper. The next hero meets them on the first new level that is as deep as that, whichever way they went.
+  Then the file is gone, so nobody is met twice, and whoever is not met waits on. NetHack's bones still come with the same dice, but without that hero and their things, which would be there twice. The ghosts come after a level is made and
+  do not touch its dice, so shared links are as they were. With the switch for ghosts off in the settings all of it is as in NetHack (`clay_ghosts_on`). Four functions in `save.c` and `restore.c` are no longer private for it, and
+  `files.c`, `mklev.c` and `end.c` call it. `test/ghost.test.js` keeps to all that.
 - `include/clayevent.h`, and calls in `display.c`, `uhitm.c`, `mhitu.c`, `mhitm.c` and `mon.c`: say which creature is
   drawn, attacks or dies. A creature the hero cannot perceive is reported as 0. One in `pickup.c` says what the hero takes off the floor. Those in `dothrow.c`, `mthrowu.c`,
   `potion.c` and `uhitm.c` say who lets go of something, whom it hits, and whether it breaks, as far as the hero can see it.

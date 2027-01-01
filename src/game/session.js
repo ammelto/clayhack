@@ -13,6 +13,8 @@ export class Session {
   checkpoint() { if (this.ask?.kind === 'command') this.worker.postMessage({ type: 'checkpoint' }); }
   // Ask for what outlives this game: scores, and NetHack's options.
   keep() { if (this.ask?.kind === 'command') this.worker.postMessage({ type: 'keep' }); }
+  // Whether whoever dies is a ghost in the next dungeon.
+  haunt(on) { this.worker.postMessage({ type: 'ghosts', on }); }
   answer(a) { if (!this.ask) return false; const { ask } = this, { n } = ask; this.ask = null; this.onAnswer?.(ask, a); this.worker.postMessage({ type: 'answer', n, ...a }); return true; }
   save() { if (this.ask?.kind !== 'command') return false; this.ask = null; this.worker.postMessage({ type: 'save' }); return true; }
   stop() { this.worker.terminate(); }

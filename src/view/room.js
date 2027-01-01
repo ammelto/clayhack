@@ -9,10 +9,11 @@ import { clay } from 'claymation/kit';
 import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
 import { plaque, wipe } from './plaque.js';
+import { BENCH, specOf } from './specs.js';
 import { NOISE, swap } from './table.js';
 
+export { BENCH, specOf };
 export const SIDES = { back: [0, 0, 1], left: [1, 0, 0], right: [-1, 0, 0], front: [0, 0, -1] };      // the way each wall faces
-export const BENCH = 4.6;      // how high a table is
 const PAST = 12, DUSK = 12, BLOCK = [2.5, 1.25], TILE = 2.6, SKIRT = 0.7;      // PAST: how far the walls and the floor go on past the corners, where they are lost in the dark, as the walls are DUSK below their tops. BLOCK: how wide and high the blocks of the walls are
 const PAINT = 0xe6ddca, STONE = 0x8d8790, RUBBER = 0x5d6678, STEEL = 0x7f93ad, BOARD = 0xb98452, CANVAS = 0xeee0cb;
 
@@ -57,14 +58,13 @@ export const FURNITURE = {
   // A light that hangs from the ceiling, w long. Nobody ever sees the ceiling.
   lamp({ w }) { const x = w / 2, out = [[lump(-x, x, 0.1, 0.42, -0.42, 0.42, 0.1, S), 'white'], ...[-0.2, 0.2].map((z) => [lump(-x + 0.2, x - 0.2, -0.08, 0.14, z - 0.1, z + 0.1, 0.09, S), 'tube'])]; for (const a of [-1, 1]) out.push([lump(a * (x - 0.6) - 0.04, a * (x - 0.6) + 0.04, 0.4, 24, -0.04, 0.04, 0.03, { step: 6 }), 'wire']); return out; },
 };
-export const specOf = (t) => (t.statue ? { kind: 'statue', name: t.statue, letter: '?', color: 7 } : t.creature ? { kind: 'creature', name: t.creature, letter: '@', color: 7, ...(t.level && { level: t.level }) } : t.object ? { kind: 'object', name: t.object, cls: t.cls || 'tool', color: t.color ?? 6 } : t.sym ? { kind: 'terrain', sym: t.sym, color: 7, variant: t.variant || 0 } : { kind: 'prop', name: t.name });
 // Have all of it made, before anyone comes to look.
 export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(specOf(t)); }
 
 export class Room {
   // changed() is called when something more has been put in it.
   constructor(changed) {
-    this.changed = changed; this.g = new THREE.Group(); this.own = []; this.walls = new Map(); this.things = []; this.room = null;
+    this.changed = changed; this.g = new THREE.Group(); this.own = []; this.walls = new Map(); this.things = []; this.room = null; this.missing = 0;      // missing: how many things are still being sculpted
     const u = this.u = { uRoom: { value: new THREE.Vector4() }, uTop: { value: 0 }, uHome: { value: new THREE.Matrix4() } }, [bw, bh] = BLOCK.map((v) => v.toFixed(2));      // x0, x1, z0, z1, and the way back from where all of it has been moved to (passage.js)
     this.plaster = drawn('blocks', PAINT, { scale: 1.1, prints: 0.35, detail: 1.3, shine: 0.25 }, u, `float row = floor(vMap.y / ${bh}), x = vMap.x + mod(row, 2.0) * 0.5 * ${bw}; joint = max(band(vMap.y, ${bh}, 0.045), band(x, ${bw}, 0.045)); diffuseColor.rgb *= (0.955 + 0.06 * sHash(vec2(floor(x / ${bw}), row))) * (1.0 - 0.2 * joint);`, '0.05');
     this.stone = drawn('tiles', STONE, { scale: 1.2, prints: 0.6, shine: 0.25 }, u, `vec2 t = floor(vMap.xz / ${TILE.toFixed(2)} + 0.5); diffuseColor.rgb *= (0.88 + 0.22 * sHash(t)) * (1.0 - 0.4 * max(band(vMap.x, ${TILE.toFixed(2)}, 0.06), band(vMap.z, ${TILE.toFixed(2)}, 0.06)));`);
@@ -83,7 +83,7 @@ export class Room {
       const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || []]); this.g.add(o); placed(o, t); this.changed(); };
       if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], mat !== 'tube' && mat !== 'wire'); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
       if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150 }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
-      const come = (model) => { if (this.room !== room) return; const o = model.clone(); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(specOf(t), come); if (have) come(have);
+      const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = model.clone(); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(specOf(t), (model) => come(model, true)); if (have) come(have); else this.missing++;
     }
     this.changed();
   }
@@ -94,5 +94,5 @@ export class Room {
   }
   // Where it stands in the scene, and how big it is made.
   stand(x, y, z, k = 1) { this.g.position.set(x, y, z); this.g.scale.setScalar(k); this.g.updateMatrix(); this.u.uHome.value.copy(this.g.matrix).invert(); }
-  clear() { wipe(this.g); for (const m of this.own) m.geometry.dispose(); this.own = []; this.things = []; this.walls.clear(); this.g.clear(); this.room = null; }
+  clear() { wipe(this.g); for (const m of this.own) m.geometry.dispose(); this.own = []; this.things = []; this.walls.clear(); this.g.clear(); this.room = null; this.missing = 0; }
 }

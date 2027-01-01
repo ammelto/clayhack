@@ -16,7 +16,7 @@ if (workerData?.engine) {
 export const engine = { worker() { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } }), o = { postMessage: (m) => w.postMessage(m), terminate: () => w.terminate() }; w.on('message', (data) => o.onmessage?.({ data })); w.on('error', (e) => o.onerror?.(e)); return o; } };
 
 // Start a game. decide(ask, turn) returns the answer, or null to stop. Resolves with everything that was said.
-export function play(decide, { options, choices, files, pages, said, seed, number, watch, timeout = 60000, onOther, onMessage } = {}) {
+export function play(decide, { options, choices, files, pages, said, seed, number, watch, ghosts, timeout = 60000, onOther, onMessage, onPost } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { engine: true } });
     const log = { turns: [], events: [], asks: {}, over: null, crash: null, watched: [], rebuilt: null };
@@ -33,11 +33,12 @@ export function play(decide, { options, choices, files, pages, said, seed, numbe
       for (const e of m.events || []) log.events.push(e);
       if (m.type === 'over') { log.over = m; return end(); }
       log.turns.push(m); log.asks[m.ask.kind] = (log.asks[m.ask.kind] || 0) + 1;
+      const first = onPost?.(m); if (first) w.postMessage(first);
       let a; try { a = decide(m.ask, m, log); } catch (e) { return end(e); }
       if (a === null) return end();
       w.postMessage(a.type ? a : { type: 'answer', n: m.ask.n, ...a });
     });
-    w.postMessage({ type: 'start', options, choices, files, pages, said, seed, number, watch });
+    w.postMessage({ type: 'start', options, choices, files, pages, said, seed, number, watch, ghosts });
   });
 }
 
