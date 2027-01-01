@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Belt, FINGER, FIRST, LOOP, about, beltShape, fit, fitRow, inPouch, isChoice, plain, placeOf, slideOf, useless } from '../src/game/belt.js';
+import { Belt, FINGER, FIRST, LOOP, about, beltShape, clearRow, fit, fitRow, inPouch, isChoice, plain, placeOf, slideOf, useless } from '../src/game/belt.js';
+import { FEET, HAT } from '../src/game/spells.js';
 import { play } from './player.mjs';
 
 // Plays with the belt open. `acts` are done one at a time when NetHack waits for a command: an answer, or a function of the belt. A string is wished for.
@@ -87,6 +88,14 @@ describe('how it is laid out', () => {
         if (!s.slides) { expect(gone).toBe(0); continue; } expect(s.strap).toBeGreaterThan(edge); expect(placeOf(n - 1, n).x - gone + 0.57).toBeLessThanOrEqual(edge);      // the last one can be reached
         if (gone > LOOP) { const k = (edge - FIRST) / LOOP; expect(k).toBeCloseTo(Math.round(k)); }      // half of one shows at the edge
       } expect(Math.max(...tall)).toBeLessThan(Math.max(room.height, 6.15 * FINGER) * 1.25);
+    }
+  });
+  it('never lies over the hero on an upright phone, and stays on its side however much is carried', () => {
+    for (const tall of [580, 667, 740, 844, 932]) for (const wide of [320, 360, 375, 382, 390, 412, 430]) {
+      const sides = new Set(); for (let n = 1; n <= 40; n++) {
+        const s = clearRow(n, { tall, width: wide - 8, over: 8, bottom: 183 }, 33), high = s.height * s.unit, from = s.over ?? tall - 183 - high, to = from + high; sides.add(s.over); expect(s.unit).toBeGreaterThanOrEqual(FINGER); expect(s.width * s.unit).toBeLessThanOrEqual(wide - 8 + 0.01);
+        expect(to <= tall / 2 - HAT + 0.01 || from >= tall / 2 + FEET - 0.01).toBe(true); expect(from).toBeGreaterThanOrEqual(8); expect(to).toBeLessThanOrEqual(tall - 183 + 0.01);
+      } expect(sides.size).toBe(1);
     }
   });
   it('fits in the room there is, however much is carried', () => {

@@ -5,7 +5,7 @@ import { Carry } from './carry.js';
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
 import { asksWay } from './controls/schemes.js';
-import { about, FIRST, fit, fitRow, isChoice, plain, rolledUp, slideOf, useless } from '../game/belt.js';
+import { about, clearRow, FIRST, fit, fitRow, isChoice, plain, rolledUp, slideOf, useless } from '../game/belt.js';
 import { settings } from '../settings.js';
 import { fold } from '../view/plaque.js';
 import { BeltView } from '../view/belt.js';
@@ -17,7 +17,7 @@ const MOST = 53, SMALL = 33, TAP = 32, ELSE = 'else', QUIVER = 'quiver', BUCKLE 
 
 export class BeltPanel {
   // dock is where it goes; belt is what is on it (game/belt.js); shots() is what there is to fire now; send(answer) answers NetHack while it waits for a
-  // command; then(f) does something as soon as it does; room() is where it may be: { top, bottom, width, and left or right }, `slides` when it is to be one row, and `fades` when that does not reach the edge of the screen; opened() hears of it.
+  // command; then(f) does something as soon as it does; room() is where it may be: { top, bottom, width, and left or right }, `slides` when it is to be one row, `over` how far down it begins when that has to go above the hero, and `fades` when that does not reach the edge of the screen; opened() hears of it.
   constructor({ dock, belt, shots, send, then, room, opened, bench }) { Object.assign(this, { dock, belt, shots, send, then, room, opened }); this.choice = null; this.carry = new Carry({ dock, name: 'belt', bench, but: '.rail', away: () => this.close() }); this.ui = el('div'); this.buttons = new Map(); addEventListener('resize', () => this.settle()); }
   settle() { if (this.belt.open && JSON.stringify([innerWidth, innerHeight, this.room()]) !== this.spot) this.draw(); }
   // Without WebGL to spare NetHack's questions are shown like any other.
@@ -43,8 +43,8 @@ export class BeltPanel {
   roll(up) { settings.set('rolled', up); this.draw(true); }
 
   draw(fresh = false) {
-    const { rolled } = this, { readied } = this.belt, rest = rolled ? [] : this.belt.rest, v = this.view, room = this.room(), n = rest.length + 1, space = { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, s = rolled ? rolledUp(space, room.slides ? ALONE_SMALL : ALONE) : (room.slides ? fitRow : fit)(n, space, room.slides ? SMALL : MOST); this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
-    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides', 'rolled'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px` }); if (!this.carry.place(s.width * s.unit, s.height * s.unit)) Object.assign(d, { top: 'auto', bottom: `${room.bottom}px`, left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
+    const { rolled } = this, { readied } = this.belt, rest = rolled ? [] : this.belt.rest, v = this.view, room = this.room(), n = rest.length + 1, space = { width: room.width, height: Math.max(120, innerHeight - room.top - room.bottom) }, s = rolled ? rolledUp(space, room.slides ? ALONE_SMALL : ALONE) : room.over != null ? clearRow(n, { ...room, tall: innerHeight }, SMALL) : (room.slides ? fitRow : fit)(n, space, room.slides ? SMALL : MOST), over = s.over ?? null; this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
+    if (!v.shape || ['cols', 'rows', 'unit', 'long', 'middle', 'slides', 'rolled'].some((k) => v.shape[k] !== s[k])) v.fit(s); const d = this.dock.style; this.dock.dataset.fades = !!(room.fades && s.slides); d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, s.unit * 0.24)))}px`); Object.assign(d, { width: `${s.width * s.unit}px`, height: `${s.height * s.unit}px` }); if (!this.carry.place(s.width * s.unit, s.height * s.unit)) Object.assign(d, { top: over == null ? 'auto' : `${over}px`, bottom: over == null ? `${room.bottom}px` : 'auto', left: room.left == null ? 'auto' : `${room.left}px`, right: room.left == null ? `${room.right}px` : 'auto' });
     v.show(readied, rest.map((x) => ({ key: x.key, thing: x.thing, count: x.count, dull: useless(x) })), fresh); const now = document.activeElement, was = this.ui.contains(now) && now.dataset.shot; const from = fresh ? 0 : this.rail?.scrollLeft || 0; this.buttons = new Map(); this.ui.replaceChildren(); this.rail = s.slides ? this.sliding(s, n) : null;
     const wider = (r) => { const x = Math.max(0, TAP - r.width) / 2, y = Math.max(0, TAP - r.height) / 2; return { left: r.left - x, top: r.top - y, width: r.width + x * 2, height: r.height + y * 2 }; }, add = (id, at, label, key) => {
       const b = place(el('button', 'shot'), id === BUCKLE ? wider(v.rect(at)) : v.rect(at)); b.type = 'button'; b.dataset.shot = id; b.disabled = !!this.waits; b.setAttribute('aria-label', label); if (key) b.append(paint(el('kbd', '', key))); if (rolled || id === BUCKLE) b.title = label;
