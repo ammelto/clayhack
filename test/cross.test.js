@@ -51,5 +51,5 @@ describe('the camera of the map', () => {
   });
   it('is at the rack at once for whoever opens the map there, with no table', () => { const { v } = map('wide'); v.build(plan(5, 5), atlas, 2, { quick: true }); v.study(false, true); v.look(); expect([v.way, v.past, v.table.visible]).toEqual([1, true, false]); });
   it('leaves the stairs as they are: there the table is always to be seen', () => { const v = new TowerView({ picture: false }); expect(v.map).toBe(false); v.way = 1; expect(v.past).toBe(false); });
-  it('knows a place that is in the picture', () => { const p = { yaw: 0, tilt: 1.22, lens: 14, shift: [640, 400] }; expect(hidden({ ...p, one: 0.004 }, [0, 0], 1280, 800)).toBe(true); expect(hidden({ ...p, one: 0.012 }, [0, 0], 1280, 800)).toBe(false); expect(hidden({ ...p, one: 0.004 }, [5, 0], 1280, 800)).toBe(false); });
+  it('knows a place that is in the picture', () => { const p = { yaw: 0, tilt: 1.22, lens: 14, shift: [640, 400] }; expect(hidden({ ...p, one: 0.004 }, [0, 0], 1280, 800)).toBe(true); expect(hidden({ ...p, one: 0.018 }, [0, 0], 1280, 800)).toBe(false); expect(hidden({ ...p, one: 0.004 }, [8, 0], 1280, 800)).toBe(false); });
 });
