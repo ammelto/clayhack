@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { KINDS } from '../src/game/atlas.js';
-import { BLADE, JOINT, NECK } from '../src/models/props/carry.js';
+import { BLADE, JOINT, NECK, SIZE as PEEL } from '../src/models/props/carry.js';
 import { propNamed } from '../src/models/registry.js';
 import { COLS, ROWS } from '../src/protocol.js';
 import { OFF } from '../src/view/rigs.js';
@@ -97,7 +97,7 @@ describe('taking some stairs', () => {
       const at = `at ${t.toFixed(2)}`, there = [home ? null : a, b, ...others].filter(Boolean); for (const m of there) expect(m.min.y, at).toBeGreaterThan(v.rack.desk - 1e-6); there.forEach((m, i) => { for (const o of there.slice(i + 1)) expect(hits(m, o), `slabs ${at}`).toBe(false); });
       const body = new THREE.Box3(hero.clone().add(new THREE.Vector3(-0.1, 0.02, -0.1)), hero.clone().add(new THREE.Vector3(0.1, 0.3, 0.1))); if (hero.y - v.rack.desk > 0.35) for (const m of there) expect(m.intersectsBox(body), `the hero ${at}`).toBe(false);
       // The blade may touch what lies on it, and nothing else. The handle and the tweezers are clear of all of them.
-      if (peel) { const blade = new THREE.Box3(new THREE.Vector3(-BLADE.x, -BLADE.thick, -BLADE.z).multiplyScalar(REAL), new THREE.Vector3(BLADE.x, 0, BLADE.z).multiplyScalar(REAL)).translate(peel.at); blade.max.y -= 0.04;      // the ends of a slab hang down past it
+      if (peel) { const blade = new THREE.Box3(new THREE.Vector3(-BLADE.x, -BLADE.thick, -BLADE.z).multiplyScalar(PEEL * REAL), new THREE.Vector3(BLADE.x, 0, BLADE.z).multiplyScalar(PEEL * REAL)).translate(peel.at); blade.max.y -= 0.04;      // the ends of a slab hang down past it
         expect(blade.min.y, `the blade ${at}`).toBeGreaterThan(v.rack.desk - 0.03); for (const m of there) expect(hits(blade, m), `the blade ${at}`).toBe(false); }
       for (const [what, o] of [['the peel', peel], ['the tweezers', tweezers]]) if (o) for (let k = 0; k <= 1.0001; k += 0.05) { const q = o.line[0].clone().lerp(o.end, k); for (const m of there) expect(m.distanceToPoint(q), `${what} ${at}`).toBeGreaterThan(0.2); expect(q.y, `${what} ${at}`).toBeGreaterThan(v.rack.desk + 0.2); }
       if (peel && tweezers) for (let k = 0; k <= 1.0001; k += 0.05) for (let n = 0; n <= 1.0001; n += 0.05) expect(peel.line[0].clone().lerp(peel.end, k).distanceTo(tweezers.line[0].clone().lerp(tweezers.end, n)), `the two tools ${at}`).toBeGreaterThan(0.4);
@@ -113,7 +113,7 @@ describe('taking some stairs', () => {
     for (const { t, a, b, home, hero, peel, tweezers } of poses) {
       for (const [what, m, place] of [['the old slab', home ? null : a, placeOf(j.from)], ['the new slab', b, placeOf(j.to)]]) {
         if (!m || m.min.y - v.rack.desk < 1e-6) continue; const mid = m.getCenter(new THREE.Vector3()), at = `${what}, ${t.toFixed(2)}`; if (Math.abs(mid.x - place.x) < 0.01 && Math.abs(m.min.y - place.y - SIZE.y0) < 0.001 && Math.abs(m.min.z - place.z - SIZE.z0) < 0.01) continue;
-        up++; expect(peel, at).toBeTruthy(); if (m.min.y - v.rack.desk < BLADE.thick * REAL + 0.03) { expect(peel.at.z - BLADE.z * REAL, at).toBeLessThan(m.max.z + 1.5); continue; }      // its front edge is on the blade, which is on its way in or out
+        up++; expect(peel, at).toBeTruthy(); if (m.min.y - v.rack.desk < BLADE.thick * PEEL * REAL + 0.03) { expect(peel.at.z - BLADE.z * PEEL * REAL, at).toBeLessThan(m.max.z + 1.5); continue; }      // its front edge is on the blade, which is on its way in or out
         expect(Math.abs(peel.at.y - m.min.y), at).toBeLessThan(0.08); expect(Math.abs(peel.at.x - mid.x), at).toBeLessThan(0.5); expect(Math.abs(peel.at.z - mid.z), at).toBeLessThan(0.5);
       }
       const on = [j.left, j.came].some((q) => q.distanceTo(hero) < 0.02); if (!on) { held++; expect(tweezers, `the hero, ${t.toFixed(2)}`).toBeTruthy(); expect(tweezers.at.distanceTo(hero), `the hero, ${t.toFixed(2)}`).toBeLessThan(0.25); }

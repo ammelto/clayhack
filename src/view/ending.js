@@ -9,7 +9,7 @@ import { venueHere, venueOf } from '../game/venue.js';
 import * as shelf from '../models/shelf.js';
 import { SEAT } from '../models/props/hook.js';
 import { KILN } from '../models/props/mini.js';
-import { Tweezers } from './carry.js';
+import { REACH, Tweezers } from './carry.js';
 import { HERO, MINI } from './size.js';
 import { BENCH } from './specs.js';
 import { paned } from './daylight.js';
@@ -25,9 +25,9 @@ import { Slump, bent, slumped } from './slump.js';
 const prop = (name) => ({ kind: 'prop', name }), PROPS = { kiln: 'mini-kiln', board: 'mini-kiln-shelf', cones: 'shop-kiln-cones', bent: 'shop-kiln-cones-bent', door: 'mini-kiln-door', hook: 'tool-hook', tweezer: 'tool-tweezer' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
 const SEEN = [0.13, 0.2], TAKE = 1.9, DRAWN = 0.55, SHUT = 3.5, FIRE = 2.4, OPEN = 0.5, ARRIVES = 0.75, LEAVES = 1.25, SHOW = ARRIVES + LEAVES + 1.15, LOOK = 2, SET = 2.3, PLAIN = 1.4, SLOW = 9;      // SEEN: how much of the height of the picture the hero takes up in the kiln, at the least and at the most. It is as much as they did in the dungeon just before, so that nothing jumps. LEAVES: how long one sees what came of them until the tweezers take them out again. How long each part takes, in seconds: out of the dungeon, longer by DRAWN for whoever lies there and is drawn up straight first, into the kiln, the fire at least, the door, until the camera is close again, and with that a look at what came of it, a look at the whole sculpture, the hero, or without them the way in. SLOW: how long the fire waits for the towns on the floors
 // The kiln is a small one and stands on a table. All this is from there, in the sizes of the workshop (size.js). IN: where one stands in it. SHELF: how far to the front the shelf in there goes. CONES: where the cones stand on it, from the hero, and how big they are. DOOR: where its door stands while it is off, and how it is turned, and where once it is on. DROP: from how high over the shelf, and how far before their place on it, the hero is brought in, as there is just so much room over them in the mouth of it.
-const K = KILN.size, IN = [0, KILN.SHELF.y * K, 0.5], SHELF = KILN.SHELF.z * K, CONES = [0.15, -0.09, 0.36], DOOR = { off: [-1.42, 0, 0.72, 0.35], on: [0, KILN.SHUT[0] * K, KILN.SHUT[1] * K, 0] }, DROP = [0.16, 0.08];
-// The tweezers. They are always the same pair, and as big as they really are: in the dungeon, where the hero is 1 high, in the kiln, and on the sculpture. WIDER: how far open they are before and after, as a part of how wide the hero is. REACH: how far off they are when they are out of the picture, out along themselves and up, in their own sizes.
-const WIDER = 0.6, REACH = [3.6, 2.4];
+const K = KILN.size, IN = [0, KILN.SHELF.y * K, 0.5], SHELF = KILN.SHELF.z * K, CONES = [0.15, -0.09, 0.36], DOOR = { off: [-1.42, 0, 0.72, 0.35], on: [0, KILN.SHUT[0] * K, KILN.SHUT[1] * K, 0] }, DROP = [0.12, 0.08];
+// The tweezers. They are always the same pair, and as big as they really are: in the dungeon, where the hero is 1 high, in the kiln, and on the sculpture. WIDER: how far open they are before and after, as a part of how wide the hero is.
+const WIDER = 0.6;
 // The hook. HANDLE: the middle of the handle on the door it is for. LEFT: it comes in from the left, as the tweezers do from the right. HOOKED: how it gets there, from when it is in the picture: [how far on, up, out], as the kiln is measured. Under the handle, and up behind it.
 const HANDLE = KILN.HANDLE, LEFT = -0.3, HOOKED = [[0, 7, 12], [0.6, -0.36, 0.6], [0.8, -0.36, 0], [1, SEAT, 0]];
 const LAMP = 0.75, INSIDE = [0.06, 0.16], FIRST = [0.42, 0.36];      // how the treasure room is looked at, and how the sculpture is first seen: how far round, and how far from above
@@ -45,7 +45,7 @@ export function grasp(o, yaw, b = null) {
   return best || { at: new THREE.Vector3(c.x, b.min.y + 0.66 * tall, c.z), wide: 0.5 * Math.min(b.max.x - b.min.x, b.max.z - b.min.z) };
 }
 // Puts o, which is held at the point `by` of it, where that point is at (x, y, z), however it is turned.
-const hang = (o, by, x, y, z) => { P.copy(by).multiply(o.scale).applyEuler(o.rotation); o.position.set(x - P.x, y - P.y, z - P.z); };
+export const hang = (o, by, x, y, z) => { P.copy(by).multiply(o.scale).applyEuler(o.rotation); o.position.set(x - P.x, y - P.y, z - P.z); };
 
 export class Ending extends View {
   constructor(stage) { super(stage); stage.onPose.push(() => this.taking && this.take()); }
@@ -63,8 +63,7 @@ export class Ending extends View {
   hear(name, loud, now, at) { const k = `${name}${at}`; if (now >= at && !this.heard.has(k)) { this.heard.add(k); if (now < at + 0.5 && !this.hurry) this.sound(name, loud); } }
   // A pair of tweezers, so big. turn: how far round whoever looks is.
   tweezers(into, size, turn = 0) { const t = new Tweezers(into, size); t.g.rotation.y += turn; return t; }
-  // Where they are: their tips at (x, y, z), or `off` of the way from there to out of the picture, and so far apart. They come down on what they take, and go up from it. under: there is something over them, so they go out from under that first. more: how many times as far off that is, for whoever looks from further away. Returns how far they are from there.
-  hold(t, x, y, z, wide, off = 0, { under = false, more = 1 } = {}) { const { g } = t, k = g.scale.x * more, a = g.rotation.y, out = REACH[0] * k * (under ? off : off * off), up = REACH[1] * k * (under ? off * off : off); g.visible = off < 1; g.position.set(x + Math.sin(a) * out, y + up, z + Math.cos(a) * out); t.open(wide); return Q.set(Math.sin(a) * out, up, Math.cos(a) * out); }
+  hold(t, ...at) { return t.hold(...at); }
   // The hook: k of the way from out of the picture to where the door hangs in it.
   grab(k) { const { door, hook } = this, i = Math.max(1, HOOKED.findIndex(([at]) => k <= at)), [a, b] = [HOOKED[i - 1], HOOKED[i]], q = ease(part(k, a[0], b[0] - a[0])), up = mix(a[1], b[1], q), out = mix(a[2], b[2], q); hook.visible = k > 0; door.updateMatrix(); hook.position.set(...HANDLE).applyMatrix4(door.matrix); hook.position.x += Math.sin(LEFT) * out * K; hook.position.y += up * K; hook.position.z += Math.cos(LEFT) * out * K; }
 

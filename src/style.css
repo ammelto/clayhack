@@ -83,6 +83,7 @@ dialog.card { margin: auto; gap: 12px; } dialog.card:not([open]) { display: none
 #beside { position: absolute; inset: 0; isolation: isolate; pointer-events: none; } :is(#spells, #belt, #sack) { pointer-events: auto; } @media (min-width: 701px) and (min-height: 501px) { :is(#spells, #belt, #sack), :is(#spells, #belt, #sack) button, .bag[data-whole=true] .cloth { touch-action: none; } :is(#spells, #belt, #sack, .bag[data-whole=true] .cloth) { cursor: grab; } }
 :is(#spells, #belt, #sack)[data-carried], :is(#spells, #belt, #sack)[data-carried] * { cursor: grabbing !important; } [data-carried] > canvas { filter: drop-shadow(0 20px 18px rgb(0 0 0 / .42)) !important; } [data-home=true] { opacity: .55; }
 /* What lies open beside the game was only part of the dream: nothing is in the way of the hero who dies. It comes back if they get up again. */
+[data-setting] #game > :not(#view) { visibility: hidden; }
 [data-dead] #game > #beside { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 /* Nor is it between the player and the hero who takes aim. What lies beside them stays, and the arrows go round it. */
 [data-asks=aim] #beside > [data-under] { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; }
@@ -115,7 +116,7 @@ dialog.card { margin: auto; gap: 12px; } dialog.card:not([open]) { display: none
 /* The title and who to be on a small screen (SMALL in main.js): the rack is the menu. Upright, everything to press is at the bottom, where the thumb is; on its side it is at the right. */
 @media (max-width: 899px), (max-height: 600px) {
   #titleScreen { grid-template-columns: minmax(0, 1fr); padding: 0 14px max(14px, env(safe-area-inset-bottom)); justify-content: stretch; justify-items: stretch; }
-  #titleScreen .choices { grid-template-columns: repeat(6, 1fr); gap: 12px 10px; justify-self: center; justify-items: stretch; width: min(100%, 460px); } #titleScreen :is(.starts, .pair) { display: contents; } #titleScreen .choices .btn { min-width: 0; min-height: 46px; grid-column: span 2; } #titleScreen .choices .first { grid-column: 1 / -1; justify-self: center; width: 84%; min-height: 56px; } #titleScreen .choices[data-rest='2'] .btn:not(.first) { grid-column: span 3; } #titleScreen .choices[data-rest='1'] .btn:not(.first) { grid-column: 2 / span 4; }
+  #titleScreen .choices { grid-template-columns: repeat(6, 1fr); gap: 12px 10px; justify-self: center; justify-items: stretch; width: min(88%, 420px); } #titleScreen :is(.starts, .pair) { display: contents; } #titleScreen .choices .btn { min-width: 0; min-height: 46px; grid-column: span 2; } #titleScreen .choices .first { grid-column: 1 / -1; justify-self: center; width: 84%; min-height: 56px; } #titleScreen .choices[data-rest='2'] .btn:not(.first) { grid-column: span 3; } #titleScreen .choices[data-rest='1'] .btn:not(.first) { grid-column: 2 / span 4; }
 
 }
 @media (max-width: 899px) and (orientation: landscape), (max-height: 600px) and (orientation: landscape) {

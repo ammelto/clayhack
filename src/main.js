@@ -17,7 +17,7 @@ import { Loot } from './game/loot.js';
 import { among, settle } from './game/extras.js';
 import { Wiring } from './game/wiring.js';
 import { Pile } from './game/pile.js';
-import { kinOf, roleOf } from './game/roles.js';
+import { ROLES, kinOf, roleOf } from './game/roles.js';
 import { readScores } from './game/scores.js';
 import { Belt } from './game/belt.js';
 import { Satchel, signOf as bagSign } from './game/satchel.js';
@@ -69,6 +69,7 @@ import { TowerMap } from './ui/tower.js';
 import { picture } from './view/icons.js';
 import { Actors } from './view/actors.js';
 import { Ending } from './view/ending.js';
+import { Setting } from './view/setting.js';
 import { PileView } from './view/pile.js';
 import { Passage } from './view/passage.js';
 import { furnish } from './view/shop.js';
@@ -80,7 +81,7 @@ import { TitleSet } from './view/title.js';
 
 const held = graphics('Play anyway'); if (held) await held;      // only when there is something to say, as ui/bench comes after this and counts on it
 const $ = (id) => document.getElementById(id), show = (screen) => { document.body.dataset.screen = screen; view(); };
-let stage, terrain, actors, titleSet, finale, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null, place = null, next = null, moved = null;      // ended: the last game, for its link. place: where the sculptor works (game/venue.js). next: the same after the last game, until they get there, and moved: once that is kept
+let stage, terrain, actors, titleSet, finale, setting, heap = null, session = null, director = new Director(), saved = null, keep = {}, playing = null, waiting = [], half = false, moves = 0, checked = 0, atlas = new Atlas(), going = null, stairs = new Stairs(), trip = null, ended = null, place = null, next = null, moved = null;      // ended: the last game, for its link. place: where the sculptor works (game/venue.js). next: the same after the last game, until they get there, and moved: once that is kept
 const SMALL = matchMedia('(max-width: 899px), (max-height: 600px)'), small = () => SMALL.matches;
 const hud = new Hud(director.state);
 const textMap = new TextMap($('text'), (sq, right) => at(sq, right));
@@ -132,7 +133,7 @@ function aboutThing(item, side, near) {
   dialogs.about(box, ask, near, (a) => { dialogs.container(box, loot.now); const p = a.picks?.[0]; if (p) box.go({ count: p.count > 0 ? p.count : n, ...ask.items[p.index].what }); });
 }
 
-try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); actors.kin = kin; titleSet = new TitleSet(stage); finale = new Ending(stage); map.passage = new Passage(stage, terrain, actors); map.game = stage; stage.lead = (dt) => map.drive(dt); map.onBack = () => { stage.goes(false); settings.set('view', 'third'); }; heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.claim = () => atlas.claim; terrain.crew.paused = () => !!map.box || stage.stands; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
+try { stage = new Stage($('view')); terrain = new Terrain(stage); actors = new Actors(stage, terrain); actors.kin = kin; titleSet = new TitleSet(stage); finale = new Ending(stage); setting = new Setting(stage, titleSet, actors); map.passage = new Passage(stage, terrain, actors); map.game = stage; stage.lead = (dt) => map.drive(dt); map.onBack = () => { stage.goes(false); settings.set('view', 'third'); }; heap = new PileView($('dialog'), terrain); terrain.written = (x, y) => atlas.carvings.get(terrain.memory.place ?? director.state.here?.level, x, y); terrain.crew.book = () => atlas.builtOn(terrain.memory.place ?? director.state.here?.level); terrain.crew.game = () => atlas.seed; terrain.crew.claim = () => atlas.claim; terrain.crew.paused = () => !!map.box || stage.stands; terrain.crew.onChange = () => map.grow(); map.grown = (l) => terrain.crew.standing(atlas.built.get(l.level)); stage.hidden = () => !!trip || map.passage.waiting; } catch (e) { fail('This game needs WebGL, and this browser could not start it.', e); }
 
 // What each cue sounds like. A cue that is hurried past makes no noise, but good news is never lost.
 if (actors) actors.onCue = (c, hurry) => {
@@ -183,14 +184,19 @@ function climb(ask) {
 
 // The hands in a game belong to whoever made that hero. An old save may not say who that was.
 hired(() => { const role = atlas.begun?.role || playing?.role; return role ? roleOf(role).model : null; });
-function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
+// From the title: the hero that was chosen is taken out of their box and set down in the dungeon (view/setting.js).
+const enter = (options, kept = {}) => begin(options, { ...kept, who: options.role ? ROLES.indexOf(roleOf(options.role)) : -1 });
+function begin(options, { files = {}, places = [], atlas: maps, said = [], who = -1 } = {}) {
   shelf.busier(false);
   rouse(); finale.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; taught = false; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
-  director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
+  const acts = who >= 0 && settings.get('stairs'), soon = (f, ms) => setTimeout(f, ms + (acts ? 3500 : 0)); let held = null, asks = null, lands = false;      // what can wait is made once the hero stands there. held: the first turn, until they are out of their box. asks: what the game wants to know then
+  bag.places = new Map(places); soon(() => bag.warm(), 1500); soon(() => furnish(hourOf(atlas)), 2500); soon(() => heap?.warm(), 3000); soon(() => box.warm(), 4000); soon(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; soon(() => book.warm(), 5000); soon(() => panel.warm(), 5500); soon(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; taught = false; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) soon(() => map.passage?.warm(), 3500);
+  director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = [];
+  const away = () => { titleSet.hide(); if (shown() === 'setting') show('loading'); const f = held; held = null; f?.(); }; setting.stop(); delete document.body.dataset.setting;
+  if (acts && setting.lift(who, { sound: sound.play, up: away })) { document.body.dataset.setting = true; show('setting'); } else { show('loading'); titleSet.hide(); }
   const on = {
     onAnswer: (ask, a) => { if (lives(ask, a)) { delete document.body.dataset.dead; actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); satchel.sent(ask); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
-    onTurn(m) { turning = true; try { on.turn(m); } finally { turning = false; } },
+    onTurn(m) { if (shown() === 'setting') { held = () => on.onTurn(m); return; } turning = true; try { on.turn(m); } finally { turning = false; } },
     turn(m) {
       if (fateful(m.ask)) waiting = [];      // a key that was meant for the fight does not answer this
       if (document.body.dataset.screen === 'loading') show('play');
@@ -215,12 +221,16 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       const put = () => { if (!loot.on) box.close(); const open = p?.hold ? dialogs.spread(spread, pile.now) : l?.hold ? dialogs.container(box, loot.now) : dialogs.show(l?.show || among(m.ask, extras)); if (loot.on && !l?.hold && box.el) { $('dialog').prepend(box.behind()); $('dialog').classList.add('open'); } view(); actors.mark(m.ask.kind === 'position' ? director.state.cursor : null); for (const p of [book, panel, bag]) p.turn(dialogs.open?.keeps?.dock && dialogs.open.keeps !== p ? { kind: 'command' } : m.ask); handy(); if (open && thumb.mode === 'walk') thumb.halt('danger'); if (!open || dialogs.open?.through || (dialogs.open?.tablet && !document.body.dataset.pad)) $('view').focus({ preventScroll: true }); else if (document.body.dataset.pad && !card.open) move(top(), [0, 1]); };
       // The hero is dead. That is seen first: they sink down, and the light that was only imagined goes out. Then comes the question.
       if (dies(m.ask)) { later = null; falls = m.ask; document.body.dataset.dead = true; const shown = () => { if (falls !== m.ask) return; falls = null; if (session?.ask === m.ask) put(); }; actors.slump(shown, () => { wake(true); sound.play('clay_die', 70); }); let seen = -1, rounds = 0; const clock = () => { if (falls !== m.ask) return; if (stage.time === seen || !actors.death || ++rounds > 4) shown(); else { seen = stage.time; setTimeout(clock, 4000); } }; clock(); return; }      // the clock is for a page where nothing is drawn, because nobody sees it, or should anything else keep the hero from getting there
+      asks = () => {
       put();
       const again = m.ask.kind === 'command' && dialogs.again;
       const f = later; later = null; if (f && m.ask.kind === 'command') f();
       else if (waiting.length) press(waiting.shift());
       else if (m.ask.kind === 'command' && map.noting) { map.noting = false; openMap(); }      // back to the floor the note is on
       else if (again) { const hp = +director.state.status.hp; if (again === 'back' || hp >= bag.hp) press('i'); else dialogs.again = null; }      // back to the sack, unless something bit
+      };
+      asks.ask = m.ask; if (!setting.on) { asks(); return; }
+      if (!lands) { lands = true; if (!director.state.hero) setting.stop(); setting.put(() => { delete document.body.dataset.setting; if (session?.ask === asks.ask) asks(); }); }
     },
     onKept(kept) { if (playing?.playmode !== 'debug') storage.saveKeep(keep = storage.carry(keep, kept)); },
     onCheckpoint(m) { storage.saveGame(record(m.files)); if (Object.keys(m.keep).length) storage.saveKeep(keep = storage.carry(keep, m.keep)); },
@@ -232,7 +242,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
       if (m.how === 'saved') { const ok = real && await storage.saveGame(record(m.files)); await title(ok ? 'Saved. See you soon.' : 'This browser would not store the save, so it could not be kept.'); return; }
       if (real || venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); if (real) await storage.clearGame(); trip = null; map.clear(); farewell(m, real || venue.tried ? (piece) => shelve(id, piece, real && !venue.tried) : null);
     },
-    onCrash(m) { rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
+    onCrash(m) { setting.stop(); delete document.body.dataset.setting; titleSet.hide(); rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
   const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') }, { taught: !!options.tutorial && !Object.keys(files).length });
@@ -267,7 +277,7 @@ const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]);
 const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : 'The tutorial, from the beginning'; }; settings.onChange((k) => { if (k === 'tutorial') $('showTutorial').checked = settings.get('tutorial'); });
 async function title(note = '', first = false) {
   await moved; if (finale?.kept) await Promise.race([finale.kept, new Promise((ok) => setTimeout(ok, 600))]); let kept; [saved, keep, kept] = await storage.all(); arrive(kept);      // first of all, as the title shows the place they are in
-  shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);
+  shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; setting?.warm(); $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);
 }
 // Whoever presses Enter now plays. quiet: the page has just been opened, and nobody has touched a key yet, so there is no ring round it. What is out of sight cannot be given that, so it is done once more when the title is there.
 const start = (quiet = true) => ($('resume').hidden ? $('play') : $('resume')).focus(quiet ? { focusVisible: false } : {});
@@ -297,16 +307,16 @@ function at(sq, right) {
   half = false; dialogs.near = menu ? stage.pointOf(x, y) : null; session.answer(menu ? { x, y, menu } : right ? { x, y, look: true } : { x, y });
 }
 const keyboard = new Keyboard({
-  now: () => (document.body.dataset.screen !== 'play' || card.open || (wires.game && wires.game === session) ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
+  now: () => (document.body.dataset.screen !== 'play' || document.body.dataset.setting || card.open || (wires.game && wires.game === session) ? null : { scheme: settings.get('controls'), kind: dialogs.open?.walks ? 'command' : session?.ask?.kind, way: asksWay(session?.ask), facing: stage.facing, open: !!dialogs.open && !dialogs.open.walks, half, typing: dialogs.open?.typing, ready: !!session?.ask }),
   act, arrow: (k, e) => dialogs.open?.arrow?.(k, e),
 });
 // The wheel, two fingers or the stick. Pushed past the near end it goes along right behind the hero, past the far end up to the map, and from there back again (view/zoom.js).
 function zoomed(f) {
-  if (!stage || document.body.dataset.screen !== 'play' || map.away || map.box) return; const go = stage.zoomBy(f, session?.ask?.kind === 'command' && !dialogs.open && !half && !trip && !card.open);
+  if (!stage || document.body.dataset.screen !== 'play' || document.body.dataset.setting || map.away || map.box) return; const go = stage.zoomBy(f, session?.ask?.kind === 'command' && !dialogs.open && !half && !trip && !card.open);
   if (go === 'map') openMap(); else if (go) settings.set('view', go);
 }
 // A thumb that walks. Where it points is bent a little, along walls and through doorways, and it stops by itself when something happens (game/footing.js).
-let walked = null; const playable = () => !!session && document.body.dataset.screen === 'play' && !map.away && !trip && !card.open;
+let walked = null; const playable = () => !!session && document.body.dataset.screen === 'play' && !document.body.dataset.setting && !map.away && !trip && !card.open;
 const thumb = new Thumb({
   now: () => { const ask = session?.ask; return { ready: !!ask, bearing: stage.bearing, does: !playable() || !ask ? null : asksWay(ask) ? 'aim' : ask.kind === 'position' ? 'spot' : dialogs.open ? (dialogs.open.walks ? 'walk' : null) : ask.kind === 'command' ? 'walk' : null }; },
   go(way, lean) { const ask = session?.ask; if (!ask) return; const walks = !asksWay(ask) && ask.kind !== 'position', to = walks ? bend(director.state, way, lean) : way; walked = walks ? watch(director.state, to) : null; act({ do: 'go', way: to }); if (walks && !settings.get('walked')) { settings.set('walked', true); handy(); } },
@@ -371,7 +381,7 @@ const gamepad = new Gamepad({
   move: (way) => { const t = top(); if (t) move(t, way); },
   press() { const ask = session?.ask, t = top(); if (dialogs.open?.through && !card.open) { if (ask?.kind === 'position') press('.'); else dialogs.open.click(); return; } const e = document.activeElement; if (t?.contains(e) && e !== t && reachable(t).includes(e)) e.click(); else if (t) move(t, [0, 1]); },
   cancel() { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (document.body.dataset.screen === 'play') press('\x1b'); else top()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); },
-  used: () => { document.body.dataset.pad = true; }, hold: (on) => { if (on) skipping?.press('pad'); else skipping?.release('pad'); },
+  used: () => { document.body.dataset.pad = true; }, hold: (on) => { if (on) setting?.skip(); if (on) skipping?.press('pad'); else skipping?.release('pad'); },
 }); gamepad.start();
 for (const t of ['keydown', 'pointerdown', 'mousemove']) addEventListener(t, (e) => { if (e.isTrusted) delete document.body.dataset.pad; }, true);
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => { if (b.dataset.key === 'i' && bag.lies && !bag.box) { bag.away(); return; } if (b.dataset.key === 'Z' && spells.open) { book.close(); return; } if (b.dataset.key === 'f' && belt.open) { if (pouch.el) pouch.leave(); else panel.close(); return; } if (dialogs.open?.keeps) { dialogs.open.keeps.leave(() => b.click()); return; } if (b.dataset.key === 'f' && !half && !dialogs.open && session?.ask?.kind === 'command' && panel.warm()) { panel.show(); return; } if (b.dataset.key === 'i' && !half && !dialogs.open && session?.ask?.kind === 'command' && bag.warm() && bag.open()) return; press(dialogs.open?.bag ? '\x1b' : b.dataset.key === 'ctrl-d' ? '\x04' : b.dataset.key); $('view').focus({ preventScroll: true }); };
@@ -393,12 +403,14 @@ $('titleScreen').onclick = (e) => {
 };
 $('titleScreen').addEventListener('pointermove', (e) => { const on = e.pointerType === 'mouse' && e.target === $('titleScreen') && titleSet?.goesTo(e.clientX, e.clientY); $('titleScreen').style.cursor = on && on !== titleSet.seat ? 'pointer' : ''; });
 $('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
-$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching(true) }) : begin(saved.options || {}, saved));
+$('resume').onclick = () => (learning(saved.about) ? enter({ ...saved.options, ...teaching(true) }) : enter(saved.options || {}, saved));
 let signup = null;      // the clipboard with the best games on it
-$('again').onclick = () => choose(); $('scores').onclick = () => { if (!titleSet?.visit('pride')) scores(); }; for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); if (shown() === 'scores' && titleSet?.among) { show('title'); frame(); } else title(); };
+$('again').onclick = () => choose(); $('scores').onclick = () => { if (!titleSet?.visit(titleSet.newest)) scores(); }; for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); if (shown() === 'scores' && titleSet?.among) { show('title'); frame(); } else title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });
 // The game does not wait for the camera, and the camera hurries when somebody plays on.
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (stage?.dial.moving && !map.box) stage.dial.hurry = true; }, { capture: true });
+// Whatever is pressed while the hero is set down hurries that, and does nothing else.
+const hurried = (e) => { if (!document.body.dataset.setting) return; e.stopImmediatePropagation(); if (e.type === 'keydown') e.preventDefault(); if (!e.repeat) setting.skip(); }; for (const e of ['keydown', 'pointerdown']) addEventListener(e, hurried, { capture: true });
 // Any key at all puts an end to what is shown on the stairs, and does nothing else.
 addEventListener('keydown', (e) => { if (!map.away) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) map.skip(); }, { capture: true });
 if (finale) skipping = tour(finale);
@@ -407,7 +419,7 @@ addEventListener('visibilitychange', () => { if (document.hidden) check(true); }
 
 // Who to be, then in.
 // SMALL: a phone, also one that is unfolded, or a window as small as that. Upright, what there is to choose is at the bottom, and on its side it is at the right. style.css has the same words.
-const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () => { storage.clearGame(); begin(o); }; if (looking) ask(go); else go(); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); }, onCast: () => { frame(); titleSet.cast(); }, onPet: (v) => cast.mark(v), small });
+const chooser = new Chooser($('heroScreen'), { onPlay: (o) => { const go = () => { storage.clearGame(); enter(o); }; if (looking) ask(go); else go(); }, onBack: () => title(), onLook: (model, who) => { frame(); titleSet.choose(model, who); }, onCast: () => { frame(); titleSet.cast(); }, onPet: (v) => cast.mark(v), small });
 const shown = () => document.body.dataset.screen, cast = new Cast($('cast'), { spot: (n) => (titleSet.trip || titleSet.seat !== 'cast' ? null : titleSet.spot(n)), pick: (n) => chooser.pick(n), swipe: (by, x, y) => { if (titleSet.seat === 'cast') return; if (by) chooser.next(by); else { const n = titleSet.who(x, y); if (n !== null && n !== titleSet.seat) chooser.pick(n); } }, pet: (v) => chooser.want(v) });
 // Keep the rack, and whoever stands close by, clear of the buttons and of the form: beside them or above them, also when a phone is turned.
 function frame() {
@@ -420,7 +432,7 @@ document.fonts?.ready.then(() => { if (titleSet?.on) stage.dirty = true; });
 // What there is to choose on the title is on cards, like the others on the rack: the first hangs from the last board with heroes on it, and the rest from the one below. On a phone on its side they lie at the right. The page
 // says where they are without that, so that the camera can keep clear of them (frame).
 function hang() {
-  $('scores').hidden = !titleSet.has('pride') && !readScores(keep['/record']).length;      // NetHack does not list a game without points, which still leaves a piece
+  $('scores').hidden = !titleSet.has('hall0') && !readScores(keep['/record']).length;      // NetHack does not list a game without points, which still leaves a piece
   const on = shown() === 'title', page = $('titleScreen'); if (!on) return; page.dataset.away = titleSet.seat !== null || !!titleSet.trip; page.dataset.among = titleSet.among;
   const side = small() && innerWidth > innerHeight, first = $('resume').hidden ? $('play') : $('resume'), choices = page.querySelector('.choices'), all = [...choices.querySelectorAll('.btn')].filter((b) => !b.hidden); choices.dataset.rest = all.length - 1;
   for (const b of all) { b.classList.toggle('first', b === first); const row = b === first || (!small() && b === $('play')) ? 0 : 1, to = side || !titleSet.now ? '' : `0px ${Math.round(Math.min(titleSet.edge(row), innerHeight - b.offsetHeight - 6) - b.offsetTop)}px`; if (b.style.translate !== to) b.style.translate = to; }
@@ -473,7 +485,7 @@ card.box.inside.note = () => (!session && saved ? 'These are for new games. To c
 let boxed = false; function boxUp() { if (boxed || !stage) return; boxed = true; shelf.ahead(() => card.box.on(titleSet.face)); } afterwards(boxUp);      // or as soon as somebody wants to see it
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && shown() === 'scores' && !document.querySelector('dialog[open]')) { e.preventDefault(); $('signup').querySelector('.shut').click(); return; } if (document.body.dataset.screen !== 'title' || document.body.dataset.kneading || document.querySelector('dialog[open]')) return; const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (e.key === 'Escape') { e.preventDefault(); if (titleSet.among) back(); else card.show(); } else if (by && titleSet && !titleSet.trip) { e.preventDefault(); along(by); } });
 // For tests and tinkering.
-window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { const id = pieceId(); session?.stop(); session = null; dialogs.close(); if (venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); farewell(m, venue.tried && ((piece) => shelve(id, piece, false))); }, HERO };
+window.clayhack = { begin, enter, setting, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get playing() { return playing; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { const id = pieceId(); session?.stop(); session = null; dialogs.close(); if (venue.tried) moved = movesOn(m, id).then((p) => { next = p; }); farewell(m, venue.tried && ((piece) => shelve(id, piece, false))); }, HERO };
 
 if (stage) {
   title('', true);
