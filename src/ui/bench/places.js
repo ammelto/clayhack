@@ -13,8 +13,9 @@ export const NAMES = { bag: 'Bag', fire: 'Fire', cast: 'Cast', search: 'Search',
 // There is no thing for all the other commands: they are written on the tablet beside the bench (words.js).
 // What it looks like while what it opens is open.
 export const OPEN = { bag: 'carried-sack-open', fire: 'carried-arrow-open', cast: 'carried-book-open' };
-// Those that are worked from the one into the other in the clay, pose by pose. at: how high up the fingers take hold. mouth: what is open in the one and shut in the other (view/work.js).
-export const WORKED = { bag: { at: -0.84, mouth: { y: -0.86, z: 0.3, high: 0.3 } } };
+// Those that are worked from the one into the other in the clay, pose by pose. at: how high up the fingers take hold. mouth: what is open in the one and shut in the other. knead: the colour of the lump
+// that is made of the one, for the other to be made of, and flat: that is a pat with round corners, for what is flat itself (view/work.js).
+export const WORKED = { bag: { at: -0.84, mouth: { y: -0.86, z: 0.3, high: 0.3 } }, fire: { knead: 0xa8653c }, cast: { knead: 0x8557c2, flat: true } };
 const PROP = { bag: 'carried-sack', fire: 'carried-arrow', cast: 'carried-book', kick: 'carried-boots', search: 'carried-lens', map: 'carried-map', settings: 'carried-key' }, ORDER = Object.keys(PROP);
 
 // A bench along the bottom, with a heart for life and a star for power at the end of it, and the kit beside them. On a phone it is short and in the corner, with the kit rolled up on it, which opens above.
