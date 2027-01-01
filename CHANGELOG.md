@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.25 (2026-12-31)
+
+- **Open-menus:** The bag is worked out of the clay of the bench and pressed back into it, and the sack on the bench is pulled open and drawn shut.
+
 ## 1.8.23 (2026-12-31)
 
 - **Questions:** The usual view looks down from a little higher, so more of the floor in front of the hero shows.
