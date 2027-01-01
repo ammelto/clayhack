@@ -6,10 +6,12 @@ export const SHELF = { w: 6.2, d: 2.4, high: 8.7, boards: [1.2, 2.9, 4.15, 5.45,
 
 // What is left of a piece says how big it is. Those that have nothing left are not out anywhere.
 export const there = (pieces = []) => pieces.filter((p) => p.id && Array.isArray(p.size));
-// The newest, or null, and the rest of them, the newest first.
-export const latest = (pieces) => there(pieces).at(-1) || null, older = (pieces) => there(pieces).slice(0, -1).reverse();
 // Turned with its long side along the board.
 export const lying = ([w, h, d]) => (d > w ? { w: d, h, d: w, turn: Math.PI / 2 } : { w, h, d, turn: 0 });
+// Whether it is too large for the stand and for any shelf, as only the longest games make one: it has a table to itself in the storeroom.
+export const vast = ({ size }) => { const o = lying(size); return o.w > 8.6 || o.d > 5; };
+// The newest that the stand holds, or null, and the rest of them, the newest first.
+export const latest = (pieces) => there(pieces).findLast((p) => !vast(p)) || null, older = (pieces) => { const on = latest(pieces); return there(pieces).filter((p) => p !== on).reverse(); };
 // What is written on the label of one: who it was, and how it went. The first pieces do not know more than what they were.
 export function labelOf({ who, name, points, end, xl }) {
   const role = ROLES.find((r) => r.model === who)?.role || who, lines = [{ text: name ? `${name}, ${role}` : role, head: true }]; if (points) lines.push({ text: `${points.toLocaleString('en')} points` }); else if (xl) lines.push({ text: `level ${xl}` });

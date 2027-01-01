@@ -10,14 +10,14 @@ export const KILN = { x: -1.3, y: BENCH, z: 6.1, turn: -L, size: 0.6, shut: [0.4
 // How far the room goes, from wall to wall and up. What is further down than the bench is never seen, and what is past the walls neither.
 const ROOM = { x0: -9.5, x1: 9.5, y0: 0, y1: 21, z0: 0, z1: 17 }, TOP = { x: -0.4, z: 7.6, w: 11, d: 6.8 };      // TOP: the bench itself
 // What lies round the rack: [what, to the right, to the front, turned], and from which step on it is there (shed.js). 6 is the class.
-const ROUND = [['brushes', 1.8, -2.3, 0.4, 1], ['paints', 0.95, -0.8, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.5, -1.1, 0.5, 5]];
+const ROUND = [['brushes', 1.8, -2.3, 0.4, 1], ['paints', 0.98, -0.9, -0.25, 1], ['helper', 0.3, -2.1, 0.25, 3], ['palette', 1.5, -1.5, 0.5, 4], ['magnifier', -0.45, -0.95, 0.5, 5]], FURTHER = 0.6;      // FURTHER: how much further back all of it is behind the tall box, which is longer
 export const WHOOPS = { x: 5.7, z: 0 };      // where the shelf with the finished pieces is at the back (whoops.js), to the right of the rack
 // The one thing that lies so near to the rack that it is as sharp as that: a brush. In the sizes of the title.
-export const BY = { name: 'mini-brush', x: 21.6, y: 0.55, z: 13.5, turn: 2.2, size: K };
+export const BY = { name: 'mini-brush', x: 22.2, y: 0.24, z: 13.8, turn: 2.2, size: K };
 
 // A room with that in it: { ...room, things }. put(o, ...walls) adds something, and has to be told what the bench is like: `make` and what goes with it.
-export function roomOf(step, bench, more, fill) {
+export function roomOf(step, bench, { tall, ...more }, fill) {
   const things = [], put = (o, ...walls) => things.push({ turn: 0, size: 1, y: 0, walls, ...o }); put({ ...TOP, ...bench });
-  put({ name: 'mini-kiln', x: KILN.x, y: KILN.y, z: KILN.z, turn: KILN.turn, size: KILN.size }); put({ name: 'mini-kiln-door', x: KILN.x - KILN.shut[1] * KILN.size, y: BENCH + KILN.shut[0] * KILN.size, z: KILN.z, turn: KILN.turn, size: KILN.size }); for (const [name, dx, dz, turn, from] of ROUND) if (step >= from) put({ name: `mini-${name}`, x: SPOT.x + dx, y: BENCH, z: SPOT.z + dz, turn });
+  put({ name: 'mini-kiln', x: KILN.x, y: KILN.y, z: KILN.z, turn: KILN.turn, size: KILN.size }); put({ name: 'mini-kiln-door', x: KILN.x - KILN.shut[1] * KILN.size, y: BENCH + KILN.shut[0] * KILN.size, z: KILN.z, turn: KILN.turn, size: KILN.size }); for (const [name, dx, dz, turn, from] of ROUND) if (step >= from) put({ name: `mini-${name}`, x: SPOT.x + dx, y: BENCH, z: SPOT.z + dz - (tall ? FURTHER : 0), turn });
   fill(put); return { ...ROOM, ends: [0, 12], ...more, things };      // the storeroom is to the left of it (store.js)
 }

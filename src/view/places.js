@@ -28,12 +28,12 @@ export const FLOORS = {
 export const STRUNG = { class: [[10, { make: 'bunting', sag: 0.9 }]], fair: [[11, { make: 'bunting', sag: 0.9 }], [12, { make: 'festoon', sag: 1.1, lower: 1.3 }]], gallery: [[16, { make: 'track' }]], museum: [[21, { make: 'track' }]], hall: [], home: [] };
 const here = (list, step) => (list[kindOf(step)] || []).map(([from, t], i) => step >= from && [t, i]).filter(Boolean);
 
-// What a place is built of, and the furniture that goes with it: whatever holds the tower and the work (rack), and what the finished sculpture stands on (under). paint, top: of the tiny rack of the title, and of the bench it is on (yonder.js).
+// What a place is built of, and the furniture that goes with it: whatever holds the tower and the work (rack), and what the finished sculpture stands on (under). tray: what the box with the heroes is made of on the title (classroom.js), and top: the bench it is on (yonder.js).
 const LOOK = {
-  fair: { built: 'tent', rack: { make: 'planks' }, under: { make: 'trestle' }, desk: { make: 'trestle' }, paint: 'coral', top: 'worn', cards: [['ALL MADE BY HAND', 'no two alike'], 'ONE OF A KIND', 'JUST LOOK'] },
-  gallery: { built: 'gallery', rack: { make: 'rack' }, under: { make: 'plinth', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, paint: 'chalk', top: 'ash', cards: [['NEW WORK', 'on show this month'], 'NOT FOR SALE', 'HANDS OFF'] },
-  museum: { built: 'museum', rack: { make: 'rack', post: 'brass', board: 'oak' }, under: { make: 'podium', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, paint: 'walnut', top: 'oak', cards: [['FIGURES IN CLAY', 'lent by the potter'], 'DO NOT LEAN', 'HANDS OFF'] },
-  hall: { built: 'hall', rack: { make: 'rack', post: 'brass', board: 'oak' }, under: { make: 'podium', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, paint: 'gilt', top: 'oak', cards: [['COLLECTED WORKS', 'do not dust'], 'SOLD OUT', 'HANDS OFF'] },
+  fair: { built: 'tent', rack: { make: 'planks' }, under: { make: 'trestle' }, desk: { make: 'trestle' }, tray: { box: 'coral', slat: 'birch', lining: 'paper' }, top: 'worn' },
+  gallery: { built: 'gallery', rack: { make: 'rack' }, under: { make: 'plinth', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, tray: { box: 'chalk', slat: 'chalk', lining: 'linen' }, top: 'ash' },
+  museum: { built: 'museum', rack: { make: 'rack', post: 'brass', board: 'oak' }, under: { make: 'podium', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, tray: { box: 'walnut', slat: 'birch', lining: 'felt', corner: 'brass' }, top: 'oak' },
+  hall: { built: 'hall', rack: { make: 'rack', post: 'brass', board: 'oak' }, under: { make: 'podium', high: BENCH }, desk: { make: 'bench', boards: [1.15, BENCH] }, tray: { box: 'walnut', slat: 'gilt', lining: 'velvet', corner: 'brass' }, top: 'oak' },
 };
 export const lookOf = (step) => LOOK[kindOf(step)] || null;
 // The light of each at the title, as in shed.js: through canvas, white from everywhere, from small lamps in the dark, and high and golden.

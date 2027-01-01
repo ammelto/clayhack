@@ -16,10 +16,17 @@ async function run(mode, f) {
     });
   } finally { db.close(); }
 }
+// What a game needs goes before what is only looked at: when the browser is full, the older half of the finished pieces goes, until it fits or none is left. Gives whether it is kept.
+async function roomy(f) {
+  for (;;) {
+    try { await run('readwrite', f); return true; } catch (e) { if (e?.name !== 'QuotaExceededError') return false; }
+    let gone = 0; await run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => { if (!r.result) return; const now = mended(r.result), all = there(now.pieces), old = new Set(all.slice(0, Math.ceil(all.length / 2)).map((p) => p.id)); if (!(gone = old.size)) return; now.pieces = now.pieces.map(({ size, ...p }) => (size && !old.has(p.id) ? { ...p, size } : p)); for (const id of old) s.delete(`piece:${id}`); s.put(now, 'place'); }; }).catch(() => { gone = 0; }); if (!gone) return false;
+  }
+}
 // Bones and ghosts of this game replace the kept ones: those already met must not come again.
 export const carry = (keep, now) => ({ ...Object.fromEntries(Object.entries(keep).filter(([f]) => !/^\/(bon|ghost)/.test(f))), ...now });
 export const loadKeep = () => run('readonly', (s) => s.get('keep')).then((k) => k || {}, () => ({}));
-export const saveKeep = (files) => (files && Object.keys(files).length ? run('readwrite', (s) => s.put(files, 'keep')).catch(() => {}) : null);
+export const saveKeep = (files) => (files && Object.keys(files).length ? roomy((s) => s.put(files, 'keep')) : null);
 export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
 // Where the sculptor works by now, or null for somebody new.
 export const loadPlace = () => run('readonly', (s) => s.get('place')).then((p) => p || null, () => null);
@@ -42,5 +49,7 @@ export const ask = () => Promise.all((asked = wanted())).then(([, keep, place]) 
 // What they have made so far, as the same answer says it.
 export const made = () => Promise.all(asked || wanted()).then(([, keep, place]) => (tried || placeFrom(keep, place)).pieces);
 export const all = () => { const was = asked || wanted(); asked = null; return Promise.all(was); };
-export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
-export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});
+// turn: a save that had to make room first must not come after a newer one, or bring back a game that is over.
+let turn = 0;
+export const saveGame = (game) => { const mine = ++turn; return roomy((s) => (mine === turn ? s.put(game, 'game') : null)); };
+export const clearGame = () => { turn++; return run('readwrite', (s) => s.delete('game')).catch(() => {}); };

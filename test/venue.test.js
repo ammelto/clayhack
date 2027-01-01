@@ -110,14 +110,14 @@ describe('which place is shown', () => {
   it('goes along in a link', () => { for (let s = 1; s <= LAST; s++) expect(fromLink(`?run=abc${inLink(s)}`)).toBe(s); for (const odd of [null, undefined, 0, 31, 'x', 1.5]) expect(inLink(odd)).toBe(''); for (const odd of ['?run=abc', '?run=abc&at=', '?run=abc&at=0', '?run=abc&at=99', '?run=abc&at=<b>']) { expect(fromLink(odd)).toBeNull(); expect(venueOf(fromLink(odd))).toBe(CLASS); } });
 });
 
-// As much of the browser's database as storage.js asks of it. `had` is what is in it from before. Transactions wait for each other, as they do there.
+// As much of the browser's database as storage.js asks of it. `had` is what is in it from before, and room how many finished pieces there is space for. Anything else takes as much of that as it says (takes). Transactions wait for each other, as they do there.
 function browser(had = {}, room = Infinity) {
   const files = new Map(Object.entries(had)), opened = []; let last = Promise.resolve();
   const soon = (r, result) => { r.result = result; queueMicrotask(() => r.onsuccess?.()); return r; };
   const transaction = () => {
     const t = {}, todo = []; let open = false; const ask = (f) => { const r = {}; (open ? (g) => g() : (g) => todo.push(g))(() => soon(r, f())); return r; };
     t.objectStore = () => ({ get: (k) => ask(() => structuredClone(files.get(k))), put: (v, k) => { const copy = structuredClone(v); return ask(() => { files.set(k, copy); }); }, delete: (k) => ask(() => { files.delete(k); }), getAllKeys: () => ask(() => [...files.keys()]) });
-    last = last.then(async () => { open = true; const was = new Map(files); for (const f of todo) f(); await new Promise((ok) => setTimeout(ok)); if ([...files.keys()].filter((k) => k.startsWith('piece:')).length > room) { files.clear(); for (const [k, v] of was) files.set(k, v); t.error = new Error('full'); (t.onabort || t.onerror)?.(); } else t.oncomplete?.(); }); return t;
+    last = last.then(async () => { open = true; const was = new Map(files); for (const f of todo) f(); await new Promise((ok) => setTimeout(ok)); if ([...files].reduce((n, [k, v]) => n + (k.startsWith('piece:') ? 1 : v?.takes || 0), 0) > room) { files.clear(); for (const [k, v] of was) files.set(k, v); t.error = Object.assign(new Error('full'), { name: 'QuotaExceededError' }); (t.onabort || t.onerror)?.(); } else t.oncomplete?.(); }); return t;
   };
   vi.stubGlobal('indexedDB', { open: (name, version) => { opened.push([name, version]); const r = {}; return soon(r, { transaction, close() {} }); } }); return { files, opened };
 }
@@ -149,6 +149,15 @@ describe('what was kept before there was any of this', () => {
       const b = browser({ place: at(4), game: 1 }, room), s = await fresh(), all = SHELF + 7; let now; for (let n = 0; n < all; n++) { await s.movePlace((was) => ({ ...was, pieces: [...was.pieces, one(n)].slice(-SHELF) })); now = await s.savePiece(`p${n}`, mesh); }
       const kept = [...b.files.keys()].filter((k) => k.startsWith('piece:')), said = now.pieces.filter((p) => p.size).map((p) => `piece:${p.id}`); expect(kept.sort()).toEqual(said.sort()); expect(kept.length).toBeLessThanOrEqual(most); expect(kept.length).toBeGreaterThan(most / 4); expect(kept).toContain(`piece:p${all - 1}`); expect(b.files.get('game')).toBe(1); expect(await s.loadPlace()).toEqual(now);
     }
+  });
+  it('makes room for the running game by letting go of the oldest pieces, and only then', async () => {
+    const ids = Array.from({ length: 20 }, (_, n) => `p${n}`), had = () => ({ place: at(4, { pieces: ids.map((id) => ({ who: 'valkyrie', kin: {}, xl: 1, fate: 'burst', step: 4, id, size: [1, 1, 1] })) }), game: { files: 'old' }, ...Object.fromEntries(ids.map((id) => [`piece:${id}`, { mesh: id }])) }), left = (b) => [...b.files.keys()].filter((k) => k.startsWith('piece:')).map((k) => k.slice(6));
+    let b = browser(had(), 20), s = await fresh(); expect(await s.saveGame({ takes: 8 })).toBe(true); expect(b.files.get('game')).toEqual({ takes: 8 }); expect(left(b)).toEqual(ids.slice(10)); const { pieces } = await s.loadPlace(); expect(pieces.map((p) => p.id)).toEqual(ids); expect(pieces.filter((p) => p.size).map((p) => p.id)).toEqual(ids.slice(10));
+    b = browser(had(), 20); s = await fresh(); expect(await s.saveKeep({ takes: 20 })).toBe(true); expect(left(b)).toEqual([]); expect(b.files.get('game')).toEqual({ files: 'old' });      // all of them, if it takes that
+    b = browser(had(), 20); s = await fresh(); expect(await s.saveGame({ takes: 21 })).toBe(false); expect(b.files.get('game')).toEqual({ files: 'old' });      // it never fits, and what was saved before is still there
+    b = browser(had(), 20); s = await fresh(); const first = s.saveGame({ takes: 15 }), second = s.saveGame({ takes: 2 }); await Promise.all([first, second]); expect(b.files.get('game')).toEqual({ takes: 2 });      // the newer one stays
+    b = browser(had(), 20); s = await fresh(); const late = s.saveGame({ takes: 15 }); await s.clearGame(); await late; expect(b.files.has('game')).toBe(false);      // a game that is over stays over
+    b = browser(had()); vi.stubGlobal('indexedDB', { open: () => { const r = {}; queueMicrotask(() => { r.error = new Error('odd'); r.onerror(); }); return r; } }); s = await fresh(); expect(await s.saveGame({})).toBe(false); expect(left(b)).toEqual(ids);
   });
   it('does no harm where a browser keeps nothing', async () => {
     vi.stubGlobal('indexedDB', { open: () => { throw new Error('not here'); } }); const s = await fresh(); expect(await s.ask()).toBe(1); expect(await s.all()).toEqual([null, {}, null]); expect(await s.movePlace((was) => grown(was, game()))).toBeNull();

@@ -4,21 +4,21 @@
 // its place on the rack. The hero is set down on it, the peel is drawn out from under it, and we lean in again. Whatever is not lying on something is on the peel or between the tweezers, all the time.
 // It is all for show: the game is already waiting for the next key, and any key puts an end to this.
 import * as THREE from 'three';
-import { BLADE } from '../models/props/carry.js';
+import { BLADE, SIZE as PEEL } from '../models/props/carry.js';
 import { Peel, Tweezers } from './carry.js';
 import { STOREY, airy, placeOf } from './rack.js';
 import { REAL } from './size.js';
 import { HAND } from './table.js';
 import { SIZE } from './tablet.js';
 
-const POSES = 12, ABOVE = 4, LENS = 30, CLEAR = 2.85, LIFTED = 0.03, THIN = BLADE.thick * REAL, SAG = 0.03;      // ABOVE: how many storeys over the two levels are worth making. CLEAR: how far in front of its place a slab is clear of the rack. LIFTED: how far it is lifted off its bars. THIN: how much higher it is on the table with the blade under it. SAG: how far its ends hang down on the peel
+const POSES = 12, ABOVE = 4, LENS = 30, CLEAR = 2.85, LIFTED = 0.03, THIN = BLADE.thick * PEEL * REAL, SAG = 0.03;      // ABOVE: how many storeys over the two levels are worth making. CLEAR: how far in front of its place a slab is clear of the rack. LIFTED: how far it is lifted off its bars. THIN: how much higher it is on the table with the blade under it. SAG: how far its ends hang down on the peel
 const WIDE = 0.6, FILLS = 0.93, SOON = 3, HOVER = { x: [1.2, 3.2], y: 1.9, z: 1.75 }, BACK = 3.6;      // how far down the camera looks from further off. FILLS: how much of the picture they take up. SOON: for how many poses before and after it is needed the camera looks further up. HOVER: where the hero is held meanwhile, from the middle of the table's slab: over what goes by below, and beside the handle of the peel. BACK: how far the peel is drawn back to be clear of a slab
 // When each thing happens, in seconds.
 const OUT = [0, 0.85], COME = [0.2, 0.58], NIP = [0.58, 0.7], LIFT = [0.72, 1.15], UNDER = [0.5, 1], AWAY = [1.12, 1.72], PUSH = [1.72, 2.08], STOWED = [2.08, 2.17];
 // And from there, if the next one has to be fetched from the rack, or if it is a new one. All of it goes FASTER if the slab is not new.
 const FETCH = { off: [2.17, 2.4], over: [2.4, 2.62], under: [2.62, 2.84], up: [2.84, 2.92], pull: [2.92, 3.24], lower: [3.24, 3.75] }, NEW = { off: [2.17, 2.6], bring: [2.62, 3.15] }, FASTER = 1.2;
 const DROP = 0.1, DOWN = [0.05, 0.42], LET = [0.44, 0.54], GO = [0.54, 0.86], DRAWN = [0.1, 0.5], IN = [-0.05, 0.8], DONE = 0.95;      // from when it is down: the hero is set on it, let go of, and the tweezers go; the peel is drawn out; and we lean in
-const AWAY_IN = 9, AWAY_OUT = 10, MEETS = SIZE.z1 + BLADE.z * REAL, IN_AT = 1 - MEETS / AWAY_IN, OUT_AT = MEETS / AWAY_OUT;      // from how far off the peel comes to the slab on the table, and how far it is drawn back. MEETS: so far off its edge is at that of the slab. IN_AT, OUT_AT: when that is, from 0 to 1
+const AWAY_IN = 9, AWAY_OUT = 10, MEETS = SIZE.z1 + BLADE.z * PEEL * REAL, IN_AT = 1 - MEETS / AWAY_IN, OUT_AT = MEETS / AWAY_OUT;      // from how far off the peel comes to the slab on the table, and how far it is drawn back. MEETS: so far off its edge is at that of the slab. IN_AT, OUT_AT: when that is, from 0 to 1
 const part = (t, [a, b]) => Math.max(0, Math.min(1, (t - a) / (b - a))), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Journey {
