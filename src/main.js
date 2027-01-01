@@ -9,7 +9,7 @@ import { Director } from './game/director.js';
 import { Session } from './game/session.js';
 import { Stairs } from './game/stairs.js';
 import { State } from './game/state.js';
-import { lessons, taken } from './game/tutorial.js';
+import { lessons } from './game/tutorial.js';
 import { earned } from './game/earned.js';
 import * as shelf from './models/shelf.js';
 import { feat } from './game/feats.js';
@@ -156,12 +156,12 @@ const CHOICES = { disclose: '+i +a +v +g +c +o', bones: true };
 const aboutNow = () => { const s = director.state.status; return `${s.title}, ${director.state.place.replace('Dlvl:', 'level ')}, turn ${s.time}`; };
 const record = (files, extra) => ({ files, places: [...bag.places], atlas: atlas.save(), options: playing, about: aboutNow(), said: director.state.messages.slice(-40), ...extra });
 // NetHack lays the hero's own things aside for the length of its tutorial, and no file of its has them: whoever went on from the middle of it would come out
-// without them. So a tutorial that was left starts over instead, with the same hero, or the game does without one if it has been switched off since. Nothing is lost by it but a few steps.
-const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = null;      // taught: where in the tutorial the hero was last
+// without them. So a tutorial that was left starts over instead, with the same hero. Nothing is lost by it but a few steps.
+const learning = (about) => /, Tutorial:\d+, turn /.test(about || ''), inTutorial = () => /^Tutorial/.test(director.state.place); let taught = false;      // taught: the hero is in the tutorial
 async function leaveTutorial() { session.stop(); session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); await storage.saveGame(record({})); await title(); }
 // Every so often, and whenever the page is hidden, keep the game so far. It is one game, not a way to undo it.
 function check(now) {
-  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught && !inTutorial()) { now = true; if (taken(taught, director.state.place, playing?.lessons)) settings.set('tutorial', false); } taught = inTutorial() ? director.state.place : null;      // out of the tutorial: from here on there is something to lose. Whoever has played all of it once does not get it again, unless they switch it on
+  if (playing?.playmode === 'debug' || session?.ask?.kind !== 'command') return; if (taught !== inTutorial()) { now = true; taught = !taught; if (taught) settings.set('tutorial', false); }      // it is for the first game only, unless it is switched on again: kept at once, so that this game can be gone on with in its tutorial. And out of it there is something to lose
   if (!now && (++moves < 12 || performance.now() - checked < 8000)) return; moves = 0; checked = performance.now(); session.checkpoint();
 }
 
@@ -186,7 +186,7 @@ hired(() => { const role = atlas.begun?.role || playing?.role; return role ? rol
 function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}) {
   shelf.busier(false);
   rouse(); finale.close(); playing = options; moves = 0; half = false; useDigits(false);
-  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
+  bag.places = new Map(places); setTimeout(() => bag.warm(), 1500); setTimeout(() => furnish(hourOf(atlas)), 2500); setTimeout(() => heap?.warm(), 3000); setTimeout(() => box.warm(), 4000); setTimeout(() => map.prepare(), 4500); loot.stop(); box.close(); pile.stop(); heap?.end(); spells.stop(); book.close(); belt.stop(); panel.close(); bag.away(); satchel.stop(); later = null; setTimeout(() => book.warm(), 5000); setTimeout(() => panel.warm(), 5500); setTimeout(() => finale.warm(), 6000); atlas = new Atlas(maps); stage.tell(hourOf(atlas), true); going = trip = null; taught = false; stairs = new Stairs(); map.start(atlas); map.noting = false; if (settings.get('stairs')) setTimeout(() => map.passage?.warm(), 3500);
   director = new Director(new State(), atlas); hud.setState(director.state); dialogs.close(); reading.close(); terrain.memory.forget(); terrain.enter('main', ''); terrain.dressUp(); stage.mood([]); actors.finish(); actors.gear = null; actors.play([[{ do: 'reset' }]]); waiting = []; show('loading'); titleSet.hide();
   const on = {
     onAnswer: (ask, a) => { if (lives(ask, a)) { delete document.body.dataset.dead; actors.rise(FOG); wake(false); sound.play('squelch', 60); } if (!turning) reading.close(); loot.sent(ask, a); satchel.sent(ask); atlas.carvings.sent(ask, a); },      // what the player does next puts away what was read, but not what the game asks by itself
@@ -235,7 +235,7 @@ function begin(options, { files = {}, places = [], atlas: maps, said = [] } = {}
     onCrash(m) { rouse(); if (wires.game === session) { wires.drop(); wires.game = null; card.card.close(); } session = trip = null; dialogs.close(); book.close(); panel.close(); bag.away(); map.clear(); finale.close(); fail(m.lost === 'empty' ? 'This game cannot be picked up again. ClayHack did not keep it properly, which was our mistake and has been put right. Sorry.' : m.lost ? 'This game would not open. It is still kept here, just as it was.' : 'The dungeon fell in. You can carry on from a moment ago.', m); },
   };
   session = new Session(on);
-  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') });
+  const { lessons: ours, ...rest } = options; session.start({ options: { legacy: true, ...rest }, pages: ours && lessons({ touch: touch.matches }), choices: CHOICES, files: { ...keep, ...files }, said, number: atlas.seed, ghosts: settings.get('ghosts') }, { taught: !!options.tutorial && !Object.keys(files).length });
 }
 
 // Awake, the dungeon is only clay on a table. From the hero on the dream blows away, or comes back to them (view/waking.js).
@@ -264,7 +264,7 @@ async function farewell(m, shelved = null) {
 }
 const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
-const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') { tellSaved(); $('showTutorial').checked = settings.get('tutorial'); } });
+const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : 'The tutorial, from the beginning'; }; settings.onChange((k) => { if (k === 'tutorial') $('showTutorial').checked = settings.get('tutorial'); });
 async function title(note = '', first = false) {
   await moved; if (finale?.kept) await Promise.race([finale.kept, new Promise((ok) => setTimeout(ok, 600))]); let kept; [saved, keep, kept] = await storage.all(); arrive(kept);      // first of all, as the title shows the place they are in
   shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first);
@@ -393,7 +393,7 @@ $('titleScreen').onclick = (e) => {
 };
 $('titleScreen').addEventListener('pointermove', (e) => { const on = e.pointerType === 'mouse' && e.target === $('titleScreen') && titleSet?.goesTo(e.clientX, e.clientY); $('titleScreen').style.cursor = on && on !== titleSet.seat ? 'pointer' : ''; });
 $('sure').onclick = (e) => { if (e.target === $('sure')) $('sure').close('no'); }; $('sure').onclose = () => { const go = then; then = null; if ($('sure').returnValue === 'yes') go?.(); $('sure').returnValue = ''; };
-$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching() }) : begin(saved.options || {}, saved));
+$('resume').onclick = () => (learning(saved.about) ? begin({ ...saved.options, ...teaching(true) }) : begin(saved.options || {}, saved));
 let signup = null;      // the clipboard with the best games on it
 $('again').onclick = () => choose(); $('scores').onclick = () => { if (!titleSet?.visit('pride')) scores(); }; for (const b of document.querySelectorAll('.home')) b.onclick = () => { signup?.stop(); if (shown() === 'scores' && titleSet?.among) { show('title'); frame(); } else title(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, sound.wake, { capture: true });

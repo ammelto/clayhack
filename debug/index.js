@@ -13,7 +13,7 @@ await until(() => window.clayhack && window.clayBench);
 const game = window.clayhack, { own } = window.clayBench, $ = (id) => document.getElementById(id); let now = { on: false, floor: 0, squares: [] }, chart = null, trek = null, kept = null; const visited = new Set();
 
 // ---- what the engine says ----
-const start = Session.prototype.start; Session.prototype.start = function (g) { now = { on: false, floor: 0, squares: [] }; trek = null; visited.clear(); show(); this.worker.addEventListener('message', ({ data }) => { if (game.session === this) hear(data); }); return start.call(this, g); };
+const start = Session.prototype.start; Session.prototype.start = function (...all) { now = { on: false, floor: 0, squares: [] }; trek = null; visited.clear(); show(); this.worker.addEventListener('message', ({ data }) => { if (game.session === this) hear(data); }); return start.apply(this, all); };
 function hear(m) {
   if (m.type === 'checkpoint') kept?.(); if (m.type !== 'turn') return;
   const was = now.on; for (const e of m.events) if (e.t === 'debug') now = e;

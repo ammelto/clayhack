@@ -39,8 +39,9 @@ const lump = (id, color) => one(`bench-${id}`, (F, { cols = STAGES, rows = 2, by
 });
 // The hollow it lies in, in the leather, as deep as the leather is. more: how much further the leather goes on to the left, where the bench ends.
 const well = (id, dark, more = 0) => one(`bench-${id}-well`, (F) => { F.put(MAT, F.cut(F.box(-more / 2, -1.5, 0, (WIDE + more) / 2, 1.5, 0.09, 0.06), cake(F, id, { z: 0, t: 0.4, bevel: 0.02, big: 1.05 }), 0.03), { d: 22, shine: 0.12 }); F.put(dark, F.box(0, -1.5, -0.12, WIDE / 2 - 0.05, 1.4, 0.06, 0.04), { d: 14, shine: 0.1 }); F.put(EDGE, F.box(-more / 2, -2.62, 0.2, WIDE / 2 + 0.08 + more / 2, 0.38, 0.2, 0.09), { d: 16, shine: 0.15 }); });
+// On a phone it is a dish of its own shape instead, that hides no more than it must, pressed into a bit of the tablet's clay. FOOT: how far down that goes.
+export const FOOT = 2.5, RIM = 1.2;
+const dish = (id, dark) => one(`bench-${id}-dish`, (F) => { F.put(MAT, F.cut(cake(F, id, { z: 0.02, t: 0.16, bevel: 0.07, big: RIM }), cake(F, id, { z: 0.16, t: 0.3, bevel: 0.02, big: 1.05 }), 0.03), { d: 22, shine: 0.12 }); F.put(dark, cake(F, id, { z: -0.06, t: 0.06, bevel: 0.02, big: 1.08 }), { d: 14, shine: 0.1 }); F.put(EDGE, F.melt(0.16, F.box(0, -FOOT + 0.08, 0.14, 0.56, 0.12, 0.34, 0.1), F.box(0, -FOOT + 0.2, 0.2, 0.24, 0.2, 0.3, 0.12)), { d: 16, shine: 0.15 }); });
 export default [
-  // Only the edge, `cols` wide.
-  one('bench-edge', (F, { cols = 6 }) => F.put(EDGE, F.box(0, -2.62, 0.2, cols / 2, 0.38, 0.2, 0.09), { d: 15 })),
-  lump('health', 0xd6493a), lump('power', 0x5a8de0), well('health', 0x43201d, 0.2), well('power', 0x232c47),
+  lump('health', 0xd6493a), lump('power', 0x5a8de0), well('health', 0x43201d, 0.2), well('power', 0x232c47), dish('health', 0x43201d), dish('power', 0x232c47),
 ];
