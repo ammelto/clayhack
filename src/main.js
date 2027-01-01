@@ -32,6 +32,7 @@ import { Cast, Chooser } from './ui/chooser.js';
 import { Drawers } from './ui/drawer.js';
 import { Dialogs } from './ui/dialogs.js';
 import { graphics } from './ui/graphics.js';
+import * as kneading from './ui/kneading.js';
 import { dies, fateful, lives } from './ui/bench/asking.js';
 import { Hud } from './ui/hud.js';
 import { TextMap } from './ui/textmap.js';
@@ -248,7 +249,9 @@ async function farewell(m) {
 const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
 const tellSaved = () => { $('savedAbout').textContent = !learning(saved?.about) ? saved?.about || '' : settings.get('tutorial') ? 'The tutorial, from the beginning' : 'Without the tutorial'; }; settings.onChange((k) => { if (k === 'tutorial') tellSaved(); });
-async function title(note = '', first = false) { shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await storage.both(); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); ($('resume').hidden ? $('play') : $('resume')).focus(first ? { focusVisible: false } : {}); }      // first: the page has just been opened, and nobody has touched a key yet, so there is no ring round it
+async function title(note = '', first = false) { shelf.busier(true); reading.close(); trip = null; map.clear(); rouse(); finale.close(); stage?.home(true); view(); terrain.reset(); terrain.enter('main', ''); stage.mood([]); titleSet.show(); [saved, keep] = await storage.both(); $('scores').hidden = !readScores(keep['/record']).length; $('resume').hidden = !saved; tellSaved(); $('titleNote').textContent = note; $('play').textContent = saved ? 'New game' : 'Play'; show('title'); hang(); frame(); start(first); }
+// Whoever presses Enter now plays. quiet: the page has just been opened, and nobody has touched a key yet, so there is no ring round it. What is out of sight cannot be given that, so it is done once more when the title is there.
+const start = (quiet = true) => ($('resume').hidden ? $('play') : $('resume')).focus(quiet ? { focusVisible: false } : {});
 
 function press(k) {
   if (!session || falls || stage?.returns) return; if (map.away) { map.skip(); return; }
@@ -307,9 +310,11 @@ document.addEventListener('touchstart', (e) => { const { clientX: x } = e.change
 // What is under the thumb follows where the hero stands.
 const handy = () => { if (!touch.matches) return; quick.tell(director.state); $('coach').hidden = settings.get('walked') || (playing?.lessons && inTutorial()) || session?.ask?.kind !== 'command' || !!dialogs.open; };
 // What the title does without waits until it is there: the page has enough to do before that, and so have the sculptors.
-if (titleSet) { titleSet.pictured = () => document.querySelector('#still img')?.naturalWidth > 1; titleSet.up.then(() => $('still').remove()); }
+// Until all of it is there, a lump of clay covers it (ui/kneading.js). On a phone on its side the title is written on sheets of the page, so those have to be there too.
+let written = !(small() && innerWidth > innerHeight);
+if (titleSet) { Object.assign(titleSet, { also: () => written && document.fonts?.status !== 'loading', cover: kneading.again, part: kneading.to, bare: async () => { await kneading.done(); if (shown() === 'title' && document.activeElement === document.body) start(); } }); }
 const afterwards = (f) => { if (titleSet) titleSet.up.then(f); else f(); };
-(small() && innerWidth > innerHeight ? sheets().catch(console.warn) : afterwards(() => shelf.ahead(sheets).catch(console.warn)));      // first of all if the title is written on it, on a phone on its side. Elsewhere it is on cards in the room (hang)
+(!written ? sheets().catch(console.warn).then(() => { written = true; }) : afterwards(() => shelf.ahead(sheets).catch(console.warn)));      // elsewhere it is on cards in the room (hang)
 afterwards(() => { if (stage) picture($('corner').querySelector('img'), { kind: 'object', name: 'sack', cls: 'tool', color: 3 }); });
 const looked = (dx, dy) => { if (playable()) stage.swing(dx, dy); };
 const pointer = new Pointer($('view'), {
@@ -393,7 +398,7 @@ function hang() {
   const side = small() && innerWidth > innerHeight, first = $('resume').hidden ? $('play') : $('resume'), choices = page.querySelector('.choices'), all = [...choices.querySelectorAll('.btn')].filter((b) => !b.hidden); choices.dataset.rest = all.length - 1;
   for (const b of all) { b.classList.toggle('first', b === first); const row = b === first || (!small() && b === $('play')) ? 0 : 1, to = side || !titleSet.now ? '' : `0px ${Math.round(Math.min(titleSet.edge(row), innerHeight - b.offsetHeight - 6) - b.offsetTop)}px`; if (b.style.translate !== to) b.style.translate = to; }
   // They are real cards in the room, and the buttons of the page lie unseen on top. Beside the rack, on a phone on its side, there is nothing to hang them on.
-  const real = !side && !!titleSet.now && !titleSet.late; page.dataset.real = real; titleSet.now && titleSet.cards(!real ? [] : all.map((b) => {
+  const real = !side && !!titleSet.now; page.dataset.real = real; titleSet.now && titleSet.cards(!real ? [] : all.map((b) => {
     const css = getComputedStyle(b), small = b.querySelector('small'), words = small ? [b.querySelector('span'), small].filter((e) => e.textContent) : [b], [, down = 0] = b.style.translate.split(' ').map(parseFloat), H = b.offsetHeight;
     return { x: b.offsetLeft + b.offsetWidth / 2, y: b.offsetTop + H / 2 + down, w: b.offsetWidth - 6, h: H - 6, tilt: (-parseFloat(css.rotate) * Math.PI) / 180 || 0, paper: b.classList.contains('settings') ? '#a9d8ea' : '#f7f1e0', lines: words.map((e, i) => { const size = parseFloat(getComputedStyle(e).fontSize), text = e === small ? e.textContent : e.textContent.toUpperCase(); return { text, size, bold: e !== small, long: Math.min(longAt(text, size), b.offsetWidth - 34), y: words.length < 2 ? 0 : i ? H * 0.22 : -H * 0.14 }; }) };
   }));
@@ -439,7 +444,7 @@ let cut = false; const card = new SettingsCard({ wiring: { wires, enter: rewire,
 settings.onChange((k) => { if (k === 'view') view(); });
 card.box.inside.note = () => (!session && saved ? 'These are for new games. To change the one you have going, open this while you play it.' : '');
 let boxed = false; function boxUp() { if (boxed || !stage) return; boxed = true; shelf.ahead(() => card.box.on(titleSet.face)); } afterwards(boxUp);      // or as soon as somebody wants to see it
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.dataset.screen === 'title' && !document.body.dataset.kneading && !document.querySelector('dialog[open]')) { e.preventDefault(); card.show(); } });
 // For tests and tinkering.
 window.clayhack = { begin, settings, keyboard, thumb, fingers, quick, gamepad, sound, get session() { return session; }, get state() { return director.state; }, get dialogs() { return dialogs; }, get atlas() { return atlas; }, map, openMap, textMap, bag, satchel, box, loot, reading, pile, spread, heap, spells, book, belt, panel, pouch, stage, actors, terrain, shelf, press, titleSet, finale, end(m) { session?.stop(); session = null; dialogs.close(); farewell(m); }, HERO };
 

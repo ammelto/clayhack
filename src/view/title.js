@@ -20,7 +20,7 @@ import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
 import { tint } from './tint.js';
 
-const X = -160, PATIENCE = 1200;      // PATIENCE: how long somebody waits at the most for something in the class that is still being made, in milliseconds
+const X = -160, STUCK = 15;      // STUCK: for how long nothing more of the class may come, in seconds, before it is shown with what there is
 // The way to the sun, which is low and comes in at a window behind the camera, on the left. FAR: how far off its lamp is. SPREAD: how much softer a shadow gets for each step from what throws it.
 const SUN = [-1.1, 0.42, 1], FAR = 46, REACH = 120, SPREAD = 0.0095;
 const LENS = Math.tan(THREE.MathUtils.degToRad(15)), DAY = 0xd9cbbd, SOFT = { focus: 0.5, band: 0.42, blur: 1.1, vignette: 0.16 }, SHARP = { ...SOFT, band: 0.9, blur: 0.4 };      // SHARP: for the tall rack, which goes from the top of the picture to the bottom
@@ -31,7 +31,7 @@ const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + 
 const wants = (seat) => (seat === null || seat === 'kiln' ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
-    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, dry: true, since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
+    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
     this.up = new Promise((ok) => { this.rise = ok; });      // once all of it has been seen, or whoever is here has gone on
     this.root = new THREE.Group(); this.root.position.x = X; this.root.visible = false; stage.scene.add(this.root); this.shadows = new Shadows(this.root, SUN); this.sun = new THREE.Vector3(...SUN).normalize(); this.face = new KilnFace(this);
     stage.onPose.push((t) => { if (this.on) this.pose(t); });      // dry: see stage.js
@@ -68,13 +68,19 @@ export class TitleSet {
   }
   // The side of the kiln, with all of its switches. From the rack the camera goes over to it. From anywhere else, as from a dungeon, it is simply there.
   kiln() { const cold = !this.on; this.open(); if (this.seat !== 'kiln') this.go('kiln', cold); return cold; }
-  // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a picture of it, just as it will be, where there is one that fits the
-  // window (index.html), and otherwise the dark. Nothing is drawn meanwhile, but the graphics card is told of all there will be (warm), so that the first picture does not have to wait for it.
-  // On a slow machine, whoever has the picture gets the buttons of the page after a while (late), and whoever is in the dark gets what there is, and the rest as it comes.
-  get whole() { return !!this.now && !this.now.letters && !this.set.missing && (!!this.hung || this.fixed || this.seat !== null); }      // hung: the cards with what there is to choose
-  pictured() { return false; }      // main.js knows
-  veil(on) { this.veiled = on; this.late = false; this.stage.renderer.domElement.toggleAttribute('data-veiled', on); this.until = performance.now() + PATIENCE; this.stage.dirty = true; if (!on) { this.since = null; requestAnimationFrame(() => setTimeout(this.rise, 300)); } }
-  wait() { if (this.whole) this.veil(false); else if (this.late || performance.now() < this.until) return; else if (this.pictured()) { this.late = true; this.placed?.(); } else this.veil(false); }
+  // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a lump of clay that turns into a pot (ui/kneading.js), which
+  // covers the page (cover) as soon as there is something to wait for, gets on as more of it is there (part), and is gone when it is done (bare). Nothing is drawn meanwhile, but the graphics card is told of all there will be (warm), and the first pictures are drawn while it is still covered.
+  // However slow a machine is, it is waited for as long as something more keeps coming. Only when nothing does is what there is shown.
+  get whole() { return !!this.now && !this.now.letters && !this.set.missing && (!!this.hung || this.fixed || this.seat !== null) && (this.fixed || this.also()); }      // hung: the cards with what there is to choose
+  also() { return true; } cover() {} part() {} bare() {}      // main.js has more to say. also: whether what the page itself has for the title is there
+  veil(on) {
+    this.veiled = on; this.idle = 0; this.left = Infinity; this.most = 0; this.stage.renderer.domElement.toggleAttribute('data-veiled', on); this.stage.dirty = true; if (on) return;
+    this.since = null; const drawn = (n) => requestAnimationFrame(async () => { if (this.veiled) return; if (n) { drawn(n - 1); return; } await this.bare(); this.since = null; this.rise(); }); drawn(2);      // the first pictures take longest
+  }
+  wait(dt) {
+    if (this.whole) { this.veil(false); return; } this.cover(); const left = this.now.letters + this.set.missing; this.most = Math.max(this.most, left); if (left !== this.left) { this.left = left; this.idle = 0; } else if ((this.idle += dt) > STUCK) { this.veil(false); return; }
+    if (this.most) this.part(1 - left / this.most);
+  }
   open() { if (this.on) return; this.on = true; this.since = null; this.veiled = true; this.furnish(); this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack === TALL ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; if (this.veiled) this.veil(false); this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);
@@ -130,13 +136,13 @@ export class TitleSet {
 
   // ---- for the stage ----
   step(dt) {
-    if (this.veiled) this.wait();
+    if (this.veiled) this.wait(dt);
     const p = this.trip; if (!p) return false; p.t = Math.min(1, p.t + dt / p.long); const k = ease(p.t), to = this.view(p.n), out = {}; for (const n of Object.keys(to)) out[n] = mix(p.start[n], to[n], k);
     out.far += p.back * Math.sin(Math.PI * k); this.at = out; this.dim(mix(p.paper, wants(p.n), k)); if (p.t >= 1) this.trip = null; return true;
   }
   aim(c, { x, y, z, yaw, tilt, far, lens }) { c.fov = degrees(lens); c.position.set(X + x + Math.sin(yaw) * Math.cos(tilt) * far, y + Math.sin(tilt) * far, z + Math.cos(yaw) * Math.cos(tilt) * far); c.lookAt(X + x, y, z); c.far = Math.max(180, far + 100); c.updateProjectionMatrix(); c.updateMatrixWorld(); }
   place(c) {
-    if (!this.fixed && this.now.rack !== rackFor(c.aspect)) { this.trip = null; this.furnish(); }      // the phone was turned, or unfolded
+    if (!this.fixed && this.now.rack !== rackFor(c.aspect)) { this.trip = null; this.furnish(); if (!this.whole) this.veil(true); }      // the phone was turned, or unfolded, and the other rack may still have to be made
     if (!this.trip) this.at = this.view(this.seat); const { x, y, z, far } = this.at, s = this.stage; this.aim(c, this.at);
     this.mid.set(X + x * (this.seat === 'kiln' ? 1 : 0.8), 0, Math.max(5, z)); this.lit.set(X + x, y, z); s.scene.fog.near = far + 40; s.scene.fog.far = far + 110; this.set.face({ x: c.position.x - X, z: c.position.z }); this.placed?.();
   }
