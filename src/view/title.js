@@ -90,7 +90,8 @@ export class TitleSet {
   visit(what) { if (!this.on || this.veiled || this.fixed || !this.has(what)) return false; if (this.seat !== what) this.go(what); return true; }
   goesTo(x, y) {
     if (!this.on || this.veiled || this.trip || this.fixed) return null; const e = this.stage.renderer.domElement, at = new THREE.Vector2((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2); if (this.seat === null) { ray.setFromCamera(at, this.stage.camera); if (this.now.set.things.some(([o, , t]) => !t.make && ray.ray.intersectsBox((o.userData.around ||= new THREE.Box3().setFromObject(o))))) return null; }
-    ray.setFromCamera(at, this.yonder.camera); let far = Infinity, what = null; for (const [o, , t] of this.now.far.things) { if (t.sign) continue; const d = ray.ray.intersectBox((o.userData.around ||= new THREE.Box3().setFromObject(o)), MID)?.distanceTo(ray.ray.origin) ?? Infinity; if (d < far) { far = d; what = t.goes || null; } } return what;
+    ray.setFromCamera(at, this.yonder.camera); let far = Infinity, what = null; for (const [o, , t] of this.now.far.things) { if (t.sign || (t.name && t.name !== 'mini-kiln') || t.make === 'bulb') continue;      // only what is large is in the way: a small thing before a shelf is pressed with it
+      const d = ray.ray.intersectBox((o.userData.around ||= new THREE.Box3().setFromObject(o)), MID)?.distanceTo(ray.ray.origin) ?? Infinity; if (d < far) { far = d; what = t.goes || null; } } return what;
   }
   // lacks: how much of it is still to come.
   // As long as not all of it is there, none of it is shown, and then everything at once: nobody sees the class being filled piece by piece. What is seen until then is a lump of clay that is made into one of those who stand about here (ui/kneading.js), which

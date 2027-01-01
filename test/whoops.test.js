@@ -25,6 +25,14 @@ describe('the whoops shelf', () => {
   it('has pots on the boards that no piece is on yet', () => { const count = (pieces) => { const things = []; shelfWith((o) => things.push(o), pieces, { x: 0, z: 0 }); return things.filter((t) => t.name).length; }; expect(count([])).toBeGreaterThan(5); expect(count([piece('a', [1, 0.3, 1])])).toBeLessThan(count([])); });
 });
 
+describe('a click on the title', () => {
+  it('goes to the shelf through whatever small thing is before it, and to nothing that is behind the kiln, the bench or the heroes', async () => {
+    globalThis.Worker ??= class { postMessage() {} terminate() {} }; const { TitleSet } = await import('../src/view/title.js'), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100); camera.position.z = 10; camera.updateMatrixWorld();
+    const thing = (z, t) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)); o.position.z = z; return [o, [], t]; }, shelf = thing(0, { make: 'planks', goes: 'shelf' }), to = (far, near = []) => Object.assign(Object.create(TitleSet.prototype), { on: true, seat: null, stage: { camera, renderer: { domElement: { clientWidth: 100, clientHeight: 100 } } }, yonder: { camera }, now: { set: { things: near, missing: 0 }, far: { things: far, missing: 0 }, letters: 0 } }).goesTo(50, 50);
+    expect(to([shelf])).toBe('shelf'); for (const t of [{ name: 'mini-brushes' }, { make: 'bulb' }, { sign: [] }]) expect(to([shelf, thing(3, t)])).toBe('shelf'); for (const t of [{ name: 'mini-kiln' }, { make: 'bench' }]) expect(to([shelf, thing(3, t)])).toBe(null); expect(to([shelf, thing(-3, { make: 'bench' })])).toBe('shelf'); expect(to([shelf], [thing(5, { hero: 1 })])).toBe(null); expect(to([shelf], [thing(5, { make: 'stand' })])).toBe('shelf'); expect(to([])).toBe(null);
+  });
+});
+
 describe('what is kept of a piece', () => {
   // A land of two tiles, with a pond and somebody who stands on it.
   const trophy = () => {
