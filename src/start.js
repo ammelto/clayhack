@@ -1,4 +1,4 @@
-// The very first thing that runs: it has the lump of clay that is there from the start turn into a pot (ui/kneading.js), looks whether there is a game to carry on with, asks for the graphics card, has the title's models begun (models/early.js), and only then sends for the game. It has to stay small.
+// The very first thing that runs: it has the lump of clay that is there from the start made into a dragon (ui/kneading.js), looks whether there is a game to carry on with, asks for the graphics card, has the title's models begun (models/early.js), and only then sends for the game. It has to stay small.
 import { begin } from './models/early.js';
 import { ask } from './storage.js';
 import * as kneading from './ui/kneading.js';
