@@ -21,13 +21,13 @@ import { gaitOf } from './memory.js';
 import { Missiles, THROW } from './missiles.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
 import { MOST, RUSH, lasts, pocket, trip } from './pocket.js';
+import { bigOf } from './size.js';
 import { FALLS, LIES, RISES, Slump, raised, slumped } from './slump.js';
 import { Ways } from './ways.js';
 
 const LAST = { move: 0.25, attack: 0.5, die: 0.55, beat: 0.09, enter: 5 / 12 };      // seconds each kind of cue takes
 const GAP = { move: 0.17, attack: 0.36, die: 0.3, beat: 0.09, enter: 0.08 };        // and how long until the next step
 const TURNS = { growth: 0.7, magic: 0.85 };      // how long it takes until one shape has turned into another. The game goes on meanwhile
-const SIZE = [0.72, 0.85, 1, 1.18, 1.35, 1.5, 1.5, 1.7];
 const turnTo = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 const ease = (was, to, by) => was + Math.max(-by, Math.min(by, to - was));
 const JOINTS = { right: 'arm-right', left: 'arm-left', head: 'head', tail: 'tail', ear: 'ear' }, BITS = [['swipe', 15], ['scratch', 15], ['chomp', 15], ['pow', 11], ['spark', 7]], bit = ([name, color]) => ({ kind: 'effect', name, color });
@@ -54,7 +54,7 @@ class Actor {
     this.aloft = has('floating') || has('flying'); const kind = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.steed?.tint}:${who.pet}:${ghostly}:${who.tint}`, key = `${kind} ${shelf.keyOf(spec)}`;
     if (key === this.wearing) { this.hold(); return; } const same = kind === this.kind && !!this.me; this.wearing = key; this.kind = kind; this.mount = null; if (same) this.hold(); else { this.past = this.me || this.past; this.me = null; }      // the old shape, or the old clothes, stay on until the new are ready
     const wear = (m) => {
-      if (this.wearing !== key || this.fallen) return; this.formed(); this.limp(); const old = this.me || this.past, turns = !!old && !!TURNS[cause] && !who.steed && !old.position.y; this.past = null; this.body.clear(); if (turns) this.body.add(old); else if (old) heal(old); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
+      if (this.wearing !== key || this.fallen) return; this.formed(); this.limp(); const old = this.me || this.past, turns = !!old && !!TURNS[cause] && !who.steed && !old.position.y; this.past = null; this.body.clear(); if (turns) this.body.add(old); else if (old) heal(old); const o = this.me = tint(m.clone(), who.tint), size = bigOf(who.size); o.scale.multiplyScalar(size);
       if (ghostly) thin(o, 0.4); this.body.add(o); this.whole = m; this.big = size; for (const b of this.blows) dent(o, b); this.flat = !!m.userData.facesCamera; this.findJoints(); this.eyes = eyesOf(o).map((e) => ({ e, was: e.scale.y })); this.tongue = o.getObjectByName('tongue'); this.legs = who.steed ? null : Legs.of(o); this.stands = null; if (!who.steed) { this.soles = solesOf(m); this.size = size; } this.held = null; this.hold(); this.ride(); if (turns) { o.visible = false; this.act('change', { cause, old }); } else if (!old) this.act('enter');
       if (who.pet) { const put = (h) => { if (this.me !== o) return; const t = h.clone(); t.position.y = new THREE.Box3().setFromObject(m).max.y * size + 0.17; this.body.add(t); }, h = shelf.get({ kind: 'effect', name: 'heart', color: 13 }, put); if (h) put(h); }
     };
@@ -62,7 +62,7 @@ class Actor {
     const m = shelf.get(spec, wear); if (m) wear(m); else if (!same) { ball ||= shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); if (ball) this.body.add(ball.clone()); }
   }
   // Sit on the steed: a little below its highest point, which is its head.
-  ride() { if (!this.mount || !this.me) return; this.limp(); this.soles = solesOf(this.mount); this.size = SIZE[this.who.steed.size] ?? 1; const s = tint(this.mount.clone(), this.who.steed.tint), size = SIZE[this.who.steed.size] ?? 1; s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.steed = s; this.mount = null; }
+  ride() { if (!this.mount || !this.me) return; this.limp(); this.soles = solesOf(this.mount); this.size = bigOf(this.who.steed.size); const s = tint(this.mount.clone(), this.who.steed.tint), size = bigOf(this.who.steed.size); s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.steed = s; this.mount = null; }
   // The hero carries what the hero really carries.
   hold() { if (!this.gear || !this.me) return; const { weapon, shield } = this.gear.worn, now = JSON.stringify([weapon, shield]); if (now === this.held) return; this.held = now; arm(this.me, (slot) => this.gear.worn[slot], true); }
   // The joints this body has. How each hangs at rest is kept, and every pose is turned from there.
@@ -244,7 +244,7 @@ export class Actors {
   // Something to see in the air for a moment, in front of whoever it is: the sweep of a blade, a snap of teeth, a clay star where a blow lands (`hit`: which one).
   bit(name, who, dx, dy, side, wait, hit = null) {
     const m = shelf.get(name === 'puff' ? { kind: 'effect', name: 'cloud', color: who.who.color ?? 7 } : bit([name, BITS.find(([n]) => n === name)[1]])); if (!m) return;
-    const l = Math.hypot(dx, dy) || 1, size = Math.min(1.3, SIZE[who.who.size] ?? 1), near = name === 'pow' ? 0.28 : name === 'spark' ? 0.9 : 0.58; const o = m.clone(); o.visible = false; o.traverse((x) => { x.castShadow = false; }); this.scene.add(o);
+    const l = Math.hypot(dx, dy) || 1, size = Math.min(1.3, bigOf(who.who.size)), near = name === 'pow' ? 0.28 : name === 'spark' ? 0.9 : 0.58; const o = m.clone(); o.visible = false; o.traverse((x) => { x.castShadow = false; }); this.scene.add(o);
     this.bits.add({ o, name, side, at: this.now + wait, x: who.to.x + dx / l * near, z: who.to.y + dy / l * near, y: name === 'pow' ? 0.5 : name === 'spark' && !dx && !dy ? 0 : 0.36 * size + (who.aloft ? 0.32 : 0), turn: Math.atan2(dx, dy), size, hit });
   }
   poseBits(now) {
@@ -300,7 +300,7 @@ export class Actors {
   // The same as one of the eight ways on the map, for the arrows (ways.js).
   get way() { const p = this.pointed; return p ? (p.step + (p.up ?? this.stage.facing ?? 0)) % 8 : null; }
   // How high whoever stands on a square is, or 0, for a click on them.
-  tall(x, y) { let most = 0; for (const a of this.all.values()) if (a.to.x === x && a.to.y === y && !this.hidden?.has(a.who.key)) most = Math.max(most, 0.95 * Math.min(1.35, SIZE[a.who.size] ?? 1) + (a.who.steed ? 0.35 : 0) + (a.aloft ? 0.32 : 0)); return most; }
+  tall(x, y) { let most = 0; for (const a of this.all.values()) if (a.to.x === x && a.to.y === y && !this.hidden?.has(a.who.key)) most = Math.max(most, 0.95 * Math.min(1.35, bigOf(a.who.size)) + (a.who.steed ? 0.35 : 0) + (a.aloft ? 0.32 : 0)); return most; }
 
   // While a boulder rolls, whoever would meet it on their way waits until it is past, and whoever it rolled over comes back up behind it.
   giveWay(now) {

@@ -1,6 +1,6 @@
-// The slabs are miniatures. All of the real world round them, which is the table, the tools, the workshop and whatever a slab is carried with, is that much bigger than they are: a slab is two hands and a half wide, and one person
-// carries it. Everything that is made in the sizes of the workshop (models/props, room.js), where a hand is about 1.2 long, is REAL times as big in the sizes of the small slabs (tablet.js). No three.js here.
-export const REAL = 2.5;
-// A square of a level is 25 times smaller than the sizes of the workshop, so whoever lives there is about 0.04 high: six millimetres, if a hand is as long as a hand. That is how big they are wherever they are seen, in the dungeon, in the kiln, on the finished
-// piece and on the title, and whatever they are seen with, a pair of tweezers, a paintbrush or a kiln, is always as big as it really is. So nothing is ever another size in one place than in the next. HERO: how high they are. MINI: how many times as big everything real is where a hero is 1 high.
-export const HERO = 0.04, MINI = 1 / HERO;
+// The one scale of everything, in every scene. See agents 41.03 before changing any size. No three.js here.
+// HERO: how high somebody is who takes up one square, in the sizes of the workshop, where 1 is 15.4 cm. MINI: how many times as big everything real is where a square is 1 wide. REAL: the same where it is 0.1 (SQUARE in tablet.js).
+export const HERO = 0.05, MINI = 1 / HERO, REAL = 0.1 * MINI;
+// By NetHack's msize. Models are all made to about one square, so this goes on top of that.
+const SIZES = [0.72, 0.85, 1, 1.18, 1.35, 1.5, 1.5, 1.7];
+export const bigOf = (size) => SIZES[size] ?? 1;

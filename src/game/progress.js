@@ -1,10 +1,9 @@
 // What a finished game does for the sculptor (venue.js): what it was worth, and whether they get a step further by it. No three.js and no page in here, so the tests can run it.
 import { earned, SEASONED } from './earned.js';
 import { kinOf, roleOf } from './roles.js';
-import { DOORS, LAST, NEEDS, mended } from './venue.js';
+import { DOORS, LAST, NEEDS, SHELF, mended } from './venue.js';
 import { dungeonOf } from './whole.js';
 
-export const SHELF = 40;      // how many pieces are remembered, at most: the last ones
 const PIECE = 10, FLOOR = 5, FIRST = 20;
 // The small firsts, which count once for every player, and the great deeds, which count in every game. By what NetHack says of them at the end (insight.c), and the great ones also by their number (feats.js), as a player can have NetHack say less.
 const FIRSTS = [['mines', /entered the Gnomish Mines/], ['minetown', /entered Minetown/], ['shop', /entered a shop/], ['temple', /entered a temple/], ['oracle', /consulted the Oracle/], ['sokoban', /entered Sokoban/]];
@@ -14,14 +13,14 @@ const WORTH = new Map(DEEDS.map(([name, worth]) => [name, worth]));
 // Practice mode, in NetHack's words: among the attributes, and where the list of scores would be. Either of them will do.
 const PRACTICE = /^\s*You were running in explore mode\b|^Since you were in discover mode\b/;
 
-// Game { how, practice, xl, floors, deeds, piece }      piece: { who, kin, xl, fate, floors } as it came out of the kiln, or null. floors: how many of them were seen, which says how much there is on it
+// Game { how, practice, xl, floors, deeds, piece }      piece: { who, kin, xl, fate, floors, name, points, end } as it came out of the kiln, or null. floors: how many of them were seen, which says how much there is on it
 // m: what the engine gave when the game was over. atlas: its maps.
 export function gameOf({ m, atlas }) {
   const won = earned({ m, atlas }), said = [[m.text || []].flat(), ...(m.pages || []).map((p) => p.lines || []), (m.events || []).filter((e) => e.t === 'message').map((e) => e.text)].flat();
   const { floors, sky } = dungeonOf({ m, atlas }), seen = [...floors, ...sky].filter((f) => !f.blank && !/^(The )?Tutorial/.test(f.dungeon) && !/^Tutorial/.test(f.title));
   const fate = won.end || (won.posed ? 'glazed' : null), who = won.role || (atlas.begun?.role && roleOf(atlas.begun.role).model) || null, did = (re) => won.cups.some((c) => re.test(c));
   return {
-    how: won.how, piece: fate && who && { who, kin: atlas.begun ? kinOf({ status: {} }, atlas.begun) : {}, xl: won.xl, fate, floors: seen.length }, practice: said.some((l) => PRACTICE.test(l)), xl: won.xl, floors: seen.length,
+    how: won.how, piece: fate && who && { who, kin: atlas.begun ? kinOf({ status: {} }, atlas.begun) : {}, xl: won.xl, fate, floors: seen.length, ...(won.name && { name: won.name }), ...(won.points && { points: won.points }), end: won.fate }, practice: said.some((l) => PRACTICE.test(l)), xl: won.xl, floors: seen.length,
     deeds: [...FIRSTS.filter(([, re]) => did(re)), ...DEEDS.filter(([, , id, re]) => atlas.won?.has(id) || did(re))].map(([name]) => name),
   };
 }

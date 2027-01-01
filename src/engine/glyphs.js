@@ -26,6 +26,8 @@ const STONE = tables.runs.find((r) => r[1] === 0)[0];
 export const PLACES = ['main', 'mines', 'gehennom', 'ludios', 'sokoban'];      // in the order of NetHack's enum level_walls
 export const wallStyle = (glyph) => PLACES[Math.floor((glyph - STONE - 1) / 11)];
 export const symbolName = (i) => symbolNames.get(i) || 'S_stone';
+// How big a creature is, from tiny (0) to gigantic (7), if only its name is known.
+export const sizeNamed = (name) => single.get(name)?.size ?? 2;
 export const monster = (i) => monsters[i] || { name: 'creature', letter: '?', color: 7, size: 2 };
 // The creature a line of NetHack's lists of the dead is about, and how many: "  3 jackals", "a newt", "the Oracle". Or null.
 const ODD = { mumak: 'mumakil', djinni: 'djinn', erinys: 'erinyes', Nazgul: 'Nazgul', 'lurker above': 'lurkers above', 'Master of Thieves': 'Masters of Thieves', 'Minion of Huhetotl': 'Minions of Huhetotl', 'Wizard of Yendor': 'Wizards of Yendor' };

@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Atlas } from '../src/game/atlas.js';
 import { readScores } from '../src/game/scores.js';
-import { SHELF, gameOf, grown } from '../src/game/progress.js';
-import { BUILT, CLASS, DOORS, LAST, NEEDS, VETERAN, begun, fromLink, inLink, placeFrom, trying, venueOf } from '../src/game/venue.js';
+import { gameOf, grown } from '../src/game/progress.js';
+import { CLASS, DOORS, LAST, NEEDS, SHELF, VETERAN, begun, fromLink, inLink, placeFrom, trying, venueOf } from '../src/game/venue.js';
 import { dungeon } from './dungeon.js';
 import { play } from './player.mjs';
 
@@ -86,38 +86,38 @@ describe('what NetHack says at the end', () => {
 describe('the pieces on the shelf', () => {
   const who = { who: 'samurai', kin: {} };
   it('are those that came out of the kiln, with what it did to them', () => {
-    const of = (o) => gameOf(ended({ main: 2 }, o)).piece; expect(of({ xl: 2 })).toEqual({ ...who, xl: 2, fate: 'burst', floors: 2 }); expect(of({ xl: 9 })).toEqual({ ...who, xl: 9, fate: 'cracked', floors: 2 }); for (const how of ['escaped', 'ascended']) expect(of({ how })).toEqual({ ...who, xl: 9, fate: 'glazed', floors: 2 }); expect(of({ how: 'quit' })).toBeNull();
+    const of = (o) => { const p = gameOf(ended({ main: 2 }, o)).piece; if (!p) return p; const { name, points, end, ...rest } = p; expect([name, points]).toEqual(['Clay', 1234]); expect(end).toBeTruthy(); return rest; }; expect(of({ xl: 2 })).toEqual({ ...who, xl: 2, fate: 'burst', floors: 2 }); expect(of({ xl: 9 })).toEqual({ ...who, xl: 9, fate: 'cracked', floors: 2 }); for (const how of ['escaped', 'ascended']) expect(of({ how })).toEqual({ ...who, xl: 9, fate: 'glazed', floors: 2 }); expect(of({ how: 'quit' })).toBeNull();
     const e = ended({ main: 2 }); e.atlas.begun = { number: 5, role: 'Samurai', race: 'human', gender: 'female', align: 'lawful' }; expect(gameOf(e).piece.kin).toEqual({ race: 'human', gender: 'female', align: 'lawful' });
   });
   it('are kept in the order they were made, each with the place it was made in, and only the last of very many', () => {
     const piece = (xl) => ({ ...who, xl, fate: 'burst' }); let p = grown(at(1, { score: 39 }), game({ piece: piece(1) })); expect([p.step, p.pieces]).toEqual([2, [{ ...piece(1), step: 1 }]]); p = grown(p, game({ piece: piece(2) })); expect(p.pieces).toEqual([{ ...piece(1), step: 1 }, { ...piece(2), step: 2 }]);
-    for (const o of [{ practice: true, piece: piece(3) }, { how: 'quit', piece: null }]) expect(grown(p, game(o)).pieces).toEqual(p.pieces); for (let n = 0; n < 100; n++) p = grown(p, game({ piece: piece(n) })); expect(p.pieces.length).toBe(SHELF); expect(p.pieces.at(-1).xl).toBe(99);
+    for (const o of [{ practice: true, piece: piece(3) }, { how: 'quit', piece: null }]) expect(grown(p, game(o)).pieces).toEqual(p.pieces); for (let n = 0; n < SHELF + 20; n++) p = grown(p, game({ piece: piece(n) })); expect(p.pieces.length).toBe(SHELF); expect(p.pieces.at(-1).xl).toBe(SHELF + 19);
     expect(grown(at(1, { pieces: [null, 'x', { who: 'knight' }, { ...piece(1), step: 1 }] }), null).pieces).toEqual([{ ...piece(1), step: 1 }]);
   });
 });
 
 describe('which place is shown', () => {
-  it('is the one of that step as far as there are any, and the class for everything that is further on or does not say', () => {
-    expect([1, 2, 3, 4, 5, 6].map(venueOf)).toEqual([1, 2, 3, 4, 5, 6]); for (let s = 7; s <= LAST; s++) expect(venueOf(s)).toBe(BUILT); for (const odd of [null, undefined, 0, -1, 31, 2.5, NaN, '3']) expect(venueOf(odd)).toBe(CLASS);
+  it('is the one of that step, and the class for whatever does not say', () => {
+    for (let s = 1; s <= LAST; s++) expect(venueOf(s)).toBe(s); for (const odd of [null, undefined, 0, -1, 31, 2.5, NaN, '3']) expect(venueOf(odd)).toBe(CLASS);
   });
   it('is known once the saved games have been read, and not before', async () => {
     vi.resetModules(); const v = await import('../src/game/venue.js'); expect(v.venueNow()).toBeNull(); expect(v.piecesNow()).toEqual([]); let said = null; v.known.then((n) => { said = n; }); await null; expect(said).toBeNull();
-    const pieces = [{ who: 'knight', kin: {}, xl: 1, fate: 'burst', step: 2 }]; v.settle(at(3, { pieces })); expect([v.venueNow(), v.piecesNow()]).toEqual([3, pieces]); expect(await v.known).toBe(3); v.settle(at(9)); expect([v.venueNow(), v.piecesNow()]).toEqual([6, []]);
+    const pieces = [{ who: 'knight', kin: {}, xl: 1, fate: 'burst', step: 2 }]; v.settle(at(3, { pieces })); expect([v.venueNow(), v.piecesNow()]).toEqual([3, pieces]); expect(await v.known).toBe(3); v.settle(at(9)); expect([v.venueNow(), v.piecesNow()]).toEqual([9, []]);
   });
-  it('can be tried, each of the six, and any game leads on from there', () => {
-    for (let s = 1; s <= 6; s++) { const p = trying(`?debug&place=${s}`); expect(p.step).toBe(s); expect(grown(p, game()).step).toBe(s + 1); expect(grown(p, game({ how: 'quit' })).step).toBe(s); } for (const odd of ['', '?place=', '?place=0', '?place=7', '?place=x', '?place=1.5', '?place=-1', '?at=3']) expect(trying(odd)).toBeNull();
+  it('can be tried, each of them, and any game leads on from there as long as there is no door', () => {
+    for (let s = 1; s <= LAST; s++) { const p = trying(`?debug&place=${s}`); expect(p.step).toBe(s); expect(grown(p, game()).step).toBe(s === LAST || DOORS[s + 1] ? s : s + 1); expect(grown(p, game({ how: 'quit' })).step).toBe(s); } for (const odd of ['', '?place=', '?place=0', '?place=31', '?place=x', '?place=1.5', '?place=-1', '?at=3']) expect(trying(odd)).toBeNull();
   });
   it('goes along in a link', () => { for (let s = 1; s <= LAST; s++) expect(fromLink(`?run=abc${inLink(s)}`)).toBe(s); for (const odd of [null, undefined, 0, 31, 'x', 1.5]) expect(inLink(odd)).toBe(''); for (const odd of ['?run=abc', '?run=abc&at=', '?run=abc&at=0', '?run=abc&at=99', '?run=abc&at=<b>']) { expect(fromLink(odd)).toBeNull(); expect(venueOf(fromLink(odd))).toBe(CLASS); } });
 });
 
 // As much of the browser's database as storage.js asks of it. `had` is what is in it from before. Transactions wait for each other, as they do there.
-function browser(had = {}) {
+function browser(had = {}, room = Infinity) {
   const files = new Map(Object.entries(had)), opened = []; let last = Promise.resolve();
   const soon = (r, result) => { r.result = result; queueMicrotask(() => r.onsuccess?.()); return r; };
   const transaction = () => {
     const t = {}, todo = []; let open = false; const ask = (f) => { const r = {}; (open ? (g) => g() : (g) => todo.push(g))(() => soon(r, f())); return r; };
-    t.objectStore = () => ({ get: (k) => ask(() => structuredClone(files.get(k))), put: (v, k) => { const copy = structuredClone(v); return ask(() => { files.set(k, copy); }); }, delete: (k) => ask(() => { files.delete(k); }) });
-    last = last.then(async () => { open = true; for (const f of todo) f(); await new Promise((ok) => setTimeout(ok)); t.oncomplete?.(); }); return t;
+    t.objectStore = () => ({ get: (k) => ask(() => structuredClone(files.get(k))), put: (v, k) => { const copy = structuredClone(v); return ask(() => { files.set(k, copy); }); }, delete: (k) => ask(() => { files.delete(k); }), getAllKeys: () => ask(() => [...files.keys()]) });
+    last = last.then(async () => { open = true; const was = new Map(files); for (const f of todo) f(); await new Promise((ok) => setTimeout(ok)); if ([...files.keys()].filter((k) => k.startsWith('piece:')).length > room) { files.clear(); for (const [k, v] of was) files.set(k, v); t.error = new Error('full'); (t.onabort || t.onerror)?.(); } else t.oncomplete?.(); }); return t;
   };
   vi.stubGlobal('indexedDB', { open: (name, version) => { opened.push([name, version]); const r = {}; return soon(r, { transaction, close() {} }); } }); return { files, opened };
 }
@@ -140,8 +140,15 @@ describe('what was kept before there was any of this', () => {
   it('counts both of two games that end at once', async () => { browser(); const s = await fresh(), one = (was) => grown(was || begun(), game({ floors: 1 })); await Promise.all([s.movePlace(one), s.movePlace(one)]); expect(await s.loadPlace()).toMatchObject({ step: 1, score: 30 }); });
   it('tells at once which place to show, the one that is tried before the one that is kept', async () => {
     const piece = { who: 'valkyrie', kin: {}, xl: 4, fate: 'burst', step: 4 }; browser({ place: at(4, { pieces: [piece] }) }); const mine = await fresh(), first = mine.ask(); expect(await mine.made()).toEqual([piece]); expect(await first).toBe(4); expect((await mine.all())[2].pieces).toEqual([piece]); browser(); expect(await (await fresh()).made()).toEqual([]);
-    browser({ place: at(4) }); expect(await (await fresh()).ask()).toBe(4); browser({ place: at(17) }); expect(await (await fresh()).ask()).toBe(6); browser(); expect(await (await fresh()).ask()).toBe(1);
+    browser({ place: at(4) }); expect(await (await fresh()).ask()).toBe(4); browser({ place: at(17) }); expect(await (await fresh()).ask()).toBe(17); browser(); expect(await (await fresh()).ask()).toBe(1);
     vi.stubGlobal('location', { search: '?place=2' }); browser({ place: at(4) }); const s = await fresh(); expect(await s.ask()).toBe(2); expect((await s.all())[2]).toEqual(at(4));
+  });
+  it('keeps every finished piece, and lets go of the oldest when there are too many of them or the browser is full', async () => {
+    const one = (n) => ({ who: 'valkyrie', kin: {}, xl: n, fate: 'burst', step: 4, id: `p${n}` }), mesh = { size: [1, 1, 1] };
+    for (const [room, most] of [[Infinity, SHELF], [30, 30]]) {
+      const b = browser({ place: at(4), game: 1 }, room), s = await fresh(), all = SHELF + 7; let now; for (let n = 0; n < all; n++) { await s.movePlace((was) => ({ ...was, pieces: [...was.pieces, one(n)].slice(-SHELF) })); now = await s.savePiece(`p${n}`, mesh); }
+      const kept = [...b.files.keys()].filter((k) => k.startsWith('piece:')), said = now.pieces.filter((p) => p.size).map((p) => `piece:${p.id}`); expect(kept.sort()).toEqual(said.sort()); expect(kept.length).toBeLessThanOrEqual(most); expect(kept.length).toBeGreaterThan(most / 4); expect(kept).toContain(`piece:p${all - 1}`); expect(b.files.get('game')).toBe(1); expect(await s.loadPlace()).toEqual(now);
+    }
   });
   it('does no harm where a browser keeps nothing', async () => {
     vi.stubGlobal('indexedDB', { open: () => { throw new Error('not here'); } }); const s = await fresh(); expect(await s.ask()).toBe(1); expect(await s.all()).toEqual([null, {}, null]); expect(await s.movePlace((was) => grown(was, game()))).toBeNull();

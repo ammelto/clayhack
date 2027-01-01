@@ -22,6 +22,10 @@ describe('the clay class', () => {
   for (const kind of ['wide', 'tall']) it(`keeps every hero on its board of the ${kind} rack, between those above and below`, () => {
     const { all } = racks[kind], { boards, z, d, w } = racks[kind].rack; for (const [a, b, t] of all) if (t.hero !== undefined) { const up = boards[boards.findIndex((y) => Math.abs(y + C.FOOT.high - t.y) < 1e-9) + 1] - 0.42; expect(b.max.y, a).toBeLessThan(up); expect(b.max.z, a).toBeLessThan(z + d / 2 + 0.1); expect(Math.max(-b.min.x, b.max.x), a).toBeLessThan(w / 2); }
   });
+  it('has every creature on the rack as big next to the heroes as in play, by what NetHack says of it, and what is built as big as in the dungeon', async () => {
+    const { monsters } = await import('../src/engine/glyphs.js'), { LOTS } = await import('../src/view/diorama.js'), { bigOf } = await import('../src/view/size.js'); for (const [name, size] of Object.entries(C.KINDS)) expect(monsters.find((m) => m.name === name).size, name).toBe(size); for (const name of Object.keys(C.PLAY)) if (name !== 'mound') expect(LOTS[name].big, name).toBe(C.PLAY[name]); expect(LOTS.hill.big).toBe(C.PLAY.mound);
+    for (const { room } of Object.values(racks)) for (const t of room.things) { if (t.hero !== undefined) expect(t.size).toBe(C.FIGURE); else if (t.creature) expect(t.size, t.creature).toBe(C.FIGURE * bigOf(C.KINDS[t.creature])); if (t.scenery) expect(t.size, t.scenery).toBe(C.FIGURE * C.PLAY[t.scenery]); }
+  });
   it('has a model for all of it', () => { for (const { room } of [...Object.values(racks), round]) for (const t of room.things) if (t.name) expect(propNamed(t.name), t.name).toBeTruthy(); });
   for (const kind of ['wide rack', 'tall rack', 'class']) it(`has room for all of it: the ${kind}`, () => {
     const { room, all } = racks[kind.split(' ')[0]] || round, inside = new THREE.Box3(new THREE.Vector3(room.x0, room.y0, room.z0), new THREE.Vector3(room.x1, room.y1, room.z1)).expandByScalar(0.3), bad = [];

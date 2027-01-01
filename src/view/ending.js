@@ -18,13 +18,14 @@ import { Room, prepare } from './room.js';
 import { shatter } from './sculpture/room/remains.js';
 import { HARD } from './sculpture/room/worth.js';
 import { View, near, tan } from './sculpture/view.js';
+import { keepsake } from './keepsake.js';
 import { knows, turn, warm } from './warm.js';
 import { Slump, bent, slumped } from './slump.js';
 
 const prop = (name) => ({ kind: 'prop', name }), PROPS = { kiln: 'mini-kiln', board: 'mini-kiln-shelf', cones: 'shop-kiln-cones', bent: 'shop-kiln-cones-bent', door: 'mini-kiln-door', hook: 'tool-hook', tweezer: 'tool-tweezer' }, AWAY = 600;      // AWAY: how far from the sculpture the kiln is
 const SEEN = [0.13, 0.2], TAKE = 1.9, DRAWN = 0.55, SHUT = 3.5, FIRE = 2.4, OPEN = 0.5, ARRIVES = 0.75, LEAVES = 1.25, SHOW = ARRIVES + LEAVES + 1.15, LOOK = 2, SET = 2.3, PLAIN = 1.4, SLOW = 9;      // SEEN: how much of the height of the picture the hero takes up in the kiln, at the least and at the most. It is as much as they did in the dungeon just before, so that nothing jumps. LEAVES: how long one sees what came of them until the tweezers take them out again. How long each part takes, in seconds: out of the dungeon, longer by DRAWN for whoever lies there and is drawn up straight first, into the kiln, the fire at least, the door, until the camera is close again, and with that a look at what came of it, a look at the whole sculpture, the hero, or without them the way in. SLOW: how long the fire waits for the towns on the floors
-// The kiln is a small one and stands on a table. All this is from there, in the sizes of the workshop (size.js). IN: where one stands in it. SHELF: how far to the front the shelf in there goes. CONES: where the cones stand on it, from the hero, and how big they are. DOOR: where its door stands while it is off, and how it is turned, and where once it is on. DROP: from how high over the shelf, and how far before their place on it, the hero is brought in, for every unit that they are high.
-const K = KILN.size, IN = [0, KILN.SHELF.y * K, 0.5], SHELF = KILN.SHELF.z * K, CONES = [0.15, -0.09, 0.36], DOOR = { off: [-1.42, 0, 0.72, 0.35], on: [0, KILN.SHUT[0] * K, KILN.SHUT[1] * K, 0] }, DROP = [4, 2];
+// The kiln is a small one and stands on a table. All this is from there, in the sizes of the workshop (size.js). IN: where one stands in it. SHELF: how far to the front the shelf in there goes. CONES: where the cones stand on it, from the hero, and how big they are. DOOR: where its door stands while it is off, and how it is turned, and where once it is on. DROP: from how high over the shelf, and how far before their place on it, the hero is brought in, as there is just so much room over them in the mouth of it.
+const K = KILN.size, IN = [0, KILN.SHELF.y * K, 0.5], SHELF = KILN.SHELF.z * K, CONES = [0.15, -0.09, 0.36], DOOR = { off: [-1.42, 0, 0.72, 0.35], on: [0, KILN.SHUT[0] * K, KILN.SHUT[1] * K, 0] }, DROP = [0.16, 0.08];
 // The tweezers. They are always the same pair, and as big as they really are: in the dungeon, where the hero is 1 high, in the kiln, and on the sculpture. WIDER: how far open they are before and after, as a part of how wide the hero is. REACH: how far off they are when they are out of the picture, out along themselves and up, in their own sizes.
 const WIDER = 0.6, REACH = [3.6, 2.4];
 // The hook. HANDLE: the middle of the handle on the door it is for. LEFT: it comes in from the left, as the tweezers do from the right. HOOKED: how it gets there, from when it is in the picture: [how far on, up, out], as the kiln is measured. Under the handle, and up behind it.
@@ -32,6 +33,8 @@ const HANDLE = KILN.HANDLE, LEFT = -0.3, HOOKED = [[0, 7, 12], [0.6, -0.36, 0.6]
 const LAMP = 0.75, INSIDE = [0.06, 0.16], FIRST = [0.42, 0.36];      // how the treasure room is looked at, and how the sculpture is first seen: how far round, and how far from above
 const cl = (v) => Math.max(0, Math.min(1, v)), part = (t, from, long) => cl((t - from) / long), ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k, over = (k) => (k >= 1 ? 1 : 1 - (1 - k) ** 3 * Math.cos(k * 7)), P = new THREE.Vector3(), Q = new THREE.Vector3();      // over: up a little too far, and back
 
+// How high somebody is as they were modelled.
+const highOf = (o) => { const was = o.scale.clone(); o.scale.setScalar(1); const b = new THREE.Box3().setFromObject(o); o.scale.copy(was); return Math.max(0.2, b.max.y - b.min.y); };
 // The box round somebody without what they have in their hands.
 const HELD = /^(weapon|shield|off)$/, bodyOf = (o, b = new THREE.Box3()) => { if (HELD.test(o.name)) return b; if (o.isMesh) b.union(new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); for (const c of o.children) bodyOf(c, b); return b; }, held = (o, top) => { for (; o && o !== top; o = o.parent) if (HELD.test(o.name)) return true; return false; };
 // Where tweezers that come in at an angle (yaw) get hold of somebody: the middle between their tips, and how far these are apart then, in the sizes of the world. It is where they are narrowest from there, above their middle and below the top
@@ -49,9 +52,9 @@ export class Ending extends View {
   warm() { for (const n of [...Object.values(PROPS), 'prize-cup', 'prize-rosette', ...HARD.map((d) => `prize-${d}`), 'shop-window', 'shop-window-night']) shelf.get(prop(n)); prepare(kilnCorner(venueHere())); }
 
   // game: as View wants it. hero: the model of the hero as they were last seen, on the square at (x, z) of the stage, or null. stood: { y, turn } how they stood there. clear: called when nobody sees
-  // the dungeon any more. limp: they lie there, dead (slump.js). done: called once the acting is over, or failed, with what went wrong.
-  play(game, { hero = null, limp = false, at = { x: 0, z: 0 }, stood = {}, sound = () => {}, clear = () => {}, done = () => {}, failed = console.error } = {}) {
-    this.close(); this.bits = this.burst = this.last = this.caught = this.from = null; Object.assign(this, { game, me: hero, limp, spotAt: at, stood, sound, clear, done, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
+  // the dungeon any more. keep(keepsake): called with what is to be kept of it (kept: when that is done). limp: they lie there, dead (slump.js). done: called once the acting is over, or failed, with what went wrong.
+  play(game, { hero = null, limp = false, at = { x: 0, z: 0 }, stood = {}, sound = () => {}, clear = () => {}, done = () => {}, keep = null, failed = console.error } = {}) {
+    this.close(); this.bits = this.burst = this.last = this.caught = this.from = null; Object.assign(this, { game, me: hero, limp, spotAt: at, stood, sound, clear, done, keep, kept: null, failed, heard: new Set(), t: 0, playing: true, over: false, hurry: false, models: {} }); const all = Promise.all(Object.entries(PROPS).map(async ([k, n]) => { this.models[k] = await shelf.want(prop(n)); })), run = (this.run = {});
     all.then(() => { if (this.run !== run) return; if (this.stage.calm || this.hurry) return this.start(true); const { how } = earned(game); if (!hero || how === 'quit' || how === 'going') { this.start(false); return; } if (this.attempt(() => this.make(false))) this.out(); });
   }
   close() { this.run = null; this.playing = this.stage.awake = false; this.leave(); this.act = this.posed = this.made = null; if (!this.on) this.stage.lend(null); super.close(); }
@@ -87,8 +90,10 @@ export class Ending extends View {
   // Everything the kiln and the sculpture need is laid out while the dungeon is still to be seen and nothing in it moves, just before the tweezers come, and the graphics card gets to know it all from then on (warm.js).
   make(quick) {
     const { run, game } = this, opened = this.open(game, true); Object.assign(this, { run, playing: true, isReady: false, hurry: this.hurry || quick }); this.build(); const { won } = this.trophy; this.fateOf = won.posed ? 'glazed' : won.end; if (!quick && this.me && this.fateOf === 'burst') this.shards(); this.strange = false; if (!quick) this.know();
-    return (this.made = opened.then(async (t) => { if (!t || this.run !== run) return; this.isReady = true; }));
+    return (this.made = opened.then(async (t) => { if (!t || this.run !== run) return; this.isReady = true; if (this.keep) this.kept = this.keeping(t).catch((e) => console.warn('The piece could not be kept:', e)); }));
   }
+  // As soon as all of it is there, it is pressed into the small mesh that goes on the shelf afterwards (keepsake.js), a little at a time, while the kiln is on.
+  async keeping(trophy) { const gone = () => trophy.gone, { cave } = trophy; while (!gone() && cave && !cave.built && this.waited < SLOW) await turn(); if (gone()) return; const go = keepsake(trophy); let t = performance.now(); for (;;) { const { done, value } = go.next(); if (done) { await this.keep(value); return; } if (performance.now() - t > 5) { await turn(); t = performance.now(); if (gone()) return; } } }
   // The card gets to know everything there is, seen or not, and then what comes from the shelf and the cutters, as it comes, until the acting is over. strange: some of the sculpture may still be new to it.
   async know() {
     const { run } = this, r = this.stage.renderer, over = () => this.run !== run || !this.playing; if (!r.compile) return; this.strange = true;
@@ -101,15 +106,15 @@ export class Ending extends View {
     this.act = (dt) => this.go_(dt); this.posed = () => { this.draw(); return true; }; return made;
   }
   build() {
-    const k = (this.shop = new THREE.Group()), oven = (this.oven = new THREE.Group()), { plan } = this.trophy, put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); oven.add(o); return o; }, small = (o) => { o.scale.setScalar(K); return o; }; this.tall = plan?.big ? plan.big / this.k : HERO;      // they are as high here as they will be on the sculpture
+    const k = (this.shop = new THREE.Group()), oven = (this.oven = new THREE.Group()), { plan } = this.trophy, put = (name, x, y, z, turn = 0) => { const o = this.models[name].clone(); o.position.set(x, y, z); o.rotation.y = turn; o.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); oven.add(o); return o; }, small = (o) => { o.scale.setScalar(K); return o; }; this.tall = (this.me ? highOf(this.me) : 1) * HERO;      // they are as big here as they were in the dungeon, and as they will be on the sculpture
     k.position.set(AWAY, 0, 0); oven.position.y = BENCH; k.add(oven); this.corner = new Room(() => { this.stage.dirty = true; }); this.corner.u.uHome.value.makeTranslation(-AWAY, 0, 0); this.corner.raise(paned(kilnCorner(venueOf(this.game.place)), this.day.pane), (o, t) => this.placed(o, t)); k.add(this.corner.g); small(put('kiln', 0, 0, 0)); small(put('board', 0, IN[1], SHELF)); this.cones = ['cones', 'bent'].map((n) => put(n, IN[0] + CONES[0], IN[1], IN[2] + CONES[1], -0.35)); for (const c of this.cones) c.scale.setScalar(CONES[2]); this.cones[1].visible = false; this.door = small(put('door', ...DOOR.off.slice(0, 3))); this.lamp = new THREE.PointLight(0xff7a2a, LAMP, 3, 1.4); this.lamp.position.set(0.12, 1, 0.78); oven.add(this.lamp); this.glow = new THREE.PointLight(0xffa040, 0, 4, 1.4); this.glow.position.set(0, 0.6, 1.4); oven.add(this.glow);
     this.guest = new THREE.Group(); oven.add(this.guest); this.carry = this.tweezers(oven, 1); this.hook = small(put('hook', 0, 0, 0, LEFT)); this.hook.visible = false; this.scene.add(k); if (this.me) { this.guest.add(this.stood_(this.me.clone())); this.caught = this.by(); }      // it is still in the dungeon, and this one is only for the card to know it by
     const c = (this.crew = new THREE.Group()); this.setter = this.tweezers(c, 1, INSIDE[0]); this.scene.add(c);
   }
   // Where whoever is in the kiln is held, as they stand there.
   by() { const c = grasp(this.guest.children[0], this.carry.g.rotation.y); this.guest.worldToLocal(c.at); return c; }
-  // The hero as they stand in the kiln.
-  stood_(me) { const b = new THREE.Box3().setFromObject(me), s = this.tall / Math.max(0.2, b.max.y - b.min.y); me.scale.multiplyScalar(s); me.position.set(0, -b.min.y * s, 0); return me; }
+  // The hero as they stand in the kiln. They are never made to be just so high: somebody with a tall hat is higher than the rest.
+  stood_(me) { me.scale.setScalar(1); const b = new THREE.Box3().setFromObject(me), s = HERO; me.scale.multiplyScalar(s); me.position.set(0, -b.min.y * s, 0); return me; }
   // What is left of them if they burst.
   shards() {
     const { pieces, low, tall: was } = shatter(this.me.clone(), { many: 17, seed: this.trophy.won.seed || 7, pale: 0.38 }), g = (this.burst = new THREE.Group()), { tall: TALL } = this; g.visible = false; this.oven.add(g);
@@ -152,7 +157,7 @@ export class Ending extends View {
     const shut = ease(part(t, 2.5, 0.75)), hot = part(t, SHUT, 1.2), open = ease(part(t, SHUT + FIRE, OPEN)), after = t - SHUT - FIRE - OPEN - ARRIVES, d = shut * (1 - open), at = DOOR.off.map((v, i) => mix(v, DOOR.on[i], d)), lift = Math.sin(Math.PI * d) * 0.3, { tall: TALL } = this;
     // Down onto the shelf, just inside the arch. There they are let go of, and the tweezers go out the same way.
     const down = ease(part(t, 0.05, 0.95)), set = ease(part(t, 0.98, 0.14)), { caught } = this; if (caught && t < SHUT) {
-      const { guest: g } = this; g.rotation.z = 0.1 * Math.sin(t * 9) * (1 - down); const { x, y, z } = caught.at; hang(g, caught.at, IN[0] + x, IN[1] + y + ((1 - down) * DROP[0] + 0.1 * (1 - set)) * TALL, IN[2] + z + DROP[1] * (1 - down) * TALL); const loose = part(t, 1.14, 0.1); this.hold(this.carry, IN[0] + x, g.position.y + P.y, IN[2] + z + DROP[1] * (1 - down) * TALL, caught.wide * (1 + WIDER * loose), ease(part(t, 1.2, 0.5)), { under: true });
+      const { guest: g } = this; g.rotation.z = 0.1 * Math.sin(t * 9) * (1 - down); const { x, y, z } = caught.at; hang(g, caught.at, IN[0] + x, IN[1] + y + (1 - down) * DROP[0] + 0.1 * (1 - set) * TALL, IN[2] + z + DROP[1] * (1 - down)); const loose = part(t, 1.14, 0.1); this.hold(this.carry, IN[0] + x, g.position.y + P.y, IN[2] + z + DROP[1] * (1 - down), caught.wide * (1 + WIDER * loose), ease(part(t, 1.2, 0.5)), { under: true });
     } else this.carry.g.visible = false;
     this.door.position.set(at[0], at[1] + lift, at[2] + 0.7 * Math.sin(Math.PI * d)); this.door.rotation.y = at[3]; this.grab(t < SHUT + FIRE / 2 ? Math.min(part(t, 1.75, 0.72), 1 - part(t, 3.27, 0.7)) : Math.min(part(t, SHUT + FIRE - 0.75, 0.72), 1 - part(t, SHUT + FIRE + OPEN + 0.02, 0.5)));
     const f = 1 + 0.2 * Math.sin(burnt * 23) + 0.12 * Math.sin(burnt * 37), inside = 1 - open; this.light = mix(1, 0.4, hot * inside); this.lamp.intensity = LAMP * (1 + 1.4 * hot * f); this.glow.intensity = 2.2 * hot * f * (0.35 + 0.65 * inside); this.oven.position.y = BENCH + (hot * inside && t <= SHUT + FIRE ? 0.006 * Math.sin(burnt * 60) : 0);
@@ -163,7 +168,7 @@ export class Ending extends View {
   fate(t) {
     const how = this.fateOf, { room } = this.trophy; if (!this.fated) {
       this.fated = { t: 0 }; if (how === 'burst') { if (!this.bits) this.shards(); this.fated.bits = this.bits; this.guest.clear(); this.guest.add(this.burst); this.burst.visible = true; }
-      else { const s = room.things?.get('hero'); if (s) { const o = s.clone(), { hx, hz } = this.plan, b = s.userData.box, k = this.tall / Math.max(0.2, b.max.y - b.min.y); o.position.set(-hx * k, -b.min.y * k, -hz * k); o.scale.setScalar(k); this.guest.clear(); this.guest.position.set(...IN); this.guest.add(o); } if (this.guest.children.length) this.fated.by = this.by(); }
+      else { const s = room.things?.get('hero'); if (s) { const o = s.clone(), { hx, hz } = this.plan, b = s.userData.box, k = 1 / this.k; o.position.set(-hx * k, -b.min.y * k, -hz * k); o.scale.setScalar(k); this.guest.clear(); this.guest.position.set(...IN); this.guest.add(o); } if (this.guest.children.length) this.fated.by = this.by(); }
     }
     this.guest.position.set(...IN); if (how === 'burst') { const g = 9 * this.tall; for (const b of this.fated.bits) { const at = b.from.map((q, i) => q + b.v[i] * t), ground = b.size * 0.6; let y = b.from[1] + b.v[1] * t - (g * t * t) / 2; const lands = (b.v[1] + Math.sqrt(b.v[1] ** 2 + 2 * g * Math.max(0, b.from[1]))) / g, s = Math.min(t, lands); if (t > lands) { at[0] = b.from[0] + b.v[0] * lands; at[2] = b.from[2] + b.v[2] * lands; } y = Math.max(ground, y); b.o.position.set(at[0], y, at[2]); b.o.rotation.set(...b.spin.map((q) => q * s)); b.o.scale.setScalar(b.k); } this.hear('loud_pop', 100, t, 0); this.hear('potion_crash_and_break', 80, t, 0.06); this.hear('bone_rattle', 50, t, 0.6); }
     else if (this.fetched(t - LEAVES)) return;
@@ -172,8 +177,8 @@ export class Ending extends View {
 
   // They have been fired, and the tweezers come for them, the same way as before. Next they are seen over the place where they belong. Returns whether the tweezers have them.
   fetched(t) {
-    const { by } = this.fated, { guest: g, tall } = this; if (!by || t < 0) return false; const nip = part(t, 0.5, 0.1), up = ease(part(t, 0.62, 0.55)), { x, y, z } = by.at; g.rotation.z = 0.1 * Math.sin(t * 9) * up; g.scale.setScalar(1); hang(g, by.at, IN[0] + x, IN[1] + y + DROP[0] * up * tall, IN[2] + z + DROP[1] * up * tall);
-    this.hold(this.carry, IN[0] + x, g.position.y + P.y, IN[2] + z + DROP[1] * up * tall, by.wide * (1 + WIDER * (1 - nip)), 1 - ease(part(t, 0, 0.5)), { under: true }); this.hear('thud', 40, t, 0.55); return nip > 0;
+    const { by } = this.fated, { guest: g, tall } = this; if (!by || t < 0) return false; const nip = part(t, 0.5, 0.1), up = ease(part(t, 0.62, 0.55)), { x, y, z } = by.at; g.rotation.z = 0.1 * Math.sin(t * 9) * up; g.scale.setScalar(1); hang(g, by.at, IN[0] + x, IN[1] + y + DROP[0] * up, IN[2] + z + DROP[1] * up);
+    this.hold(this.carry, IN[0] + x, g.position.y + P.y, IN[2] + z + DROP[1] * up, by.wide * (1 + WIDER * (1 - nip)), 1 - ease(part(t, 0, 0.5)), { under: true }); this.hear('thud', 40, t, 0.55); return nip > 0;
   }
 
   // ---- the finished sculpture ----
@@ -184,7 +189,7 @@ export class Ending extends View {
   }
   // What is set down last, and where it is held. In the sculpture nothing is turned, or any other size than here.
   lastOf(s) {
-    const { hx, hz, F, big, rings, burst } = this.plan, o = burst ? s.getObjectByName('face') : s, top = F + rings * 0.085, yaw = this.setter.g.rotation.y, half = big * 0.3; if (!o) return {}; const { at, wide } = grasp(o, yaw, burst ? null : new THREE.Box3(new THREE.Vector3(hx - half, top, hz - half), new THREE.Vector3(hx + half, top + big, hz + half))); this.setter.g.scale.setScalar(this.k); return { o, home: o.position.clone(), by: at, wide };
+    const { hx, hz, F, big, rings, burst } = this.plan, o = burst ? s.getObjectByName('face') : s, top = F + rings * 0.085, yaw = this.setter.g.rotation.y, half = big * 0.3; if (!o) return {}; const { at, wide } = grasp(o, yaw, burst ? null : new THREE.Box3(new THREE.Vector3(hx - half, top, hz - half), new THREE.Vector3(hx + half, top + big * 1.3, hz + half))); this.setter.g.scale.setScalar(this.k); return { o, home: o.position.clone(), by: at, wide };
   }
   finish() {
     if (!this.playing) return; this.playing = false; this.act = this.posed = null; this.light = 1; this.stage.renderer.toneMappingExposure = this.exposure; this.show(true); this.shop.removeFromParent(); this.corner.clear(); this.dim(); this.setter.clear(); this.carry.clear(); this.crew.removeFromParent(); this.shop = null; const s = this.trophy.room.things.get('hero'); if (s) { s.visible = true; s.position.set(0, 0, 0); } const { o, home } = this.last || {}; if (o) { o.visible = true; o.position.copy(home); } this.trophy.first?.catch?.(() => {}); this.sound('clay_end', 70); this.begin(this.home + 1); this.done(); this.stage.dirty = true;

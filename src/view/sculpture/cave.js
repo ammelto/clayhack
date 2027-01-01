@@ -8,7 +8,9 @@ import * as shelf from '../../models/shelf.js';
 import { COLS } from '../../protocol.js';
 import { interior } from '../interior.js';
 import { ontoHalf } from './halves.js';
-import { SQUARE, figureOf } from '../tablet.js';
+import { sizeNamed } from '../../engine/glyphs.js';
+import { bigOf } from '../size.js';
+import { SQUARE } from '../tablet.js';
 import { Cutters } from './cutters.js';
 import { LAMP } from './dough.js';
 import { bisque, dip, kiln } from './glaze.js';
@@ -105,7 +107,7 @@ export class Cave {
     this.slain = []; for (const p of this.pieces) for (const { x, y, name, letter, color } of p.storey?.marks?.firsts || []) {
       const s = p.storey, [X, Z, turn] = bend(s.k, px(x), pz(y)), f = { piece: p, mesh: null }; this.slain.push(f); const add = (model) => {
         if (this.gone) return; const o = model.clone(), list = []; o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const g = painted(list);
-        g.computeBoundingBox(); const b = g.boundingBox, k = figureOf(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), m = (f.mesh = new THREE.Mesh(g, this.skins.clay)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
+        g.computeBoundingBox(); const b = g.boundingBox, k = SQUARE * bigOf(sizeNamed(name)), m = (f.mesh = new THREE.Mesh(g, this.skins.clay)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrix.compose(P.set(X, floorAt(s, px(x), pz(y)) + 0.008 - b.min.y * k, Z), Q.setFromAxisAngle(UP, turn + 0.5 * Math.sin(x * 7 + y)), S.setScalar(k)).premultiply(p.at); m.visible = false; this.stuff.add(m); this.worn = null; this.changed();
       }, spec = { kind: 'figure', size: 'small', name, letter, color }, m = shelf.get(spec, add); if (m) add(m);
     }
   }
