@@ -23,6 +23,12 @@ describe('clay that is drawn up out of the bench', () => {
     for (const way of [raised, carried, pressedDown, carriedBack]) { expect(way(0)).toBeUndefined(); expect(way(RAISED + 1)).toBeNull(); for (let k = 1; k <= RAISED; k++) { const f = way(k); for (const v of Object.values(f)) if (v !== undefined) expect(Number.isFinite(v)).toBe(true); expect(f.lit || f.run).toBeFalsy(); } }
     for (const way of [raised, carried, pressedDown, carriedBack]) { expect(way(1).into).toBe(1); expect(way(1).tall).toBeLessThan(0.4); }
   });
+  it('is less and less of a lump on the way there, and more and more of one on the way back', () => {
+    for (const way of [raised, carried]) for (let k = 2; k <= RAISED; k++) expect(way(k).raw, `pose ${k}`).toBeLessThanOrEqual(way(k - 1).raw); for (const way of [pressedDown, carriedBack]) for (let k = RAISED; k > 1; k--) expect(way(k - 1).raw, `pose ${k - 1} of the way back`).toBeGreaterThanOrEqual(way(k).raw);
+    for (const way of [raised, carried]) expect(way(RAISED).raw).toBeLessThan(0.1); for (const way of [pressedDown, carriedBack]) expect(way(RAISED).raw).toBeLessThan(0.3);
+  });
+  // How high it stands: a lump is not half as high as the bag.
+  it('grows by about as much in every pose', () => { const high = (f) => (f ? f.tall * (1 - 0.55 * f.raw) : 1); for (const way of [raised, pressedDown]) for (let k = 2; k <= RAISED + 1; k++) { const step = high(way(k)) - high(way(k - 1)); expect(step, `pose ${k}`).toBeGreaterThan(-0.03); expect(step, `pose ${k}`).toBeLessThan(0.33); } });
   it('is never drawn up higher than there is room for', () => { for (const way of [raised, carried]) for (let k = 1; k <= RAISED; k++) expect(way(k).tall).toBeLessThanOrEqual(1.06); });
   it('is taken from the bench as a lump, and is there before it is drawn up', () => { expect([1, 2, 3].map((k) => carried(k).off)).toEqual([1, 0.5, 0]); expect([1, 2, 3].map((k) => carried(k).raw)).toEqual([1, 1, 1]); expect(carried(4).off).toBeUndefined(); expect([3, 2, 1].map((k) => carriedBack(k).off)).toEqual([0, 0.5, 1]); });
 });

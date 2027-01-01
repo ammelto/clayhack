@@ -8,18 +8,17 @@ import { HERO_ROWS, SLOTS, shape, slotBox } from '../game/pack.js';
 import { arm } from './hands.js';
 import { FPS } from './stage.js';
 import { rise } from './stir.js';
-import { Grip, made, makes, outOf, pinched, wayOf } from './grip.js';
+import { Grip, made, makes, outOf, wayOf } from './grip.js';
 import { FACING, RAISED, Steps, calm, carried, carriedBack, follows, pressedDown, raised } from './work.js';
 
 const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12];
 const MAX_PIXELS = 3e6, FOV = 13, PRESSED = 0x8a6250;
 // What is pressed into the lining where nothing is worn yet.
 const HINT = { weapon: 'long sword:weapon', alt: 'dagger:weapon', ring1: 'x:ring', ring2: 'x:ring', gloves: 'leather gloves:armor', quiver: 'arrow:weapon', helmet: 'helmet:armor', amulet: 'x:amulet', body: 'plate mail:armor', shield: 'small shield:armor', cloak: 'robe:armor', shirt: 'x:armor', boots: 'low boots:armor' };
-// HAND, GRIPPED: a hand is small next to a bag, and does not go in as deep.
+// HAND, GRIPPED: a bag is too large for fingertips, so it is pressed with the whole of both hands, softly and not as deep: fingers would tear its thin edges.
 // A bag that is worked (view/work.js), in poses. First the cloth is drawn up; then the pockets are pressed up out of its lining, from the mouth down, and what lies in each of them out of the clay of that pocket. BACK: the
-// poses it goes through on its way back, in which the things are pressed flat into the lining, the lining closes, and the cloth goes the way it came.
-const HAND = 0.36, GRIPPED = 0.2, ARMED = 4, LINED = RAISED - 1, FILLED = LINED + 1, LATE = 2, MADE = 6, WORKED = FILLED + LATE + MADE, BACK = [FILLED + 4, FILLED + 2, 6, 5, 4, 3, 2, 1, 0], DEEP = 0.46, LINING = 0x744c40, POCKET = 0xb08268, CLOSING = [-0.05, -0.14], BENCH = 0xb27844;
-const FLAT = [[BACK[1], 0.1, 1.16], [BACK[0], 0.42, 1.1]];      // how thick and how wide what lies in it is on the way back, up to that pose
+// poses it goes through on its way back, fewer of them: each thing is worked back into the clay of its pocket, the pockets go back into the lining, and the cloth goes the way it came. UNDER: what has not come up further than that is still under the lining.
+const HAND = 0.05, GRIPPED = 0.14, ARMED = 4, LINED = RAISED, FILLED = LINED, LATE = 2, MADE = 6, WORKED = FILLED + LATE + MADE, BACK = [FILLED + 5, FILLED + 3, FILLED + 1, 6, 5, 4, 3, 2, 1, 0], DEEP = 0.46, UNDER = -0.4, LINING = 0x744c40, POCKET = 0xb08268, BENCH = 0xb27844;
 
 export class SackView {
   constructor() {
@@ -89,15 +88,14 @@ export class SackView {
   work(k) {
     const back = this.steps.down, far = this.afar, form = k > RAISED ? null : back ? (far ? carriedBack : pressedDown)(k) : (far ? carried : raised)(k), foot = -this.shape.height, whole_ = k >= WORKED;
     this.cloth.visible = k > 0 && form !== undefined; if (form) { if (!this.held) { this.cloth.updateMatrixWorld(true); this.held = Grip.on(this.cloth, { land: 'menu', ground: BENCH, seed: 0.4, size: HAND }); } this.held?.pose({ ...form, hold: form.hold * GRIPPED }); } else { this.held?.end(); this.held = null; }
-    this.canvas.style.transform = far && form?.off ? `translate(${far.x * form.off}px, ${far.y * form.off}px)` : ''; for (const g of [this.lining, this.stuff]) { follows(g, k > LINED - 1 ? form : null, foot); g.visible = k >= (back ? FLAT[0][0] : LINED); }
-    for (const o of this.lining.children) { const p = whole_ ? null : back ? { y: CLOSING[k > FLAT[0][0] ? 0 : 1] } : rise((k - LINED - o.userData.late) / FPS, false); o.visible = !p || p.y > -1; o.position.z = 0.05 + (p ? Math.max(-1, p.y) * DEEP : 0); }
+    this.canvas.style.transform = far && form?.off ? `translate(${far.x * form.off}px, ${far.y * form.off}px)` : ''; for (const g of [this.lining, this.stuff]) { follows(g, k > LINED - 1 ? form : null, foot); g.visible = k >= (back ? LINED + 1 : LINED); }
+    for (const o of this.lining.children) { const p = whole_ ? null : rise((k - LINED - o.userData.late + 1) / FPS, false); o.visible = !p || p.y > UNDER; o.position.z = 0.05 + (p ? Math.max(-1, p.y) * DEEP : 0); }
   }
-  // And one of the things: how wide and how thick it is, if it is not being formed by itself.
+  // And one of the things: formed by itself, or, for what is only etched there, how deep it still is. The hero's eyes go in last, once the face is as high as it will be.
   formOf(it, k, t) {
-    const n = it.born > t - 1 && k >= WORKED ? Math.floor((t - it.born) * FPS + 1e-6) : k - it.from, back = this.steps.down; if (it.hint) { const p = k >= WORKED ? null : back ? { y: CLOSING[k > FLAT[0][0] ? 0 : 1] } : rise((n + 1) / FPS, false); it.g.visible = !p || p.y > -1; return { z: p ? Math.max(-1, p.y) * DEEP * 1.3 : 0 }; }
-    if (back && !it.grip) { const f = FLAT.find(([to]) => k <= to); it.g.visible = k >= FLAT[0][0]; return f ? { thick: f[1], wide: f[2] } : {}; }
-    const way = it.hero ? null : it.way ||= wayOf(it.deep * 1.6, Math.min(it.box.w, it.box.h)), form = it.hero ? outOf(pinched(n, 2), n) : outOf(made(way, n), n); it.g.visible = form !== undefined; if (!form) { it.grip?.end(); it.grip = null; this.armed(it, n); return {}; }
-    if (!it.b.children.length) return {}; it.grip ||= Grip.on(it.b, { land: 'menu', seed: it.phase, ground: it.hero ? LINING : POCKET, ...(!it.hero && { frame: FACING }) }); if (it.hero) it.arms ||= it.grip?.held.filter((h) => h.was).map(({ o }) => ({ o, grip: null })); it.grip?.pose(form); if (it.hero) { for (const e of it.grip?.eyes || []) e.o.visible = e.was && form.raw < 0.3; this.armed(it, n); } return {};
+    const n = it.born > t - 1 && k >= WORKED ? Math.floor((t - it.born) * FPS + 1e-6) : k - it.from; if (it.hint) { const p = k >= WORKED ? null : rise((n + 1) / FPS, false); it.g.visible = !p || p.y > UNDER; return { z: p ? Math.max(-1, p.y) * DEEP * 1.3 : 0 }; }
+    const way = it.hero ? null : it.way ||= wayOf(it.deep * 1.6, Math.min(it.box.w, it.box.h)), form = it.hero ? raised(n + 1) : outOf(made(way, n), n); it.g.visible = form !== undefined; if (!form) { it.grip?.end(); it.grip = null; this.armed(it, n); return {}; }
+    if (!it.b.children.length) return {}; it.grip ||= Grip.on(it.b, { land: 'menu', seed: it.phase, ground: it.hero ? LINING : POCKET, ...(!it.hero && { frame: FACING }) }); if (it.hero) it.arms ||= it.grip?.held.filter((h) => h.was).map(({ o }) => ({ o, grip: null })); it.grip?.pose(form); if (it.hero) { for (const e of it.grip?.eyes || []) e.o.visible = e.was && form.raw < 0.05; this.armed(it, n); } return {};
   }
   // What the hero holds is made for the hand once there is a hand to hold it.
   armed(it, n) { for (const a of it.arms || []) { const form = made('pressed', n - ARMED); a.o.visible = form !== undefined; if (form) { a.grip ||= Grip.on(a.o, { land: 'menu' }); a.grip?.pose(form); } else { a.grip?.end(); a.grip = null; } } if (n < 0 || n >= ARMED + makes('pressed')) it.arms = null; }
@@ -153,7 +151,7 @@ export class SackView {
       const age = t - it.born, held = this.drag?.key === it.key && it.key, hot = this.hover === it.key && it.key, still = calm.matches;
       let z = 0.1, s = worked ? 1 : age < 0 ? 0.001 : age < 0.09 ? 0.6 : age < 0.18 ? 1.18 : 1, r = 0; const f = worked ? this.formOf(it, k, t) : null;
       if (held) { z = 1.7; s = 1.15; r = still || worked ? 0 : Math.sin(t * 9) * 0.07; } else if (hot) { z = 0.3; s *= 1.1; r = still ? 0 : this.wag(t); } if (it.up) { z += 0.35; s *= 1.08; }
-      it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r + (it.lean || 0); it.g.scale.set(s * (f?.wide ?? 1), s * (f?.wide ?? 1), s * (f?.thick ?? 1)); if (f?.z) it.g.position.z += f.z;
+      it.g.position.set(held ? this.drag.x : it.x, held ? this.drag.y : it.y, z); it.g.rotation.z = r + (it.lean || 0); it.g.scale.setScalar(s); if (f?.z) it.g.position.z += f.z;
       if (it.hero && !still) { const j = t - (this.glad ?? -9), h = j >= 0 && j < 0.7 ? hop(j, 0.7, 0.5) : { y: 0, s: this.quiet ? 1 : 1 + 0.02 * Math.sin(t * 3) }; it.g.position.y += h.y; squash(it.b, h.s); it.b.rotation.y = this.quiet ? 0 : Math.sin(t * 0.8) * 0.22; }
     }
     this.renderer.render(this.scene, this.camera);

@@ -4,7 +4,7 @@
 // Where a piece is between two states is a whole number of poses, and not a time. So whoever presses again while it is being worked has it turned round from the very pose it is in.
 import * as THREE from 'three';
 export { FPS } from './grip.js';
-import { FPS, Grip, flattened, outOf, pinched, still } from './grip.js';
+import { FPS, Grip, flattened, still } from './grip.js';
 
 export const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false };
 
@@ -21,15 +21,17 @@ export class Steps {
 }
 
 // ---- What is as big as a bag: all the clay it is made of has to come from somewhere, and go there again. Each of these is a state for a Grip, undefined while there is nothing, and null once it is itself.
-// Drawn up out of the bench where it stands, in two pinches, as a wall is out of the slab. It is nearly as high as the window, so it is hardly drawn up too high before it settles.
-const low = (form) => form && { ...form, tall: Math.min(form.tall, 1 + (form.tall - 1) * 0.25) };
-export const RAISED = 6, raised = (k) => (k <= 0 ? undefined : low(outOf(pinched(k - 1), k - 1)));
+// Drawn up out of the bench where it stands, a handful at a time and each about as much higher as the last. It is nearly as high as the window, so it is hardly drawn up too high before it settles. Each pose is [tall, wide, raw, hold, into]: a lump
+// is not half as high as what it becomes, so that comes on top.
+const UP = [[0.12, 1.1, 0.95, 0, 1], [0.4, 1.04, 0.72, 0.8, 0.7], [0.62, 1, 0.48, 1, 0.4], [0.78, 1.01, 0.27, 0.7, 0.15], [0.92, 0.99, 0.11, 0.8, 0], [1.02, 0.99, 0.02, 0.3, 0]], drawn = ([tall, wide, raw, hold, into = 0], k) => ({ ...still, tall, wide, raw, hold, into, turn: k * 1.9 });
+export const RAISED = UP.length, raised = (k) => (k <= 0 ? undefined : k > RAISED ? null : drawn(UP[k - 1], k));
 // For a place further away the clay is taken from the bench as a lump, is carried there, and is only then drawn up. off: how much of the way back to the bench it still is.
 const LUMP = [{ tall: 0.3, wide: 1.3, hold: 0, into: 1, off: 1, up: -0.9 }, { tall: 1.06, wide: 0.97, hold: 0.9, into: 0.45, off: 0.5 }, { tall: 0.8, wide: 1.08, hold: 0.5, into: 0.15, off: 0 }];
-export const carried = (k) => (k > 0 && k <= LUMP.length ? { ...still, raw: 1, turn: k, ...LUMP[k - 1] } : k <= 0 ? undefined : low(pinched(k - 1)));
-// Pressed down again, flat, and rubbed in over the edge, until it is the clay of the bench. Where it has to be carried back it is pressed together into a lump first.
+const THERE = [[0.82, 1, 0.6, 1], [0.9, 1.01, 0.28, 0.7], [1.01, 0.99, 0.06, 0.4]], BACK = [[0.85, 1, 0.9, 0.8], [0.86, 0.97, 0.6, 1], [0.95, 0.98, 0.25, 0.9]];      // what comes after the lump on the way there, and before it on the way back: by k, as above
+const lumped = (rest) => (k) => (k <= 0 ? undefined : k > RAISED ? null : k > LUMP.length ? drawn(rest[k - LUMP.length - 1], k) : { ...still, raw: 1, turn: k, ...LUMP[k - 1] });
+export const carried = lumped(THERE), carriedBack = lumped(BACK);
+// Pressed down again, flat, and rubbed in over the edge, until it is the clay of the bench.
 export const pressedDown = (k) => (k <= 0 ? undefined : k > RAISED ? null : { ...flattened(1 - (k - 0.5) / (RAISED + 0.5)), up: [-1.25, -0.75, -0.25][k - 1] ?? 0 });
-export const carriedBack = (k) => (k > RAISED ? null : k > LUMP.length ? { ...still, raw: [0.9, 0.6, 0.25][RAISED - k], tall: [0.82, 0.9, 1.04][RAISED - k], wide: [1, 0.96, 0.95][RAISED - k], hold: 1, turn: k * 1.6 } : carried(k));
 // For what goes along with a piece that is being worked, without being reshaped with it: how it is drawn out and pressed down. about: the height of its foot.
 export function follows(group, form, about) { const tall = form?.tall ?? 1, wide = form ? form.wide ?? 1 / Math.sqrt(Math.max(0.3, tall)) : 1; group.scale.set(wide, tall, 1); group.position.y = about * (1 - tall); }
 
