@@ -46,9 +46,19 @@ for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(abs(vRoom
 float day = smoothstep(-0.05, 0.3, tNoise(vec2(vMap.y * 0.24, floor(vMap.x / ${PLANK.toFixed(2)} + 0.5) * 7.3))) * step(0.45, sHash(vec2(floor(vMap.x / ${PLANK.toFixed(2)} + 0.5), 7.0))); totalEmissiveRadiance += vec3(0.72, 0.84, 1.0) * band(vMap.x, ${PLANK.toFixed(2)}, 0.012) * day * uGaps;`;
 const FLOOR = `float n = floor(vMap.x / ${BOARDS.toFixed(2)}), own = sHash(vec2(n, 5.0)), g = grain(vMap.x - (n + 0.5) * ${BOARDS.toFixed(2)}, vMap.z, own), gap = band(vMap.x, ${BOARDS.toFixed(2)}, 0.05); joint = max(gap, 0.3 * g); diffuseColor.rgb *= (0.82 + 0.3 * own) * (1.0 - 0.6 * gap) * (1.0 - 0.22 * g);
 for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(length(vRoom.xz - l.xy) + 0.5 * tNoise(vRoom.xz * 0.9), 2.0 * l.z, l.w); diffuseColor.rgb *= (1.0 - 0.4 * s.x) * (1.0 - 0.14 * s.y); }`;
+// The wood of a matchstick from very close by: its fibres, which run along it, whichever way it lies (the attribute `along`). much: how plain they are to see.
+function split(name, color, shine, much) {
+  const m = clay(color, { scale: 1.3, prints: 0.12, detail: 0.8, shine, boil: 0 }), compile = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    compile(s, r); swap(s, 'vertexShader', 'void main() {', 'attribute vec3 along; varying vec3 vMap, vAlong;\nvoid main() {\nvMap = position; vAlong = along;'); swap(s, 'fragmentShader', 'void main() {', `varying vec3 vMap, vAlong;${NOISE}\nfloat fibre = 0.0;\nvoid main() {`);
+    swap(s, 'fragmentShader', '#include <roughnessmap_fragment>', `{ vec3 a = normalize(vAlong); float l = dot(vMap, a), c = dot(vMap - a * l, vec3(1.0, 0.83, 0.61)), w = fwidth(c), g = tNoise(vec2(c * 5.0, l * 0.22)) * (1.0 - smoothstep(0.1, 0.35, w * 5.0)), f = tNoise(vec2(c * 17.0 + 3.0, l * 0.5)) * (1.0 - smoothstep(0.1, 0.4, w * 17.0)); fibre = ${much.toFixed(2)} * (0.6 * smoothstep(0.0, 0.7, g) + 0.5 * smoothstep(0.1, 0.8, f)); diffuseColor.rgb *= 1.03 - 0.24 * fibre; }\n#include <roughnessmap_fragment>`); swap(s, 'fragmentShader', 'normal, clayH);', 'normal, clayH - 0.035 * fibre);');
+  };
+  m.customProgramCacheKey = () => `split-${name}`; return m;
+}
+const along = (geo, x, y, z = 0) => { const n = geo.attributes.position.count, a = new Float32Array(3 * n); for (let i = 0; i < n; i++) a.set([x, y, z], 3 * i); geo.setAttribute('along', new THREE.BufferAttribute(a, 3)); return geo; };
 // These are the same in every room, so they are made once.
 let stuff = null;
-const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), enamel: clay(0x3f7f78, { scale: 2, prints: 0.3, shine: 0.6, boil: 0 }), bat: clay(0xc99a78, { scale: 3, prints: 0.7, shine: 0.1, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
+const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), enamel: clay(0x3f7f78, { scale: 2, prints: 0.3, shine: 0.6, boil: 0 }), bat: clay(0xc99a78, { scale: 3, prints: 0.7, shine: 0.1, boil: 0 }), worn: clay(0x8f6b4a, { scale: 1.4, prints: 0.6, shine: 0.12, boil: 0 }), painted: split('painted', 0x5b93c4, 0.3, 0.45), match: split('match', 0xeed5aa, 0.12, 1), lolly: split('lolly', 0xdcb07a, 0.14, 1), birch: split('birch', 0xecd6ac, 0.16, 0.8), tip: clay(0xb8402e, { scale: 2.4, prints: 0.1, detail: 1.4, shine: 0.1, boil: 0 }), burnt: clay(0x3a2f2c, { scale: 2.4, prints: 0.1, detail: 1.6, shine: 0.05, boil: 0 }), glue: clay(0xe2c382, { scale: 1.6, prints: 0.1, shine: 1, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
 
 // Furniture that is made to measure, with its middle at x = 0, z = 0 and its feet at y = 0. Each is a list of [shape, what it is made of].
 const S = { step: 0.45 };
@@ -71,6 +81,23 @@ export const FURNITURE = {
     for (const y of boards) { out.push([lump(-x + P, x - P, y - 0.2, y, -z + 0.05, z - 0.05, 0.07, { step: 0.3, flat: true }), 'board']); for (const b of [-1, 1]) out.push([lump(-x, x, y - 0.42, y - 0.18, b * z - 0.1, b * z + 0.1, 0.06, S), 'steel']); for (const a of [-1, 1]) out.push([lump(a * x - 0.1, a * x + 0.1, y - 0.42, y - 0.18, -z, z, 0.06, S), 'steel']); }
     return out;
   },
+  // What the heroes stand on at the title (classroom.js): the same thing for somebody six millimetres high. It is glued together out of matchsticks, and a board is a lolly stick, so this is in the sizes of the title, where everything real is K times as big
+  // as in the workshop (desk.js). Two matches make a post, side by side where one ends and the next begins. neat: how the class does it, with long straight sticks that have been painted.
+  stand({ w, d, high, boards, neat }) {
+    const x = w / 2, z = d / 2, P = 0.19, T = 0.34, deep = z - P - 0.03, far = x + (w > 12 ? 0.8 : 0.3), out = [], off = (i) => 0.13 * Math.sin(i * 2.7 + 1), wood = neat ? 'painted' : 'match'; let i = 0;
+    // Glue has run out of each joint, and no two drops of it are alike.
+    const glue = (px, py, pz, r = 0.2) => { if (neat) return; const g = new THREE.SphereGeometry(1, 16, 12), p = g.attributes.position, own = out.length; for (let n = 0; n < p.count; n++) { const a = Math.atan2(p.getY(n), p.getX(n)), q = r * (1 + 0.2 * Math.sin(2 * a + own) + 0.12 * Math.sin(3 * a + 2 * own)); p.setXYZ(n, px + p.getX(n) * q, py + p.getY(n) * q * 1.15 - 0.2 * r * (1 - p.getY(n)), pz + p.getZ(n) * r * 0.42); } g.computeVertexNormals(); out.push([g, 'glue']); };
+    const head = (px, py, pz, burnt) => out.push([new THREE.SphereGeometry(1, 18, 12).scale(0.27, 0.42, 0.27).translate(px, py, pz), burnt ? 'burnt' : 'tip']);
+    const upright = (px, y0, y1, pz, lit) => { out.push([along(lump(px - P, px + P, y0, y1, pz - P, pz + P, 0.05, S), 0, 1), wood]); if (lit !== undefined) head(px, y1 + 0.18, pz, lit); };
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { if (neat) { upright(a * x, 0, high, b * z); continue; } for (let y = 0, n = 0; y < high - 0.5; n++) { const to = Math.min(high + 1.4 * off(i), y + 9.3 + off(i + 2)), px = a * (x + (n % 2) * 2 * P); upright(px, y, to, b * z, i++ % 3 === 1); if (to < high - 0.5) { glue(a * (x + P), to - 1.5, b * (z + P), 0.19); glue(a * (x + P), to - 0.5, b * (z + P), 0.13); y = to - 2.1; } else break; } }
+    // A lolly stick, round at both ends, and the matches it lies on.
+    for (const y of boards) {
+      const g = lump(-far + off(i), far + off(i + 3), y - T, y, -deep, deep, 0.07, { step: 0.16, flat: true }), p = g.attributes.position, mid = (off(i) + off(i + 3)) / 2, half = far + (off(i + 3) - off(i)) / 2; for (let n = 0; n < p.count; n++) { const over = (Math.abs(p.getX(n) - mid) - (half - deep)) / deep; if (over > 0) p.setZ(n, p.getZ(n) * Math.sqrt(Math.max(0.0009, 1 - Math.min(1, over) ** 2))); } g.computeVertexNormals(); out.push([along(g, 1, 0), neat ? 'birch' : 'lolly']); i++;
+      for (const a of [-1, 1]) out.push([along(lump(a * x - P, a * x + P, y - T - 2 * P, y - T + 0.01, -z + P, z - P, 0.05, S), 0, 0, 1), wood]);
+      for (const b of [-1, 1]) { const cut = (i++ % 2 ? 1 : -1) * (x - 5.4), rail = (x0, x1) => out.push([along(lump(x0, x1, y - 2 * P - 0.03, y - 0.03, b * (z - 0.1) - P, b * (z - 0.1) + P, 0.05, S), 1, 0), wood]); if (neat) rail(-x + P, x - P); else { rail(-x + P, cut - 0.02); rail(cut + 0.02, x - P); glue(cut, y - 0.2, b * (z + 0.07), 0.13); for (const a of [-1, 1]) glue(a * (x - P), y - 0.26, b * (z + 0.13), 0.15); } }
+    }
+    const [lo, hi] = [boards[0], boards.at(-1) - 0.4], long = Math.hypot(w, hi - lo), lean = Math.atan2(hi - lo, w); for (const [x0, x1, dz] of neat ? [[-long / 2, long / 2, 0]] : [[-long / 2, 1.2, 0], [-1.2, long / 2, 2 * P]]) out.push([along(lump(x0, x1, -P, P, -P, P, 0.05, S).rotateZ(lean).translate(0, (lo + hi) / 2, -z - 2 * P - dz), Math.cos(lean), Math.sin(lean)), wood]); return out;
+  },
   // A light that hangs from the ceiling, w long. Nobody ever sees the ceiling.
   lamp({ w }) { const x = w / 2, out = [[lump(-x, x, 0.1, 0.42, -0.42, 0.42, 0.1, S), 'white'], ...[-0.2, 0.2].map((z) => [lump(-x + 0.2, x - 0.2, -0.08, 0.14, z - 0.1, z + 0.1, 0.09, S), 'tube'])]; for (const a of [-1, 1]) out.push([lump(a * (x - 0.6) - 0.04, a * (x - 0.6) + 0.04, 0.4, 24, -0.04, 0.04, 0.03, { step: 6 }), 'wire']); return out; },
 
@@ -91,21 +118,22 @@ export const FURNITURE = {
     for (let i = 0; i < 3; i++) out.push([lump(-x - 0.05, x + 0.05, high - 0.18, high, -z + (i * d) / 3 + 0.02, -z + ((i + 1) * d) / 3 - 0.04, 0.05, { step: 0.3, flat: true }), i === 1 ? 'old' : 'plank']); return out;
   },
   // The largest table there is in a shed: boards across two planks on edge, on as many crates as it takes.
-  trestle({ w, d }) {
-    const x = w / 2, z = d / 2, out = [], n = Math.max(3, Math.round(d / 1.5)), crates = Math.max(2, Math.round(w / 8)), long = Math.min(3, d - 0.8); for (let i = 0; i < n; i++) { const off = 0.11 * Math.sin(i * 2.7 + 1); out.push([lump(-x + 0.13 + off, x - 0.13 + off, BENCH - 0.24, BENCH, -z + (i * d) / n + 0.02, -z + ((i + 1) * d) / n - 0.03, 0.06, { step: 0.4, flat: true }), i % 3 ? 'plank' : 'old']); }
+  // top: another wood for what one works on.
+  trestle({ w, d, top }) {
+    const x = w / 2, z = d / 2, out = [], n = Math.max(3, Math.round(d / 1.5)), crates = Math.max(2, Math.round(w / 8)), long = Math.min(3, d - 0.8); for (let i = 0; i < n; i++) { const off = 0.11 * Math.sin(i * 2.7 + 1); out.push([lump(-x + 0.13 + off, x - 0.13 + off, BENCH - 0.24, BENCH, -z + (i * d) / n + 0.02, -z + ((i + 1) * d) / n - 0.03, 0.06, { step: 0.4, flat: true }), top || (i % 3 ? 'plank' : 'old')]); }
     const rows = d > 9 ? [-z + long / 2 + 0.4, z - long / 2 - 0.4] : [0]; for (const at of rows) { for (const s of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, BENCH - 0.62, BENCH - 0.22, at + s * long * 0.3 - 0.11, at + s * long * 0.3 + 0.11, 0.06, S), 'timber']); for (let i = 0; i < crates; i++) for (const [geo, of] of FURNITURE.crate({ w: 2.8, d: long, high: BENCH - 0.6 })) out.push([geo.translate(-x + 2 + (i * (w - 4)) / (crates - 1), 0, at), of]); }
     return out;
   },
   // A bench to work at, at last: a top as thick as a hand, on legs that do not give, with a board below for what is heavy. boards: how high the lower one is, and the top.
-  bench({ w, d, boards: [low, high] }) {
+  bench({ w, d, boards: [low, high], top }) {
     const x = w / 2, z = d / 2, out = [], L = 0.24; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.42) - L, a * (x - 0.42) + L, 0, high - 0.3, b * (z - 0.36) - L, b * (z - 0.36) + L, 0.07, S), 'timber']);
-    for (let i = 0; i < 2; i++) out.push([lump(-x, x, high - 0.36, high, -z + i * z + 0.02, -z + (i + 1) * z - 0.02, 0.08, { step: 0.3, flat: true }), i ? 'plank' : 'old']); for (const b of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, high - 0.86, high - 0.34, b * (z - 0.36) - 0.1, b * (z - 0.36) + 0.1, 0.05, S), 'old']);
+    for (let i = 0; i < 2; i++) out.push([lump(-x, x, high - 0.36, high, -z + i * z + 0.02, -z + (i + 1) * z - 0.02, 0.08, { step: 0.3, flat: true }), top || (i ? 'plank' : 'old')]); for (const b of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, high - 0.86, high - 0.34, b * (z - 0.36) - 0.1, b * (z - 0.36) + 0.1, 0.05, S), 'old']);
     for (const a of [-1, 1]) out.push([lump(a * (x - 0.42) - 0.1, a * (x - 0.42) + 0.1, low - 0.42, low - 0.18, -z + 0.4, z - 0.4, 0.05, S), 'timber']); out.push([lump(-x + 0.3, x - 0.3, low - 0.2, low, -z + 0.62, z - 0.62, 0.06, { step: 0.3, flat: true }), 'plank']); return out;
   },
   // Boards on the wall, each on two brackets.
   ledge({ w, d, boards }) { const x = w / 2, z = d / 2, out = []; for (const y of boards) { out.push([lump(-x, x, y - 0.2, y, -z, z, 0.06, { step: 0.3, flat: true }), 'plank']); for (const a of [-1, 1]) { const at = a * (x - 0.55); out.push([lump(at - 0.11, at + 0.11, y - 1.25, y - 0.18, -z, -z + 0.2, 0.05, S), 'timber'], [lump(-0.1, 0.1, -0.72, 0.72, -0.09, 0.09, 0.05, S).rotateX(0.82).translate(at, y - 0.66, -0.12), 'timber']); } } return out; },
   // One bulb, on its cord, and later a shade over it. Nobody ever sees what it hangs from.
-  bulb({ shade }) { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 20); return [[at([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]]), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord'], ...(shade ? [[at([[1.3, -0.02], [1.34, 0.04], [0.62, 0.66], [0.26, 0.92], [0.2, 0.9], [0.24, 0.84], [0.55, 0.6], [1.3, -0.02]]), 'enamel']] : [])]; },
+  bulb({ shade }) { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 32); return [[at(new THREE.SplineCurve([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]].map(([r, y]) => new THREE.Vector2(r, y))).getPoints(28).map((p) => [Math.max(0, p.x), p.y])), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord'], ...(shade ? [[at([[1.3, -0.02], [1.34, 0.04], [0.62, 0.66], [0.26, 0.92], [0.2, 0.9], [0.24, 0.84], [0.55, 0.6], [1.3, -0.02]]), 'enamel']] : [])]; },
 };
 const SHADES = new Set(['tube', 'wire', 'cord', 'lit', 'enamel']);      // what throws no shadow
 // Have all of it made, before anyone comes to look.
@@ -127,11 +155,11 @@ export class Room {
   }
   // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
   // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or something that came out of the kiln (piece, pieces.js, with all there is to sculpt for it in parts), and has x, y, z,
-  // turn, size, and the walls it goes with. placed(o, t) is called with each as it is put in.
+  // turn, size, and the walls it goes with. bare: there is no floor and there are no walls, only the things. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
     this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
-    add(this.g, new THREE.PlaneGeometry(w + 2 * PAST, d + 2 * PAST).rotateX(-Math.PI / 2), of.floor).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
-    for (const [name, n] of Object.entries(SIDES)) {
+    if (!room.bare) add(this.g, new THREE.PlaneGeometry(w + 2 * PAST, d + 2 * PAST).rotateX(-Math.PI / 2), of.floor).position.set((x0 + x1) / 2, y0, (z0 + z1) / 2);
+    if (!room.bare) for (const [name, n] of Object.entries(SIDES)) {
       const g = new THREE.Group(), long = (n[0] ? d : w) + 2 * PAST; g.position.set(n[0] > 0 ? x0 : n[0] < 0 ? x1 : (x0 + x1) / 2, y0, n[2] > 0 ? z0 : n[2] < 0 ? z1 : (z0 + z1) / 2); g.rotation.y = Math.atan2(n[0], n[2]); this.g.add(g); this.walls.set(name, g);
       add(g, new THREE.PlaneGeometry(long, h).translate(0, h / 2, 0), of.wall); add(g, lump(-long / 2, long / 2, 0, SKIRT, -0.1, 0.16, 0.08, { step: 0.4 }), of.foot);
     }
