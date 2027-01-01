@@ -15,7 +15,7 @@ export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
 const EXPOSURE = 1, SET = 14, HASTE = 0.9;      // SET: how big it is. HASTE: how many hours go by in a second when it has become later (tell)
 
-const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.123, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
+const TURN = 2 * Math.PI, FLAT = 0.33, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.123, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
 const wrap = (a) => a - TURN * Math.round(a / TURN);
 export class Stage {
   constructor(canvas) {
@@ -156,7 +156,7 @@ export class Stage {
     if (!pose && !moving && !sliding && !nearing && !orbiting && !this.dirty) return;       // nothing new to see: let the laptop rest
     if (this.covered || this.shot?.veiled) { this.dirty = true; return; }
     this.dirty = false;
-    place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
+    place(this); this.around?.(this.shot ? null : this.camera.position); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.heat.ready(this.time); const t = performance.now(), only = this.gone >= 1; if (only) { this.heat.enabled = false; this.really(() => this.lens.render(frame)); } else if (this.returns) this.halt.hold(() => this.lens.render(frame), frame, boil); else this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }

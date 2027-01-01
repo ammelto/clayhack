@@ -8,6 +8,7 @@ import { BLADE } from '../models/props/carry.js';
 import { Peel, Tweezers } from './carry.js';
 import { STOREY, airy, placeOf } from './rack.js';
 import { REAL } from './size.js';
+import { HAND } from './table.js';
 import { SIZE } from './tablet.js';
 
 const POSES = 12, ABOVE = 4, LENS = 30, CLEAR = 2.85, LIFTED = 0.03, THIN = BLADE.thick * REAL, SAG = 0.03;      // ABOVE: how many storeys over the two levels are worth making. CLEAR: how far in front of its place a slab is clear of the rack. LIFTED: how far it is lifted off its bars. THIN: how much higher it is on the table with the blade under it. SAG: how far its ends hang down on the peel
@@ -34,7 +35,7 @@ export class Journey {
     v.build({ floors, joins: this.plan.joins.map((j) => ({ ...j, from: at(j.from), to: at(j.to) })).filter((j) => j.from >= 0 && j.to >= 0) }, this.atlas, b, { quick: true, top, more: top ? 0 : 2.5 * STOREY });
     this.a = v.slab(a); this.b = v.slab(b); this.fine = (i) => (i === a || i === b ? 3 : 2); this.a.show(v.mapOf(f), v.themeAt(f), 3); v.tower.add(this.a.g, v.hero);
     this.work = v.work.clone(); this.home = placeOf(f); this.rest = placeOf(g); this.off = this.work.clone().add(V(0, 0.9, 8.5));
-    this.left = this.work.clone().add(v.spotOn(trip.was.x, trip.was.y, trip.was.kind)); this.came = this.work.clone().add(v.spot.at); this.held = this.work.clone().add(V(clamp((this.left.x + this.came.x) / 2, ...HOVER.x), HOVER.y, HOVER.z)); const loop = v.table?.getObjectByName('table-loop-tool'); if (loop) { this.loop = loop; loop.visible = false; }      // it lies where the peel comes in
+    this.left = this.work.clone().add(v.spotOn(trip.was.x, trip.was.y, trip.was.kind)); this.came = this.work.clone().add(v.spot.at); this.held = this.work.clone().add(V(clamp((this.left.x + this.came.x) / 2, ...HOVER.x), HOVER.y, HOVER.z)); const loop = v.table?.getObjectByName(HAND); if (loop) { this.loop = loop; loop.visible = false; }      // it lies where the peel comes in
     // In the picture: the slab on the table, and the places on the rack that are behind it. One in another column is out of it, so its slab is carried out of the picture and in again at the front, as a new one is.
     const box = (p, front = 0) => [p.x + SIZE.x0 - 0.3, p.x + SIZE.x1 + 0.3, p.y + SIZE.y0, p.y + 0.4, p.z + SIZE.z0, p.z + SIZE.z1 + front], high = Math.max(this.home.y, this.rest.y); this.boxes = [box(this.work, 1.1), box(V(0, high, 0))];
     this.mid = this.work.clone(); this.span = 16; this.frameAll(wide);
