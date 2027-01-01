@@ -14,7 +14,7 @@
 
 ## 1.13.97 (2027-01-01)
 
-- **Open-menus:** The tutorial plays in your first game only and then switches itself off; Settings brings it back. That first game now begins right in the tutorial, instead of showing another level behind the opening note.
+- **Open-menus:** The short tutorial plays in your first game only and then switches itself off; Settings brings it back, and a portal beside the start skips it.
 
 ## 1.13.96 (2027-01-01)
 
@@ -26,8 +26,7 @@
 
 ## 1.12.85 (2027-01-01)
 
-- **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.
-- **Shed:** The tutorial switches itself off once you have played it through.
+- **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept as a small diorama.
 - **Debug:** Debug builds have a debug mode: /debug on the tablet. It is in no other build.
 
 ## 1.10.44 (2027-01-01)
@@ -45,7 +44,7 @@
 
 ## 1.10.40 (2027-01-01)
 
-- **Questions:** While the title loads, a lump of clay is made into the dragon on its top shelf, by lamplight, and then the lights of the class come up.
+- **Questions:** While the title loads, a lump of clay is made into a creature by lamplight, and then the lights come up.
 
 ## 1.10.39 (2027-01-01)
 
@@ -57,7 +56,7 @@
 
 ## 1.9.33 (2026-12-31)
 
-- **Questions:** When the title is ready, the pot is lifted away and a cloth is pulled up off the shelf, with everything already standing there. The potter's wheel turns evenly while the game loads.
+- **Questions:** The potter's wheel turns evenly while the game loads.
 
 ## 1.9.32 (2026-12-31)
 
@@ -109,16 +108,9 @@
 
 - **Death:** When the game asks which way, all the arrows can be seen and clicked, even right behind the hero and whichever way the camera looks.
 
-## 1.7.12 (2026-12-31)
-
-
 ## 1.6.11 (2026-12-31)
 
 - **Camera:** At the closest zoom the camera keeps its direction, so the same key always goes the same way on the screen. Drag to turn it.
-
-## 1.5.10 (2026-12-31)
-
-- **Ghost:** Whoever dies is now a ghost in the next dungeon, on the level where they fell and with what they had. If the next hero never gets that far, the ghost waits for one who does.
 
 ## 1.4.9 (2026-12-31)
 
@@ -130,7 +122,6 @@
 - **Death:** Keep playing, and the dream comes back in as a fog and lifts the hero up again. From then on it is practice mode, and the game no longer counts for the high scores. End it, and the sculptor's hand takes the figure to the kiln.
 - **Death:** Practice mode is no longer chosen when a game begins. It is offered only when the hero dies.
 - **Death:** When the game asks for a direction, clay arrows stand round the hero, each with its key on it. Click or tap one, press its key, or push that way.
-- **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
 - **Shadows:** Two students are at work on the slab whenever the map is open. You see only their shadows, which move as real people did, from motion capture recorded at Carnegie Mellon.
 - **Shadows:** The map's camera never shows the places where they sit, and it goes to the Slab Rack and back over the table in one smooth move.
 - **Performance:** The stairs, the death scene and the start of a game run more smoothly.
