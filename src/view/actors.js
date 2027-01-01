@@ -13,8 +13,10 @@ import { tint } from './tint.js';
 import { DELTA } from '../ui/controls/schemes.js';
 import { WAIT, inspect, partly, wayFor } from './inspect.js';
 import { Legs, planted, solesOf, stepping } from './feet.js';
+import { RATE, SETTLES, gaitFor, learning, learnt, plain, step as stepped } from './gaits.js';
 import { Grip, flattened, kneaded, poured } from './grip.js';
 import { startFor } from './giveway.js';
+import { Limber } from './limber.js';
 import { gaitOf } from './memory.js';
 import { Missiles, THROW } from './missiles.js';
 import { HIT, TRAIL, pose as strike, styleFor } from './moves.js';
@@ -52,7 +54,7 @@ class Actor {
     this.aloft = has('floating') || has('flying'); const kind = `${who.name}:${who.color}:${who.steed?.name || ''}:${who.steed?.tint}:${who.pet}:${ghostly}:${who.tint}`, key = `${kind} ${shelf.keyOf(spec)}`;
     if (key === this.wearing) { this.hold(); return; } const same = kind === this.kind && !!this.me; this.wearing = key; this.kind = kind; this.mount = null; if (same) this.hold(); else { this.past = this.me || this.past; this.me = null; }      // the old shape, or the old clothes, stay on until the new are ready
     const wear = (m) => {
-      if (this.wearing !== key || this.fallen) return; this.formed(); const old = this.me || this.past, turns = !!old && !!TURNS[cause] && !who.steed && !old.position.y; this.past = null; this.body.clear(); if (turns) this.body.add(old); else if (old) heal(old); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
+      if (this.wearing !== key || this.fallen) return; this.formed(); this.limp(); const old = this.me || this.past, turns = !!old && !!TURNS[cause] && !who.steed && !old.position.y; this.past = null; this.body.clear(); if (turns) this.body.add(old); else if (old) heal(old); const o = this.me = tint(m.clone(), who.tint), size = SIZE[who.size] ?? 1; o.scale.multiplyScalar(size);
       if (ghostly) thin(o, 0.4); this.body.add(o); this.whole = m; this.big = size; for (const b of this.blows) dent(o, b); this.flat = !!m.userData.facesCamera; this.findJoints(); this.eyes = eyesOf(o).map((e) => ({ e, was: e.scale.y })); this.tongue = o.getObjectByName('tongue'); this.legs = who.steed ? null : Legs.of(o); this.stands = null; if (!who.steed) { this.soles = solesOf(m); this.size = size; } this.held = null; this.hold(); this.ride(); if (turns) { o.visible = false; this.act('change', { cause, old }); } else if (!old) this.act('enter');
       if (who.pet) { const put = (h) => { if (this.me !== o) return; const t = h.clone(); t.position.y = new THREE.Box3().setFromObject(m).max.y * size + 0.17; this.body.add(t); }, h = shelf.get({ kind: 'effect', name: 'heart', color: 13 }, put); if (h) put(h); }
     };
@@ -60,7 +62,7 @@ class Actor {
     const m = shelf.get(spec, wear); if (m) wear(m); else if (!same) { ball ||= shelf.get({ kind: 'object', name: 'clay', cls: 'rock', color: 7 }); if (ball) this.body.add(ball.clone()); }
   }
   // Sit on the steed: a little below its highest point, which is its head.
-  ride() { if (!this.mount || !this.me) return; this.soles = solesOf(this.mount); this.size = SIZE[this.who.steed.size] ?? 1; const s = tint(this.mount.clone(), this.who.steed.tint), size = SIZE[this.who.steed.size] ?? 1; s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.mount = null; }
+  ride() { if (!this.mount || !this.me) return; this.limp(); this.soles = solesOf(this.mount); this.size = SIZE[this.who.steed.size] ?? 1; const s = tint(this.mount.clone(), this.who.steed.tint), size = SIZE[this.who.steed.size] ?? 1; s.scale.multiplyScalar(size); this.me.position.y = new THREE.Box3().setFromObject(this.mount).max.y * size * 0.52; this.me.position.z = -0.06; this.me.scale.multiplyScalar(0.85); this.body.add(s); this.steed = s; this.mount = null; }
   // The hero carries what the hero really carries.
   hold() { if (!this.gear || !this.me) return; const { weapon, shield } = this.gear.worn, now = JSON.stringify([weapon, shield]); if (now === this.held) return; this.held = now; arm(this.me, (slot) => this.gear.worn[slot], true); }
   // The joints this body has. How each hangs at rest is kept, and every pose is turned from there.
@@ -71,7 +73,7 @@ class Actor {
   forms(k, t, calm) {
     const long = k.kind === 'enter' ? LAST.enter : TURNS[k.cause]; if (calm || !this.me || t >= long - 1e-6) { this.formed(); return false; }
     if (!k.grip) {
-      const { old } = k, magic = k.cause === 'magic', seed = this.phase; if (old) { old.visible = this.me.visible = true; } const a = old && colorOf(old), b = old && colorOf(this.me), was = old && Grip.on(old, { seed, size: old.scale.x, other: b, magic });
+      this.limber?.rest(); const { old } = k, magic = k.cause === 'magic', seed = this.phase; if (old) { old.visible = this.me.visible = true; } const a = old && colorOf(old), b = old && colorOf(this.me), was = old && Grip.on(old, { seed, size: old.scale.x, other: b, magic });
       k.grip = old && !was ? null : Grip.on(this.who.steed ? this.body : this.me, { seed, size: this.who.steed ? 1 : this.big, ...(old && { colour: a, other: b, magic }) }); k.was = was; if (!k.grip) { this.formed(); return false; } was?.meets(k.grip);
     }
     if (!k.old) { k.grip.pose(kneaded(t / long), t); return true; }
@@ -80,7 +82,17 @@ class Actor {
   // Whatever is still being formed is done.
   formed() { for (const k of this.acts) if (k.kind === 'enter' || k.kind === 'change') { k.over = true; k.grip?.end(); k.was?.end(); if (k.old) { k.old.removeFromParent(); heal(k.old); k.old = null; if (this.me) this.me.visible = true; } } this.acts = this.acts.filter((k) => !k.over); }
   // At rest, as the sculptor made them.
-  settle() { this.bend(null); this.legs?.rest(); for (const { e, was } of this.eyes || []) e.scale.y = was; this.tongue?.scale.setScalar(this.tongue.userData.kept ? 0.001 : 1); }
+  settle() { this.limber?.rest(); this.bend(null); this.legs?.rest(); for (const { e, was } of this.eyes || []) e.scale.y = was; this.tongue?.scale.setScalar(this.tongue.userData.kept ? 0.001 : 1); }
+  // How much of their walk the hero has earned, 0 to 3. Everybody else knows how to go, and so does a hero in the shape of something else, or on a horse.
+  get walks() { const { hero, letter, steed } = this.who; return hero && letter === '@' && !steed ? learnt(this.level) : 3; }
+  // One pose of a step, `u` poses into it (gaits.js). Whoever rides goes the way the steed does.
+  goes(u) { const { steed } = this.who, own = { legs: !!this.legs, arms: !!this.joints?.right, flat: this.flat }; return learning(stepped(this.aloft && !steed ? 'drift' : gaitFor(steed || this.who, steed ? {} : own), u, this.lead), this.walks); }
+  // Bends the clay that way, or lets it be as it was made. Clay that is in somebody's hands is left alone.
+  flex(clay) {
+    const root = this.who.steed ? this.steed : this.me; if (!clay || !root || this.fallen || this.acts.some((k) => k.grip)) { this.limber?.rest(); return; }
+    if (this.limber && (this.limber.root !== root || !this.limber.fits(!!clay.whole))) this.limp(); if (!this.limber) { this.bend(null); this.limber = new Limber(root, !!clay.whole); } this.limber.pose(clay);
+  }
+  limp() { this.limber?.end(); this.limber = null; }
   // Where the body is once it has come to rest on its square: next to what lies there, if anything does.
   spot(here) { const by = here ? MAKE_ROOM : 0; return { x: this.to.x - (here?.to.x || 0) * by, z: this.to.y - (here?.to.z || 0) * by }; }
   // Chooses where the feet will come down there. `lead`: which goes first, or 0 to stand square.
@@ -127,8 +139,9 @@ class Actor {
   wound(hit) { if (hit.landed) return; hit.landed = true; const b = hit.aim?.blow; if (!b || !this.me || this.who.hero) return; this.formed(); this.blows.push(b); this.settle(); dent(this.me, b); }
   // The end: from now on this body only falls. Whatever was about to hit them has.
   drop() { this.formed(); for (const k of this.acts) if (k.kind === 'flinch' && k.hit) { k.hit.solve(); this.wound(k.hit); } this.acts = this.acts.filter((k) => k.kind === 'flinch'); this.facing = this.yaw; if (!this.me || this.who.steed) return; this.settle(); this.body.clear(); this.body.add(this.me); this.body.rotation.set(0, 0, 0); }
-  away() { this.formed(); this.sunk?.end(); this.group.removeFromParent(); this.fallen?.dispose(); if (this.me) heal(this.me); this.me = null; this.wearing = ''; }
-  act(kind, data = {}) { this.acts.push({ kind, t: 0, start: null, ...data }); }
+  away() { this.formed(); this.limp(); this.sunk?.end(); this.group.removeFromParent(); this.fallen?.dispose(); if (this.me) heal(this.me); this.me = null; this.wearing = ''; }
+  // Whoever has landed is done with that step, whatever their clay still does.
+  act(kind, data = {}) { this.acts = this.acts.filter((k) => k.kind !== 'move' || !k.down); this.acts.push({ kind, t: 0, start: null, ...data }); }
   face(dx, dy) { if (dx || dy) this.facing = Math.atan2(dx, dy); }
 }
 
@@ -246,7 +259,7 @@ export class Actors {
   // The hero takes something off the floor. What is taken in the same moment goes the same way, one after another.
   take(a, { x, y, thing }) {
     let p = [...this.pockets].find((k) => k.who === a && k.act.start === null && k.x === x && k.y === y);
-    if (!p) { this.rush(a); const { weapon, shield } = a.gear?.worn || {}, delay = a.acts.some((k) => k.kind === 'move') ? LAST.move : 0; p = { who: a, x, y, ...this.terrain.rest(x, y, thing), free: weapon && !shield ? 'left' : 'right', items: [], act: null }; a.act('pocket', { p, delay }); p.act = a.acts.at(-1); this.pockets.add(p); }
+    if (!p) { this.rush(a); const { weapon, shield } = a.gear?.worn || {}, delay = a.acts.some((k) => k.kind === 'move' && !k.down) ? LAST.move : 0; p = { who: a, x, y, ...this.terrain.rest(x, y, thing), free: weapon && !shield ? 'left' : 'right', items: [], act: null }; a.act('pocket', { p, delay }); p.act = a.acts.at(-1); this.pockets.add(p); }
     if (p.items.length >= MOST) return; const n = p.items.length, it = { o: new THREE.Group(), dx: n ? Math.cos(n * 2.4) * 0.12 : 0, dz: n ? Math.sin(n * 2.4) * 0.12 : 0, turn: p.turn + n * 1.3, size: n ? this.terrain.rest(x, y, thing).size : p.size }; p.items.push(it); this.lay(p, it); this.scene.add(it.o);
     const put = (m) => { if (it.home) return; const b = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()); it.fit = Math.min(1, IN_HAND / Math.max(b.x, b.y, b.z)); const o = tint(m.clone(), thing.tint); worn(o, n ? null : p.body); it.o.add(o); }, { kind, name, cls, letter, color } = thing || {}, m = thing && shelf.get(kind === 'object' ? { kind, name, cls, color } : { kind, name, letter, color }, put); if (m) put(m);
   }
@@ -293,7 +306,7 @@ export class Actors {
   giveWay(now) {
     const rolls = [...this.terrain.rolling?.values() || []]; if (!rolls.length) return;
     for (const a of this.all.values()) {
-      const move = a.acts.find((k) => k.kind === 'move'), enter = a.acts.find((k) => k.kind === 'enter'), k = move || enter; if (!k) continue; if (move && enter?.start > now) enter.start = now;
+      const move = a.acts.find((k) => k.kind === 'move' && !k.down), enter = a.acts.find((k) => k.kind === 'enter'), k = move || enter; if (!k) continue; if (move && enter?.start > now) enter.start = now;
       const begun = k.start !== null && k.start <= now, point = (v) => ({ x: v.x, y: v.y }); if (begun && !move) continue;
       k.start = startFor({ from: point(move ? a.from : a.to), to: point(a.to), last: move ? LAST.move : 0, unseen: !move }, begun ? k.start : now - 1 / 24, rolls, now, begun);
     }
@@ -308,7 +321,7 @@ export class Actors {
   // The hero's body as it was sculpted, standing up, for whoever takes it away.
   model() { const a = this.all.get(HERO), d = this.death; if (!a) return null; d?.body?.end(); a.settle(); const c = a.me?.clone() || null; if (d) { d.body = d.me = null; this.dying(a, this.now); } return c; }
   dying(a, now) {
-    const d = this.death, { calm } = this.stage; if (d.start === null) { if (d.down && !calm && now - d.since < 3 && (this.queue.length || a.acts.length || this.missiles.busy)) return; d.start = now; if (d.down) d.begun(); }
+    const d = this.death, { calm } = this.stage; if (d.start === null) { if (d.down && !calm && now - d.since < 3 && (this.queue.length || a.acts.some((k) => !k.down) || this.missiles.busy)) return; if (d.down) a.acts = a.acts.filter((k) => !k.down); d.start = now; if (d.down) d.begun(); }
     if (d.me !== a.me) { d.body?.end(); a.formed(); a.settle(); d.me = a.me; d.body = a.me && !a.who.steed ? Slump.on(a.me, { seed: a.phase }) : null; }      // whoever rides has the horse to hold them
     const t = now - d.start, p = calm ? 1 : Math.max(0, Math.min(1, t / (d.down ? FALLS : RISES))); if (!d.down && p >= 1) { this.revive(); d.next?.(); return; } if (!d.down || !a.set) d.body?.pose(d.down ? slumped(p) : raised(p), t);
     if (d.down && d.done && (calm || t >= FALLS + LIES)) { const { done } = d; d.done = null; done(); }
@@ -319,11 +332,12 @@ export class Actors {
     this.now = now; this.advance(); this.giveWay(now); this.poseBits(now);
     for (const a of [...this.all.values(), ...this.leaving]) {
       const set = this.sets(a, now); if (set && a.set) { if (a.who.key === HERO && this.death) this.dying(a, now); continue; }      // solid clay, and just as it was
-      const swims = a.who.letter === ';', crawls = !a.aloft && gaitOf(a.who) === 'belly', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, aims = null, much = 0, going = null, unseen = false, thud = 1;
+      const swims = a.who.letter === ';', on = (at) => (a.aloft ? 0 : this.terrain.height(at.x, at.y, swims)); let base = on(a.to), x = a.to.x, z = a.to.y, y = 0, s = 1, scale = 1, lean = 0, roll = 0, turn = 0, bent = null, aims = null, much = 0, going = null, feet = null, clay = null, unseen = false, thud = 1;
       a.acts = a.acts.filter((k) => {
         if (k.over) return false; k.start ??= now - 1 / 24 + (k.delay || 0); const t = now - k.start; if (t < 0) { if (k.kind === 'move') { x = a.from.x; z = a.from.y; base = on(a.from); } else if (k.kind === 'enter') unseen = true; return true; }
-        if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p < 1) { const h = 4 * p * (1 - p); y = (crawls ? 0.03 : 0.2) * h; s = 0.94 + 0.16 * h; } else { s = 0.9; if (!k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); } } return t < LAST.move + 0.06; }
-        if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; return p < 1; }
+        if (k.kind === 'move') { const p = Math.min(1, t / LAST.move); x = a.from.x + (a.to.x - a.from.x) * p; z = a.from.y + (a.to.y - a.from.y) * p; base = on(a.from) * (1 - p) + base * p; if (!k.down) { a.crawl(this.terrain, x, z); going = p; } if (p >= 1 && !k.down) { k.down = true; a.furrow = null; a.next = a.plan(this.terrain.under(a.to.x, a.to.y), a.lead); a.land(this.terrain); }
+          const hops = this.stage.calm || !a.walks, b = hops ? plain(t * RATE, !a.aloft && gaitOf(a.who) === 'belly') : a.goes(t * RATE); if (!hops) bent = b; y = b.y || 0; s = b.s ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; feet = b.feet; clay = b.clay; return t < LAST.move + (hops ? 0.06 : SETTLES / RATE); }
+        if (k.kind === 'attack') { let p = Math.min(1, t / LAST.attack); if (Math.abs(p - HIT) < 0.5 / 12 / LAST.attack) p = HIT; k.hit?.solve(); const fix = k.hit?.aim?.fix, w = fix ? aimed(p) : 0, b = strike(k.style, p, k.side, a.joints || {}), l = Math.hypot(k.dx, k.dy) || 1, reach = (b.reach || 0) + (fix?.reach || 0) * w; if (fix) { aims = fix; much = w; } x += k.dx / l * reach; z += k.dy / l * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; roll = b.roll || 0; turn = b.turn || 0; bent = b; clay = null; return p < 1; }
         if (k.kind === 'throw') { const p = Math.min(1, t / THROW), b = strike(k.style, p, k.side, a.joints || {}), reach = b.reach || 0; x += k.dx * reach; z += k.dy * reach; y = b.y || 0; s = b.s ?? 1; scale = b.grow ?? 1; lean = b.lean || 0; turn = b.turn || 0; bent = b; return p < 1; }
         if (k.kind === 'pocket') { const n = k.p.items.length, b = pocket(t, n, { free: k.p.free, up: a.aloft || !!a.who.steed || this.stage.calm, head: !!a.joints?.head }); a.facing = Math.atan2(k.p.to.x, k.p.to.z); lean = b.lean; roll = b.roll || 0; s = b.s; bent = b; return t < lasts(n); }
         if (k.kind === 'flinch') { if (k.hit) { k.hit.solve(); a.wound(k.hit); } const p = Math.min(1, t / 0.34), w = Math.sin(p * Math.PI), l = Math.hypot(k.dx, k.dy) || 1; x += k.dx / l * 0.2 * w; z += k.dy / l * 0.2 * w; s = 1 - 0.32 * w; roll = 0.22 * w * (a.phase > 4 ? 1 : -1); return p < 1; }
@@ -344,21 +358,21 @@ export class Actors {
       if (hero && this.death) this.dying(a, now); const limp = hero && !!this.death?.body, still = a.fallen || limp ? { tall: 1, lean: 0, pose: null } : a.idle(now, a.acts.length > 0 || set, this.stage.calm); if (still.pose && !bent) bent = still.pose; if (!look) lean += still.lean; y += this.terrain.lift(Math.round(x), Math.round(z));
       a.group.visible = !unseen && !this.hidden?.has(a.who.key);
       a.yaw = turnTo(a.yaw, a.fallen ? a.yaw : !a.flat ? a.facing : this.stage.angle + Math.sin(a.facing - this.stage.angle) * 0.4, 0.55);
-      a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
-      if (!limp) this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going);
+      a.group.position.set(x, y + base, z); a.group.rotation.y = a.yaw; if (a.fallen) squash(a.group, thud); else { a.body.rotation.set(lean, turn, roll); a.flex(limp ? null : clay); a.bend(bent, aims, much); squash(a.body, s * (look ? 1 : still.tall)); a.body.scale.multiplyScalar(scale); }
+      if (!limp) this.stance(a, here, base + this.terrain.lift(a.to.x, a.to.y), going, feet);
       if (hero) { this.stage.torch.position.set(x, 2.1, z + 0.9); this.ways.pose(a.to, this.way); if (this.pointed) this.ahead(a); }
     }
     this.posePockets(now); this.missiles.pose(now);
   }
   // Whether somebody is only a figure of clay by now, which nobody imagines moving: whatever they were doing they have done. Whoever floats is set down, since clay does not stay up by itself. The hero falls first.
   sets(a, now) { if (a.acts.length || a.fallen || !this.stage.solid?.(a.to.x, a.to.y)) return false; const d = this.death; return a.who.key !== HERO || !!(d?.down && d.start !== null && (this.stage.calm || now - d.start > FALLS)); }
-  // Puts the feet where they belong, now that the body is in its pose. `going`: how far through a step it is, or null.
-  stance(a, here, floor, going) {
-    if (a.fallen || !a.me) return; if (a.aloft) { a.stands = null; a.legs?.rest(); return; }
+  // Puts the feet where they belong, now that the body is in its pose. `going`: how far through a step it is, or null, and `feet`: where they are in the middle of it.
+  stance(a, here, floor, going, feet) {
+    if (a.fallen || !a.me) return; if (a.aloft) { a.stands = null; if (going !== null && feet) a.legs?.swing(feet, a.lead); else a.legs?.rest(); return; }
     if (going === null && a.acts.every((k) => k.kind === 'pocket')) {      // at rest: whoever has shuffled aside, or turned round, puts their feet down anew
       const { x, z } = a.spot(here), at = a.stands?.at, moved = at && Math.hypot(at.x - x, at.z - z) > 0.06, turned = Math.abs(Math.sin((a.facing - (a.stoodAt ?? a.facing)) / 2)) > 0.24;
       if (!a.stands || ((moved || turned) && a.aside === (here ? 1 : 0))) { a.next = a.plan(here, 0); a.land(this.terrain, !!moved); }
     }
-    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && a.acts.some((k) => k.grip)) a.legs.rest(); else if (a.legs && (a.next || a.stands)) a.legs.reach(going === null || !a.next ? a.stands || a.next : stepping(a.stands, a.next, a.lead, going), floor, a.size);
+    if (a.stands && !a.stands.at) a.stands.at = a.spot(here); if (a.legs && a.acts.some((k) => k.grip)) a.legs.rest(); else if (a.legs && going !== null && feet) a.legs.swing(feet, a.lead); else if (a.legs && (a.next || a.stands)) a.legs.reach(going === null || !a.next ? a.stands || a.next : stepping(a.stands, a.next, a.lead, going), floor, a.size);
   }
 }

@@ -16,7 +16,8 @@ const WIDE = 0.6, FILLS = 0.93, LIFE = 1 / 3, SOON = 3, HOVER = { x: [1.2, 3.2],
 const OUT = [0, 0.85], COME = [0.2, 0.58], NIP = [0.58, 0.7], LIFT = [0.72, 1.15], UNDER = [0.5, 1], AWAY = [1.12, 1.72], PUSH = [1.72, 2.08], STOWED = [2.08, 2.17];
 // And from there, if the next one has to be fetched from the rack, or if it is a new one. All of it goes FASTER if the slab is not new.
 const FETCH = { off: [2.17, 2.4], over: [2.4, 2.62], under: [2.62, 2.84], up: [2.84, 2.92], pull: [2.92, 3.24], lower: [3.24, 3.75] }, NEW = { off: [2.17, 2.6], bring: [2.62, 3.15] }, FASTER = 1.2;
-const DROP = 0.1, DOWN = [0.05, 0.42], LET = [0.44, 0.54], GO = [0.54, 0.95], DRAWN = [0.1, 0.5], IN = [-0.05, 0.8], DONE = 0.95;      // from when it is down: the hero is set on it, let go of, and the tweezers go; the peel is drawn out; and we lean in
+const DROP = 0.1, DOWN = [0.05, 0.42], LET = [0.44, 0.54], GO = [0.54, 0.86], DRAWN = [0.1, 0.5], IN = [-0.05, 0.8], DONE = 0.95;      // from when it is down: the hero is set on it, let go of, and the tweezers go; the peel is drawn out; and we lean in
+const AWAY_IN = 9, AWAY_OUT = 10, MEETS = SIZE.z1 + BLADE.z * REAL, IN_AT = 1 - MEETS / AWAY_IN, OUT_AT = MEETS / AWAY_OUT;      // from how far off the peel comes to the slab on the table, and how far it is drawn back. MEETS: so far off its edge is at that of the slab. IN_AT, OUT_AT: when that is, from 0 to 1
 const part = (t, [a, b]) => Math.max(0, Math.min(1, (t - a) / (b - a))), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Journey {
@@ -80,18 +81,18 @@ export class Journey {
   act(t) {
     const { a, b, work, home, rest, off, land, fetched, peel, tweezers: tw } = this, s = t - land, far = !!home.x, hero = this.view.hero, when = fetched ? FETCH : NEW, y0 = SIZE.y0;
     // The old slab: the blade goes under it, and it goes up in front of its place, in, and down on the bars. If that is in another column it goes out of the picture at the front, and is there when we are close to the hero again.
-    const wedge = THIN * ease(part(t, [UNDER[0] + 0.1, UNDER[1]])), away = ease(part(t, AWAY)), pa = work.clone(); pa.y += wedge;
+    const into = ease(part(t, UNDER)), wedge = THIN * part(into, [IN_AT - 0.1, IN_AT]), away = ease(part(t, AWAY)), pa = work.clone(); pa.y += wedge;
     if (far) { const k = ease(part(t, [AWAY[0], PUSH[1]])); pa.lerp(off, k); pa.y += 0.5 * Math.sin(k * Math.PI); } else { pa.lerp(V(0, home.y + LIFTED, CLEAR), away).lerp(V(0, home.y + LIFTED, 0), ease(part(t, PUSH))); pa.y -= LIFTED * part(t, STOWED) ** 2; }
     const gone = far && t >= PUSH[1]; a.g.visible = !gone || s >= IN[1]; a.g.position.copy(gone ? home : pa); this.sag(a, t > AWAY[0] && t < (far ? PUSH[1] : PUSH[0]), t - AWAY[0], t - STOWED[0]);
     // The next one: from where we are, or drawn out of its place on the rack, and down where the old one was.
-    const pb = work.clone(), set = THIN * (1 - ease(part(s, DRAWN))) + 0.16 * (1 - part(s, [-DROP, 0]) ** 2); if (fetched) { const k = part(t, when.lower); pb.copy(rest); pb.y += LIFTED * part(t, when.up); pb.z = CLEAR * ease(part(t, when.pull)); pb.y = mix(pb.y, work.y + set, ease(k)); pb.z = mix(pb.z, work.z, 1 - (1 - k) ** 2); }
+    const pb = work.clone(), out = ease(part(s, DRAWN)), set = THIN * (1 - part(out, [OUT_AT, OUT_AT + 0.12])) + 0.16 * (1 - part(s, [-DROP, 0]) ** 2); if (fetched) { const k = part(t, when.lower); pb.copy(rest); pb.y += LIFTED * part(t, when.up); pb.z = CLEAR * ease(part(t, when.pull)); pb.y = mix(pb.y, work.y + set, ease(k)); pb.z = mix(pb.z, work.z, 1 - (1 - k) ** 2); }
     else { const k = 1 - (1 - part(t, when.bring)) ** 2; pb.copy(off).lerp(work, k); pb.y += set; }
     b.g.position.copy(pb); b.g.visible = !!b.mesh && (fetched || t >= when.bring[0]); this.sag(b, t > (fetched ? when.pull[1] : when.bring[0]) && s < 0, t - (fetched ? when.pull[1] : when.bring[0]), s);
     // The peel. Its blade is under whichever of them is not lying on anything, and goes in under it and out again from the front.
     const under = (p, dy = 0, dz = 0) => V(p.x, p.y + y0 + dy, p.z + dz), low = 0.02, P = peel.g.position; let p;
-    if (t < AWAY[0]) { const k = ease(part(t, UNDER)); p = under(work, wedge + 0.35 * (1 - k) ** 2, 9 * (1 - k)); }
+    if (t < AWAY[0]) p = under(work, THIN + 0.6 * (1 - part(into, [0, IN_AT - 0.06])) ** 2, AWAY_IN * (1 - into));      // flat on the table, so that the slab goes up on it
     else if (t < STOWED[1]) p = under(pa);
-    else if (s >= 0) { const k = ease(part(s, DRAWN)); p = under(work, THIN * (1 - k) + 0.5 * k * k, 10 * k); }
+    else if (s >= 0) p = under(work, THIN + 0.6 * part(out, [OUT_AT + 0.1, 1]) ** 2, AWAY_OUT * out);
     else if (!fetched) { if (t < when.bring[0]) { const k = ease(part(t, when.off)); p = far ? under(off) : under(home, -low, 0).lerp(under(off), k); if (!far) p.y = mix(home.y + y0 - low, off.y + y0, ease(part(k, [0.35, 1]))); } else p = under(pb); }
     else {      // from the one place on the rack to the other, clear of everything in between
       const from = far ? under(off) : under(home, -low, BACK), to = under(rest, -low, BACK); if (t < when.off[1]) p = far ? under(off) : under(home, -low, BACK * ease(part(t, when.off))); else if (t < when.over[1]) p = from.lerp(to, ease(part(t, when.over))); else if (t < when.up[0]) p = to.lerp(under(rest, -low), ease(part(t, when.under))); else p = under(pb);

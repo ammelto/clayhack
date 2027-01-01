@@ -19,8 +19,8 @@ export function crossing(slab, rack, way, { edge, z, tilt, wide, h, lens }) {
   const [a, b, k] = out ? [near, rack, out] : [slab, near, up]; return { at: a.at.clone().lerp(b.at, k), yaw: mix(a.yaw, b.yaw, k), tilt: mix(a.tilt, b.tilt, k), one: a.one * (b.one / a.one) ** k, shift: a.shift.map((v, i) => mix(v, b.shift[i], k)), lens: mix(a.lens, b.lens, k) };
 }
 
-// Where the two of them would be, at the ends of the table, from the middle of the slab: [from, to] along it, up, and to the front.
-export const SEATS = [-1, 1].map((s) => [[4.65 * s, 8 * s], [0, 2.2], [-1, 3.2]]);
+// Where the two of them would be, at the ends of the table, from the middle of the slab: [from, to] along it, up, and to the front. They are people, and it is a miniature (size.js).
+export const SEATS = [-1, 1].map((s) => [[9.1 * s, 17.5 * s], [0, 5.5], [-2.5, 8]]);
 // Whether none of that is in a picture. All of it is: { yaw, tilt, one, lens, shift: [across, down] }, off: how far what it looks at is from the middle of the slab [x, z, y], w: how wide the window is, h: how high, and covered: how much of that is covered at the bottom.
 // Two shapes with no dents in them are apart if there is a line between them, along an edge of one or the other. What is nearer to the camera is larger, so it does have to be just as the camera sees it.
 const EDGES = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((a) => [1, 2, 4].filter((b) => !(a & b)).map((b) => [a, a | b])), AIR = 4;      // AIR: that many pixels past the end of the window

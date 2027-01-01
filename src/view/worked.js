@@ -2,7 +2,7 @@
 //   - what the clay remembers (memory.js): dents, and other clay rubbed in. They are drawn from above into two pictures of the whole level,
 //     and a floor tile looks up its own part of them, bends its surface that far and is coloured by it. So a dent is in the tile, not on it.
 //   - how wet or dry it is, near water and lava: dark and shiny, or pale and cracked.
-//   - the hand of the sculptor (`tool` in models/props/hands.js): along the foot of each wall, where it was joined to the slab and the join was worked in.
+//   - the hand of the sculptor (`tool` in view/sculptor.js): along the foot of each wall, where it was joined to the slab and the join was worked in.
 import * as THREE from 'three';
 import { COLS, ROWS } from '../protocol.js';
 import { GROUND, KINDS, damp } from './memory.js';
