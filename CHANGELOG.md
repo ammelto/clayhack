@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.18 (2026-12-31)
+
+- **Open-menus:** Open menus get out of the way when the hero dies, and while you aim if they lie over the hero.
+- **Open-menus:** The bag stays above the bar when the window changes its size.
+
 ## 1.8.17 (2026-12-31)
 
 - **Open-menus:** Drag the spell book, the belt or the bag to wherever you want it and keep it open while you play. It is there again the next time. Let go over the bar, and it is put away.
