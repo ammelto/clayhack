@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.42 (2027-01-01)
+
+- **Open-menus:** The Fire button is a quiver that shows what you have readied and how much of it is left.
+- **Open-menus:** The Kick button shows the boots you wear, and the sack on the Bag button fills out as you get more burdened.
+
 ## 1.10.40 (2027-01-01)
 
 - **Questions:** While the title loads, a lump of clay is made into the dragon on its top shelf, by lamplight, and then the lights of the class come up.
