@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.32 (2026-12-31)
+
+- **Walk:** Everybody gets about in a way of their own: dogs bound, rats scurry, spiders patter, snakes wind, puddings flow and the dead shamble. The hero hops as before, and earns a walk as they grow: the legs at experience level 10, the arms at 20 and all of it at 30.
+
 ## 1.8.28 (2026-12-31)
 
 - **Open-menus:** The book and the arrow on the bench are worked in the clay when they open and shut, as the sack is. The menus themselves come and go as before.
