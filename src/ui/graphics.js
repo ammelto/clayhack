@@ -1,11 +1,10 @@
-// Whether there is a graphics card to draw with. Without one a browser either has no WebGL at all or works every dot out by itself, about one picture in a second. Whoever comes here like that is told so, and what to do
-// about it, before anything is made: afterwards the page is too busy to say it.
+// Whether there is a graphics card to draw with, and what to tell whoever has none. See agents 11.02.
 const SOFT = /swiftshader|llvmpipe|softpipe|basic render|software/i;      // what draws without a card: Chrome's, Linux's, Windows' and Apple's
 const context = (canvas, how) => canvas.getContext('webgl2', how) || canvas.getContext('webgl', how);
 // 'card', 'slow' (drawn without one) or 'none' (not at all). make: a new canvas, as one that was refused cannot be asked again in another way.
 export function drawnBy(make = () => document.createElement('canvas')) {
   let gl = null, slow = false; try { gl = context(make(), { failIfMajorPerformanceCaveat: true }); if (!gl) { gl = context(make()); slow = true; } } catch { /* as good as none */ } if (!gl) return 'none';
-  // Not every browser owns up to it when asked like that, but the name of what draws gives it away. Most hide that behind an extension; Firefox does not, and complains when it is used.
+  // Not every browser admits it above, so the name is looked at too. Firefox complains about the extension.
   let name = String(gl.getParameter(gl.RENDERER)); const more = name === 'WebKit WebGL' && gl.getExtension('WEBGL_debug_renderer_info'); if (more) name = String(gl.getParameter(more.UNMASKED_RENDERER_WEBGL));
   gl.getExtension('WEBGL_lose_context')?.loseContext(); return slow || SOFT.test(name) ? 'slow' : 'card';      // there can only be so many at a time, and the game needs them
 }

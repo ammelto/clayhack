@@ -1,6 +1,5 @@
-// Where the camera is. It hangs over a diorama and looks at the hero from some way off, and the last stretch of the dial (zoom.js) brings it down to right behind their head, where it goes along with them.
-// `s.close` is how far along that stretch it is, from 0 to 1, and all the rest goes by it, so that there is no moment at which one becomes the other.
-// One can go round the hero, too: `s.angle` is how far, from below them on the map, and `s.slope` how steeply one looks down then.
+// Where the camera is, by the dial (zoom.js) alone. See agents 23.01.
+// s.close: how far on the way to right up to the hero, from 0 to 1. s.angle: how far round them, from below them on the map. s.slope: how steeply it looks down.
 import { soft } from './zoom.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
@@ -13,7 +12,7 @@ export const facingOf = (yaw) => ((Math.round(yaw / EIGHTH) % 8) + 8) % 8;      
 
 export const fovAt = (close) => mix(FOV, WIDER, soft(close));
 export const lensAt = (close) => Object.fromEntries(Object.entries(LENS).map(([k, v]) => [k, mix(v, NEARER[k], soft(close))]));
-// How far off it is, as a part of the usual, and what it looks at: so far in front of the hero, and so high. A tall, narrow window has to stand further back to see the same width.
+// back: how far off, as a part of the usual. ahead, up: what it looks at, in front of the hero and over the floor. A narrow window has to stand further back.
 export function viewOf(s) { const k = soft(s.close), narrow = Math.max(1, s.wide / s.camera.aspect); return { back: s.zoom * mix(narrow, 1 + (narrow - 1) * TIGHT, k), ahead: AHEAD * k, up: mix(0.2, UP, k) }; }
 
 // Puts the camera where it belongs, and says how far there is to see.

@@ -1,4 +1,4 @@
-// What is served is minified, and that must not lose anything: `border-image: none` came out as `border-image:`, which no browser understands, so the buttons of the title covered the cards they lie on.
+// What is served is minified, and that must not lose anything. See agents 14.01.
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';

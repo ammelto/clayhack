@@ -11,6 +11,19 @@
         "--strictPort"
       ],
       "port": 5199
+    },
+    {
+      "name": "clayhack-debug",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "debug",
+        "--",
+        "--port",
+        "5230",
+        "--strictPort"
+      ],
+      "port": 5230
     }
   ]
 }

@@ -18,6 +18,8 @@ const COLOURS = ['sun', 'sky', 'ground', 'edge', 'dark'], mixed = (a, b, k) => [
 // How it looks at some hour: one of those, or on its way from one to the next.
 const STOPS = [[RISE - 1.4, 'night'], [RISE - 0.3, 'dawn'], [RISE + 1, 'morning'], [RISE + 3, 'noon'], [SET - 3, 'noon'], [SET - 0.9, 'golden'], [SET + 0.4, 'dusk'], [SET + 1.5, 'night']];
 export function daylight(hour) { return { ...between(LOOKS, hour), hour }; }
+// The same hour in the shed, where little of the sun comes in, and most of the light is that of the bulb. An evening sun would make the brown planks as red as wine.
+export const shedlight = (day) => ({ ...day, sun: mixed(day.sun, 0xffecd0, 0.75), ground: mixed(day.ground, 0x6e6054, 0.75), dark: mixed(day.dark, 0x2a1f1c, 0.75) });
 function between(looks, hour) {
   const n = STOPS.findIndex(([t]) => hour < t); if (n <= 0) return { ...looks.night, name: 'night' }; const [[t0, a], [t1, b]] = [STOPS[n - 1], STOPS[n]], u = (hour - t0) / (t1 - t0), k = u * u * (3 - 2 * u), A = looks[a], B = looks[b], out = { name: k < 0.5 ? a : b };
   for (const key of Object.keys(A)) out[key] = COLOURS.includes(key) ? mixed(A[key], B[key], k) : key === 'from' ? A.from.map((v, i) => v + (B.from[i] - v) * k) : key === 'pane' ? looks[out.name].pane : A[key] + (B[key] - A[key]) * k; return out;
@@ -35,7 +37,8 @@ const TABLE = {
 export const onTable = (hour) => between(TABLE, hour);
 
 // A room with what there is to see in its windows at some hour.
-export const paned = (room, pane) => { for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
+// In a shed it also comes in between the planks, and at night next to nothing does.
+export const paned = (room, pane) => { if (room.gaps && pane === '-night') room.gaps *= 0.12; for (const t of room.things) if (t.name === 'shop-window') t.name += pane; return room; };
 
 // Three lamps for something on show: the key from the front and to one side, a softer and cooler one from the other side that fills in its shadows, and one from behind that draws its edge in light. Where each stands,
 // seen from the thing itself and whoever looks at it [to the right, up, to the front], its colour, and how bright it is.

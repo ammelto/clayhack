@@ -4,10 +4,11 @@
 // show all of it, brackets too, so a button gives the bare link, and on a phone the other way round.
 import { about, facts } from '../game/facts.js';
 import { seal } from '../game/run.js';
+import { inLink } from '../game/venue.js';
 const $ = (id) => document.getElementById(id), LONGEST = 1950;      // of the whole link with its name: see MOST in game/run.js
 // The name of a link: only what Discord does not take for a mark, a mention, an emoji or an address of its own, since then it would show the link as it was typed.
 export const nameOf = (title) => { const t = title.replace(/[^\p{L}\p{M}\p{N} ,'!?&-]+/gu, ' ').replace(/ +/g, ' ').trim(); return (t.length > 90 ? t.slice(0, 90).replace(/ \S*$/, '') : t) || 'A dungeon in ClayHack'; };
-export async function linkTo(run, from = location.href, engine = undefined) { const at = new URL('trophies', from); at.hash = at.search = ''; const name = nameOf(about(run).title), { code, left } = await seal(run, LONGEST - at.href.length - 5 - name.length - 4, engine), url = `${at.href}?run=${code}`; return { url, named: `[${name}](${url})`, left }; }
+export async function linkTo(run, from = location.href, engine = undefined) { const at = new URL('trophies', from); at.hash = at.search = ''; const name = nameOf(about(run).title), made = inLink(run.place), { code, left } = await seal(run, LONGEST - at.href.length - 5 - made.length - name.length - 4, engine), url = `${at.href}?run=${code}${made}`; return { url, named: `[${name}](${url})`, left }; }
 const list = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 // other: what the button under the words says and does, if there is one.
 let going = 0; function say(text, other = null) { const s = $('shareNote'), b = $('shareOther'); s.textContent = text; b.hidden = !other; if (other) { b.textContent = other.says; b.onclick = other.does; } clearTimeout(going); going = setTimeout(() => { s.textContent = ''; b.hidden = true; }, other ? 20000 : 7000); }

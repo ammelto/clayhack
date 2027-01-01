@@ -1,10 +1,10 @@
-// The class as shadows on the wall of the title (title.js). arrivals.js says who is there and how they hold themselves. Here that is a body for the light to fall on: it is not in the picture, but the lamp knows of it,
-// so its shadow goes over the wall, the rack and all that stands there, just as a real one would. Each of them is made only once.
+// The class as shadows on the wall behind the title (title.js). arrivals.js says who is there and how they hold themselves. Here that is a body for the light to fall on: it is not in the picture, but the lamp knows of it,
+// so its shadow goes over the wall and all that hangs there, just as a real one would. Each of them is made only once.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAST, CLASS, LIMBS, MUG, WISP, arrivals, figure, steam } from './arrivals.js';
 
-const DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), SUNK = 1.6, THIN = 0.4, SIDE = 0.02;      // SUNK: how far below the foot of the wall their feet are, as they are nearer to us. THIN: how thick they are from shoulder to shoulder, since the light comes at a slant and would make them stout. SIDE: how far an arm or a leg is to its side. Any more, and that same light would part a hand from what is in it
+const DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), SUNK = 4.5, ACROSS = 0.36, THIN = 0.4, SIDE = 0.02;      // SUNK: how far below the foot of the wall their feet are, as they are nearer to us and the sun is over them: so heads and shoulders go by above the bench. ACROSS: how far they get for each step that arrivals.js has them take. One is so close to the bench that there is little of the wall to see, and they are in no hurry. THIN: how thick they are from shoulder to shoulder, since the light comes at a slant and would make them stout. SIDE: how far an arm or a leg is to its side. Any more, and that same light would part a hand from what is in it
 const ball = (x, y, z, a, b = a, c = a) => new THREE.SphereGeometry(1, 14, 10).scale(a, b, c).translate(x, y, z), box = (x, y, z, a, b, c) => new THREE.BoxGeometry(a, b, c).toNonIndexed().translate(x, y, z);
 const all = (...parts) => mergeGeometries(parts.map((g) => { const o = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(o.attributes)) if (n !== 'position') o.deleteAttribute(n); return o; }));
 // From y = 0 up to `long`, as thick as r0 below and r1 above, round at both ends.
@@ -60,11 +60,12 @@ export class Shadow {
 }
 
 export class Shadows {
-  // sun: the way to where the light comes from. off: how far they walk from the wall.
-  constructor(into, sun, off = 12) { this.g = new THREE.Group(); into.add(this.g); this.people = new Map(); this.sun = sun; this.off = off; }
-  // Everybody as they are t seconds after somebody began to look. The shadow of whoever walks at x is there on the wall. big: how much bigger than that they are, with longer steps, so that they get along as fast. narrow: from 0 to 1, how much the picture is too narrow for what is beside the rack.
+  // sun: the way to where the light comes from. off: how far they walk from the wall: they are behind the bench, and no shadow falls on that.
+  constructor(into, sun, off = 4) { this.g = new THREE.Group(); into.add(this.g); this.people = new Map(); this.sun = sun; this.off = off; }
+  // Everybody as they are t seconds after somebody began to look. Says how many there are. The shadow of whoever walks at x is there on the wall. big: how much bigger than that they are, with longer steps, so that they get along as fast. narrow: from 0 to 1, how much the picture is too narrow for what is beside the rack.
   show(t, big = 1, narrow = 0) {
     const now = arrivals(t, narrow); for (const p of this.people.values()) p.g.visible = false; const [sx, sy, sz] = this.sun, k = this.off / sz;
-    for (const s of now) { const key = s.trip; let p = this.people.get(key); if (!p) { p = new Shadow(s.who); this.people.set(key, p); this.g.add(p.g); } p.g.visible = true; const size = CLASS[s.who].tall * CAST * big; p.g.scale.set(size, size, size * THIN); p.g.rotation.y = s.way > 0 ? 0 : Math.PI; p.g.position.set(s.x + sx * k, sy * k - SUNK, this.off); p.pose(figure({ ...s, gone: s.gone / big }), t); }
+    for (const s of now) { const key = s.trip; let p = this.people.get(key); if (!p) { p = new Shadow(s.who); this.people.set(key, p); this.g.add(p.g); } p.g.visible = true; const size = CLASS[s.who].tall * big; p.g.scale.set(size, size, size * THIN); p.g.rotation.y = s.way > 0 ? 0 : Math.PI; p.g.position.set(s.x * ACROSS - (1 - narrow) + sx * k, sy * k - SUNK, this.off); p.pose(figure({ ...s, gone: (s.gone * ACROSS * CAST) / big }), t); }
+    return now.length;
   }
 }

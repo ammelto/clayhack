@@ -15,7 +15,8 @@ export const FPS = 12;
 const NIGHT = 0x1d1726, MAX_PIXELS = 2.2e6;
 const EXPOSURE = 1, SET = 14, HASTE = 0.9;      // SET: how big it is. HASTE: how many hours go by in a second when it has become later (tell)
 
-const TURN = 2 * Math.PI, FLAT = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.123, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
+const TURN = 2 * Math.PI, FLAT = 0.33, CLOSER = 0.44, STEEP = 1.42, ORBIT = 14, NARROW = 1.25, UPRIGHT = 0.123, clamp = (v, a, b) => Math.max(a, Math.min(b, v));      // FLAT, STEEP: how low and how high the camera can go round the hero. From low down one sees what stands round the level on the table (table.js). CLOSER: how low right behind them, where it would be in the clay. ORBIT: how fast it follows. NARROW, UPRIGHT: how many squares more there are in a tall, narrow window, as a part of the usual, and how much steeper one looks down there
+export const lowest = (zoom) => FLAT + (CLOSER - FLAT) * closeAt(zoom);
 const wrap = (a) => a - TURN * Math.round(a / TURN);
 export class Stage {
   constructor(canvas) {
@@ -73,7 +74,7 @@ export class Stage {
   get far() { return Math.max(10, this.reach || 0); }
   // The dream is there at once, or gone.
   dreaming(on) { this.spent = !on; this.gone = on ? 0 : 1; if (on) this.halt.off(); else this.halt.on(this.frame); this.waking.set(this); this.glass(); this.dirty = true; }
-  glass() { const l = lensAt(this.close); this.lens.set({ ...l, vignette: l.vignette + (TABLE.vignette - l.vignette) * this.gone }); }
+  glass() { if (this.shot) return; const l = lensAt(this.close); this.lens.set({ ...l, vignette: l.vignette + (TABLE.vignette - l.vignette) * this.gone }); }
   // What time it is in the game (game/clock.js). It gets later little by little, so that one can see the light go round. now: it is that late at once.
   tell(hour, now = false) { this.hourGoal = hour; if (now || this.calm) { this.hour = hour; this.mood(this.flags || []); } }
   // The dark around each part of the dungeon.
@@ -94,7 +95,7 @@ export class Stage {
   arrive() { this.angle = this.angleGoal; this.tip = this.tipGoal; }
   // How near the hero the dial has brought the camera.
   nears() { const was = this.close; this.close = closeAt(this.dial.z); if (this.close !== was && !this.shot && !this.guest) this.fit(); }      // whoever has the picture has the lens
-  fit() { const c = this.camera; c.near = 0.5; c.far = 180; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.glass(); this.dirty = true; }
+  fit() { const c = this.camera; c.near = 0.5; c.far = 320; c.zoom = 1; c.fov = fovAt(this.close); c.updateProjectionMatrix(); this.glass(); this.dirty = true; }
   // How much of a tall, narrow window it is, from 0 to 1. There is little room to the sides on a phone, and plenty up and down: looking down more steeply fills it with floor instead of the fronts of walls, and leaves every square big enough for a finger.
   get narrow() { return clamp((1 - this.camera.aspect) / 0.25, 0, 1); }
   get wide() { return 1.05 * (1 + (NARROW - 1) * this.narrow); }
@@ -107,9 +108,9 @@ export class Stage {
   // Which of the eight ways is straight up in the picture. null when that is up on the map too.
   get facing() { return facingOf(this.bearing) || null; }
   // Round the hero, by so many radians to the right and up. It has no end.
-  swing(dx, dy) { this.angleGoal += dx; this.tipGoal = clamp(this.tilt(this.zoom) + this.tipGoal + dy, FLAT, STEEP) - this.tilt(this.zoom); this.dirty = true; }
+  swing(dx, dy) { this.angleGoal += dx; this.tipGoal = clamp(this.tilt(this.zoom) + this.tipGoal + dy, lowest(this.zoom), STEEP) - this.tilt(this.zoom); this.dirty = true; }
   // How steeply one looks down at the hero.
-  get slope() { return clamp(this.tilt(this.zoom) + this.tip, FLAT, STEEP); }
+  get slope() { return clamp(this.tilt(this.zoom) + this.tip, lowest(this.zoom), STEEP); }
   // Whether the camera is anywhere else than it is as a rule.
   get astray() { return this.following || Math.abs(this.angleGoal) > 0.01 || Math.abs(this.tipGoal) > 0.01 || Math.abs(this.dial.goal - 1) > 0.02; }
   // Back to that, the short way round. now: it is there at once.
@@ -156,7 +157,7 @@ export class Stage {
     if (!pose && !moving && !sliding && !nearing && !orbiting && !this.dirty) return;       // nothing new to see: let the laptop rest
     if (this.covered || this.shot?.veiled) { this.dirty = true; return; }
     this.dirty = false;
-    place(this); this.shot?.place(this.camera); const c = this.renderer.domElement;
+    place(this); this.around?.(this.shot ? null : this.camera.position); this.shot?.place(this.camera); const c = this.renderer.domElement;
     if (this.room) this.camera.setViewOffset(c.clientWidth, c.clientHeight, this.room / 2, 0, c.clientWidth, c.clientHeight); else if (this.camera.view?.enabled) this.camera.clearViewOffset();
     this.heat.ready(this.time); const t = performance.now(), only = this.gone >= 1; if (only) { this.heat.enabled = false; this.really(() => this.lens.render(frame)); } else if (this.returns) this.halt.hold(() => this.lens.render(frame), frame, boil); else this.lens.render(frame); this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t) * 0.05;
   }
