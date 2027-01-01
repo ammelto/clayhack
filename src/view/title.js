@@ -19,7 +19,8 @@ import { plaque, wipe } from './plaque.js';
 import { finishOf } from './sculptor.js';
 import { wideOf } from './strokes.js';
 import { Shadows } from './shadows.js';
-import { CLASS, placeAt } from './shed.js';
+import { CLASS, placeAt, shown } from './shed.js';
+import { piecesNow, venueNow } from '../game/venue.js';
 import { tint } from './tint.js';
 
 const X = -160, STUCK = 15;      // STUCK: for how long nothing more of the class may come, in seconds, before it is shown with what there is
@@ -30,22 +31,23 @@ const NEAR = 0.4, CLOSEST = 5;      // the lens for a hero close by where there 
 const degrees = (lens) => THREE.MathUtils.radToDeg(2 * Math.atan(lens));
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10), mix = (a, b, t) => a + (b - a) * t;
 
-const asked = import.meta.env?.DEV && globalThis.location ? +new URLSearchParams(location.search).get('place') || CLASS : CLASS;      // ?place=1 to 6, for trying them
 const wants = (seat) => (seat === null || seat === 'kiln' ? 1 : 0);      // whether the cards of the title are there, from where one looks
 export class TitleSet {
   constructor(stage) {
-    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: () => asked, home: asked, since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
+    Object.assign(this, { stage, on: false, seat: null, small: false, under: 0, beside: 0, left: 0, most: 0, idle: 0, dry: true, venue: venueNow, pieces: piecesNow, home: CLASS, made: [], since: null, kept: new Map(), now: null, heroes: [], placed: null, lit: new THREE.Vector3(), mid: new THREE.Vector3() });
     this.up = new Promise((ok) => { this.rise = ok; });      // once all of it has been seen, or whoever is here has gone on
     this.root = new THREE.Group(); this.root.position.x = X; this.root.visible = false; stage.scene.add(this.root); this.shadows = new Shadows(this.root, SUN); this.sun = new THREE.Vector3(...SUN).normalize(); this.face = new KilnFace(this);
     stage.onPose.push((t) => { if (this.on) this.pose(t); });      // dry: see stage.js
   }
   // What there is at this step in a picture of this shape (placeAt in shed.js).
-  where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect); }
+  where(aspect = this.stage.camera.aspect) { return placeAt(this.home ?? CLASS, aspect, this.made); }
+  // What tells one such place from another, whatever the shape of the picture.
+  get like() { return this.home < CLASS ? `${this.home} ${JSON.stringify(shown(this.made))}` : `${CLASS}`; }
   // Put everything where it belongs, once for a wide picture and once for a tall one (rackFor), and show the one that suits this window. The rack comes first, since that is what is looked at first.
   // room, y: for whoever wants the class otherwise, and the board with the name on it somewhere else (scripts/title-art.js). Then it stays like that, whatever the window is.
   furnish(room = null, y = null) {
-    if (this.fixed) return; this.fixed = !!room; const at = room ? placeAt(CLASS, 2) : this.where(), { rack, step, kiln, light } = at, key = `${step} ${!!rack.tall}`; if (this.now?.key === key) return; let k = this.kept.get(key); const fresh = !k;
-    if (fresh) { k = { key, rack, step, kiln, light, g: new THREE.Group(), set: new Room(() => { this.stage.dirty = true; }), heroes: ROLES.map(() => ({ o: null })), letters: 0 }; this.kept.set(key, k); k.g.add(k.set.g); this.root.add(k.g); k.set.u.uHome.value.makeTranslation(-X, 0, 0); }
+    if (this.fixed) return; this.fixed = !!room; const at = room ? placeAt(CLASS, 2) : this.where(), { rack, step, kiln, light } = at, like = room ? '' : this.like, key = `${like} ${!!rack.tall}`; if (this.now?.key === key) return; let k = this.kept.get(key); const fresh = !k;
+    if (fresh) { k = { key, like, rack, step, kiln, light, g: new THREE.Group(), set: new Room(() => { this.stage.dirty = true; }), heroes: ROLES.map(() => ({ o: null })), letters: 0 }; this.kept.set(key, k); k.g.add(k.set.g); this.root.add(k.g); k.set.u.uHome.value.makeTranslation(-X, 0, 0); }
     if (this.now) this.now.g.visible = false; this.now = k; k.g.visible = true; this.set = k.set; this.heroes = k.heroes; this.stage.stale = true; this.shadows.g.visible = step === CLASS; this.face.stand(); if (this.on) this.stage.lens.set(rack.tall ? SHARP : SOFT); if (fresh) this.fill(k, room || at.room(), y); if (this.kin) this.remake(...this.kin);
   }
   fill({ rack, g: into, set, heroes }, room, y) {
@@ -86,8 +88,8 @@ export class TitleSet {
     if (this.whole) { this.veil(false); return; } this.cover(); const left = this.now.letters + this.set.missing; this.most = Math.max(this.most, left); if (left !== this.left) { this.left = left; this.idle = 0; } else if ((this.idle += dt) > STUCK) { this.veil(false); return; }
     if (this.most) this.part(1 - left / this.most);
   }
-  // venue: says where one is, 1 to 6 (shed.js). It is asked each time the title comes up, since it only changes between two games, and has to be known by then.
-  open() { if (this.on) return; this.on = true; this.home = this.venue() ?? this.home; this.since = null; this.veiled = true; this.furnish(); this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack.tall ? SHARP : SOFT); s.stale = true; }
+  // venue: says where one is, 1 to 6 (shed.js), and pieces: what has been made so far. They are asked each time the title comes up, since they only change between two games, and have to be known by then. Places that are no longer so are cleared away.
+  open() { if (this.on) return; this.on = true; this.home = this.venue() ?? this.home; this.made = this.pieces() || []; this.since = null; this.veiled = true; this.furnish(); if (!this.fixed) for (const [key, k] of this.kept) if (k.like !== this.like) { this.kept.delete(key); k.set.clear(); k.g.removeFromParent(); } this.veil(!this.whole); this.root.visible = true; const s = this.stage; s.shot = this; s.lens.set(this.now.rack.tall ? SHARP : SOFT); s.stale = true; }
   hide() {
     if (!this.on) return; this.on = false; if (this.veiled) this.veil(false); this.root.visible = false; this.seat = null; const s = this.stage, { key } = s.set, cam = key.shadow.camera; this.soften(0);
     Object.assign(cam, { left: -10, right: 10, top: 10, bottom: -10, far: 84 }); cam.updateProjectionMatrix(); key.shadow.normalBias = 0.02; s.torch.distance = 9; s.shot = null; s.zoom = 1; s.nears(); s.fit(); s.aside(0); s.mood(s.flags || []); s.stale = true;

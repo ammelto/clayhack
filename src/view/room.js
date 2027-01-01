@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clay } from 'claymation/kit';
 import { lump } from '../models/bodies/lump.js';
 import * as shelf from '../models/shelf.js';
+import { pieceOf } from './pieces.js';
 import { plaque, wipe } from './plaque.js';
 import { BENCH, specOf } from './specs.js';
 import { NOISE, swap } from './table.js';
@@ -47,7 +48,7 @@ const FLOOR = `float n = floor(vMap.x / ${BOARDS.toFixed(2)}), own = sHash(vec2(
 for (int i = 0; i < ${LEAKS}; i++) { vec4 l = uLeaks[i]; vec2 s = damp(length(vRoom.xz - l.xy) + 0.5 * tNoise(vRoom.xz * 0.9), 2.0 * l.z, l.w); diffuseColor.rgb *= (1.0 - 0.4 * s.x) * (1.0 - 0.14 * s.y); }`;
 // These are the same in every room, so they are made once.
 let stuff = null;
-const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
+const materials = () => (stuff ||= { ply: clay(0xb39a7c, { scale: 1.2, prints: 0.4, shine: 0.25, boil: 0 }), steel: clay(STEEL, { scale: 2, prints: 0.4, shine: 0.6, boil: 0 }), board: clay(BOARD, { scale: 1.6, prints: 0.6, shine: 0.3, boil: 0 }), white: clay(0xf2eee4, { scale: 2, prints: 0.3, shine: 0.5, boil: 0 }), wire: clay(STEEL, { scale: 2, prints: 0, shine: 0.4, boil: 0 }), timber: clay(0x8a6443, { scale: 1.6, prints: 0.6, shine: 0.15, boil: 0 }), plank: clay(0xc2935c, { scale: 1.4, prints: 0.6, shine: 0.15, boil: 0 }), old: clay(0xa5815c, { scale: 1.4, prints: 0.6, shine: 0.1, boil: 0 }), enamel: clay(0x3f7f78, { scale: 2, prints: 0.3, shine: 0.6, boil: 0 }), cord: clay(0x3a3034, { scale: 2, prints: 0, shine: 0.3, boil: 0 }), lit: new THREE.MeshBasicMaterial({ color: 0xfff0c0, fog: false }), tube: new THREE.MeshBasicMaterial({ color: 0xfffbea, fog: false }) });
 
 // Furniture that is made to measure, with its middle at x = 0, z = 0 and its feet at y = 0. Each is a list of [shape, what it is made of].
 const S = { step: 0.45 };
@@ -92,12 +93,20 @@ export const FURNITURE = {
     const rows = d > 9 ? [-z + long / 2 + 0.4, z - long / 2 - 0.4] : [0]; for (const at of rows) { for (const s of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, BENCH - 0.62, BENCH - 0.22, at + s * long * 0.3 - 0.11, at + s * long * 0.3 + 0.11, 0.06, S), 'timber']); for (let i = 0; i < crates; i++) for (const [geo, of] of FURNITURE.crate({ w: 2.8, d: long, high: BENCH - 0.6 })) out.push([geo.translate(-x + 2 + (i * (w - 4)) / (crates - 1), 0, at), of]); }
     return out;
   },
-  // One bare bulb, on its cord. Nobody ever sees what it hangs from.
-  bulb() { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 20); return [[at([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]]), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord']]; },
+  // A bench to work at, at last: a top as thick as a hand, on legs that do not give, with a board below for what is heavy. boards: how high the lower one is, and the top.
+  bench({ w, d, boards: [low, high] }) {
+    const x = w / 2, z = d / 2, out = [], L = 0.24; for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([lump(a * (x - 0.42) - L, a * (x - 0.42) + L, 0, high - 0.3, b * (z - 0.36) - L, b * (z - 0.36) + L, 0.07, S), 'timber']);
+    for (let i = 0; i < 2; i++) out.push([lump(-x, x, high - 0.36, high, -z + i * z + 0.02, -z + (i + 1) * z - 0.02, 0.08, { step: 0.3, flat: true }), i ? 'plank' : 'old']); for (const b of [-1, 1]) out.push([lump(-x + 0.5, x - 0.5, high - 0.86, high - 0.34, b * (z - 0.36) - 0.1, b * (z - 0.36) + 0.1, 0.05, S), 'old']);
+    for (const a of [-1, 1]) out.push([lump(a * (x - 0.42) - 0.1, a * (x - 0.42) + 0.1, low - 0.42, low - 0.18, -z + 0.4, z - 0.4, 0.05, S), 'timber']); out.push([lump(-x + 0.3, x - 0.3, low - 0.2, low, -z + 0.62, z - 0.62, 0.06, { step: 0.3, flat: true }), 'plank']); return out;
+  },
+  // Boards on the wall, each on two brackets.
+  ledge({ w, d, boards }) { const x = w / 2, z = d / 2, out = []; for (const y of boards) { out.push([lump(-x, x, y - 0.2, y, -z, z, 0.06, { step: 0.3, flat: true }), 'plank']); for (const a of [-1, 1]) { const at = a * (x - 0.55); out.push([lump(at - 0.11, at + 0.11, y - 1.25, y - 0.18, -z, -z + 0.2, 0.05, S), 'timber'], [lump(-0.1, 0.1, -0.72, 0.72, -0.09, 0.09, 0.05, S).rotateX(0.82).translate(at, y - 0.66, -0.12), 'timber']); } } return out; },
+  // One bulb, on its cord, and later a shade over it. Nobody ever sees what it hangs from.
+  bulb({ shade }) { const at = (list) => new THREE.LatheGeometry(list.map(([r, y]) => new THREE.Vector2(r, y)), 20); return [[at([[0, -0.52], [0.24, -0.47], [0.42, -0.28], [0.46, -0.05], [0.36, 0.2], [0.2, 0.4], [0.17, 0.52]]), 'lit'], [at([[0.2, 0.46], [0.24, 0.52], [0.24, 0.9], [0.13, 1.02], [0, 1.02]]), 'cord'], [lump(-0.045, 0.045, 0.98, 20, -0.045, 0.045, 0.035, { step: 6 }), 'cord'], ...(shade ? [[at([[1.3, -0.02], [1.34, 0.04], [0.62, 0.66], [0.26, 0.92], [0.2, 0.9], [0.24, 0.84], [0.55, 0.6], [1.3, -0.02]]), 'enamel']] : [])]; },
 };
-const SHADES = new Set(['tube', 'wire', 'cord', 'lit']);      // what throws no shadow
+const SHADES = new Set(['tube', 'wire', 'cord', 'lit', 'enamel']);      // what throws no shadow
 // Have all of it made, before anyone comes to look.
-export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(specOf(t)); }
+export function prepare(room) { for (const t of room.things) if (!t.make && !t.sign) shelf.get(t.spec || specOf(t)); }
 
 export class Room {
   // changed() is called when something more has been put in it.
@@ -114,7 +123,7 @@ export class Room {
     return (this.wood ||= { wall: drawn('planks', WEATHERED, { scale: 1.1, prints: 0.45, detail: 1.1, shine: 0.1 }, u, WALL, '0.07', WOOD), floor: drawn('boards', TRODDEN, { scale: 1.2, prints: 0.5, shine: 0.15 }, u, FLOOR, '0.05', WOOD), foot: drawn('sill', 0x6f5038, { scale: 1.6, prints: 0.6, shine: 0.1 }, u) });
   }
   // built: 'planks' for a shed; leaks: where the rain comes in there, [x, z, how wide to either side, how wet] (WOOD), and gaps: how much of the day shows between its planks.
-  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind), and has x, y, z,
+  // room: { x0, x1, y0, y1, z0, z1, things, built, leaks, gaps }. Each thing is a model (name, creature, object, statue or sym), a piece of FURNITURE (make) or a card with words on it (sign: lines, w, h, paper; bare: they are cut into what is behind, or with an ink, painted on it), or something that came out of the kiln (piece, pieces.js), and has x, y, z,
   // turn, size, and the walls it goes with. placed(o, t) is called with each as it is put in.
   raise(room, placed = () => {}) {
     this.clear(); this.room = room; const { x0, x1, y0, y1, z0, z1 } = room; this.u.uRoom.value.set(x0, x1, z0, z1); this.u.uTop.value = y1; this.u.uLeaks.value.forEach((l, i) => l.set(...(room.leaks?.[i] || [0, 0, 0, 0]))); this.u.uGaps.value = room.gaps ?? 0; const w = x1 - x0, d = z1 - z0, h = y1 - y0, M = materials(), of = this.stuff(room.built), add = (into, geo, mat, casts = false) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = casts; into.add(m); this.own.push(m); return m; };
@@ -126,8 +135,8 @@ export class Room {
     for (const t of room.things) {
       const put = (o) => { o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn || 0; o.scale.multiplyScalar(t.size ?? 1); this.things.push([o, t.walls || []]); this.g.add(o); placed(o, t); this.changed(); };
       if (t.make) { const g = new THREE.Group(), of = new Map(); for (const it of FURNITURE[t.make](t)) of.set(it[1], [...(of.get(it[1]) || []), it]); for (const [mat, l] of of) { add(g, l.length > 1 ? mergeGeometries(l.map(([geo]) => geo)) : l[0][0], mat === 'canvas' ? this.canvas : M[mat], !SHADES.has(mat)); if (l.length > 1) for (const [geo] of l) geo.dispose(); } put(g); continue; }
-      if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.bare ? null : t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150 }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
-      const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = model.clone(); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(specOf(t), (model) => come(model, true)); if (have) come(have); else this.missing++;
+      if (t.sign) { const p = plaque(t.sign, t.w, t.h, { paper: t.bare ? null : t.paper || '#f7f1e0', size: t.big || 0.42, align: 'center', middle: true, fine: 150, ...(t.ink && { ink: t.ink, rim: t.ink, bold: true }) }), g = new THREE.Group(); p.rotation.set(t.lean || 0, 0, t.tilt || 0); g.add(p); put(g); continue; }
+      const come = (model, late) => { if (this.room !== room) return; if (late) this.missing--; const o = t.piece ? pieceOf(model.clone(), t.piece, 1, t.seed) : model.clone(); for (const geometry of o.userData.made || []) this.own.push({ geometry }); o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); put(o); }, have = shelf.get(t.spec || specOf(t), (model) => come(model, true)); if (have) come(have); else this.missing++;
     }
     this.changed();
   }
