@@ -27,6 +27,8 @@ import { tint } from './tint.js';
 import { Yonder, benchTop, stand as standIn } from './yonder.js';
 
 const X = -160, STUCK = 15;      // STUCK: for how long nothing more of the class may come, in seconds, before it is shown with what there is
+// CLEAR: how far before the rack the cards hang, so that none of its legs, or of the glue on them, comes through the paper (stand in room.js).
+export const CLEAR = 0.38;
 // The way to the sun, which is low and comes in at a window behind the camera, on the left. FAR: how far off its lamp is. SPREAD: how much softer a shadow gets for each step from what throws it. ROUND: how much of the workshop its shadows are for, to either side.
 const SUN = [-1.1, 0.42, 1], FAR = 46, REACH = 120, SPREAD = 0.0095, ROUND = 11;
 const LENS = Math.tan(THREE.MathUtils.degToRad(15)), DAY = 0xd9cbbd, SOFT = { focus: 0.5, band: 0.42, blur: 1.1, vignette: 0.16 }, SHARP = { ...SOFT, band: 0.9, blur: 0.4 };      // SHARP: for the tall rack, which goes from the top of the picture to the bottom
@@ -132,7 +134,7 @@ export class TitleSet {
   // What there is to choose is on cards that hang on the front of the rack, in the room like all the rest of it, so that a table covers them where it would. list: [{ x, y, w, h, tilt, paper, lines: [{ text, y, size, long, bold }] }],
   // in dots of the page, as it all is when the camera looks at the whole rack: the middle of each, and in each line how far down from there its middle is, and how high and long its letters are.
   cards(list) {
-    const key = JSON.stringify([list, innerWidth, innerHeight, this.now.key]); if (key === this.cardKey) return; this.cardKey = key; const c = this.rest, e = this.stage.renderer.domElement, { rack } = this.now, Z = rack.z + rack.d / 2 + 0.2, at = (x, y) => { const p = new THREE.Vector3((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2, 0.5).unproject(c).sub(c.position); return p.multiplyScalar((Z - c.position.z) / p.z).add(c.position); };
+    const key = JSON.stringify([list, innerWidth, innerHeight, this.now.key]); if (key === this.cardKey) return; this.cardKey = key; const c = this.rest, e = this.stage.renderer.domElement, { rack } = this.now, Z = rack.z + rack.d / 2 + CLEAR, at = (x, y) => { const p = new THREE.Vector3((x / e.clientWidth) * 2 - 1, 1 - (y / e.clientHeight) * 2, 0.5).unproject(c).sub(c.position); return p.multiplyScalar((Z - c.position.z) / p.z).add(c.position); };
     if (this.hung) { this.hung.removeFromParent(); wipe(this.hung); } const all = (this.hung = new THREE.Group()); this.root.add(all);
     for (const o of list) {
       const mid = at(o.x, o.y), k = at(o.x + 50, o.y).sub(mid).length() / 50, g = new THREE.Group(), w = o.w * k; g.position.set(mid.x - X, mid.y, Z); g.rotation.z = o.tilt; const put = (lines, wide, high, more, y = 0, z = 0) => { const p = plaque(lines, wide, high, { align: 'center', middle: true, fine: 150, ...more }); p.position.set(0, y, z); p.castShadow = !z; p.renderOrder = z ? 1 : 0; g.add(p); };
