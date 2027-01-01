@@ -84,7 +84,7 @@ letter, to toss it. Gold goes all at once, unless you type how many first. When 
 opens the belt and a letter or a click answers. What you have nothing to shoot with is grey. The belt can stay open while you walk about, next to the spell book if there is room.
 On a phone it is one row: slide it with a finger to see the rest, which goes behind the quiver.
 
-The button itself is a quiver, and shows what is readied without the belt: the heads, feathers or hilts of that very kind stick out of it, fewer of them as they run low, and how many there are is cut into it. On a phone it stands beside
+The button itself is the quiver of that belt, made small, and shows what is readied without the belt: the heads, feathers or hilts of that very kind stick out of it, fewer of them as they run low, and how many there are is cut into the slip of clay on it. With nothing readied it has the gold star there. On a phone it stands beside
 the bag for as long as something is readied or the belt is open. While the belt is open its mouth is wide and they are fanned out.
 
 Two more of them show how you are. The Kick button is the boot you wear, or a bare foot: low, high, of iron, or with a toe that turns up for all the magic ones, which look alike, as NetHack does not say which they are. The sack on the
