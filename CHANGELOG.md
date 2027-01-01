@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.96 (2027-01-01)
+
+- **Questions:** On a phone, tapping beside the message tablet to put it away no longer makes the hero walk.
+
 ## 1.13.95 (2027-01-01)
 
 - **Questions:** On a phone the heart and star are smaller and in the left corner, the bag and kit in the right, and the middle of the screen is clear.
