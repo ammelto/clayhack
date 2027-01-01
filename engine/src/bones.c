@@ -4,6 +4,9 @@
 /* NetHack may be freely redistributed.  See license for details. */
 
 #include "hack.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h> /* ClayHack: EM_JS */
+#endif
 
 #ifndef SFCTOOL
 staticfn boolean no_bones_level(d_level *);
@@ -16,6 +19,9 @@ staticfn void set_ghostly_objlist(struct obj *objchain);
 staticfn struct monst *clay_ghost_at(coordxy, coordxy, const char *);
 staticfn boolean clay_ghost_spot(coord *);
 staticfn void clay_ghost_things(struct obj *);
+
+/* ClayHack: the hero has gone to be a ghost in the next dungeon */
+static boolean clay_left = FALSE;
 
 staticfn boolean
 no_bones_level(d_level *lev)
@@ -459,6 +465,12 @@ savebones(int how, time_t when, struct obj *corpse)
     for (f = gf.ffruit; f; f = f->nextf)
         f->fid = -f->fid;
 
+    /* ClayHack: whoever comes back as a ghost has their things there, so
+       neither are here too.  Nothing is freed: what was worn is still
+       pointed at, and the game is over. */
+    if (clay_left)
+        gi.invent = (struct obj *) 0;
+
     set_ghostly_objlist(gi.invent);
     /* dispose of your possessions, usually cursed */
     if (ismnum(u.ugrave_arise)) {
@@ -498,17 +510,21 @@ savebones(int how, time_t when, struct obj *corpse)
     } else { /* u.ugrave_arise < LEAVESTATUE */
         /* drop everything */
         drop_upon_death((struct monst *) 0, (struct obj *) 0, u.ux, u.uy);
-        /* trick makemon() into allowing monster creation
-         * on your location
-         */
-        gi.in_mklev = TRUE;
-        mtmp = makemon(&mons[PM_GHOST], u.ux, u.uy, MM_NONAME);
-        gi.in_mklev = FALSE;
-        if (!mtmp)
-            return;
-        mtmp = christen_monst(mtmp, svp.plname);
-        if (corpse)
-            (void) obj_attach_mid(corpse, mtmp->m_id);
+        if (clay_left) {
+            mtmp = (struct monst *) 0;
+        } else {
+            /* trick makemon() into allowing monster creation
+             * on your location
+             */
+            gi.in_mklev = TRUE;
+            mtmp = makemon(&mons[PM_GHOST], u.ux, u.uy, MM_NONAME);
+            gi.in_mklev = FALSE;
+            if (!mtmp)
+                return;
+            mtmp = christen_monst(mtmp, svp.plname);
+            if (corpse)
+                (void) obj_attach_mid(corpse, mtmp->m_id);
+        }
     }
     if (mtmp) {
         int i;
@@ -544,16 +560,6 @@ savebones(int how, time_t when, struct obj *corpse)
             EBONES(mtmp)->female = flags.female;
             EBONES(mtmp)->demigod = u.uevent.udemigod;
             EBONES(mtmp)->crowned = u.uevent.uhand_of_elbereth;
-        }
-    }
-    /* ClayHack: there is a ghost beside a statue, or what they rose as, too */
-    if (!mtmp || mtmp->data != &mons[PM_GHOST]) {
-        struct monst *ghost = clay_ghost_at(u.ux, u.uy, svp.plname);
-
-        if (ghost) {
-            ghost->m_lev = (u.ulevel ? u.ulevel : 1);
-            ghost->mhp = ghost->mhpmax = u.uhpmax;
-            ghost->female = flags.female;
         }
     }
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
@@ -778,18 +784,19 @@ getbones(void)
 /*
  * ClayHack addition (2026-12-31), not part of NetHack 5.0.1.
  *
- * Whoever dies is a ghost in the next dungeon, always, on the level where
- * they fell and with what they had.  NetHack's own bones are left as they
- * are, dice and all, but there are none on many levels, and few of them are
- * ever found.  So a hero who dies also leaves a file with no more than
- * themselves and their things in it.  The next one to come to that level
- * meets them there, either in their bones, if NetHack brings those, or else
- * on the level as it was newly made.  Whichever it is, the other is thrown
- * away, so nobody is met twice.  A ghost who is not met waits on.
+ * Whoever dies is a ghost early in the next dungeon, always, and has what
+ * they had.  A hero who dies leaves a file with no more than themselves and
+ * their things in it, and the next one meets them on one of the first
+ * levels: as deep as they fell, or a little way down if that was deeper.
+ * Then the file is thrown away, so nobody is met twice.  A ghost who is not
+ * met waits on.  NetHack's own bones come as they always did, with the same
+ * dice, but the hero and their things are not in them any more.  All of it
+ * can be switched off, and then bones are what they are in NetHack.
  */
 struct clay_ghost {
-    d_level home;                  /* where they are to be met */
-    char bones[60];                /* the file with their bones, if any */
+    d_level home;                  /* dungeon 0, and how deep to be met */
+    char bones[60];                /* not used any more: bones that had them,
+                                      in a file of an older ClayHack */
     char name[PL_NSIZ];
     int role, race, mnum, xl, hpmax, luck;
     aligntyp align;
@@ -801,6 +808,16 @@ struct clay_ghost {
 #define clay_ghostname(buf, dnum, dlevel) \
     Sprintf(buf, "ghost%d.%d", (int) (dnum), (int) (dlevel))
 
+/* nobody waits deeper than this, so that every new game meets them early */
+#define CLAY_EARLY 3
+
+/* the page has a switch for it; without, the rules are all NetHack's own */
+#ifdef __EMSCRIPTEN__
+EM_JS(int, clay_ghosts_on, (void), { return globalThis.clayGhosts ? 1 : 0; })
+#else
+#define clay_ghosts_on() FALSE
+#endif
+
 /* called when the game is over, while the hero still has everything */
 void
 clay_leave_ghost(int how, time_t when)
@@ -808,24 +825,17 @@ clay_leave_ghost(int how, time_t when)
     struct clay_ghost g;
     NHFILE *nhfp;
     char name[BUFSZ];
-    int i;
+    int i, deep = depth(&u.uz);
 
-    if (!flags.bones || In_tutorial(&u.uz))
+    if (!clay_ghosts_on() || In_tutorial(&u.uz))
         return;
     (void) memset((genericptr_t) &g, 0, sizeof g);
-    assign_level(&g.home, &u.uz);
-    /* few ever come to these, so be somewhere just as deep instead */
-    if (In_endgame(&u.uz) || In_quest(&u.uz) || Is_knox(&u.uz)
-        || u.uz.dlevel < 1) {
-        d_level top;
-        int deep = In_endgame(&u.uz) ? deepest_lev_reached(FALSE)
-                                     : depth(&u.uz);
-
-        top.dnum = 0, top.dlevel = 1;
-        g.home.dnum = 0;
-        g.home.dlevel = max(1, min(deep, (int) dunlevs_in_dungeon(&top)));
-    }
-    clay_bonesname(g.bones, &u.uz);
+    /* as deep as they fell, if that is early enough, or else not on the very
+       first level */
+    g.home.dnum = 0;
+    g.home.dlevel = (deep >= 1 && deep <= CLAY_EARLY)
+                        ? deep
+                        : 2 + (int) (svm.moves % (CLAY_EARLY - 1));
     Strcpy(g.name, svp.plname);
     for (i = 0; i < NUM_ROLES; ++i)
         if (!strcmp(gu.urole.name.m, roles[i].name.m))
@@ -858,6 +868,7 @@ clay_leave_ghost(int how, time_t when)
     savefruitchn(nhfp);
     saveobjchn(nhfp, &gi.invent); /* WRITING alone frees nothing */
     close_nhfile(nhfp);
+    clay_left = TRUE;
 }
 
 /* a ghost at x,y, or as near to it as can be */
@@ -956,11 +967,11 @@ clay_ghost_things(struct obj *otmp)
     }
 }
 
-/* called for every level that is new to the hero: whoever fell here in an
-   earlier dungeon, and has not been met since, is here; bones: the level is
-   one that somebody left, so they may be on it already */
+/* called for every level that is new to the hero: whoever fell in an earlier
+   dungeon, and has not been met since, is on the first one that is deep
+   enough, whichever way the hero went */
 void
-clay_ghosts(boolean bones)
+clay_ghosts(void)
 {
     struct clay_ghost g;
     struct cemetery *bp;
@@ -970,17 +981,12 @@ clay_ghosts(boolean bones)
     char name[BUFSZ];
     coord cc;
     int dnum, dlevel;
-    boolean here, met;
 
-    if (!flags.bones)
+    if (!clay_ghosts_on() || In_tutorial(&u.uz) || In_endgame(&u.uz))
         return;
     for (dnum = 0; dnum < svn.n_dgns; ++dnum)
         for (dlevel = 1; dlevel <= MAXLEVEL; ++dlevel) {
-            /* not every dungeon goes as deep as the last one did */
-            here = (dnum == u.uz.dnum
-                    && (dlevel == u.uz.dlevel
-                        || (dlevel > u.uz.dlevel && Is_botlevel(&u.uz))));
-            if (!here && !bones)
+            if (depth(&u.uz) < min(dlevel, CLAY_EARLY))
                 continue;
             clay_ghostname(name, dnum, dlevel);
             if (access(fqname(name, BONESPREFIX, 0), 0) != 0
@@ -996,16 +1002,9 @@ clay_ghosts(boolean bones)
                 continue;
             }
             Sfi_char(nhfp, (char *) &g, "clay-ghost", (int) sizeof g);
-            for (met = FALSE, bp = bones ? svl.level.bonesinfo : 0; bp;
-                 bp = bp->next)
-                if (!strcmp(bp->who, g.grave.who)
-                    && !strcmp(bp->when, g.grave.when))
-                    met = TRUE;
-            if (met || !here || !clay_ghost_spot(&cc)) {
+            if (!clay_ghost_spot(&cc)) {
                 close_nhfile(nhfp);
                 program_state.reading_bonesfile = 0;
-                if (met)
-                    (void) unlink(fqname(name, BONESPREFIX, 0));
                 continue;
             }
 
@@ -1017,7 +1016,8 @@ clay_ghosts(boolean bones)
             freefruitchn(go.oldfruit), go.oldfruit = 0;
             clear_id_mapping();
             (void) unlink(fqname(name, BONESPREFIX, 0));
-            (void) unlink(fqname(g.bones, BONESPREFIX, 0));
+            if (g.bones[0])
+                (void) unlink(fqname(g.bones, BONESPREFIX, 0));
 
             sanitize_name(g.name);
             clay_ghost_things(things);

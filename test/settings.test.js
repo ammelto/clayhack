@@ -12,3 +12,6 @@ describe('the tutorial in the settings', () => {
   it('is on for everybody who has not switched it off', async () => { for (const kept of [undefined, {}, { stairs: false }]) expect((await load(kept)).teaching()).toEqual({ tutorial: true, lessons: 'clayhack' }); expect((await load({ tutorial: false })).teaching()).toEqual({ tutorial: false, lessons: undefined }); });
   it('is the one that goes with the controls', async () => { const { settings, teaching } = await load(); settings.set('controls', 'classic'); expect(teaching()).toEqual({ tutorial: true, lessons: undefined }); });
 });
+describe('the ghosts in the settings', () => {
+  it('are on for everybody who has not switched them off', async () => { for (const kept of [undefined, {}, { stairs: false }]) expect((await load(kept)).settings.get('ghosts')).toBe(true); expect((await load({ ghosts: false })).settings.get('ghosts')).toBe(false); });
+});
