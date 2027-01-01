@@ -158,7 +158,7 @@ window.visualViewport?.addEventListener('resize', () => { if (up()) settle(); })
 // How big it is, in the settings.
 
 // main.js asks here before it shows a question.
-window.clayBench = { asked, view, words, questions }; game.dialogs.tablet = questions;
+window.clayBench = { asked, view, words, questions, own: OWN }; game.dialogs.tablet = questions;
 for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES }); for (const name of Object.values(OPEN)) shelf.get({ kind: 'prop', name, ...(name === OPEN.fire && { rows: 2 }) });
 const again = () => { draw(); settle(); dispatchEvent(new Event('resize')); }; let was = `${innerWidth}x${innerHeight}${touch.matches}`; settings.onChange((k) => { if (k === 'bar') again(); });
 addEventListener('resize', () => { const s = `${innerWidth}x${innerHeight}${touch.matches}`; if (s !== was) { was = s; draw(); settle(); } });
