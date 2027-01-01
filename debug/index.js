@@ -16,7 +16,8 @@ const game = window.clayhack, { own } = window.clayBench, $ = (id) => document.g
 const start = Session.prototype.start; Session.prototype.start = function (g) { now = { on: false, floor: 0, squares: [] }; trek = null; visited.clear(); show(); this.worker.addEventListener('message', ({ data }) => { if (game.session === this) hear(data); }); return start.call(this, g); };
 function hear(m) {
   if (m.type === 'checkpoint') kept?.(); if (m.type !== 'turn') return;
-  for (const e of m.events) if (e.t === 'debug') now = e;
+  const was = now.on; for (const e of m.events) if (e.t === 'debug') now = e;
+  if (now.on !== was) { game.book.close(); game.spells.stop(); }      // the list of spells in it is another one now
   // The test place is no part of the dungeon: the atlas, and with it the map and the sculpture, forgets its floors when the hero has left.
   const here = game.state.here?.level; if (now.floor && here != null) visited.add(here); else if (visited.size && !visited.has(here)) { for (const l of visited) { game.atlas.levels.delete(l); game.atlas.built.delete(l); game.atlas.born.delete(l); game.atlas.deeds.levels.delete(l); } visited.clear(); }
   show();

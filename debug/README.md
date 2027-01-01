@@ -28,7 +28,7 @@ All but the first are only there while the mode is on. While it is:
   seen, so exploring, the decor and the map go on as they would.
 - On the way to the exit, what is hidden is found, locks open and boulders go. Where nothing leads there on foot (water, say), you are simply put there.
 - In the test place everybody stands still and is at peace until you attack them, and then only the one you attacked minds. It is made
-  afresh each time you come. What happens there does not count for your god, your quest or what is extinct.
+  afresh each time you come. Your pet waits for you where you left. What happens there does not count for your god, your quest or what is extinct.
 
 ## What stays when it is off
 

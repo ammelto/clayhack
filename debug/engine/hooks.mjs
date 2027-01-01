@@ -30,6 +30,7 @@ export const HOOKS = [
   ['src/do.c', '    if (on_level(&u.uz, &qstart_level) && !newdungeon && !ok_to_quest()) {', '    if (on_level(&u.uz, &qstart_level) && !newdungeon && !hop\n        && !ok_to_quest()) {', 'instead'],
   ['src/do.c', '        u_on_rndspot((up ? 1 : 0) | (was_in_W_tower ? 2 : 0));', '        if (!clay_debug_spot())\n            u_on_rndspot((up ? 1 : 0) | (was_in_W_tower ? 2 : 0));', 'instead'],
   ['src/do.c', 'deferred_goto(void)\n{\n', '    clay_debug_jump();\n', 'after'],
+  ['src/dog.c', '        if (((monnear(mtmp, u.ux, u.uy) && levl_follower(mtmp))', '        if (!clay_debug_alone(mtmp)\n            && ((monnear(mtmp, u.ux, u.uy) && levl_follower(mtmp))', 'instead'],
   ['src/mon.c', 'm_calcdistress(struct monst *mtmp)\n{\n', '    if (clay_debug_still(mtmp))\n        return;\n', 'after'],
   ['src/mon.c', 'movemon_singlemon(struct monst *mtmp)\n{\n', '    if (!DEADMONSTER(mtmp) && clay_debug_still(mtmp)) {\n        mtmp->movement = 0;\n        return FALSE;\n    }\n', 'after'],
   ['src/mon.c', '    if (mtmp->data == &mons[quest_info(MS_LEADER)])\n        qst_guardians_respond();', '    if (mtmp->data == &mons[quest_info(MS_LEADER)] && !clay_debug_here())\n        qst_guardians_respond();', 'instead'],

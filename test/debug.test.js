@@ -94,12 +94,23 @@ describe.skipIf(!built)('debug mode', () => {
     const { said, now, state } = await game([on, (s, { now }) => { from = { ...s.cursor, level: s.here.level }; before = now.squares.length; return { do: 'go', floor: 1 }; }, look, (s) => { hp = +s.status.hp; return { do: 'go', floor: 2 }; }, look, ...turns, (s, { now }) => { expect(now.squares.filter((q) => q.who && q.who.name !== 'x').map((q) => `${q.x},${q.y},${q.who?.name}`)).toEqual(floors[2].filter((q) => q.who).map((q) => `${q.x},${q.y},${q.who.name}`)); expect(+s.status.hp).toBe(hp); return { do: 'leap', x: 2, y: 19 }; }, key('>'), look, () => ({ do: 'go', floor: 0 }), (s, { now }) => { expect(now.floor).toBe(0); expect({ ...s.cursor, level: s.here.level }).toEqual(from); expect(Math.abs(now.squares.length - before)).toBeLessThan(5); }, off, () => null]);
     expect(now.on).toBe(false); expect(state.here.level).toBe(from.level); expect(said.join(' ')).not.toMatch(/program in disorder|impossible/i);
     const things = new Set(floors[1].filter((q) => q.thing).map((q) => q.thing.name)), all = tables.objects.slice(0).filter(([name, cls]) => name && cls >= 2 && cls <= 16 && !/^generic /.test(name)).map(([n]) => n); expect(all.filter((n) => !things.has(n))).toEqual([]);
+    for (const [f, l] of Object.entries(floors)) expect(l.filter((q) => (q.thing || q.who) && !(q.x === 2 && q.y === 10) && !route(l.map(({ who, ...rest }) => rest), { x: 2, y: 10 }, q)).map((q) => `${f}: ${q.thing?.name || q.who.name}`)).toEqual([]);      // each can be walked up to
     const who = Object.entries(floors).filter(([f]) => f > 1).flatMap(([, l]) => l.filter((q) => q.who)); expect(monsters.map((m) => m.name).filter((n) => n !== 'long worm tail' && !who.some((q) => q.who.name === n))).toEqual([]); expect(who.filter((q) => !q.peaceful)).toEqual([]);
   }, 60000);
   it('has creatures there who mind only if they are attacked, and then only the one who was', async () => {
     const angry = (now) => now.squares.filter((q) => q.who && !q.peaceful && !q.pet && !(q.x === at.x && q.y === at.y)).map((q) => q.who.name); let at = null, foe = null, calm = null, after = null;
-    await game([on, () => ({ do: 'go', floor: 2 }), key('l'), key('l'), (s, { now }) => { at = s.cursor; calm = angry(now); foe = now.squares.find((q) => q.x === at.x && q.y === at.y - 1).who.name; return { key: 'F' }; }, ...Array.from({ length: 12 }, (_, i) => (s, { now }) => { at = s.cursor; after = [...(after || []), ...angry(now)]; return { key: i % 2 ? 'F' : 's' }; }), () => null],
-      { answer: (ask) => (ask.kind === 'key' && !ask.choices ? { key: 'k' } : null) });
+    await game([on, () => ({ do: 'go', floor: 2 }), key('l'), key('l'), (s, { now }) => { at = s.cursor; calm = angry(now); foe = now.squares.find((q) => q.x === at.x && q.y === at.y - 1).who.name; return { key: 'F' }; }, key('k'), ...Array.from({ length: 18 }, (_, i) => (s, { now }) => { at = s.cursor; after = [...(after || []), ...angry(now)]; return { key: 'sFk'[i % 3] }; }), () => null]);
     expect(calm).toEqual([]); expect(foe).toBeTruthy(); expect([...new Set(after)]).toEqual([foe]);
+  }, 60000);
+  it('has a way in that is always the same, from wherever', async () => {
+    const at = []; const stood = (s, { now }) => { at.push([now.floor, s.cursor.x, s.cursor.y]); }; await game([on, () => ({ do: 'go', floor: 2 }), stood, key('j'), key('j'), () => ({ do: 'go', floor: 1 }), stood, key('j'), () => ({ do: 'go', floor: 1 }), stood, key('j'), () => ({ do: 'go', floor: 2 }), stood, () => null]);
+    expect(at).toEqual([[2, 2, 10], [1, 2, 10], [1, 2, 10], [2, 2, 10]]);
+    const pets = []; await game([on, (s, { now }) => { pets.push(now.squares.some((q) => q.pet)); return { do: 'go', floor: 2 }; }, (s, { now }) => { pets.push(now.squares.some((q) => q.pet)); return { do: 'go', floor: 0 }; }, (s, { now }) => { pets.push(now.squares.some((q) => q.pet)); }, () => null]); expect(pets).toEqual([true, false, true]);      // who waits at home
+  }, 60000);
+  it('lets the hero carry anything, until it is off', async () => {
+    const take = (way) => Array.from({ length: 34 }, () => [key(','), key(way)]).flat(), burden = []; let had = 0;
+    const { said } = await game([on, () => ({ do: 'go', floor: 1 }), (s, { now }) => { had = now.squares.filter((q) => q.thing).length; }, ...Array(8).fill(key('k')), key('l'), key('l'), key('k'), ...take('l'), key('j'), key('j'), ...take('h'), (s, { now }) => { had -= now.squares.filter((q) => q.thing).length; burden.push(s.status.burden); }, off, (s) => { burden.push(s.status.burden); }, () => null],
+      { answer: (ask) => (ask.kind === 'menu' ? { picks: ask.items.filter((i) => i.key).map((i) => ({ index: i.index })) } : null) });
+    expect(had).toBeGreaterThan(55); expect(burden[0]).toBe(''); expect(burden[1]).not.toBe(''); expect(said.join(' ')).not.toMatch(/cannot carry|accommodate|much trouble/i);
   }, 60000);
 });

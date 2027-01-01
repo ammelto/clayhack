@@ -142,7 +142,9 @@ static struct stand {
     short which;
 } stands[MOST];
 static struct sign {
-    xint8 floor, x, y, wall; /* wall: where the room ends */
+    xint8 floor, x, y; /* by the way in */
+    xint8 end_floor, end_x, end_y; /* the wall it ends with, if end_x; a type
+                                      with much in it goes on in the next row */
     const char *says;
 } signs[256];
 static int n_stands, n_signs, n_floors, first_creature;
@@ -181,7 +183,7 @@ open_room(const char *says)
     if (n_signs < (int) SIZE(signs)) {
         s = &signs[n_signs++];
         s->floor = at_floor, s->x = at_col, s->y = 4 * at_band + 2;
-        s->wall = 0, s->says = says;
+        s->end_x = 0, s->says = says;
     }
 }
 
@@ -209,11 +211,11 @@ set_up(int what, int which, boolean *low, int apart)
 static void
 close_room(boolean low, int apart)
 {
+    struct sign *s = &signs[n_signs - 1];
+
     at_col += low ? 1 : 1 - apart;
-    if (n_signs)
-        signs[n_signs - 1].wall = (at_col <= RIGHT) ? at_col : 0;
-    if (n_signs)
-        signs[n_signs - 1].floor = at_floor;
+    s->end_floor = at_floor, s->end_y = 4 * at_band + 2;
+    s->end_x = (at_col <= RIGHT) ? at_col : 0;
     at_col++;
 }
 
@@ -422,17 +424,17 @@ clay_debug_mklev(void)
                 lev->typ = HWALL;
         }
     for (i = 0; i < n_signs; i++)
-        if (signs[i].floor == floor && signs[i].wall)
-            for (y = signs[i].y - 1; y <= signs[i].y + 1; y++)
-                levl[signs[i].wall][y].typ = VWALL;
+        if (signs[i].end_floor == floor && signs[i].end_x)
+            for (y = signs[i].end_y - 1; y <= signs[i].end_y + 1; y++)
+                levl[signs[i].end_x][y].typ = VWALL;
     wallification(1, 0, RIGHT + 1, ROWNO - 1);
     for (band = 0; band < BANDS; band++) {
         lev = &levl[HALL_X + 1][4 * band + 2];
         lev->typ = DOOR, lev->doormask = D_NODOOR;
     }
     for (i = 0; i < n_signs; i++) {
-        if (signs[i].floor == floor && signs[i].wall) {
-            lev = &levl[signs[i].wall][signs[i].y];
+        if (signs[i].end_floor == floor && signs[i].end_x) {
+            lev = &levl[signs[i].end_x][signs[i].end_y];
             lev->typ = DOOR, lev->doormask = D_NODOOR;
         }
     }
@@ -468,6 +470,14 @@ clay_debug_hop(d_level *to)
            && (to->dnum == place || u.uz.dnum == place);
 }
 
+/* Nobody comes along, except who is ridden.  A pet waits at home: in the test
+   place it would stand still, and be lost when the hero leaves. */
+boolean
+clay_debug_alone(struct monst *mon)
+{
+    return hopping && mon != u.usteed;
+}
+
 /* Where the hero comes to stand after that. */
 boolean
 clay_debug_spot(void)
@@ -496,12 +506,23 @@ clay_debug_spot(void)
     return TRUE;
 }
 
+/* Straight to a square of this level, for where no way leads on foot. */
+static void
+leap(int x, int y)
+{
+    if (!isok(x, y))
+        return;
+    jump_to.x = x, jump_to.y = y;
+    jumping = TRUE;
+    assign_level(&u.utolev, &u.uz);
+    u.utotype = UTOTYPE_DEFERRED;
+}
+
 /* floor: 1 the gear, 2 the creatures, 0 back to where the hero came from */
 static int
 hop_to(int floor)
 {
     d_level to;
-    struct monst *mon;
 
     if (floor) {
         found();
@@ -515,30 +536,19 @@ hop_to(int floor)
         know_all(TRUE);
         to.dnum = place;
         to.dlevel = (floor == 2) ? first_creature : 1;
-        hopping = !clay_debug_here();
+        if (on_level(&to, &u.uz)) { /* there already: back to the entrance */
+            leap(HALL_X, 10);
+            return 1;
+        }
+        hopping = TRUE;
     } else {
         if (!clay_debug_here())
             return 0;
-        for (mon = fmon; mon; mon = mon->nmon) /* nobody comes along */
-            if (!mon->mtame && mon != u.usteed)
-                mon->mcanmove = 0;
         assign_level(&to, &home);
         hopping = TRUE;
     }
     schedule_goto(&to, UTOTYPE_NONE, (char *) 0, (char *) 0);
     return 1;
-}
-
-/* Straight to a square of this level, for where no way leads on foot. */
-static void
-leap(int x, int y)
-{
-    if (!isok(x, y))
-        return;
-    jump_to.x = x, jump_to.y = y;
-    jumping = TRUE;
-    assign_level(&u.utolev, &u.uz);
-    u.utotype = UTOTYPE_DEFERRED;
 }
 
 /* deferred_goto() asks here first. */
