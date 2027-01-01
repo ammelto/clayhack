@@ -39,6 +39,20 @@ export default [
     F.put(PAPER, F.form((x, y, z) => { const b = max(abs(x) - W, abs(y) - H), q = abs(z - 0.07 - lift(x, y)) - 0.035; return (Math.hypot(max(b + 0.03, 0), max(q + 0.02, 0)) + Math.min(max(b + 0.03, q + 0.02), 0) - 0.025) * 0.6; }, -W - 0.05, -H - 0.05, 0, W + 0.05, H + 0.05, 1.5), { d: 30, shine: 0.05 });
     F.put(RED, F.ball(0, H - 0.16, 0.15, 0.1, 0.1, 0.08), { d: 30, shine: 0.6 });
   }, HUNG)),
+  // A sheet of tin from somewhere else, nailed over the place where the rain came in.
+  big('shed-patch', (F) => {
+    F.put(TIN, F.worn(F.box(0, 0, 0.1, 1.5, 1.1, 0.06, 0.05), (x, y, z) => (z > 0.1 ? 0.05 * finger(x * 1.7) : 0)), { d: 14, ...METAL, paint: (x, y) => (y + 0.3 * sin(x * 2.3 + 1) < -0.72 ? RUST : TIN) });
+    F.put(0x5a5660, [[-1.3, 0.9], [1.3, 0.92], [-1.32, -0.88], [1.28, -0.92], [0, 0.95]].map(([x, y]) => F.ball(x, y, 0.19, 0.1, 0.1, 0.07)), { k: 0.001, d: 22, ...METAL });
+  }, HUNG),
+  // A board that hangs from two nails. What is painted on it is in view/shed.js.
+  big('shed-sign', (F) => {
+    F.put(OAK, F.worn(F.box(0, 0, 0.16, 2.6, 0.78, 0.1, 0.07), (x, y, z) => (z > 0.2 ? 0.02 * max(0, sin(y * 9 + 0.6 * sin(x * 0.9))) ** 4 : 0)), { d: 12, shine: 0.15, paint: (x, y) => (max(abs(x) / 2.6, abs(y) / 0.78) > 0.93 + 0.02 * sin(x * 5 + y * 7) ? OAK : 0x34665f) });
+    F.put(0x4a4450, F.both((s) => [F.ball(s * 1.7, 1.32, 0.08, 0.1, 0.1, 0.08), F.coil([[s * 1.7, 1.3, 0.1], [s * 1.72, 1.0, 0.14], [s * 1.7, 0.7, 0.16]], 0.05)]), { k: 0.02, d: 20, ...METAL });
+  }, HUNG),
+  // A rug, wound up out of strips of old clothes.
+  big('shed-rug', (F) => {
+    const r = (x, z) => hypot(x / 1.9, z), HUES = [RED, CREAM, 0x5f8a84, CREAM, YELLOW, 0x6e5a78, CREAM, RED]; F.put(RED, F.worn(F.form((x, y, z) => max((r(x, z) - 1.6) * 0.75, abs(y - 0.08) - 0.07), -3.1, 0, -1.65, 3.1, 0.18, 1.65), (x, y, z) => (y > 0.08 ? 0.05 * (1 - finger(r(x, z) * 5)) : 0)), { d: 13, shine: 0.05, paint: (x, _, z) => HUES[Math.min(7, Math.floor(r(x, z) * 5))] });
+  }),
   // A door out of the same planks as the shed, with a board across it on a slant so that it does not hang.
   big('shed-door', (F) => {
     F.put(DARK, [F.both((s) => F.box(s * 2.05, 4, 0.12, 0.22, 4, 0.22, 0.08)), F.box(0, 8.1, 0.14, 2.45, 0.24, 0.25, 0.09)], { k: 0.04, d: 8, shine: 0.1 });

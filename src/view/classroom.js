@@ -25,7 +25,7 @@ export const lettersOf = (rack = RACK) => rack.name.flatMap(([board, word]) => [
 const LONGEST = 'red dragon';
 export const onRack = (rack = RACK) => sculptsOf(classOf(rack), rack);
 export function sculptsOf(room, rack) {
-  const all = room.things.filter((t) => !t.make && !t.sign), list = [...all.filter((t) => t.hero !== undefined).map(specOf), ...lettersOf(rack).map((l) => l.spec), ...all.filter((t) => t.hero === undefined && t.creature).map(specOf), ...all.filter((t) => !t.creature).map(specOf)]; list.sort((a, b) => (b.name === LONGEST) - (a.name === LONGEST)); return [...new Map(list.map((s) => [JSON.stringify(s), s])).values()];
+  const all = room.things.filter((t) => !t.make && !t.sign), of = (t) => t.spec || specOf(t), list = [...all.filter((t) => t.hero !== undefined).map(specOf), ...lettersOf(rack).map((l) => l.spec), ...all.filter((t) => t.hero === undefined && t.creature).map(of), ...all.filter((t) => !t.creature).map(specOf)]; list.sort((a, b) => (b.name === LONGEST) - (a.name === LONGEST)); return [...new Map(list.map((s) => [JSON.stringify(s), s])).values()];
 }
 // What stands half done on the tables, on either side.
 const WORKS = [{ x: -8.15, y: BENCH, z: 6.4, creature: 'dwarf', side: -1 }, { x: 8.15, y: BENCH, z: 6.4, creature: 'white unicorn', side: 1 }];
