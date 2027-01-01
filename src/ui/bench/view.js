@@ -10,9 +10,10 @@ import { FPS } from '../../view/stage.js';
 import { TURNED, Turned } from '../../view/work.js';
 import { wideOf } from '../../view/strokes.js';
 import { CUT, Etching, HEAL, HURRY } from './etch.js';
+import { HIDE } from '../../models/props/belt.js';
 import { OPEN, SHOWN, WORKED } from './places.js';
 
-const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, KNEAD = { fire: 0xc8824c, kick: 0xa8704a }, calm = matchMedia('(prefers-reduced-motion: reduce)');
+const LIGHT = [0xffe6c6, 2.2, [-2.4, 3.2, 5], 0xe2dcff, 0xb09490, 1.5, 0xffd9a8, 0.5, 1.12], FOV = 13, MAX_PIXELS = 1.6e6, ROOM = 0.4, KNEAD = { fire: HIDE.LEATHER, kick: 0xa8704a }, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const cut = (text, w, size, o = {}) => plaque([{ text, head: true }], w, size * 1.7, { size, align: 'center', middle: true, bold: true, fine: 240, ...o });
 
 export class BenchView {
@@ -51,14 +52,14 @@ export class BenchView {
   settled(e) { e.work.end(); e.work = e.next; e.next = null; }
   // How the hero is shod, and how burdened: see SHOWN in places.js.
   shows(id, load) { const was = this.loads[id] || {}; if ((was.by || '') === (load.by || '') && (was.stage || 0) === (load.stage || 0)) return; this.loads[id] = load; const e = this.items.get(id); if (e) this.both(e); }
-  // What is readied, and how many: { by, count }, by as in models/props/quiver.js, or null. The number on the quiver closes up and is cut anew, as on the heart.
+  // What is readied, and how many: { by, count }, by as in models/props/quiver.js, or null. The number on the quiver closes up and is cut anew, as on the heart. With the last one the slip that it is cut into goes too.
   holds(id, shot) {
     const was = this.loads[id], load = { by: shot?.by || '', stage: stageOf(shot?.count || 0), text: shot?.count ? String(shot.count) : '' }; if (was && was.by === load.by && was.text === load.text) return; this.loads[id] = load; const e = this.items.get(id); if (!e?.body) return;
     if (was?.by && load.by && was.by !== load.by) { e.owes = true; e.count.leave(this.time, HURRY); } else this.mark(e, !was); this.both(e); this.stir(CUT + HEAL); if (load.stage > 1) for (const rows of [1, 2]) shelf.get({ kind: 'prop', name: e.prop, by: load.by, cols: load.stage - 1, rows });      // there will be one less before long
   }
   // The number of another kind is only cut once that kind is there, and the clay lies still again.
   owed(e, late) { if (!e.owes) return; e.owes = false; this.mark(e, false, late); this.stir(CUT + HEAL + late); }
-  mark(e, now, late = 0) { const text = this.loads[e.id]?.text; e.count.leave(this.time, HURRY); if (text) e.count.write(text, 0, now ? this.time - 1 : this.time + HURRY * 0.6 + late); }
+  mark(e, now, late = 0) { const text = this.loads[e.id]?.text; if (!text) { e.count.lose(); return; } e.count.leave(this.time, HURRY); e.count.write(text, 0, now ? this.time - 1 : this.time + HURRY * 0.6 + late); }
   // How much is left of the heart or the star, and the number that is cut into it: { stage, text }. What is lost is bitten out, and what comes back closes up; the number heals over and is cut anew.
   tellOf(id, stat) { const was = this.stats[id]; if (was && was.stage === stat.stage && was.text === stat.text) return; this.stats[id] = stat; const e = this.items.get(id); if (!e) return; if (was) { e.at = this.time; e.hurt = +stat.text < +was.text; } this.fill(e, !was); this.stir(CUT + HEAL); }
   fill(e, now) {

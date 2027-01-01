@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { build, modelKey } from '../src/models/registry.js';
+import { HIDE } from '../src/models/props/belt.js';
 import { KINDS, MOST, kindOf, stageOf } from '../src/models/props/quiver.js';
 import { bench, WORKED } from '../src/ui/bench/places.js';
 import { clayOf } from '../src/models/bodies/dented.js';
@@ -16,11 +17,12 @@ describe('what is in the quiver', () => {
   });
   it('is less the less there is, and never nothing while there is one', () => { const all = Array.from({ length: 60 }, (_, n) => stageOf(n)); expect(all.slice(0, 5)).toEqual([0, 1, 2, 3, 4]); for (let n = 1; n < 60; n++) expect(all[n]).toBeGreaterThanOrEqual(all[n - 1]); expect(all.at(-1)).toBe(MOST); });
   it('stays in its place on the bench, in every kind, shut and open', () => { for (const by of Object.keys(KINDS)) for (const rows of [1, 2]) { const b = box(of(by, MOST, rows)); expect(b.min.y, by).toBeGreaterThan(-2.45); expect(b.max.y, by).toBeLessThan(0.2); expect(Math.max(-b.min.x, b.max.x), by).toBeLessThan(0.95); } }, 60000);
+  it('is long and narrow like the quiver of the belt that it opens, with nothing in it too', () => { const b = box(of('arrow', 0)); expect((b.max.y - b.min.y) / (b.max.x - b.min.x)).toBeGreaterThan(1.4); });
   it('is a model of its own for every one of them', () => { const keys = Object.keys(KINDS).flatMap((by) => [1, 2, 3].flatMap((cols) => [1, 2].map((rows) => modelKey({ kind: 'prop', name: 'carried-quiver', by, cols, rows })))); expect(new Set(keys).size).toBe(keys.length); });
   it('is never gone while it is pulled open, and is as it was once it is shut again', () => { const root = new THREE.Group(), shut = of('arrow', 3), t = new Turned(root, [shut, of('arrow', 3, 2)], WORKED.fire), high = (o) => { const b = box(o); return b.max.y - b.min.y; }, all = high(shut); t.at(0); t.go(true, 0); for (let n = 0; n <= TURNED; n++) { t.at(T(n)); expect(root.children).toHaveLength(1); expect(high(root)).toBeGreaterThan(all * 0.8); } t.go(false, 2); for (let n = 0; n <= TURNED; n++) t.at(2 + T(n)); expect(high(root)).toBeCloseTo(all, 3); expect(t.busy).toBe(false); });
   it('is the same lump where one kind is put down for another, and the very clay of its kind when that is over', () => {
-    const all = [of('arrow', 6), of('blade', 2)], two = all.map((m) => m.clone()), g = two.map((m) => Grip.on(m, { land: 'menu', colour: 0xc8824c })); kneaded(...g); for (const q of g) q.pose({ ...still, raw: 1 }); const [A, B] = two.map(box); for (const k of ['x', 'y', 'z']) { expect(Math.abs(A.min[k] - B.min[k]), k).toBeLessThan(0.15); expect(Math.abs(A.max[k] - B.max[k]), k).toBeLessThan(0.15); } for (const q of g) q.end();
-    const root = new THREE.Group(), t = new Turned(root, all, { knead: 0xc8824c }), now = () => clayOf(root).map((p) => p.o.geometry); t.at(0); t.go(true, 0); for (let n = 0; n <= TURNED; n++) { t.at(T(n)); expect(root.children).toHaveLength(1); } expect(now()).toEqual(clayOf(all[1]).map((p) => p.o.geometry)); expect(t.busy).toBe(false);
+    const all = [of('arrow', 6), of('blade', 2)], two = all.map((m) => m.clone()), g = two.map((m) => Grip.on(m, { land: 'menu', colour: HIDE.LEATHER })); kneaded(...g); for (const q of g) q.pose({ ...still, raw: 1 }); const [A, B] = two.map(box); for (const k of ['x', 'y', 'z']) { expect(Math.abs(A.min[k] - B.min[k]), k).toBeLessThan(0.15); expect(Math.abs(A.max[k] - B.max[k]), k).toBeLessThan(0.15); } for (const q of g) q.end();
+    const root = new THREE.Group(), t = new Turned(root, all, { knead: HIDE.LEATHER }), now = () => clayOf(root).map((p) => p.o.geometry); t.at(0); t.go(true, 0); for (let n = 0; n <= TURNED; n++) { t.at(T(n)); expect(root.children).toHaveLength(1); } expect(now()).toEqual(clayOf(all[1]).map((p) => p.o.geometry)); expect(t.busy).toBe(false);
   });
 });
 
