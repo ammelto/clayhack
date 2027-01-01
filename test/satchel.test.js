@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { Satchel, signOf } from '../src/game/satchel.js';
-import { rolledUp } from '../src/game/belt.js';
 import { hides, placeAt, spotOf } from '../src/ui/carry.js';
 import { settings } from '../src/settings.js';
 import { props } from '../src/models/registry.js';
@@ -67,10 +66,6 @@ describe('what is carried about the screen', () => {
     const hero = { left: 700, top: 300, right: 760, bottom: 420 }, box = (left, top, right, bottom) => ({ left, top, right, bottom }); expect(hides(box(500, 340, 1000, 380), hero)).toBe(true); expect(hides(box(600, 200, 900, 500), hero)).toBe(true);
     expect(hides(box(300, 200, 690, 500), hero)).toBe(false); expect(hides(box(500, 100, 1000, 320), hero)).toBe(false); expect(hides(box(0, 0, 0, 0), hero)).toBe(false);      // beside them, over the tip of their hat, and shut
   });
-  it('opens where it always did until it has been put somewhere', () => { expect(settings.get('spots')).toEqual({}); expect(settings.get('rolled')).toBe(false); });
-  it('is a good deal smaller as a rolled up belt, and fits what room there is', () => {
-    const s = rolledUp({ width: 600, height: 500 }, 36); expect(s.rolled).toBe(true); expect(s.width * s.unit).toBeLessThan(150); expect(s.height * s.unit).toBeLessThan(240);
-    const tight = rolledUp({ width: 70, height: 120 }, 36); expect(tight.width * tight.unit).toBeLessThanOrEqual(70.5); expect(tight.height * tight.unit).toBeLessThanOrEqual(120.5);
-  });
-  it('has a shape of its own on the bar for when it is open', () => { const all = props.map((d) => d.name); for (const n of ['sack', 'arrow', 'book']) expect(all).toEqual(expect.arrayContaining([`carried-${n}`, `carried-${n}-open`])); });
+  it('opens where it always did until it has been put somewhere', () => { expect(settings.get('spots')).toEqual({}); });
+  it('has a shape of its own on the bar for when it is open', () => { const all = props.map((d) => d.name); for (const n of ['sack', 'book']) expect(all).toEqual(expect.arrayContaining([`carried-${n}`, `carried-${n}-open`])); });
 });

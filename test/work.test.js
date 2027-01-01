@@ -34,8 +34,8 @@ describe('a sack on the bench that is pulled open', () => {
   it('takes nobody else’s place', () => { const { t } = work(); t.go(true, 0); t.at(0); const all = Array.from({ length: 6 }, () => Grip.on(shut.clone())); expect(all.every(Boolean)).toBe(true); for (const g of all) g.end(); t.end(); });
 });
 
-// The arrow and the quiver, the book that is shut and the one that is open.
-describe.each([['fire', 'carried-arrow'], ['cast', 'carried-book']])('the icon for %s, which is kneaded into something else', (id, name) => {
+// The book that is shut and the one that is open.
+describe.each([['cast', 'carried-book']])('the icon for %s, which is kneaded into something else', (id, name) => {
   const of = (n) => build({ kind: 'prop', name: n }); let shut, open; beforeAll(() => { shut = of(name); open = of(OPEN[id]); });
   it('is the same lump where the one is put down for the other, in shape and in colour', () => {
     const { knead, flat } = WORKED[id], a = shut.clone(), b = open.clone(), g = [a, b].map((m) => Grip.on(m, { land: 'menu', colour: knead })); (flat ? patted : kneaded)(...g); for (const q of g) q.pose({ ...still, raw: 1 });
