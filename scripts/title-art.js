@@ -1,26 +1,14 @@
-// The page behind scripts/card-art.mjs that photographs the title for public/title.jpg, which chats show for a link to the game itself. It is the rack of the title (src/view/title.js) with
-// the name of the game on it, but the heroes stand together under it as for a class photograph, seven in front and six on a step behind them, so that one can tell who they are in a small
-// picture. ?keep only shows it, and does not send it.
-import { ROLES } from '../src/game/roles.js';
+// The page behind scripts/card-art.mjs that photographs the title for public/title.jpg, which chats show for a link to the game itself. It is the box of the title (src/view/title.js) as it is, from near enough to tell who
+// is in it in a small picture. ?keep only shows it, and does not send it.
 import * as shelf from '../src/models/shelf.js';
 import { RACK, classOf } from '../src/view/classroom.js';
 import { Stage } from '../src/view/stage.js';
 import { TitleSet } from '../src/view/title.js';
 
-const WIDE = 1200, HIGH = 630, FINE = 2, FLOOR = 4.3, NAME = 9, PLY = 0.24, STEP = 7 * PLY, SIZE = 2.12, APART = 2.08, note = document.getElementById('note');
-// Who stands where, and how far to the right and to the front of the middle of their place, so that nobody's sword or shield goes through a neighbour.
-const FRONT = [['cave dweller', -0.06, 0.24], ['ranger', 0.04, -0.2], ['knight', 0, -0.2], ['valkyrie', 0.08, 0.26], ['wizard', 0.04, -0.16], ['samurai', 0, 0.16], ['barbarian', 0, -0.1]], BACK = [['archeologist', -0.2, 0.06], ['healer', 0.04, -0.08], ['cleric', 0, 0], ['tourist', 0.06, 0], ['monk', 0.02, 0], ['rogue', 0, 0]];
-const VIEW = { x: 0, y: 7.93, z: RACK.z, yaw: 0, tilt: 0.05, far: 29, lens: Math.tan((15 * Math.PI) / 180) * 0.53 };
-// The class, with nothing on the rack but them.
-function posed() {
-  const room = classOf(), seat = (row, i, z) => ({ x: (i - (row.length - 1) / 2) * APART + row[i][1], z: z + row[i][2], turn: -(i - (row.length - 1) / 2) * 0.06, size: SIZE });
-  const heroes = room.things.filter((t) => t.hero !== undefined).map((t) => { const name = ROLES[t.hero].model, f = FRONT.findIndex((h) => h[0] === name), b = BACK.findIndex((h) => h[0] === name); if (f < 0 && b < 0) throw new Error(`Nowhere for ${name}`); return f >= 0 ? { ...t, ...seat(FRONT, f, RACK.z + 0.56), y: FLOOR } : { ...t, ...seat(BACK, b, RACK.z - 0.8), y: FLOOR + STEP }; });
-  const rack = room.things.find((t) => t.make === 'stand');
-  return { ...room, things: [{ ...rack, boards: [1.6, FLOOR, NAME, 13] }, ...heroes, ...Array.from({ length: Math.round(STEP / PLY) }, (_, i) => ({ make: 'board', turn: 0, size: 1, x: (i % 2) * 0.06, y: FLOOR + i * PLY, z: RACK.z - 0.94, w: 13.4, d: 0.88, walls: [] }))] };
-}
-// The board with the name on it keeps the lamps off whoever is under it, so here they have more light from the front.
-class Portrait extends TitleSet { view() { return VIEW; } light() { super.light(); const { torch, set } = this.stage; set.fill.intensity = 1.75; torch.position.y = VIEW.y - 1.4; torch.position.z = RACK.z + 9; torch.distance = 30; torch.intensity = 46; } }
-const stage = new Stage(document.getElementById('view')), title = new Portrait(stage); stage.calm = true; title.furnish(posed(), NAME); title.show(); stage.lens.set({ focus: 0.5, band: 0.9, blur: 0.3, vignette: 0.12 });
+const WIDE = 1200, HIGH = 630, FINE = 2, LENS = Math.tan((15 * Math.PI) / 180) * 0.53, note = document.getElementById('note');
+const VIEW = { x: 0, y: 1.5, z: -0.3, yaw: 0, tilt: 0.45, far: (RACK.w + 1) / (2 * LENS * (WIDE / HIGH)), lens: LENS };
+class Portrait extends TitleSet { view() { return VIEW; } }
+const stage = new Stage(document.getElementById('view')), title = new Portrait(stage); stage.calm = true; title.furnish(classOf()); title.show(); stage.lens.set({ focus: 0.5, band: 0.9, blur: 0.3, vignette: 0.12 });
 Object.assign(window, { stage, title, shelf });
 // Nothing is changing any more: every figure is there, and it has been drawn since.
 async function still() { for (let same = 0, was = -1; same < 12; ) { await new Promise((r) => setTimeout(r, 250)); let n = 0; title.root.traverse((o) => { if (o.isMesh) n++; }); same = n === was && title.heroes.every((h) => h.o) ? same + 1 : 0; was = n; } }

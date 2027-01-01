@@ -59,8 +59,8 @@ export class Yonder {
 
 // The rack as the lamps of the workshop know it: nobody sees it there, but its shadow falls on the bench as far as that goes. t: the rack (FURNITURE in room.js).
 const DARK = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-export function stand({ x, z, w, d, high, boards }) {
-  const g = new THREE.Group(), put = (...at) => { const m = new THREE.Mesh(lump(...at, 0.05, { step: 4 }), DARK); m.castShadow = true; g.add(m); }; for (const y of boards) { put(-w / 2 - 0.5, w / 2 + 0.5, y - 0.4, y, -d / 2, d / 2); for (let i = -3; i < 4; i++) put(i * 2.05 - 0.5, i * 2.05 + 0.5, y, y + 1.3, -0.5, 0.3); } for (const a of [-1, 1]) for (const b of [-1, 1]) put((a * w) / 2 - 0.2, (a * w) / 2 + 0.2, 0, high, (b * d) / 2 - 0.2, (b * d) / 2 + 0.2);
+export function stand({ x, z, w, d, high }) {
+  const g = new THREE.Group(), m = new THREE.Mesh(lump(-w / 2, w / 2, 0, high, -d / 2, d / 2, 0.05, { step: 4 }), DARK); m.castShadow = true; g.add(m);
   g.scale.setScalar(1 / K); g.position.copy(Yonder.at(x, 0, z)); return g;
 }
 

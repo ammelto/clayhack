@@ -6,7 +6,7 @@ const made = new Map();
 export async function boxer() {
   const { FURNITURE, specOf } = await import('../src/view/room.js');
   const model = (t) => { if (t.kept) return new THREE.Mesh(new THREE.BoxGeometry(...t.box).translate(0, t.box[1] / 2, 0)); if (t.make) { const g = new THREE.Group(); for (const [geo, of] of FURNITURE[t.make](t)) if (of !== 'wire') g.add(new THREE.Mesh(geo)); return g; } if (t.sign) return new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, 0.1)); return build(specOf(t)); };
-  return (t) => { const key = t.kept ? JSON.stringify(t.box) : t.make || t.sign ? JSON.stringify([t.make, t.sign, t.w, t.d, t.h, t.high, t.boards, t.r]) : JSON.stringify(specOf(t)); if (!made.has(key)) made.set(key, model(t)); const o = made.get(key).clone(); o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn; o.scale.multiplyScalar(t.size); return new THREE.Box3().setFromObject(o, true); };
+  return (t) => { const key = t.kept ? JSON.stringify(t.box) : t.make || t.sign ? JSON.stringify([t.make, t.sign, t.w, t.d, t.h, t.high, t.boards, t.cells, t.lid, t.r]) : JSON.stringify(specOf(t)); if (!made.has(key)) made.set(key, model(t)); const o = made.get(key).clone(); o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn; o.scale.multiplyScalar(t.size); return new THREE.Box3().setFromObject(o, true); };
 }
 export const called = (t) => (t.kept ? `the ${t.who}'s game` : '') || t.name || t.statue || t.creature || t.object || t.scenery || t.make || t.sign[0].text;
 const seat = (t) => t.name === 'shop-stool';
