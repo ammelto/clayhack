@@ -1,19 +1,14 @@
-// Two students who work on the slab, while somebody looks at the map. In the dungeon the world comes up by itself (crew.js), for that is imagination. The map is the real slab, on a real table, and there it is still being planned: so
-// nothing new comes up while it is open. The two of them sit across from each other, and work on small things, show each other something, or think about it.
-//   - They are never seen themselves, nor are their hands. They sit just past the left and the right edge of the picture, so what there is of them is the shadow of whoever leans in over the slab, as on the title (shadows.js), and the tools on the table are not always where they were (table.js).
-//   - They were there before, and still are when one looks away: they are busy from the first moment there is anything to be seen of the map to the last, and never come or go.
-//   - So where they sit must never be in the picture, or it would be the shadow of nobody. Whichever way the map is turned they are at its sides, and further off than all of it, there is no table any more (cross.js).
-//   - Their shadows are from the side, so that one sees what they are doing. They are soft, let some of the light through, and leave the middle of the slab alone.
-//   - One of them works at a time as a rule, while the other one watches or thinks, and between those not a thing moves. With less motion none does at all. Whoever opens the map again finds them busy with something else.
-//   - How they think is how real people did it (scripts/shadow-motion.mjs). How they work is made up here.
+// The shadows of those who work on the slab while the map is open. What they may and may not do: see agents 23.03.
 import * as THREE from 'three';
 import MOTION from '../data/shadow-motion.json';
+import { CLASS as ROOM, venueHere } from '../game/venue.js';
 import { CLASS, body } from './arrivals.js';
 import { Shadow } from './shadows.js';
+import { REAL } from './size.js';
 import { SIZE } from './tablet.js';
 
-// HIGH: how far over the slab the bodies are that throw the shadows. TALL: how high somebody of the usual height is. ASIDE: how far past the edge of the picture they sit, and FLOOR how far in front of the middle of the slab their feet are. SOFT: how much softer a shadow gets for each step from what throws it
-const FPS = 12, HIGH = 3.2, TALL = 8.5, ASIDE = 0.58, FLOOR = 5.6, SOFT = 0.012, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
+// Sizes of people beside a miniature (size.js). HIGH: how far over the slab the bodies are that throw the shadows. TALL: how high somebody of the usual height is, who is USUAL in the sizes of the workshop. ASIDE: how far past the edge of the picture they sit, and FLOOR how far in front of the middle of the slab their feet are. SOFT: how much softer a shadow gets for each step from what throws it
+const FPS = 12, USUAL = 9.75, TALL = USUAL * REAL, HIGH = 0.25 * TALL, ASIDE = 8.5, FLOOR = 0.606 * TALL, SOFT = 0.017, THIN = 0.1, SUN = new THREE.Vector3(), { max, min, sin, round, floor, PI } = Math, cl = (v) => max(0, min(1, v)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, k) => a + (b - a) * k;
 // The two: [who of the class, on which side of the slab, what they work with]. The other one has only their fingers.
 export const PAIR = [[2, -1, 'tool'], [3, 1, null]];
 
@@ -21,13 +16,13 @@ export const PAIR = [[2, -1, 'tool'], [3, 1, null]];
 const HIP = [0, 0.26], FEET = [[0.26, 0.04, 0], [0.25, 0.04, 0]], EDGE = [0.36, 0.495], DOWN = -2.45, UPWARDS = -0.35;      // EDGE: where a hand rests that does nothing. DOWN, UPWARDS: how the tool is turned to carve, and by the chin
 const rowOf = (f, tool) => [...f.hip, f.lean, f.bend, f.nod, ...f.feet.flat(), ...f.to.flat(), tool];
 const sat = ([lean, bend, nod], left, right, tool = DOWN) => [...HIP, lean, bend, nod, ...FEET.flat(), ...left, ...right, tool];
-// What was recorded is measured from somebody with their chin in their right hand (CHIN: lean, bend, nod, and the hands from the head). LOW: how much of how far the head was bent is taken over, as a head that hangs too low looks sad. They look down at the slab besides.
+// What was recorded is measured from somebody with their chin in their right hand (CHIN: lean, bend, nod, and the hands from the head). LOW: how much of how far the head was bent is taken over.
 const CHIN = [-0.32, 1.08, 0.3, 0.08, -0.06, 0.09, -0.21], LOW = 0.55;
 const recorded = (r) => rowOf(body({ hip: HIP, lean: CHIN[0] + r[0], bend: CHIN[1] + r[1], nod: CHIN[2] + LOW * r[2], feet: FEET }, ({ head: [x, y] }) => [[x + CHIN[5] + r[5], y + CHIN[6] + r[6]], [x + CHIN[3] + r[3], y + CHIN[4] + r[4]]]), UPWARDS);
 const played = (name) => { const rows = MOTION.think[name].map(recorded); return (u) => rows[max(0, min(rows.length - 1, round(u * FPS)))]; };
 const bump = (u, from, long, go = 0.4) => ease(cl(min((u - from) / go, (from + long - u) / go)));      // there, and back again
 
-// What they do, u seconds after they began with it. In all of it they keep still for most of the time.
+// What they do, u seconds after they began with it.
 const STROKES = [[0.9, 4], [6.6, 2]];      // carving: when they begin to, and how often they pull the tool towards them
 export const DOES = {
   chin: () => recorded(Array(7).fill(0)), both: played('both'), muse: played('muse'), fold: (u) => (u < FOLD ? folds(u) : gazes(u - FOLD)),
@@ -43,7 +38,7 @@ export const DOES = {
   point: (u) => { const k = bump(u, 1, 5.4, 0.5), on = bump(u, 2.6, 2.2, 0.5); return sat([0.08 + 0.07 * k, 0.6, 0.6 - 0.1 * k], EDGE, [mix(0.4, 0.485 + 0.035 * on, k), mix(0.5, 0.6 - 0.035 * on, k)], mix(DOWN, -1.75, k)); },
 };
 const folds = played('fold'), gazes = played('gaze'), FOLD = (MOTION.think.fold.length - 1) / FPS;
-// What the two of them do at the same time: [seconds, the first one, the second one]. It goes round.
+// [seconds, the first one, the second one]. It goes round.
 export const SCENES = [[12.5, 'carve', 'look'], [11, 'look', 'point'], [12.5, 'chin', 'smooth'], [11, 'point', 'both'], [12.5, 'carve', 'fold'], [11, 'both', 'look'], [12.5, 'muse', 'smooth']];
 export const ROUND = SCENES.reduce((n, [long]) => n + long, 0);
 const JOIN = 0.7, INTO = 2;      // JOIN: how long it takes until nothing is left of what they did before. INTO: how far they are into it already, when somebody opens the map
@@ -65,23 +60,22 @@ export class Students {
   // view: the tower (tower.js), whose slab on the table it is.
   constructor(view) { this.view = view; this.two = null; this.reset(); }
   reset() { this.two?.forEach((s) => s.clear()); this.g?.removeFromParent(); this.two = this.g = null; this.t = 0; this.last = ''; }
-  // They are there as long as there is anything to be seen of the table.
   get there() { return !!this.two && this.on; } get on() { const v = this.view; return !v.past && (v.over || v.way > 0); }
   // How soft the shadows are, for as long as the map is drawn. All clay has that in common (title.js).
   get soft() { return this.there ? SOFT : 0; }
   // They lie flat over the slab, seen from the side: x is along the picture, and y is away from us. Their legs are below the table, where they throw no shadow on it.
   make() {
     this.g = new THREE.Group(); this.view.scene.add(this.g); const flat = new THREE.Group(); flat.rotation.x = -PI / 2; this.g.add(flat);
-    this.two = PAIR.map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / 9.75; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
+    this.two = PAIR.slice(0, venueHere() < ROOM ? 1 : 2).map(([who, side, has]) => { const s = new Shadow(who, has, HOLES), size = (TALL * CLASS[who].tall) / USUAL; s.g.visible = true; s.g.scale.set(size, size, size * THIN); s.g.position.y = -FLOOR; s.g.rotation.y = side < 0 ? 0 : PI; for (const m of [...s.limbs.thigh, ...s.limbs.shin, ...s.limbs.foot, s.body.children[1]]) m.visible = false; flat.add(s.g); return s; });
   }
   // dt: how long since the last time. calm: with less motion. Says whether there is something else to see.
   tick(dt, calm) {
     if (!this.on) return false; if (!this.two) { this.make(); this.visit = visits++; this.t = 0; } else if (!calm) this.t += dt;
-    const rows = PAIR.map((_, i) => student(i, this.t, this.visit)), key = `${rows}`; if (key === this.last) return false; this.last = key; this.two.forEach((s, i) => s.pose(held(rows[i]), 0)); return true;
+    const rows = this.two.map((_, i) => student(i, this.t, this.visit)), key = `${rows}`; if (key === this.last) return false; this.last = key; this.two.forEach((s, i) => s.pose(held(rows[i]), 0)); return true;
   }
   // Where they are, for the picture there is now. The light has been put where it belongs before.
   place() {
     if (!this.g) return; this.g.visible = this.on; if (!this.on) return; const v = this.view, { x, y, z } = v.work, { key } = v.set, sun = SUN.copy(key.position).sub(key.target.position), k = HIGH / sun.y; this.g.position.set(x + sun.x * k, y + SIZE.y1 + HIGH, z + sun.z * k); this.g.rotation.y = v.seen().yaw;
-    seats(...v.sides()).forEach((far, i) => { this.two[i].g.position.x = PAIR[i][1] * far; });
+    seats(...v.sides()).forEach((far, i) => { if (this.two[i]) this.two[i].g.position.x = PAIR[i][1] * far; });
   }
 }

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.12.85 (2027-01-01)
+
+- **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.
+- **Shed:** The tutorial switches itself off once you have played it through.
+- **Debug:** Debug builds have a debug mode: /debug on the tablet. It is in no other build.
+
+## 1.10.44 (2027-01-01)
+
+- **Questions:** Every time the title loads, another of twelve creatures is made from the lump of clay, and it is always finished before the lights come up.
+
+## 1.10.43 (2027-01-01)
+
+- **Open-menus:** The quiver on the Fire button is the same one as on your belt, and shows a gold star when nothing is readied.
+
+## 1.10.42 (2027-01-01)
+
+- **Open-menus:** The Fire button is a quiver that shows what you have readied and how much of it is left.
+- **Open-menus:** The Kick button shows the boots you wear, and the sack on the Bag button fills out as you get more burdened.
+
 ## 1.10.40 (2027-01-01)
 
 - **Questions:** While the title loads, a lump of clay is made into the dragon on its top shelf, by lamplight, and then the lights of the class come up.

@@ -1,7 +1,7 @@
 // How each sculptor lays a floor or builds a wall. All thirteen have the same tiles and blocks (floor.js, wall.js), and none of those is made anew for anybody: a hand only bends the lines that a
 // form is divided by and the patterns in it, cuts them in its own way, and rounds the edges as it does. So what is new here is new for every floor and wall there is, and whatever is added later has it too.
 //
-//   flag~swirled      the name of a form, and whose hand it is from (`finish` in models/props/hands.js). Without one it is as the form itself has it.
+//   flag~swirled      the name of a form, and whose hand it is from (`finish` in view/sculptor.js). Without one it is as the form itself has it.
 //
 // A hand has any of these, and what it lacks is as it was:
 //   bend(x, z, v, much) => [x, z, wide]    where a line is looked for: this is what makes it curl, or go in waves. v: which copy of the tile it is. much: how far to go, less where stones are small. wide: how much closer lines lie there

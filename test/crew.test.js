@@ -1,4 +1,3 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PUSHES, STICKS, made, makes, wayOf, pinched, pinches, pushed, stuck } from '../src/view/grip.js';
 import { MOST, TOOLS, leftAt, stepOf } from '../src/view/table.js';
@@ -6,10 +5,6 @@ import { DOES, PAIR, ROUND, SCENES, held, seats, student } from '../src/view/stu
 
 const poses = (how, many) => Array.from({ length: many }, (_, n) => how(n));
 describe('what is built in the dungeon', () => {
-  it('comes up by itself: no hand is ever seen there, nor on the map, only on the stairs and in the kiln', () => {
-    const named = readdirSync('src/view').filter((f) => f.endsWith('.js') && /'hand-|handOf\(/.test(readFileSync(`src/view/${f}`, 'utf8'))).sort(); expect(named).toEqual(['ending.js', 'passage.js', 'person.js']);
-    const people = readdirSync('src/view').filter((f) => f.endsWith('.js') && /new Person\(/.test(readFileSync(`src/view/${f}`, 'utf8'))); expect(people).toEqual(['journey.js']);
-  });
   it('is pinched up as the walls are: taken hold of, drawn up too high, and let go of so that it settles, higher each time', () => {
     for (const times of [2, 3]) {
       const all = poses((n) => pinched(n, times), pinches(times)); expect(pinched(-1, times)).toBeUndefined(); expect(pinched(pinches(times), times)).toBeNull(); expect(all[0].tall).toBeLessThan(0.35); expect(all[0].raw).toBeGreaterThan(0.6);

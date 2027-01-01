@@ -1,5 +1,6 @@
-// Saved games: NetHack's own save files, kept in the browser's IndexedDB. If that is blocked (some private
-// windows), the game still plays, it just cannot be resumed.
+// Saved games and what outlives them, in the browser's IndexedDB. See agents 11.04 before changing what is kept.
+import { firstVenue, placeFrom, tried } from './game/venue.js';
+
 const open = () => new Promise((resolve, reject) => {
   const r = indexedDB.open('clayhack', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('files');
@@ -14,15 +15,21 @@ async function run(mode, f) {
     });
   } finally { db.close(); }
 }
-// What outlives any one game: high scores, bones, the ghosts of those who died and NetHack's options file.
-// Bones and ghosts are gone once somebody has met them. So what a game has now replaces them, or they would come again.
+// Bones and ghosts of this game replace the kept ones: those already met must not come again.
 export const carry = (keep, now) => ({ ...Object.fromEntries(Object.entries(keep).filter(([f]) => !/^\/(bon|ghost)/.test(f))), ...now });
 export const loadKeep = () => run('readonly', (s) => s.get('keep')).then((k) => k || {}, () => ({}));
 export const saveKeep = (files) => (files && Object.keys(files).length ? run('readwrite', (s) => s.put(files, 'keep')).catch(() => {}) : null);
 export const loadGame = () => run('readonly', (s) => s.get('game')).catch(() => null);
-// The title wants both, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
-let asked = null;
-export const ask = () => { asked = [loadGame(), loadKeep()]; };
-export const both = () => { const was = asked || [loadGame(), loadKeep()]; asked = null; return Promise.all(was); };
+// Where the sculptor works by now, or null for somebody new.
+export const loadPlace = () => run('readonly', (s) => s.get('place')).then((p) => p || null, () => null);
+// to(place) gives the new one. In one go, for the sake of two tabs. Gives what is kept now, or null.
+export const movePlace = (to) => { let now = null; return run('readwrite', (s) => { const r = s.get('place'); r.onsuccess = () => { now = to(r.result || null); s.put(now, 'place'); }; }).then(() => now, () => null); };
+// The title wants them all, and asks before anything else is begun (start.js): the browser answers one question after the other, and the sculptors have many (models/larder.js).
+let asked = null; const wanted = () => [loadGame(), loadKeep(), loadPlace()];
+// Promises which place there is to show, from 1 to 6, out of the same answers. Where nothing can be kept, it is the one that somebody new has.
+export const ask = () => Promise.all((asked = wanted())).then(([, keep, place]) => firstVenue(keep, place));
+// What they have made so far, as the same answer says it.
+export const made = () => Promise.all(asked || wanted()).then(([, keep, place]) => (tried || placeFrom(keep, place)).pieces);
+export const all = () => { const was = asked || wanted(); asked = null; return Promise.all(was); };
 export const saveGame = (game) => run('readwrite', (s) => s.put(game, 'game')).then(() => true, () => false);
 export const clearGame = () => run('readwrite', (s) => s.delete('game')).catch(() => {});

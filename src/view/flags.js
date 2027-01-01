@@ -1,4 +1,4 @@
-// The names of the rooms, on the map: paper flags on skewers, stuck in the clay, as a potter puts one by a piece to say what it is. They stand on one slab at a time (tower.js).
+// The names of the rooms, on the map: paper flags on skewers, on one slab at a time. See agents 23.02.
 import * as THREE from 'three';
 import * as shelf from '../models/shelf.js';
 import { plaque } from './plaque.js';
@@ -31,7 +31,6 @@ export class Flags {
   // The one that is pointed at is a warmer paper. Says whether that is news.
   light(spot) { const f = spot ? this.all.find((a) => a.x === spot.x && a.y === spot.y && a.name === spot.name) : null; if (f === this.lit) return false; this.lit?.paper?.material.color.set(0xffffff); this.lit = f; f?.paper?.material.color.set(LIT); return true; }
   // unit: how many pixels there are to one of the slab's own lengths. yaw, tilt: where it is looked at from. ends: how far the picture goes to each side, [from, to] along the slab. hero: where they stand, so that nothing hides them.
-  // From far off a flag is larger, so that it can be read. A flag that would hide another one, or the hero, flies the other way, or the other one does, and if that is no better it is left out until there is room.
   lay({ unit, yaw, tilt, ends, hero = null }) {
     const big = Math.max(1, Math.min(MOST, READ / (SIZE * CAP * BIG * unit))), key = [big, yaw, tilt, ...ends, hero?.x, hero?.z].map((v) => (v ?? 0).toFixed(2)).join(); if (key === this.placed) return; this.placed = key;
     const r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), u = new THREE.Vector3(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), -Math.cos(yaw) * Math.sin(tilt)), taken = new Map(), k = BIG * big;

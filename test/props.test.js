@@ -12,7 +12,7 @@ describe('the props', () => {
   });
   // What stands on something may go into it a little, as the leg of a stool does, but it never hangs in the air.
   it('stand on what they stand on', () => {
-    const lie = /^(class-(?!clock|cardigan)|table-|shop-(?!window|shelf|tools|apron|counter)|prize-(?!cup|rosette)|way-)/, box = new THREE.Box3();
+    const lie = /^(class-(?!clock|cardigan)|table-|shop-(?!window|shelf|tools|apron|counter)|prize-(?!cup|rosette)|way-|mini-(?!kiln-shelf))/, box = new THREE.Box3();
     for (const [name, o] of all) if (lie.test(name)) { box.setFromObject(o, true); expect(box.min.y, name).toBeLessThan(0.06); expect(box.min.y, name).toBeGreaterThan(-0.5); }
   });
   it('are not so finely made that they take long to draw', () => { for (const [name, o] of all) { let n = 0; o.traverse((m) => { if (m.isMesh) n += m.geometry.attributes.position.count; }); expect(n, name).toBeLessThan(60000); } });

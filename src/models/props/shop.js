@@ -40,6 +40,16 @@ export default [
     F.put(0xff9a3c, [F.box(0, 1.9, 0.45, 1.0, 1.35, 0.25, 0.2), F.ball(-0.5, 0.95, 1.2, 0.5, 0.22, 0.6), F.ball(0.45, 0.95, 1.4, 0.55, 0.2, 0.6)], { k: 0.3, d: 9, glow: [0xe03c06, 0.75], paint: (_, y) => (y < 1.15 ? 0xd2380c : y < 1.9 ? 0xf0701c : 0x8a2408) });
     for (const [x, z, side, c] of [[-0.42, 2.0, VASE.map(([h, r]) => [h * 0.9, r * 0.62]), 0x6a2814], [0.42, 2.15, JAR.map(([h, r]) => [h * 0.8, r * 0.62]), 0x7a3018]]) pot(F, x, 1.02, z, side, c, { shine: 0.2, wall: 0.13, rings: 0 });
   }),
+  // The shelf in the kiln, on which everything stands that is fired, with the wash on it that keeps the glaze from sticking, and where some of it has stuck all the same. It is on three props. The camera comes very close to it (view/ending.js). y = 0 is its top, and z = 0 its front.
+  one('kiln-shelf', (F) => {
+    const wash = (x, z) => sin(x * 7.1 + 2 * sin(z * 5.3)) + sin(z * 8.7 - 1.5 * sin(x * 6.1)); F.put(CREAM, F.worn(F.box(0, -0.045, -0.78, 1.0, 0.045, 0.78, 0.018), (x, y, z) => (y > -0.02 ? 0.004 * max(0, wash(x, z)) : 0)), { d: 40, shine: 0.1, paint: (x, y, z) => (y < -0.03 ? 0xb89a80 : (x - 0.62) ** 2 + (z + 0.33) ** 2 < 0.006 + 0.002 * sin(9 * atan2(z + 0.33, x - 0.62)) ? 0x3f8f8a : wash(x, z) > 0.9 ? 0xd9c8ae : 0xefe2cc) });
+    F.put(STONE, [[-0.8, -0.14], [0.8, -0.14], [0, -1.35]].map(([x, z]) => F.cone(x, -0.3, z, 0.1, 0.12, 0.24, 0.03)), { d: 18, shine: 0.1 });
+  }),
+  // Three cones in a wad of clay, that tell how hot it has been: each of them bends at another heat. They stand up straight until then.
+  ...['', '-bent'].map((fired) => one(`kiln-cones${fired}`, (F) => {
+    F.put(fired ? 0xc9805a : WET, F.thumbs(F.box(0, 0.035, 0, 0.27, 0.035, 0.075, 0.03), [[-0.2, 0.075, 0.05, 0.05, 0.02], [0.05, 0.08, 0.06, 0.05, 0.02], [0.22, 0.07, 0.05, 0.05, 0.02]]), { d: 60, shine: 0.15 });
+    [[-0.17, 0xf0d8d0, 1.9], [0, 0xe8e4d4, 1.15], [0.17, 0xd8dcea, 0.25]].forEach(([x, c, bends]) => { const at = [[x, 0.05, 0, 0.036]]; let a = 0.14, px = x, py = 0.05; for (let i = 0; i < 9; i++) { a += fired ? (bends * (i + 1)) / 45 * 1.6 : 0; px += 0.042 * sin(a); py += 0.042 * Math.cos(a); at.push([px, Math.max(0.085, py), 0, 0.036 - 0.0026 * (i + 1)]); } F.put(c, F.string(at, 30), { d: 70, shine: fired ? 0.6 : 0.1 }); });
+  })),
   // Its door, taken off and leaning on whatever is behind it.
   one('kiln-door', (F) => {
     const lean = (b) => F.at(b, [0, 0.05, 0.75], { x: -0.22 }), leaf = F.form((x, y, z) => { const e = y > 2 ? hypot(x, y - 2) - 1.15 : max(abs(x) - 1.15, -y), a = max(e + 0.09, 0), b = max(abs(z) - 0.09, 0); return hypot(a, b) - 0.09 + Math.min(max(e + 0.09, abs(z) - 0.09), 0); }, -1.15, 0, -0.18, 1.15, 3.15, 0.18);

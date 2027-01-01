@@ -13,10 +13,10 @@ const FRONT = [['cave dweller', -0.06, 0.24], ['ranger', 0.04, -0.2], ['knight',
 const VIEW = { x: 0, y: 7.93, z: RACK.z, yaw: 0, tilt: 0.05, far: 29, lens: Math.tan((15 * Math.PI) / 180) * 0.53 };
 // The class, with nothing on the rack but them.
 function posed() {
-  const room = classOf(), onRack = (t) => t.z >= RACK.z - 0.3 && t.z < 3.1 && Math.abs(t.x) < RACK.w / 2 && t.make !== 'rack', seat = (row, i, z) => ({ x: (i - (row.length - 1) / 2) * APART + row[i][1], z: z + row[i][2], turn: -(i - (row.length - 1) / 2) * 0.06, size: SIZE });
+  const room = classOf(), seat = (row, i, z) => ({ x: (i - (row.length - 1) / 2) * APART + row[i][1], z: z + row[i][2], turn: -(i - (row.length - 1) / 2) * 0.06, size: SIZE });
   const heroes = room.things.filter((t) => t.hero !== undefined).map((t) => { const name = ROLES[t.hero].model, f = FRONT.findIndex((h) => h[0] === name), b = BACK.findIndex((h) => h[0] === name); if (f < 0 && b < 0) throw new Error(`Nowhere for ${name}`); return f >= 0 ? { ...t, ...seat(FRONT, f, RACK.z + 0.56), y: FLOOR } : { ...t, ...seat(BACK, b, RACK.z - 0.8), y: FLOOR + STEP }; });
-  const rack = room.things.find((t) => t.make === 'rack' && t.x === 0), rest = room.things.filter((t) => (t.make === 'rack' ? t.x !== 0 : !onRack(t)) && t.name !== 'shop-apron');      // half of the hat that hangs with it would show at the edge
-  return { ...room, things: [{ ...rack, boards: [1.6, FLOOR, NAME, 13] }, ...heroes, ...Array.from({ length: Math.round(STEP / PLY) }, (_, i) => ({ make: 'board', turn: 0, size: 1, x: (i % 2) * 0.06, y: FLOOR + i * PLY, z: RACK.z - 0.94, w: 13.4, d: 0.88, walls: ['back'] })), ...rest] };
+  const rack = room.things.find((t) => t.make === 'stand');
+  return { ...room, things: [{ ...rack, boards: [1.6, FLOOR, NAME, 13] }, ...heroes, ...Array.from({ length: Math.round(STEP / PLY) }, (_, i) => ({ make: 'board', turn: 0, size: 1, x: (i % 2) * 0.06, y: FLOOR + i * PLY, z: RACK.z - 0.94, w: 13.4, d: 0.88, walls: [] }))] };
 }
 // The board with the name on it keeps the lamps off whoever is under it, so here they have more light from the front.
 class Portrait extends TitleSet { view() { return VIEW; } light() { super.light(); const { torch, set } = this.stage; set.fill.intensity = 1.75; torch.position.y = VIEW.y - 1.4; torch.position.z = RACK.z + 9; torch.distance = 30; torch.intensity = 46; } }

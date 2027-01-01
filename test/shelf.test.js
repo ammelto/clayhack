@@ -30,8 +30,8 @@ describe('the title, before the page is there', () => {
   });
   it('is made on the page if the workers fail before it is there', async () => { const page = await begun(4); workers[0].onerror(); const own = await page(); expect(own.busy()).toBe(0); for (let i = 1; i < 5; i++) expect(own.get(spec(i))).toBeTruthy(); });
   it('is all that stands in the class, each thing once, and the one that takes longest first', async () => {
-    const { RACK, TALL, classOf, lettersOf, onRack } = await import('../src/view/classroom.js'), { specOf } = await import('../src/view/specs.js'), { modelKey } = await import('../src/models/registry.js');
-    for (const rack of [RACK, TALL]) { const keys = onRack(rack).map(modelKey), all = [...classOf(rack).things.filter((t) => !t.make && !t.sign).map(specOf), ...lettersOf(rack).map((l) => l.spec)].map(modelKey); expect(new Set(keys).size).toBe(keys.length); expect([...keys].sort()).toEqual([...new Set(all)].sort()); expect(keys[0]).toBe('creature:red dragon'); expect(keys[1]).toMatch(/archeologist/); }
+    const { RACK, TALL, classOf, lettersOf, roundOf } = await import('../src/view/classroom.js'), { sculptsAt } = await import('../src/view/shed.js'), { BY } = await import('../src/view/desk.js'), { specOf } = await import('../src/view/specs.js'), { modelKey } = await import('../src/models/registry.js');
+    for (const [rack, aspect] of [[RACK, 1.6], [TALL, 0.6]]) { const keys = sculptsAt(6, aspect).map(modelKey), all = [...[...classOf(rack).things, BY, ...roundOf().things].filter((t) => !t.make && !t.sign).map(specOf), ...lettersOf(rack).map((l) => l.spec)].map(modelKey); expect(new Set(keys).size).toBe(keys.length); expect([...keys].sort()).toEqual([...new Set(all)].sort()); expect(keys[0]).toBe('creature:red dragon'); expect(keys[1]).toMatch(/archeologist/); }
   });
 });
 describe('what is kept', () => {

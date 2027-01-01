@@ -35,7 +35,7 @@ export const THEME_NAMES = Object.keys(THEMES);
 export const builtOf = ({ walls, wall, floor }) => [walls, wall, floor].map((v, i) => (i ? v.toString(16).padStart(6, '0') : v)).join('/');
 
 // `style` is the kind of wall NetHack drew: main, mines, gehennom, ludios or sokoban. `name` is the level as the status line has it.
-// hand: whose it is (`finish` in models/props/hands.js), which goes for how its floors and the `blocks` of its walls are laid (models/form/ways.js).
+// hand: whose it is (`finish` in view/sculptor.js), which goes for how its floors and the `blocks` of its walls are laid (models/form/ways.js).
 export function themeFor(style, name = '', hand = '') {
   const n = +(/\d+/.exec(name)?.[0] || 1), kind = THEMES[name] ? name : /^Home/.test(name) ? 'quest' : style !== 'main' && THEMES[style] ? style : n < 5 ? 'cellar' : n < 10 ? 'garden' : n < 15 ? 'crypt' : n < 20 ? 'warren' : 'deep', t = THEMES[kind];
   // Neighbouring levels of one theme still differ: another flag, another pattern.

@@ -5,7 +5,7 @@ import { clay } from 'claymation/kit';
 import { expect, test } from 'vitest';
 import { FINISHES, MORE, hands, madeBy, useFinish } from '../src/models/form/finish.js';
 import { build } from '../src/models/registry.js';
-import { SCULPTORS } from '../src/models/props/hands.js';
+import { HABITS } from '../src/view/sculptor.js';
 import { lighter } from '../src/view/sculpture/town.js';
 import { worked } from '../src/view/sculpture/worked.js';
 import { Slab } from '../src/view/slab.js';
@@ -14,7 +14,7 @@ import { work } from '../src/view/worked.js';
 const clays = (spec) => { const all = []; build(spec).traverse((o) => { if (o.isMesh && o.geometry.attributes.handled) all.push(o.geometry); }); return all; };
 const much = (g, where) => { const p = g.attributes.position, h = g.attributes.handled, all = []; for (let i = 0; i < p.count; i++) if (where(p.getX(i), p.getY(i), p.getZ(i))) all.push(h.getW(i)); return all; };
 
-test('every sculptor has a finish, and no two have the same', () => { const all = Object.values(SCULPTORS).map((s) => s.finish); expect(all.slice().sort()).toEqual(Object.keys(FINISHES).sort()); });
+test('every sculptor has a finish, and no two have the same', () => { const all = Object.values(HABITS).map((s) => s.finish); expect(all.slice().sort()).toEqual(Object.keys(FINISHES).sort()); });
 test('the body of a gnome is worked all over, and its face is left simple', () => {
   const o = build({ kind: 'creature', name: 'gnome', letter: 'G', color: 3 }), eyes = []; o.traverse((e) => { if (e.userData.pupil) eyes.push(e.position); }); const [a, b] = eyes, m = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], g = clays({ kind: 'creature', name: 'gnome', letter: 'G', color: 3 });
   const face = g.flatMap((q) => much(q, (x, y, z) => Math.hypot(x - m[0], y - m[1], z - m[2]) < 0.09)), body = g.flatMap((q) => much(q, (x, y) => y < m[1] - 0.25)); expect(face.length).toBeGreaterThan(20); expect(Math.max(...face)).toBeLessThan(0.05); expect(Math.max(...body)).toBeGreaterThan(0.9);
@@ -36,7 +36,7 @@ test('a new game has the hands of its hero before anything of it is seen, though
   expect(at('terrain.dressUp()')).toBeGreaterThan(at('atlas = new Atlas(')); expect(at('terrain.dressUp()')).toBeGreaterThan(at('playing = options')); expect(at('terrain.dressUp()')).toBeLessThan(at("show('loading')"));
 });
 test('a hero on the shelf of the title has the surface of its own sculptor, and leaves everything else as it was', () => {
-  const at = (name) => Object.keys(FINISHES).indexOf(name) + 1, heroes = Object.entries(SCULPTORS).map(([name, { finish }]) => [madeBy(build({ kind: 'creature', name, letter: '@', color: 7, level: 1 }), finish), finish]); useFinish('coiled');
+  const at = (name) => Object.keys(FINISHES).indexOf(name) + 1, heroes = Object.entries(HABITS).map(([name, { finish }]) => [madeBy(build({ kind: 'creature', name, letter: '@', color: 7, level: 1 }), finish), finish]); useFinish('coiled');
   for (const [o, finish] of heroes) { let marked = 0; o.traverse((m) => { if (!m.isMesh || !m.geometry.attributes.handled) return; marked++; m.onBeforeRender(); expect(hands.uHand.value, finish).toBe(at(finish)); expect(hands.uHandSoft.value).toBeCloseTo(FINISHES[finish].soft * MORE); expect(hands.uHandSoft.value).toBeLessThan(0.8); m.onAfterRender(); expect(hands.uHand.value).toBe(at('coiled')); expect(hands.uHandSoft.value).toBe(FINISHES.coiled.soft); }); expect(marked, finish).toBeGreaterThan(0); }
   useFinish(undefined);
 }, 60000);

@@ -1,4 +1,4 @@
-// The hand of the sculptor. All thirteen make the same shapes, and each leaves their own surface on them (`finish` in models/props/hands.js): that is all they differ in, so it is only
+// The hand of the sculptor. The shapes are the same for all thirteen heroes, and each miniature has a surface of its own (`finish` in view/sculptor.js): that is all they differ in, so it is only
 // drawn, and a model is sculpted once for all of them.
 //
 // No mark is strewn about. Each is laid over the last, row by row round the form, as somebody works their way along a figure, and turned to run the way the form runs below it.

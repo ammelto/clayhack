@@ -22,7 +22,7 @@ const middle = (b) => [(b.left + b.right) / 2, (b.top + b.bottom) / 2], TURNS = 
 
 describe('the arrows round the hero', () => {
   for (const page of PAGES) for (const close of [1, 0.5, 0]) it(`are all to be seen at ${page[0]} by ${page[1]}, ${['as a rule', 'on the way', 'from right behind the hero'][close * 2]}, however the camera is turned`, () => {
-    for (const slope of [0.44, 0.698, 0.95, 1.42]) for (const angle of TURNS) {
+    for (const slope of [0.33, 0.44, 0.698, 0.95, 1.42]) for (const angle of TURNS) {
       const { boxes } = scene(page, { close, slope, angle }), where = `slope ${slope}, angle ${angle.toFixed(2)}`; expect(boxes).toHaveLength(8);
       for (const b of boxes) { const which = `${where}, way ${b.way}`; expect(b.left, which).toBeGreaterThanOrEqual(0); expect(b.top, which).toBeGreaterThanOrEqual(0); expect(b.right, which).toBeLessThanOrEqual(page[0]); expect(b.bottom, which).toBeLessThanOrEqual(page[1]); for (const c of page[2]) expect(meet(b, c), `${which} is under something`).toBe(false); expect(b.right - b.left, `${which} is wide enough`).toBeGreaterThan(close ? 24 : 12); }
       for (const a of boxes) for (const b of boxes) if (a.way < b.way) expect(meet(a, b, 2), `${where}: ${a.way} and ${b.way}`).toBe(false);
