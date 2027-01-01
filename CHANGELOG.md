@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.43 (2027-01-01)
+
+- **Open-menus:** The quiver on the Fire button is the same one as on your belt, and shows a gold star when nothing is readied.
+
 ## 1.10.42 (2027-01-01)
 
 - **Open-menus:** The Fire button is a quiver that shows what you have readied and how much of it is left.
