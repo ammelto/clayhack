@@ -116,7 +116,7 @@ function beltRoom() {
   if (innerHeight <= 500) return booked || r.left != null ? { left: 14, top: 60, bottom: low, width: half - 70, slides: true, fades: true } : { left: half + 56, top: r.top, bottom: r.bottom, width: half - 56, slides: true };
   if (booked || r.left != null) return { left: 14, top: 176, bottom: low, width: half - 84 }; return { ...r, width: half - r.right - 70 };
 }
-{ const round = new ResizeObserver(() => { book.settle(); panel.settle(); bag.settle(); spread.settle(); }); for (const id of ['tools', 'kit', 'corner', 'pack', 'hud', 'spells']) round.observe($(id)); }
+{ const round = new ResizeObserver(() => { if (document.body.dataset.asks) return; book.settle(); panel.settle(); bag.settle(); spread.settle(); }); for (const id of ['tools', 'kit', 'corner', 'pack', 'hud', 'spells']) round.observe($(id)); }      // a question has the bench out of sight for a moment, and that makes no room
 const dialogs = new Dialogs($('dialog'), (a) => session?.answer(loot.chosen(settle(a, extras))), bag, map, book, panel); dialogs.picture = picture; const reading = dialogs.reading = new Reading($('game'), { tile: () => { const h = director.state.hero; return h && terrain?.tile(h.x, h.y); } }); let turning = false; dialogs.pouch = pouch; dialogs.counter = new CounterPanel({ gold: () => +director.state.status.gold || 0 });
 // A right-click on a thing while a container is open. What the hero has gets NetHack's own list, which takes a trip to the inventory.
 function aboutThing(item, side, near) {

@@ -5,12 +5,12 @@ import { Carry } from './carry.js';
 import { arrows } from './focus.js';
 import { paint } from './paint.js';
 import { asksWay } from './controls/schemes.js';
-import { bookShape, colsFor, rowsFor, trouble } from '../game/spells.js';
+import { bookShape, clearOf, colsFor, rowsFor, trouble } from '../game/spells.js';
 import { BookView } from '../view/spellbook.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const place = (e, r) => { for (const k of ['left', 'top', 'width', 'height']) e.style[k] = `${r[k]}px`; return e; };
-const cased = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 272, SMALL = 700;
+const cased = (s) => s[0].toUpperCase() + s.slice(1), WIDE = 272, SMALL = 700, HALF = 30;      // HALF: how far the hero reaches to the side, in pixels
 
 export class SpellBook {
   // dock is where it goes; spells is what is in it (game/spells.js); power() is how much the hero has; cast(name) casts one while NetHack waits for a
@@ -39,8 +39,9 @@ export class SpellBook {
 
   draw(fresh = false) {
     const list = this.spells.list, p = this.power(), v = this.view, cols = colsFor(list.length), rows = rowsFor(list.length, cols), s = bookShape(cols, rows), room = this.room(), { top, bottom, left, right = 0 } = room, small = innerWidth <= SMALL;
-    const unit = Math.min((small ? Math.min(206, innerWidth - right - 8) : WIDE) / s.width, Math.max(150, innerHeight - top - bottom) / s.height); this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
-    if (cols !== v.cols || rows !== v.rows || unit !== v.unit) v.fit(cols, rows, unit); const d = this.dock.style; d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, unit * 0.24)))}px`); d.width = `${s.width * unit}px`; d.height = `${s.height * unit}px`; if (!this.carry.place(s.width * unit, s.height * unit)) { d.top = 'auto'; d.left = left == null ? 'auto' : `${left}px`; d.right = left == null ? `${right}px` : 'auto'; d.bottom = `${bottom}px`; }
+    const wide = small ? Math.min(206, innerWidth - right - 8) : WIDE, mid = small && innerWidth - right - wide < innerWidth / 2 + HALF ? clearOf((wide / s.width) * s.height, { tall: innerHeight, top, bottom }) : { high: innerHeight - top - bottom, bottom };      // mid: the hero is in the way
+    const unit = Math.min(wide / s.width, Math.max(150, mid.high) / s.height); this.drawn = this.sign(); this.spot = JSON.stringify([innerWidth, innerHeight, room]);
+    if (cols !== v.cols || rows !== v.rows || unit !== v.unit) v.fit(cols, rows, unit); const d = this.dock.style; d.setProperty('--letter', `${Math.round(Math.max(9, Math.min(12, unit * 0.24)))}px`); d.width = `${s.width * unit}px`; d.height = `${s.height * unit}px`; if (!this.carry.place(s.width * unit, s.height * unit)) { d.top = mid.top == null ? 'auto' : `${mid.top}px`; d.left = left == null ? 'auto' : `${left}px`; d.right = left == null ? `${right}px` : 'auto'; d.bottom = mid.top == null ? `${bottom}px` : 'auto'; }
     v.show(list.map((x) => ({ name: x.name, school: x.school, dull: !!trouble(x, p) })), fresh);
     const was = this.ui.contains(document.activeElement) && document.activeElement.dataset.spell; this.buttons = new Map(); this.ui.replaceChildren(); const cloth = el('div', 'page'); this.ui.append(cloth);
     list.forEach((x, i) => {
