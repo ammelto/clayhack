@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.113 (2027-01-01)
+
+- The first release with a number. Everything below is in it, build by build.
+
 ## 1.13.108 (2027-01-01)
 
 - **Shed:** The heroes on the title lie in a flat box with a cell for each, and a game begins with the tweezers taking yours out and setting them down on the first level. All figures, slabs and dioramas are twice as big.
