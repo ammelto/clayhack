@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.85 (2027-01-01)
+
+- **Shed:** The dungeon is now a miniature on a real workbench: tweezers carry the hero, a small kiln fires them, and every finished game is kept on a shelf as a small diorama.
+- **Shed:** The tutorial switches itself off once you have played it through.
+- **Debug:** Debug builds have a debug mode: /debug on the tablet. It is in no other build.
+
 ## 1.10.44 (2027-01-01)
 
 - **Questions:** Every time the title loads, another of twelve creatures is made from the lump of clay, and it is always finished before the lights come up.

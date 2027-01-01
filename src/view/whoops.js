@@ -1,7 +1,4 @@
-// Where the finished pieces go: the whoops shelf, which is furniture of the workshop like any other and has whole dioramas on it, and for those who got out alive a table of their own. What is on it is the piece itself, as it came out of the kiln (keepsake.js), and as big as it was there.
-// It is in every room the sculptor works in: on the title (shed.js, classroom.js), round the table and the tower (shop.js, shack.js) and where the newest piece stands (plinth.js). Sizes are those of the workshop. No three.js here, as this is needed before anything else is there.
-//
-// A piece has an id and a size [w, h, d] once there is one of it to put up (storage.js). Those from before that were never kept, and nobody misses them.
+// The whoops shelf, and the table for whoever got out alive. See agents 41.02. Sizes are those of the workshop. No three.js here, as the title needs this first (start.js).
 export const LOST = 6, WON = 2;      // how many are out, at most: the newest
 export const SHELF = { w: 6.2, d: 2.4, high: 8.7, boards: [1.2, 2.9, 4.15, 5.45, 6.8] }, TABLE = { w: 7.2, d: 3.95 };      // the shelf, and what the best ones are on
 const FILLED = [3, 2, 1, 4, 0], GAP = 0.18, AIR = 0.12;      // FILLED: which board is filled first: the one at the height of the eyes. GAP: how far it is from one piece to the next, and AIR how much room there has to be over one

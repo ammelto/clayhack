@@ -28,7 +28,7 @@ const view = new BenchView(); let open = false, drawn = '', pointed = null, doin
 const ready = () => document.body.dataset.screen === 'play' && game.session?.ask?.kind === 'command' && !game.dialogs.open;
 // What can be done on the hero's own square, if anything can.
 const now = () => { const [a] = game.state.cursor ? quick(game.state) : []; return a && a.key !== 's' ? a : null; };
-// Everything the card used to say is said by what it belongs to.
+// What each thing on the bench says when it is pointed at.
 const LINES = {
   health: (s) => [`Health ${s.hp} of ${s.hpmax}`, s.hd ? `Hit dice ${s.hd}` : `Level ${s.level}`, `Armour ${s.ac}`, `Gold ${s.gold}`, s.time && `Turn ${s.time}`], power: (s) => [`Power ${s.power} of ${s.powermax}`, ...[['St', 'str'], ['Dx', 'dex'], ['Co', 'con'], ['In', 'int'], ['Wi', 'wis'], ['Ch', 'cha']].map(([k, f]) => s[f] && `${k} ${s[f]}`)], 
   fire: () => ['Fire', readied() && plain(readied().text)], map: () => [`Map of ${(game.state.place || 'this place').replace('Dlvl:', 'level ')}`] };
@@ -158,7 +158,7 @@ window.visualViewport?.addEventListener('resize', () => { if (up()) settle(); })
 // How big it is, in the settings.
 
 // main.js asks here before it shows a question.
-window.clayBench = { asked, view, words, questions }; game.dialogs.tablet = questions;
+window.clayBench = { asked, view, words, questions, own: OWN }; game.dialogs.tablet = questions;
 for (const name of ['bench-health', 'bench-power']) shelf.get({ kind: 'prop', name, cols: STAGES }); for (const name of Object.values(OPEN)) shelf.get({ kind: 'prop', name, ...(name === OPEN.fire && { rows: 2 }) });
 const again = () => { draw(); settle(); dispatchEvent(new Event('resize')); }; let was = `${innerWidth}x${innerHeight}${touch.matches}`; settings.onChange((k) => { if (k === 'bar') again(); });
 addEventListener('resize', () => { const s = `${innerWidth}x${innerHeight}${touch.matches}`; if (s !== was) { was = s; draw(); settle(); } });
