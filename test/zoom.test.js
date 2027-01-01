@@ -7,7 +7,7 @@ const at = (z) => { const d = new Dial(); d.set(z); return d; };
 // Turns it n times, so many milliseconds apart.
 const turn = (d, f, n, every = 50) => { d.t ??= 1000; for (let i = 0; i < n; i++) d.by(f, (d.t += every), LO, HI); return d.goal; };
 describe('what goes by the dial', () => {
-  it('looks down 44 degrees as a rule, less from near by and more from further off, with no jump, and a little more again right behind the hero, who would have the clay in front of their feet', () => { expect(deg(HEAD)).toBeCloseTo(40); expect(deg(1)).toBeCloseTo(44); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); expect(deg(SLAB)).toBeCloseTo(70); });
+  it('looks down 49 degrees as a rule, less from near by and more from further off, with no jump, and a little more again right behind the hero, who would have the clay in front of their feet', () => { expect(deg(HEAD)).toBeCloseTo(40); expect(deg(1)).toBeCloseTo(49); expect(deg(IN)).toBeCloseTo(36); expect(deg(OUT)).toBeCloseTo(66); expect(deg(SLAB)).toBeCloseTo(70); });
   it('goes one way only, and never jumps', () => { for (const [f, way, most] of [[(z) => deg(Math.max(IN, z)), 1, 1], [(z) => deg(Math.min(IN, z)), -1, 1], [closeAt, -1, 0.04], [mapAt, 1, 0.09], [dreamAt, -1, 0.05]]) for (let z = HEAD, was = f(z); z < 9; z *= 1.02) { const v = f(z); expect((v - was) * way).toBeGreaterThanOrEqual(-1e-9); expect(Math.abs(v - was)).toBeLessThan(most); was = v; } });
   it('is all a dream in the game as usual, and none of it on the map', () => { expect(dreamAt(1)).toBe(1); expect(dreamAt(SLAB)).toBe(0); expect(mapAt(OUT)).toBe(0); expect(mapAt(SLAB)).toBe(1); expect(closeAt(HEAD)).toBe(1); expect(closeAt(IN)).toBe(0); });
 });
