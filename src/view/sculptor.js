@@ -9,4 +9,3 @@ export const HABITS = {
 };
 export const toolOf = (by = who()) => HABITS[by]?.tool;
 export const finishOf = (by = who()) => HABITS[by]?.finish;
-export const handOf = (name, by = who()) => ({ kind: 'prop', name, ...(by && { by }) });
