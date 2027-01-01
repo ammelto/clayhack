@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.44 (2027-01-01)
+
+- **Questions:** Every time the title loads, another of twelve creatures is made from the lump of clay, and it is always finished before the lights come up.
+
 ## 1.10.43 (2027-01-01)
 
 - **Open-menus:** The quiver on the Fire button is the same one as on your belt, and shows a gold star when nothing is readied.
