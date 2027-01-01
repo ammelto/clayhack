@@ -75,7 +75,7 @@ const inView = (j, [w, h]) => {      // for a place: whether something that is s
 // Every pose of the way from one level to another, with what is in the picture, and where the two tools are.
 function film(p, from, to, first, [w, h] = [1440, 900], left = { x: 12, y: 8 }, spot = 10) {
   const v = new TowerView({ picture: false }), was = { level: from, ...left, kind: 'down' }; Object.assign(v, { w, h, cx: w / 2, cy: h / 2 }); v.stand(who, spot, 6, 'floor'); let over = 0; expect(v.travel(p, atlas, { from, to, was, first }, { done: () => { over++; } })).toBe(true);
-  const j = v.journey, poses = [], tool = (o, seen, far) => (o.g.visible ? { at: o.g.position.clone(), end: o.end, seen: seen(o.end, 0.3), line: far.map((q) => new THREE.Vector3(...q).multiplyScalar(REAL).add(o.g.position)) } : null);
+  const j = v.journey, poses = [], tool = (o, seen, far) => (o.g.visible ? { at: o.g.position.clone(), end: o.end, seen: seen(o.end, 0.3), line: far.map((q) => new THREE.Vector3(...q).applyMatrix4(o.g.matrix)) } : null);
   for (let t = 0; !over && t < 9; t += 1 / 12) { while (v.stock(j.fine)); j.pose = -1; j.t = t; j.frame(t); const seen = inView(j, [w, h]); poses.push({ t, a: boxOf(j.a), b: j.b.g.visible ? boxOf(j.b) : null, home: !j.a.g.visible, others: [...v.slabs.values()].filter((s) => s !== j.a && s !== j.b && s.g.visible).map((s) => boxOf(s)), hero: v.hero.position.clone(), wide: v.hero.scale.x, far: j.o * (1 - j.i), peel: tool(j.peel, seen, [NECK.at(-1)]), tweezers: tool(j.tweezers, seen, [JOINT]) }); j.t = t; if (t >= j.end) j.finish(); }
   return { v, j, poses, over };
 }
