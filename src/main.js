@@ -73,6 +73,7 @@ import { furnish } from './view/shop.js';
 import { Stage } from './view/stage.js';
 import { Terrain } from './view/terrain.js';
 import { hired } from './view/sculptor.js';
+import { sculptsAt } from './view/shed.js';
 import { TitleSet } from './view/title.js';
 
 const held = graphics('Play anyway'); if (held) await held;      // only when there is something to say, as ui/bench comes after this and counts on it
@@ -245,6 +246,8 @@ async function movesOn(m) {
   let game; try { game = gameOf({ m, atlas }); } catch (e) { console.warn('What this game did could not be told:', e); return null; } const was = place, on = (kept) => grown(kept || was, game);
   return venue.tried ? on(null) : (await storage.movePlace(on)) || on(null);
 }
+// Have what is new there sculpted while the finished piece is looked at, so that nobody waits for it afterwards.
+const ahead = () => { if (next) for (const spec of sculptsAt(venue.venueOf(next.step), innerWidth / innerHeight, next.pieces)) shelf.get(spec); };
 const arrive = (kept = null) => { place = (!venue.tried && kept) || next || place || venue.tried || venue.placeFrom(keep, kept); next = null; venue.settle(place); };      // kept: as the browser has it, where another tab may have been at it too
 // The end: a hand takes the hero out of the dungeon, and what they were made of shows in the kiln. Then all of the dungeon is put together (view/ending.js).
 async function farewell(m) {
@@ -252,7 +255,7 @@ async function farewell(m) {
   const spec = hero(), it = actors.all.get(HERO), at = it?.to.clone() || new Vector2(stage.goal.x, stage.goal.z), scores = readScores((m.keep || keep)['/record']); const limp = !!actors.death?.body; let me = actors.model(); me ||= spec && (await shelf.want({ kind: 'creature', name: spec.name, letter: spec.letter, color: spec.color, level: spec.level, kin: spec.kin })).clone();
   if (!limp) await new Promise((ok) => setTimeout(ok, 650)); if (session) return;      // long enough to see what did it, with the moment that the ending needs to lay everything out. Whoever lies there has been seen for long enough
   actors.finish(); const state = director.state, here = state.hero && state.cell(state.hero.x, state.hero.y)?.terrain, who = hero() && { ...hero(), kind: here ? kindOf(here.sym) : 'floor' }; atlas.note(state); ended = { m, who, atlas, place: place?.step }; inWords(earned({ ...ended, scores }).treasures); const gone = actors.lift(HERO); const stood = { x: 0, y: 0, z: 0, turn: 0 }; if (gone) { const p = gone.group.position; Object.assign(stood, { x: p.x - at.x, y: terrain.height(at.x, at.y), z: p.z - at.y, turn: gone.yaw }); } stage.mood([]); $('overScreen').dataset.acting = true; show('over'); $('overScreen').focus({ preventScroll: true });
-  finale.play({ ...ended, scores }, { hero: me, limp, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
+  finale.play({ ...ended, scores }, { hero: me, limp, at: { x: at.x, z: at.y }, stood, sound: sound.play, clear: emptied, done: () => { delete $('overScreen').dataset.acting; moved?.then(ahead); }, failed: (e) => fail('The clay dungeon could not be put together.', e) });
 }
 const emptied = () => { stage?.dreaming(true); actors.play([[{ do: 'reset' }]]); terrain.enter('main', ''); stage.mood([]); };
 
