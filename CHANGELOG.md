@@ -2,7 +2,7 @@
 
 ## 1.8.25 (2026-12-31)
 
-- **Open-menus:** The bag is worked out of the clay of the bench and pressed back into it, and the sack on the bench is pulled open and drawn shut.
+- **Open-menus:** The sack on the bench is pulled open and drawn shut in the clay.
 
 ## 1.8.23 (2026-12-31)
 
@@ -43,7 +43,6 @@
 
 ## 1.7.12 (2026-12-31)
 
-- **Title-load:** The title is there from the first moment, with everyone on it, instead of filling up figure by figure. On a phone it comes up all at once.
 
 ## 1.6.11 (2026-12-31)
 
@@ -66,7 +65,6 @@
 - **Death:** Every game begins with the short tutorial. A portal beside the start skips it, and a lever in Settings turns it off.
 - **Shadows:** Two students are at work on the slab whenever the map is open. You see only their shadows, which move as real people did, from motion capture recorded at Carnegie Mellon.
 - **Shadows:** The map's camera never shows the places where they sit, and it goes to the Slab Rack and back over the table in one smooth move.
-- **Performance:** The title is there sooner, and at once for whoever comes back.
 - **Performance:** The stairs, the death scene and the start of a game run more smoothly.
 - **Performance:** Models have fewer points where nobody can tell the difference, and fewer still from far away.
 - **Performance:** The fire in the kiln keeps burning while the sculpture is made ready.
