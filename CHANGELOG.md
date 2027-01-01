@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.97 (2027-01-01)
+
+- **Open-menus:** The tutorial plays in your first game only and then switches itself off; Settings brings it back. That first game now begins right in the tutorial, instead of showing another level behind the opening note.
+
 ## 1.13.96 (2027-01-01)
 
 - **Questions:** On a phone, tapping beside the message tablet to put it away no longer makes the hero walk.
