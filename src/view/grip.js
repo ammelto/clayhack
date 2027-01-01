@@ -70,12 +70,12 @@ export function pressed(L, hold, gx, gz, x, z, h) {
 }
 
 // ---- A body in that state.
-let busy = 0, making = 0; const LAND = { small: 12, big: 10, heap: 30 };      // LAND: how many pieces of what stands on the land are formed at once, besides: a building comes before what lies by the way
+let busy = 0, making = 0; const MENU = 'menu', LAND = { small: 12, big: 10, heap: 30 };      // LAND: how many pieces of what stands on the land are formed at once, besides: a building comes before what lies by the way
 const V = new THREE.Vector3(), HELD = /^(weapon|shield|off)$/;
 export class Grip {
   // root: the body. frame: how it stands in the space it is formed in, if that is not its own, for one that lies there. seed: from which side it is held first. colour: what the lump is coloured, if not as the body
-  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. ground: the colour of the clay it becomes a part of, or comes out of. land: 'big', 'small' or 'heap', for a piece of a building or of what lies by the way (crew.js). Null if there are too many already.
-  static on(root, o) { const land = o?.land; if (land ? making >= LAND[land] : busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; g.land = land; if (land) making++; else busy++; return g; }
+  // is, and other: what is marbled through it. magic: it glows. size: how big the body is shown. ground: the colour of the clay it becomes a part of, or comes out of. land: 'big', 'small' or 'heap', for a piece of a building or of what lies by the way (crew.js), or 'menu', for what is on the bench and not in the dungeon (work.js): that takes nobody's place. Null if there are too many already.
+  static on(root, o) { const land = o?.land; if (land === MENU) { const g = new Grip(root, o); g.land = MENU; return g.parts.length ? g : null; } if (land ? making >= LAND[land] : busy >= MOST) return null; const g = new Grip(root, o); if (!g.parts.length) return null; g.land = land; if (land) making++; else busy++; return g; }
   constructor(root, { frame = null, seed = 0, colour = null, other = null, magic = false, size = 1, ground = null } = {}) {
     this.root = root; this.seed = seed; this.size = size; this.held = []; const own = new THREE.Color(colorOf(root)), a = colour === null ? own : new THREE.Color(colour), b = other === null ? a.clone().offsetHSL(0, 0, 0.05) : new THREE.Color(other); this.box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     const list = clayOf(root), clays = new Map(); this.eyes = list.eyes.map(({ o }) => ({ o, was: o.visible })); root.traverse((o) => { if (o !== root && HELD.test(o.name)) this.held.push({ o, was: o.visible }); });
@@ -87,9 +87,9 @@ export class Grip {
     });
     this.clays = [...clays].map(([was, own_]) => ({ own: own_, glow: was.emissive.clone(), much: was.emissiveIntensity })); this.b = b; const L = this.lump = lumpOf(this.box, FINGER / size); if (this.parts.length) { this.goals = this.parts.map(({ P, n }) => { const Q = new Float32Array(n * 3), q = [0, 0, 0]; for (let i = 0; i < n; i++) { inLump(L, P[i * 3], P[i * 3 + 1], P[i * 3 + 2], q); Q.set(q, i * 3); } return Q; }); }
   }
-  // Puts it in one state, as above. t: how long it has been running.
-  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0, wilt = 0, side = 0 }, t = 0) {
-    const L = this.lump, gx = cos(this.seed + turn), gz = sin(this.seed + turn), dull = unit(raw * 1.6), clear = raw < 0.45;
+  // Puts it in one state, as above. t: how long it has been running. dull: how much of its colours has gone into the lump, if not as much as of its shape.
+  pose({ raw, tall, wide = 1 / sqrt(max(0.3, tall)), hold, turn, twist, run, up, lit, into = 0, wilt = 0, side = 0, dull = unit(raw * 1.6) }, t = 0) {
+    const L = this.lump, gx = cos(this.seed + turn), gz = sin(this.seed + turn), clear = raw < 0.45;
     this.parts.forEach(({ g, P, C, A, B, K, n, back }, j) => {
       const Q = this.goals[j], to = g.attributes.position.array, tint = C && g.attributes.color.array, e = back.elements;
       for (let i = 0; i < n * 3; i += 3) {
@@ -108,5 +108,5 @@ export class Grip {
   meets(other) { const heft = (g) => Math.cbrt(g.lump.r * g.lump.r * g.lump.high) * g.size, a = heft(this), b = heft(other), mid = sqrt(a * b); this.swell(mid / a); other.swell(mid / b); }
   swell(k) { const { x, y0, z } = this.lump; for (const Q of this.goals) for (let i = 0; i < Q.length; i += 3) { Q[i] = x + (Q[i] - x) * k; Q[i + 1] = y0 + (Q[i + 1] - y0) * k; Q[i + 2] = z + (Q[i + 2] - z) * k; } }
   // It is over: the body has its own clay again, and nobody can tell.
-  end() { if (this.over) return; this.over = true; if (this.land) making--; else busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
+  end() { if (this.over) return; this.over = true; if (this.land === MENU); else if (this.land) making--; else busy--; for (const { o, from, g, was } of this.parts) { if (o.geometry === g) o.geometry = from; o.material = was; g.index = null; g.dispose(); } for (const { own } of this.clays) own.dispose(); for (const { o, was } of [...this.eyes, ...this.held]) o.visible = was; }
 }
