@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { clay, claySet } from 'claymation/kit';
 import { closing } from '../../game/clock.js';
-import { CLASS, venueOf } from '../../game/venue.js';
+import { isShed, venueOf } from '../../game/venue.js';
 import { about } from '../../game/closing.js';
 import { nameOf } from '../../game/tower.js';
 import { RAWS, setClock } from '../../models/props/classroom.js';
@@ -46,13 +46,13 @@ export class View {
   // ---- open and shut ----
   // m, atlas, who, scores: a finished game, as Trophy wants it. It resolves once all of it is there, if only coarsely. unseen: it is only made ready, while the stage shows something else, until appear() is called.
   open(game, unseen = false) {
-    this.close(); const st = this.stage, step = venueOf(game.place), hour = daylight(this.clock(game)), day = (this.day = step < CLASS ? shedlight(hour) : hour), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
+    this.close(); const st = this.stage, step = venueOf(game.place), hour = daylight(this.clock(game)), day = (this.day = isShed(step) ? shedlight(hour) : hour), scene = (this.scene = new THREE.Scene()), camera = (this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400)); scene.background = new THREE.Color(day.dark); scene.add(camera);
     const set = (this.set = claySet(scene, { light: [day.sun, day.bright, day.from, day.sky, day.ground, day.soft, day.edge, day.rim, BRIGHT], size: 9, shadowSize: 10 })); set.backdrop.visible = false; set.key.shadow.normalBias = 0.035; this.beam = set.key.position.clone().normalize(); this.away = false; this.power = { key: set.key.intensity };
     Object.assign(this, { on: true, over: false, index: 0, stops: [], key: null, tablet: null, leaf: 0, aside: 0, asideGoal: 0, shift: [0, 0], held: false, path: null, turned: false, strayed: false, landed: -Infinity, wheeled: -Infinity, lens: { focus: 0.5, band: 0.6, blur: 0, vignette: day.shade }, exposure: BRIGHT, light: 1 });
     // What is on the shelf already changes it while it is still being made, before there are any lamps.
     this.trophy = new Trophy({ ...game, changed: () => { st.dirty = true; if (this.trio) this.trio.stale = true; } }); scene.add(this.trophy.root); const { box, plan } = this.trophy; this.whole = box; this.at = { x: 0, y: 0, z: 0, tilt: 0.5, turn: 0.2, far: 60 }; this.room = new THREE.Box3(new THREE.Vector3(-plan.wide, 0, plan.back), new THREE.Vector3(plan.wide, plan.tall, plan.front));
     // It stands where it was made, in the clay class or the shed before that, on all the tables there are, and the room is made to fit it (plinth.js).
-    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z, step); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + PLY) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
+    const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), { k, room } = plinthOf(size.x, size.z, step, plan.big); this.reach = Math.hypot(size.x, size.z) / 2; this.k = k; const place = (this.class = new Room(() => { st.dirty = true; })); place.stand(c.x, box.min.y + 0.1 - (BENCH + PLY) * k, c.z, k); place.raise(paned(room, day.pane), (o, t) => this.placed(o, t)); scene.add(place.g); this.trio = new Lamps(scene, set.key, this.whole, day.show); scene.fog = new THREE.Fog(day.dark, 100, 200);
     if (!unseen) this.appear(); this.pace = 3;
     return this.trophy.start().then((t) => { if (this.trophy !== t || !this.on) return null; t.lamps(day.lamps); this.stopsOf(); return t; });
   }

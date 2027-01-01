@@ -9,8 +9,6 @@ import { BED, isTiled, lay } from './tiles.js';
 import { BOTTOM, EDGE, TOP, courseOf, cutOf, heightFrom, lowAt } from './dig.js';
 
 export const SQUARE = 0.1;
-// How much smaller a figure is that stands on a slab, on the map as in the finished sculpture, when its model is so wide, high and deep: at most two squares high.
-export const figureOf = (x, y, z) => Math.min(0.2 / y, 0.17 / Math.max(x, z));
 export const COLOR = { door: 0xb4733a, doorway: 0xb4733a, water: 0x4f97d6, lava: 0xf0702a, ice: 0xbfe6ee, tree: 0x5c9c4c, bars: 0xb8bccb, bridge: 0xb4733a, air: 0x9cc6ee, cloud: 0xeef2fa, trap: 0xc8503c };
 const CREAM = new THREE.Color(0xf3dfc0), DUSK = new THREE.Color(0x8a78c0), PALE = new THREE.Color(0xfff3dc), GOLD = { wall: new THREE.Color(0xffe68a), floor: new THREE.Color(0xffce3a) }, WARM = new THREE.Color(0xffd9a0), BLOCK = 0.72, DUCKED = 0.27, WET = -0.13;
 // The clay of a slab: its skin, where it has been cut, and its edges. Big or small, it is the same.

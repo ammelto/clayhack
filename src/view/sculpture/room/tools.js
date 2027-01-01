@@ -28,7 +28,11 @@ export class Bench {
   }
   // The same, cast all in one clay. Or, with a wash, in its own colours: a statue, with that clay showing through them.
   cast(name, m, x, y, z, high, turn = 0) { return this.set(name, m, null, x, y, z, high, turn); }
-  statue(name, wash, x, y, z, high, turn = 0) { return this.set(name, this.plain(0xffffff, { vertexColors: true }), wash, x, y, z, high, turn); }
+  // Statues are not made to be just so high, as they have to be as big next to each other as the creatures were: big is how big the model itself is.
+  statue(name, wash, x, y, z, big, turn = 0) { const o = this.set(name, this.plain(0xffffff, { vertexColors: true }), wash, x, y, z, 1, turn); o.scale.setScalar(big); return o; }
+  // How big a model may be at the most where there is room for something so high.
+  room(name, high) { const [x, y, z] = this.sizeOf(name); return Math.min(high / Math.max(0.01, y), (high * 1.35) / Math.max(0.01, x, z)); }
+  sizeOf(name) { this.sizes ||= new Map(); if (!this.sizes.has(name)) { const o = this.models[name].clone(); o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); this.sizes.set(name, new T.Box3().setFromObject(o).getSize(new T.Vector3()).toArray()); } return this.sizes.get(name); }
   set(name, m, wash, x, y, z, high, turn) {
     let c = this.casts.get(name); if (!c) { const o = this.models[name].clone(); o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrixWorld(true); const list = []; o.traverse((q) => { if (q.isMesh && q.visible) list.push(q); }); const geo = wash === null ? joined(list, false) : painted(list, wash); geo.computeBoundingBox(); const b = geo.boundingBox; geo.translate(0, -b.min.y, 0); this.own.add(geo); c = { geo, high: b.max.y - b.min.y, wide: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) }; this.casts.set(name, c); }
     const o = this.add(c.geo, m, x, y, z); o.scale.setScalar(Math.min(high / Math.max(0.01, c.high), (high * 1.35) / Math.max(0.01, c.wide))); o.rotation.y = turn; return o;

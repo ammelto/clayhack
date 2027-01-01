@@ -12,7 +12,7 @@ import { HAND } from './table.js';
 import { SIZE } from './tablet.js';
 
 const POSES = 12, ABOVE = 4, LENS = 30, CLEAR = 2.85, LIFTED = 0.03, THIN = BLADE.thick * REAL, SAG = 0.03;      // ABOVE: how many storeys over the two levels are worth making. CLEAR: how far in front of its place a slab is clear of the rack. LIFTED: how far it is lifted off its bars. THIN: how much higher it is on the table with the blade under it. SAG: how far its ends hang down on the peel
-const WIDE = 0.6, FILLS = 0.93, LIFE = 1 / 3, SOON = 3, HOVER = { x: [1.2, 3.2], y: 1.9, z: 1.75 }, BACK = 3.6;      // how far down the camera looks from further off. FILLS: how much of the picture they take up. LIFE: what makes the hero, and whatever stands on a slab, as big as they are in the game, all the way: on the rack they are bigger, to be seen, but here the slabs are the levels themselves, and nobody grows. SOON: for how many poses before and after it is needed the camera looks further up. HOVER: where the hero is held meanwhile, from the middle of the table's slab: over what goes by below, and beside the handle of the peel. BACK: how far the peel is drawn back to be clear of a slab
+const WIDE = 0.6, FILLS = 0.93, SOON = 3, HOVER = { x: [1.2, 3.2], y: 1.9, z: 1.75 }, BACK = 3.6;      // how far down the camera looks from further off. FILLS: how much of the picture they take up. SOON: for how many poses before and after it is needed the camera looks further up. HOVER: where the hero is held meanwhile, from the middle of the table's slab: over what goes by below, and beside the handle of the peel. BACK: how far the peel is drawn back to be clear of a slab
 // When each thing happens, in seconds.
 const OUT = [0, 0.85], COME = [0.2, 0.58], NIP = [0.58, 0.7], LIFT = [0.72, 1.15], UNDER = [0.5, 1], AWAY = [1.12, 1.72], PUSH = [1.72, 2.08], STOWED = [2.08, 2.17];
 // And from there, if the next one has to be fetched from the rack, or if it is a new one. All of it goes FASTER if the slab is not new.
@@ -39,7 +39,7 @@ export class Journey {
     // In the picture: the slab on the table, and the places on the rack that are behind it. One in another column is out of it, so its slab is carried out of the picture and in again at the front, as a new one is.
     const box = (p, front = 0) => [p.x + SIZE.x0 - 0.3, p.x + SIZE.x1 + 0.3, p.y + SIZE.y0, p.y + 0.4, p.z + SIZE.z0, p.z + SIZE.z1 + front], high = Math.max(this.home.y, this.rest.y); this.boxes = [box(this.work, 1.1), box(V(0, high, 0))];
     this.mid = this.work.clone(); this.span = 16; this.frameAll(wide);
-    this.peel = new Peel(v.tower, REAL); this.tweezers = new Tweezers(v.tower, REAL); const b3 = new THREE.Box3().setFromObject(v.hero), tall = b3.isEmpty() ? 0.16 : (b3.max.y - b3.min.y) * LIFE, broad = b3.isEmpty() ? 0.08 : (b3.max.x - b3.min.x) * LIFE; this.grip = clamp(0.62 * tall, 0.06, 0.2); this.broad = clamp(0.7 * broad, 0.03, 0.14);
+    this.peel = new Peel(v.tower, REAL); this.tweezers = new Tweezers(v.tower, REAL); const b3 = new THREE.Box3().setFromObject(v.hero), tall = b3.isEmpty() ? 0.16 : b3.max.y - b3.min.y, broad = b3.isEmpty() ? 0.08 : b3.max.x - b3.min.x; this.grip = clamp(0.62 * tall, 0.06, 0.2); this.broad = clamp(0.7 * broad, 0.03, 0.14);
     v.at.copy(this.mid); v.span = v.spanGoal = this.span; v.yaw = 0; v.tilt = WIDE; v.fresh = false; this.pan = [0]; this.frame(0); this.pan = this.follow(); this.pose = -1; this.frame(0);
   }
   // The camera from further off.
@@ -101,12 +101,12 @@ export class Journey {
     P.copy(p); peel.g.visible = t >= UNDER[0] && s < DRAWN[1];
     // The hero is picked up and held in the air, over all of it, until there is somewhere for them to stand again.
     const k = ease(part(t, LIFT)), d = ease(part(s, DOWN)), nip = part(t, NIP) * (1 - part(s, LET)), held = t > NIP[0] && s < LET[0], swing = Math.exp(-3 * Math.max(0, t - LIFT[1])) * Math.sin(Math.max(0, t - LIFT[0]) * 9); hero.position.copy(this.left).lerp(this.held, k).lerp(this.came, d); hero.position.y += 0.7 * Math.sin(k * Math.PI) * (1 - d) + 0.3 * Math.sin(d * Math.PI); this.carried = s >= 0 ? d : t > LIFT[1] ? 0.5 : 0.5 * k;
-    hero.scale.set(1 - 0.1 * nip, 1 + 0.08 * nip - (s > DOWN[1] && s < LET[0] + 0.05 ? 0.14 : 0), 1).multiplyScalar(LIFE); hero.rotation.z = held && k > 0 ? 0.16 * swing * (1 - d) : 0;
+    hero.scale.set(1 - 0.1 * nip, 1 + 0.08 * nip - (s > DOWN[1] && s < LET[0] + 0.05 ? 0.14 : 0), 1); hero.rotation.z = held && k > 0 ? 0.16 * swing * (1 - d) : 0;
     const come = ease(part(t, COME)), go = ease(part(s, GO)), T = tw.g.position.copy(hero.position); T.y += this.grip + 2.2 * (1 - come) + 2.6 * go; T.z += 7 * (1 - come) + 8 * go; T.x += 2.5 * (1 - come) + 2 * go; tw.open(mix(this.broad + 0.34, this.broad, ease(nip))); tw.g.visible = t >= COME[0] && go < 1;
     this.hear('swoosh', 40, t, OUT[0] + 0.1); this.hear('squeak', 25, t, LIFT[0]); this.hear('scratching', 25, t, UNDER[0] + 0.25); if (!far) { this.hear('scratching', 35, t, PUSH[0] + 0.1); this.hear('thud', 45, t, STOWED[0]); } if (fetched) this.hear('scratching', 40, t, when.pull[0]); this.hear('thud', 90, s, 0); this.hear('squelch', 65, s, 0); this.hear('squelch', 30, s, DOWN[1]);
   }
   // Its ends hang down while it is on the peel, a little too far at first, and it gives when it is put down. since: how long it has been up, or down.
-  sag(slab, held, since, after) { const n = Math.round(after * POSES), much = held ? -SAG * (1 + 0.6 * Math.cos(since * 9) * Math.exp(-since * 3)) * Math.min(1, since * 6) : after >= 0 ? [0.02, -0.008, 0][n] ?? 0 : 0; if (held) slab.g.position.y += much; if (!this.quiet && much !== slab.bent) { slab.bend(much, LIFE); slab.bent = much; } }
+  sag(slab, held, since, after) { const n = Math.round(after * POSES), much = held ? -SAG * (1 + 0.6 * Math.cos(since * 9) * Math.exp(-since * 3)) * Math.min(1, since * 6) : after >= 0 ? [0.02, -0.008, 0][n] ?? 0 : 0; if (held) slab.g.position.y += much; if (!this.quiet && much !== slab.bent) { slab.bend(much); slab.bent = much; } }
   // Leave nothing behind but the slabs, flat again.
   clear() { this.over = true; const v = this.view; for (const s of [this.a, this.b]) { s.bend(0); s.bent = null; } v.hero.scale.setScalar(1); v.hero.rotation.set(0, 0, 0); if (this.loop) this.loop.visible = true; this.peel.clear(); this.tweezers.clear(); }
 }
